@@ -1167,7 +1167,7 @@ function initMap(results,province){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:false,zoomControl:false,center:[54,-96.5],zoom:4,zoomSnap:0,worldCopyJump:true});
+  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[54,-96.5],zoom:4,zoomSnap:0,worldCopyJump:true});
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
     {attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
