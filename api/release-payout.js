@@ -20,6 +20,11 @@ async function releaseOne(payout, releasedBy) {
   const [booking] = await db(`bookings?id=eq.${payout.booking_id}&select=*`);
   if (!booking || booking.status !== "completed")
     return { payout_id: payout.id, skipped: "booking_not_completed" };
+  // No completion details (date/times/result/TC ref) -> no payout.
+  if (!booking.completion_date || !booking.completion_start_time ||
+      !booking.completion_end_time || !booking.completion_result ||
+      !booking.tc_reference_number)
+    return { payout_id: payout.id, skipped: "completion_details_missing" };
   const due =
     booking.candidate_confirmed ||
     (booking.dispute_window_ends &&

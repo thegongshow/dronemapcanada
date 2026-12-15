@@ -1,0 +1,167 @@
+// POST /api/complete-booking
+// Auth: Supabase JWT. Actions:
+//  { action:"complete", booking_id, completion_date, start_time, end_time,
+//    result:"pass"|"fail", tc_reference_number, notes? }
+//    Provider (or platform admin) submits the flight-review completion
+//    details. ALL fields mandatory except notes. Only then does the
+//    booking become "completed" and the 70/30 payout row get created
+//    (pending; releasable on candidate confirm or dispute-window expiry).
+//  { action:"confirm", booking_id }  candidate confirms completion.
+//  { action:"dispute", booking_id, reason } candidate raises a dispute.
+import { configured, notConfigured, db, requireUser } from "./_lib.js";
+import { sendEmail, completionEmail } from "./_email.js";
+
+const DISPUTE_WINDOW_DAYS = 7;
+const bad = (res, error, fields) =>
+  res.status(400).json({ error, ...(fields ? { fields } : {}) });
+
+export function validateCompletion(b) {
+  const fields = {};
+  const date = String(b.completion_date || "").trim();
+  const start = String(b.start_time || "").trim();
+  const end = String(b.end_time || "").trim();
+  const result = String(b.result || "").trim().toLowerCase();
+  const tc = String(b.tc_reference_number || "").trim();
+  const notes = String(b.notes || "").trim(); // optional
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date)))
+    fields.completion_date = "Choose the date the review was conducted.";
+  else if (Date.parse(date) > Date.now() + 24 * 3600 * 1000)
+    fields.completion_date = "The date can't be in the future.";
+  const timeOk = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  if (!timeOk(start)) fields.start_time = "Enter the start time.";
+  if (!timeOk(end)) fields.end_time = "Enter the end time.";
+  if (timeOk(start) && timeOk(end) && end <= start)
+    fields.end_time = "End time must be after the start time.";
+  if (!["pass", "fail"].includes(result))
+    fields.result = "Select Pass or Fail.";
+  if (tc.length < 3 || tc.length > 64 || !/^[A-Za-z0-9][A-Za-z0-9\-/ ]*$/.test(tc))
+    fields.tc_reference_number =
+      "Enter the Transport Canada Flight Review Reference number.";
+  const pilotCert = String(b.candidate_pilot_certificate_number || "").trim();
+  const tcAccount = String(b.candidate_tc_account_number || "").trim();
+  if (pilotCert.length > 64)
+    fields.candidate_pilot_certificate_number = "Keep it to 64 characters or fewer.";
+  if (tcAccount.length > 64)
+    fields.candidate_tc_account_number = "Keep it to 64 characters or fewer.";
+  if (notes.length > 2000)
+    fields.notes = "Notes must be 2000 characters or fewer.";
+  return { fields, value: { date, start, end, result, tc, notes, pilotCert, tcAccount } };
+}
+
+async function profileOf(userId) {
+  const [p] = await db(`profiles?id=eq.${userId}&select=role,display_name,email`);
+  return p || {};
+}
+
+async function complete(req, res, user, body) {
+  const { fields, value } = validateCompletion(body);
+  if (Object.keys(fields).length)
+    return bad(res, "completion_details_required", fields);
+  const [booking] = await db(`bookings?id=eq.${body.booking_id}&select=*`);
+  if (!booking) return res.status(404).json({ error: "booking_not_found" });
+  const profile = await profileOf(user.id);
+  const isProvider = booking.provider_user_id === user.id;
+  if (!isProvider && profile.role !== "platform_admin")
+    return res.status(403).json({ error: "provider_only" });
+  if (booking.status === "completed")
+    return res.status(200).json({ ok: true, already_completed: true });
+  if (booking.status !== "scheduled")
+    return bad(res, "booking_not_scheduled");
+
+  const now = new Date();
+  await db(`bookings?id=eq.${booking.id}`, {
+    method: "PATCH",
+    body: {
+      status: "completed",
+      completed_at: now.toISOString(),
+      completion_date: value.date,
+      completion_start_time: value.start,
+      completion_end_time: value.end,
+      completion_result: value.result,
+      tc_reference_number: value.tc,
+      completion_notes: value.notes || null,
+      candidate_pilot_certificate_number: value.pilotCert || null,
+      candidate_tc_account_number: value.tcAccount || null,
+      completion_submitted_at: now.toISOString(),
+      completion_submitted_by: user.id,
+      dispute_window_ends:
+        new Date(now.getTime() + DISPUTE_WINDOW_DAYS * 864e5).toISOString(),
+    },
+  });
+
+  // Create the pending 70/30 payout (tax goes to provider in full).
+  let [payout] = await db(`payouts?booking_id=eq.${booking.id}&select=*`);
+  if (!payout) {
+    const subtotal = booking.subtotal_cents ?? booking.total_cents;
+    const adminCents = Math.round(subtotal * 0.3);
+    const [prov] = await db(
+      `provinces?code=eq.${booking.province}&select=admin_user_id,admin_name`);
+    const inserted = await db("payouts", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        booking_id: booking.id,
+        province: booking.province,
+        gross_cents: booking.total_cents,
+        provider_cents: booking.total_cents - adminCents,
+        admin_cents: adminCents,
+        provider_user_id: booking.provider_user_id,
+        provider_name: booking.provider_name,
+        admin_user_id: prov?.admin_user_id || null,
+        admin_name: prov?.admin_name || "Platform treasury",
+        status: "pending",
+      },
+    });
+    payout = Array.isArray(inserted) ? inserted[0] : inserted;
+  }
+
+  if (booking.candidate_email)
+    await sendEmail({ to: booking.candidate_email,
+      ...completionEmail({ booking, value }) });
+  return res.status(200).json({ ok: true, payout_id: payout?.id || null,
+    dispute_window_days: DISPUTE_WINDOW_DAYS });
+}
+
+async function confirmOrDispute(req, res, user, body) {
+  const [booking] = await db(`bookings?id=eq.${body.booking_id}&select=*`);
+  if (!booking) return res.status(404).json({ error: "booking_not_found" });
+  if (booking.candidate_id !== user.id)
+    return res.status(403).json({ error: "candidate_only" });
+  if (body.action === "confirm") {
+    if (booking.status !== "completed" || !booking.completion_result ||
+        !booking.tc_reference_number)
+      return bad(res, "completion_details_missing");
+    await db(`bookings?id=eq.${booking.id}`, {
+      method: "PATCH", body: { candidate_confirmed: true } });
+    return res.status(200).json({ ok: true, payout_ready: true });
+  }
+  const reason = String(body.reason || "").trim();
+  if (!reason) return bad(res, "dispute_reason_required");
+  if (!["scheduled", "completed"].includes(booking.status))
+    return bad(res, "booking_not_disputable");
+  const [payout] = await db(`payouts?booking_id=eq.${booking.id}&select=status`);
+  if (payout?.status === "paid") return bad(res, "payout_already_released");
+  await db(`bookings?id=eq.${booking.id}`, {
+    method: "PATCH", body: { status: "disputed", dispute_reason: reason } });
+  return res.status(200).json({ ok: true });
+}
+
+export default async function handler(req, res) {
+  if (!configured()) return notConfigured(res);
+  if (req.method !== "POST") return res.status(405).json({ error: "method" });
+  const user = await requireUser(req);
+  if (!user) return res.status(401).json({ error: "sign_in_required" });
+  const body = req.body || {};
+  if (!body.booking_id) return bad(res, "booking_id_required");
+  try {
+    if (body.action === "complete") return await complete(req, res, user, body);
+    if (["confirm", "dispute"].includes(body.action))
+      return await confirmOrDispute(req, res, user, body);
+    return bad(res, "unknown_action");
+  } catch (e) {
+    console.error(e);
+    const missingColumn = /completion_|column/.test(String(e.message));
+    return res.status(500).json({ error: missingColumn
+      ? "completion_columns_missing_run_migration" : "complete_failed" });
+  }
+}

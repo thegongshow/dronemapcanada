@@ -380,6 +380,16 @@ footer ul a:hover{color:var(--bg)}
 .card-img .service-art{transition:transform .5s}
 .card:hover .card-img .service-art{transform:scale(1.03)}
 .detail-hero{height:auto;aspect-ratio:4/3}
+.complete-form .field{margin-bottom:14px}
+.complete-form input[type=date],.complete-form input[type=time]{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.complete-form .req{color:var(--accent)}
+.complete-form .opt{color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg label{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border:1.5px solid var(--line);border-radius:13px;cursor:pointer;font-weight:700;font-size:15px;text-transform:none;letter-spacing:0;color:var(--ink);margin:0}
+.seg input{accent-color:var(--teal);width:auto}
+.seg label:has(input:checked){border-color:var(--teal);background:var(--secondary)}
+.form-error{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:14px}
+.payout-setup{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px}
 </style>
 </head>
 <body>
@@ -558,6 +568,12 @@ function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.
   taxCents:r.tax_cents||0,taxLines:r.tax_breakdown||[],status:r.status,notes:r.notes||"",
   paidAt:r.paid_at?r.paid_at.slice(0,10):null,completedAt:r.completed_at?r.completed_at.slice(0,10):null,
   tcRef:r.tc_reference_number||"",candidateConfirmed:!!r.candidate_confirmed,
+  rawTime:String(r.scheduled_time||"").slice(0,5),
+  completionDate:r.completion_date||"",completionStart:String(r.completion_start_time||"").slice(0,5),
+  completionEnd:String(r.completion_end_time||"").slice(0,5),
+  completionResult:r.completion_result||"",completionNotes:r.completion_notes||"",
+  pilotCertNumber:r.candidate_pilot_certificate_number||"",
+  tcAccountNumber:r.candidate_tc_account_number||"",
   disputeReason:r.dispute_reason||"",payoutReleased:!!r.payout_released};}
 function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
   const prov=PROVIDERS.find(x=>x.userId&&x.userId===r.provider_user_id);
@@ -1181,6 +1197,7 @@ function bookingCard(b,opts={}){
     <div class="meta" style="margin-top:6px">📍 ${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
     <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)} (${esc(b.candidateEmail)})`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
     ${b.notes?`<p class="fine">Notes: ${esc(b.notes)}</p>`:""}
+    ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))} · TC ref ${esc(b.tcRef)}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
     <div class="row-actions">
       <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}">Receipt</button>
@@ -1188,7 +1205,7 @@ function bookingCard(b,opts={}){
       ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
       ${!opts.providerView&&b.status==="completed"&&!b.reviewId?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
       ${!opts.providerView&&b.reviewId?(()=>{const r=DB.reviews.find(x=>x.id===b.reviewId);return r?`<span class="badge ${r.status==="approved"?"good":r.status==="rejected"?"bad":"warn"}">Review ${esc(r.status)}${r.status==="pending"?" — awaiting screening":""}</span>`:"";})():""}
-      ${opts.providerView&&b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-id="${b.id}">Complete &amp; release payout</button>`:""}
+      ${opts.providerView&&b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-id="${b.id}">Submit completion details</button>`:""}
     </div>
     <span hidden data-split="${provCut}/${adminCut}"></span>
   </div>`;
@@ -1206,8 +1223,18 @@ function wireBookingActions(){
       <div class="kv"><span>Status</span>${statusBadge(b.status)}</div>
       <p class="fine">Funds are held in escrow until the session is completed, then released as a 70/30 split.</p>
       <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
-    if(btn.dataset.act==="confirm"){if(SB_LIVE)return toast("Payout releases after the dispute window closes.");b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
-    if(btn.dataset.act==="dispute"){if(SB_LIVE)return toast("To raise a dispute, please contact Drone Map Canada support.");const r=prompt("Tell us what went wrong:");if(r){b.status="disputed";b.disputeReason=r;const po=DB.payouts.find(x=>x.bookingId===b.id);if(po&&po.status==="paid")po.status="pending";saveDB();toast("Dispute raised — payout held for review.");render();}}
+    if(btn.dataset.act==="confirm"){
+      if(SB_LIVE){btn.disabled=true;
+        sbApi("/api/complete-booking",{action:"confirm",booking_id:b.id})
+          .then(async()=>{await sbLoadUserData();toast("Completion confirmed — payout released from escrow.");render();})
+          .catch(e=>{btn.disabled=false;toast(e.message);});
+        return;}
+      b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
+    if(btn.dataset.act==="dispute"){const r=prompt("Tell us what went wrong:");if(!r)return;
+      if(SB_LIVE){sbApi("/api/complete-booking",{action:"dispute",booking_id:b.id,reason:r})
+        .then(async()=>{await sbLoadUserData();toast("Dispute raised — payout held for review.");render();})
+        .catch(e=>toast(e.message));return;}
+      b.status="disputed";b.disputeReason=r;saveDB();toast("Dispute raised — payout held for review.");render();}
     if(btn.dataset.act==="review"){
       let rating=5;
       modal(`<h3>Review ${esc(b.providerName)}</h3><div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="on">★</button>`).join("")}</div>
@@ -1233,13 +1260,84 @@ function wireBookingActions(){
         saveDB();closeModal();toast("Review submitted — it will appear after screening. Thank you!");render();
       });
     }
-    if(btn.dataset.act==="complete"){if(SB_LIVE)return toast("To complete this session, please contact Drone Map Canada support.");
-      const svc=SERVICES.find(s=>s.id===b.serviceId);
-      let tc="";
-      if(svc&&svc.category==="Flight review"){tc=prompt("Transport Canada reference number for this flight review:");if(!tc)return toast("A TC reference number is required to complete a flight review.");}
-      b.status="completed";b.completedAt=new Date().toISOString().slice(0,10);b.tcRef=tc||b.tcRef;
-      if(!DB.payouts.some(x=>x.bookingId===b.id))DB.payouts.unshift({id:uid(),bookingId:b.id,province:b.province,grossCents:b.totalCents,providerCents:provCut,adminCents:adminCut,providerId:b.providerId,providerName:b.providerName,adminName:DB.provinceAdmins[b.province]||"Platform treasury",status:"pending",reference:""});
-      saveDB();toast("Session completed — 70/30 payout created.");render();
+    if(btn.dataset.act==="complete"){
+      const today=new Date().toISOString().slice(0,10);
+      modal(`<h3>Flight review completion</h3>
+      <p class="fine" style="margin-bottom:16px">${esc(b.serviceTitle)} · Candidate: ${esc(b.candidateName)}<br>
+      Submitting these details completes the booking and triggers the payout
+      (released on candidate confirmation, or after the 7-day dispute window).
+      All fields are required except notes and the candidate numbers.</p>
+      <form class="complete-form" id="completeForm" novalidate>
+        <div class="form-error" id="cfError"></div>
+        <div class="field"><label>Date conducted <span class="req">*</span></label>
+          <input type="date" id="cfDate" required max="${today}" value="${esc(b.date||today)}"></div>
+        <div class="form-grid">
+          <div class="field"><label>Start time <span class="req">*</span></label>
+            <input type="time" id="cfStart" required value="${esc(b.rawTime||"")}"></div>
+          <div class="field"><label>End time <span class="req">*</span></label>
+            <input type="time" id="cfEnd" required></div>
+        </div>
+        <div class="field"><label>Result <span class="req">*</span></label>
+          <div class="seg">
+            <label><input type="radio" name="cfResult" value="pass"> Pass</label>
+            <label><input type="radio" name="cfResult" value="fail"> Fail</label>
+          </div></div>
+        <div class="field"><label>Transport Canada Flight Review Reference number <span class="req">*</span></label>
+          <input type="text" id="cfTcRef" required maxlength="64" placeholder="TC reference number"></div>
+        <div class="form-grid">
+          <div class="field"><label>Candidate pilot certificate # <span class="opt">(optional)</span></label>
+            <input type="text" id="cfPilotCert" maxlength="64" placeholder="Pilot certificate number"></div>
+          <div class="field"><label>Candidate TC account # <span class="opt">(optional)</span></label>
+            <input type="text" id="cfTcAccount" maxlength="64" placeholder="TC account number"></div>
+        </div>
+        <div class="field"><label>Notes <span class="opt">(optional)</span></label>
+          <textarea id="cfNotes" maxlength="2000" placeholder="Anything the candidate or platform should know…"></textarea></div>
+        <div class="row-actions"><button class="btn" type="submit" id="cfSubmit">Submit &amp; trigger payout</button>
+        <button class="btn btn-ghost" type="button" onclick="closeModal()">Cancel</button></div>
+      </form>`);
+      $("#completeForm").addEventListener("submit",async e=>{
+        e.preventDefault();
+        const v={completion_date:$("#cfDate").value,start_time:$("#cfStart").value,
+          end_time:$("#cfEnd").value,
+          result:(document.querySelector('input[name="cfResult"]:checked')||{}).value||"",
+          tc_reference_number:$("#cfTcRef").value.trim(),
+          candidate_pilot_certificate_number:$("#cfPilotCert").value.trim(),
+          candidate_tc_account_number:$("#cfTcAccount").value.trim(),
+          notes:$("#cfNotes").value.trim()};
+        const errs=[];
+        if(!v.completion_date)errs.push("date conducted");
+        if(!v.start_time)errs.push("start time");
+        if(!v.end_time)errs.push("end time");
+        if(v.start_time&&v.end_time&&v.end_time<=v.start_time)errs.push("end time after start time");
+        if(!v.result)errs.push("Pass / Fail result");
+        if(v.tc_reference_number.length<3)errs.push("TC Flight Review Reference number");
+        const errBox=$("#cfError");
+        if(errs.length){errBox.textContent="Please provide: "+errs.join(", ")+".";
+          errBox.style.display="block";return;}
+        errBox.style.display="none";
+        const submitBtn=$("#cfSubmit");submitBtn.disabled=true;submitBtn.textContent="Submitting…";
+        try{
+          if(SB_LIVE){
+            await sbApi("/api/complete-booking",{action:"complete",booking_id:b.id,...v});
+            await sbLoadUserData();
+          }else{
+            Object.assign(b,{status:"completed",completedAt:today,
+              completionDate:v.completion_date,completionStart:v.start_time,
+              completionEnd:v.end_time,completionResult:v.result,tcRef:v.tc_reference_number,
+              pilotCertNumber:v.candidate_pilot_certificate_number,
+              tcAccountNumber:v.candidate_tc_account_number,completionNotes:v.notes});
+            if(!DB.payouts.some(x=>x.bookingId===b.id))
+              DB.payouts.unshift({id:uid(),bookingId:b.id,province:b.province,
+                grossCents:b.totalCents,providerCents:provCut,adminCents:adminCut,
+                providerId:b.providerId,providerName:b.providerName,
+                adminName:DB.provinceAdmins[b.province]||"Platform treasury",
+                status:"pending",reference:""});
+            saveDB();
+          }
+          closeModal();toast("Completion submitted — payout triggered.");render();
+        }catch(err){submitBtn.disabled=false;submitBtn.textContent="Submit & trigger payout";
+          errBox.textContent="Could not submit: "+err.message;errBox.style.display="block";}
+      });
     }
   }));
 }
@@ -1329,6 +1427,28 @@ function payoutTable(list,actions){
   ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);return `<tr><td>${esc(b?b.serviceTitle:po.bookingId)}<br><span class="meta">${esc(po.providerName)}</span></td><td>${po.province}</td><td>${money(po.grossCents)}</td><td>${money(po.providerCents)}</td><td>${money(po.adminCents)}</td><td>${statusBadge(po.status)}${po.reference?`<br><span class="meta">${esc(po.reference)}</span>`:""}</td><td>${actions?actions(po):""}</td></tr>`;}).join("")}
   </tbody></table></div>`;
 }
+function payoutSetupPanel(role){
+  const share=role==="province_admin"?"30% provincial share":"70% reviewer share (plus any taxes you charge)";
+  return `<div class="panel payout-setup"><div><h3 style="margin-bottom:4px">Payout setup</h3>
+    <p class="fine">Link your financial institution through Stripe so your ${share} can be paid to your bank automatically. We never see your bank details.</p></div>
+    <div class="row-actions" style="margin:0"><button class="btn" data-payout-setup>Set up payouts</button>
+    <button class="btn btn-ghost" data-payout-email>Email me the setup link</button></div></div>`;
+}
+function wirePayoutSetup(){
+  document.querySelectorAll("[data-payout-setup],[data-payout-email]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      if(!SB_LIVE)return toast("Payout setup is available on the live site.");
+      const emailOnly=btn.hasAttribute("data-payout-email");
+      btn.disabled=true;
+      try{const r=await sbApi("/api/connect-onboarding",{email_link:emailOnly});
+        if(r.complete)toast("Payouts are already set up — your bank is linked. ✓");
+        else if(emailOnly)toast(r.emailed&&r.emailed.sent
+          ?"Setup link emailed to you.":"Email isn't configured yet — use Set up payouts instead.");
+        else if(r.url)location.href=r.url;
+      }catch(e){toast("Could not start payout setup: "+e.message);}
+      btn.disabled=false;
+    }));
+}
 function viewStudio(params){
   const tab=params.get("tab")||"overview",p=myProvider();
   if(!p){$("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>Create one to open your studio.</p><a class="btn" href="#/onboarding">Become a reviewer</a></div></div>`;return;}
@@ -1350,6 +1470,7 @@ function viewStudio(params){
       <a class="btn btn-ghost btn-sm" href="#/providers/${p.id}">View public profile</a></div>
     ${(()=>{const nxt=myBookings.filter(b=>b.status==="scheduled").sort((a,b)=>a.date.localeCompare(b.date))[0];
       return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
+    ${payoutSetupPanel("provider")}
     <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(myPayouts)}`;
   if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
   if(tab==="services")body=`<div class="panel"><h3 style="margin-bottom:14px">Add a preset offering</h3>
@@ -1389,7 +1510,7 @@ function viewStudio(params){
     <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">🛡️ Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
     <div class="tabs">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
-  wireBookingActions();
+  wireBookingActions();wirePayoutSetup();
   const add=$("#svcAdd");if(add)add.addEventListener("click",()=>{
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
     SERVICES.push({id:p.id+"-"+o.key+"-"+uid(),providerId:p.id,...o,price:+$("#svcPrice").value||o.price,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:IMG.kelowna,rating:0,reviews:0,verified:p.verified,available:true});
@@ -1437,12 +1558,14 @@ function viewProvinceDesk(){
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
       ${bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
+    ${payoutSetupPanel("province_admin")}
     <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(payouts)}
     <h2 style="margin-top:28px">Reviews in ${esc(provName(prov))}</h2>
     <p class="sub">All reviews for this province, including those awaiting screening. Screening decisions are made by the platform admin.</p>
     ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
     </div>`;
+  wirePayoutSetup();
   const ds=$("#deskSearch");if(ds)ds.addEventListener("input",()=>{
     const q=ds.value.toLowerCase();
     document.querySelectorAll("tbody tr").forEach(tr=>{
@@ -1519,7 +1642,9 @@ function viewPlatform(params){
       if(e1)return toast(e1.message);
       const {error:e2}=await sb.from("provinces").update({admin_user_id:prof.id,admin_name:prof.display_name,admin_email:email}).eq("code",code);
       if(e2)return toast(e2.message);
-      DB.provinceAdmins[code]=email;toast(code+" admin assigned to "+email);render();return;
+      DB.provinceAdmins[code]=email;
+      sbApi("/api/send-email",{type:"payout_setup",target_email:email,role:"province_admin",province:code}).catch(()=>{});
+      toast(code+" admin assigned to "+email+" — payout setup email sent.");render();return;
     }
     DB.provinceAdmins[code]=email;
     const u=DB.users.find(x=>x.email===email);if(u){u.role="province_admin";u.province=code;}
@@ -1564,7 +1689,8 @@ function viewPlatform(params){
           province:prov,city,lat:pp[2],lng:pp[3]})));
         if(se)throw se;
         await sbLoadCatalog();
-        toast("Provider added. They claim this profile by signing up with "+email+".");
+        sbApi("/api/send-email",{type:"provider_invite",target_email:email,name,city,province:prov}).catch(()=>{});
+        toast("Provider added. Invite emailed — they claim this profile by signing up with "+email+", then get the bank-link setup email.");
         render();
       }catch(err){toast(err.message||"Could not add provider.");}
       return;

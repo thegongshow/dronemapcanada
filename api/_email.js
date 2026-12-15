@@ -142,3 +142,64 @@ export function payoutReleasedEmail({ payout, booking, share }) {
   const text = `Payout released: ${money(amount)} for ${booking?.service_title || "a completed booking"}. ${siteUrl()}${isProvider ? "/#/provider" : "/#/admin"}`;
   return { subject, html, text };
 }
+
+export function payoutSetupEmail({ name, role, province, url }) {
+  const isAdmin = role === "province_admin";
+  const share = isAdmin ? "30% provincial admin share" : "70% reviewer share";
+  const subject = "Set up payouts: link your bank account to Drone Map Canada";
+  const html = layout("Link your financial institution to get paid", `
+    <p>Hi${name ? ` ${esc(name)}` : ""} — you're set up as a
+    ${isAdmin ? `provincial admin${province ? ` for ${esc(province)}` : ""}` : "reviewer"}
+    on Drone Map Canada. One last step before we can pay you your ${share}:
+    link your bank account through Stripe, our secure payment partner.</p>
+    <p>Stripe will ask for your identity details and your financial
+    institution / bank account information. Drone Map Canada never sees or
+    stores your bank details.</p>
+    ${url ? `<p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Link my bank account securely</a></p>
+    <p style="color:${MUTED}">This secure link expires soon. If it has expired, sign in and use the
+    “Set up payouts” button in your ${isAdmin ? "province desk" : "reviewer studio"} to get a fresh one.</p>`
+    : btn("Set up payouts", isAdmin ? "/#/admin" : "/#/provider")}
+    <p style="color:${MUTED}">Payouts are released after a session is completed
+    (and confirmed, or the dispute window passes), then sent to your bank
+    automatically.</p>`);
+  const text = `Link your bank account to get paid your ${share} on Drone Map Canada: ${url || siteUrl() + (isAdmin ? "/#/admin" : "/#/provider")} (secure Stripe setup; link expires soon — sign in and use Set up payouts for a fresh one).`;
+  return { subject, html, text };
+}
+
+export function providerInviteEmail({ name, city, province }) {
+  const subject = "You're invited to Drone Map Canada — claim your reviewer profile";
+  const html = layout("Your reviewer profile is ready to claim", `
+    <p>Hi${name ? ` ${esc(name)}` : ""} — a reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""}
+    has been created for you on Drone Map Canada. Pilots can find you on the
+    map, book a session, and pay securely into escrow.</p>
+    <p><strong>To claim it:</strong> create your account with this email address,
+    and your profile, services, and studio link to you automatically. Then
+    we'll email you a secure link to connect your bank account so your 70%
+    payout share (plus any taxes you charge) can be paid to you.</p>
+    ${btn("Create my account", "/#/register")}`);
+  const text = `Claim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/#/register — then we'll send a secure link to connect your bank account for payouts.`;
+  return { subject, html, text };
+}
+
+export function completionEmail({ booking, value }) {
+  const b = booking;
+  const subject = `Session completed: ${b.service_title || "your flight review"} — please confirm`;
+  const html = layout("Your reviewer submitted the completion details", `
+    <p>${esc(b.provider_name || "Your reviewer")} marked your session completed.
+    Please review the details and confirm in My bookings — confirmation releases
+    the payout from escrow. If anything is wrong, raise a dispute instead.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Reviewer", b.provider_name || "—"],
+      ["Date conducted", value.date],
+      ["Time", `${value.start} – ${value.end}`],
+      ["Result", value.result === "pass" ? "Pass" : "Fail"],
+      ["TC Flight Review Reference", value.tc],
+      ...(value.pilotCert ? [["Candidate pilot certificate #", value.pilotCert]] : []),
+      ...(value.tcAccount ? [["Candidate TC account #", value.tcAccount]] : []),
+      ...(value.notes ? [["Reviewer notes", value.notes]] : []),
+    ])}
+    ${btn("Confirm in My bookings", "/#/bookings")}`);
+  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}, TC ref ${value.tc}. Confirm or dispute: ${siteUrl()}/#/bookings`;
+  return { subject, html, text };
+}

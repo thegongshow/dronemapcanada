@@ -208,6 +208,15 @@ create table if not exists public.bookings (
   paid_at timestamptz,
   completed_at timestamptz,
   tc_reference_number text,
+  completion_date date,
+  completion_start_time time,
+  completion_end_time time,
+  completion_result text check (completion_result in ('pass','fail')),
+  completion_notes text,
+  completion_submitted_at timestamptz,
+  completion_submitted_by uuid,
+  candidate_pilot_certificate_number text,
+  candidate_tc_account_number text,
   candidate_confirmed boolean not null default false,
   dispute_reason text,
   dispute_window_ends timestamptz,
@@ -555,3 +564,14 @@ grant execute on function public.is_platform_admin() to anon, authenticated;
 grant execute on function public.my_province_admin_code() to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Provider completion details (see migrations/2026-12-15-completion-details.sql)
+alter table public.bookings add column if not exists completion_date date;
+alter table public.bookings add column if not exists completion_start_time time;
+alter table public.bookings add column if not exists completion_end_time time;
+alter table public.bookings add column if not exists completion_result text;
+alter table public.bookings add column if not exists completion_notes text;
+alter table public.bookings add column if not exists completion_submitted_at timestamptz;
+alter table public.bookings add column if not exists completion_submitted_by uuid;
+alter table public.bookings add column if not exists candidate_pilot_certificate_number text;
+alter table public.bookings add column if not exists candidate_tc_account_number text;

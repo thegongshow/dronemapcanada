@@ -7,6 +7,7 @@
 // { claimed:false } when there is nothing to claim.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, welcomeProviderEmail } from "./_email.js";
+import { emailPayoutSetup } from "./_connect.js";
 
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
@@ -40,6 +41,9 @@ export default async function handler(req, res) {
     }
     await sendEmail({ to: user.email, ...welcomeProviderEmail({
       name: invited.display_name, city: invited.city, province: invited.province }) });
+    // Bank-link setup email so the new provider can actually get paid.
+    await emailPayoutSetup({ userId: user.id, email: user.email,
+      name: invited.display_name, role: "provider", province: invited.province });
     return res.status(200).json({ claimed: true, provider_id: invited.id });
   } catch (e) {
     console.error(e);
