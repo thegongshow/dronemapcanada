@@ -471,7 +471,7 @@ footer ul a:hover{color:var(--bg)}
 .hero-map{scroll-margin-top:84px}
 </style><style>
 /* Original Base44 logo + one-screen auth/onboarding */
-.logo-img{width:38px;height:38px;border-radius:11px;object-fit:cover;display:block;flex:0 0 auto}
+.logo-img{width:38px;height:38px;aspect-ratio:1;border-radius:50%;object-fit:contain;display:block;flex:0 0 auto}
 .auth-split{height:calc(100svh - 108px);margin:20px auto}
 .auth-panel{padding:24px;gap:12px}.auth-panel h2{font-size:26px}.auth-panel p{font-size:14px;line-height:1.45}.auth-panel img{min-height:0}
 .auth-split .auth-card{padding:24px 32px;overflow:auto}.auth-card .field{margin-bottom:10px}.auth-card .field input{padding:10px 12px}
@@ -1457,7 +1457,7 @@ function viewProvider(id,params){
 function viewAuth(mode){
   document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
-   <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada</a>
+   <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7">Drone Map Canada</a>
     <h2>Drone flight reviews and training, mapped across Canada</h2>
     <p>Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.</p>
     <img src="${IMG.hero}" alt="" onerror="this.remove()"></div>
