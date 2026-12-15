@@ -4,10 +4,12 @@ Marketplace for Transport Canada flight reviewers and RPAS training across Canad
 
 - Stage 1: static front end (`index.html`, no build step) — public marketplace.
 - Stage 2: demo accounts, bookings, dashboards (simulated, localStorage).
-- Stage 3 (prep): real backend + Stripe Connect — see
-  [`BACKEND_PLAN.md`](BACKEND_PLAN.md), [`supabase/schema.sql`](supabase/schema.sql),
-  and serverless stubs in [`api/`](api/). Nothing is live yet; API functions
-  return `501 not_configured` until env vars are set.
+- Stage 3: front end wired to Supabase (auth, role routing, catalog,
+  bookings/payouts queries, platform admin: assign provincial admins,
+  manually add/invite providers, suspend/delete). It activates when the
+  Supabase anon key is pasted into `index.html` (see below); until then it
+  runs in local demo mode. Stripe/serverless functions in [`api/`](api/)
+  return `501 not_configured` until Vercel env vars are set.
 
 Preview: open `index.html` or serve the folder, e.g. `python3 -m http.server`.
 
@@ -39,3 +41,29 @@ never paste secret keys in chat or commit them (see `.env.example`).
    Stripe keys + live webhook secret, connect `dronemapcanada.ca` DNS at
    Web Hosting Canada to Vercel, enforce HTTPS, set Robin's profile role
    to `platform_admin` in Supabase.
+
+## Activating real accounts (anon key)
+
+The front end already points at Supabase project
+`https://rybrfcktxcvocigvdnui.supabase.co`. One paste turns it live:
+
+1. Supabase dashboard → project **dronemapcanada** → **Project Settings →
+   API Keys** → copy the **anon public** key.
+2. In `index.html`, find `const SUPABASE_ANON_KEY = "REPLACE_ME";` and
+   replace `REPLACE_ME` with that key (keep the quotes). Commit/push —
+   Vercel redeploys. The anon key is public-safe (RLS protects data);
+   never put the `service_role` key in the front end.
+3. Also add the variables from `.env.example` in Vercel (Project →
+   Settings → Environment Variables) so `api/` functions work:
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   (server only), Stripe keys, `SITE_URL`, `CRON_SECRET`.
+4. Make Robin platform admin: sign up on the site first, then in Supabase
+   SQL editor run
+   `update public.profiles set role='platform_admin' where email='ROBIN_EMAIL';`
+5. Provincial admins: they sign up normally, then Robin assigns them in
+   Platform admin → Provinces (by email). They then land on their province
+   desk at login and only see that province (enforced by RLS).
+6. Providers: Robin adds them in Platform admin → Providers (name, invite
+   email, province, city, certificate, services auto-created). When the
+   provider signs up with that email, `/api/claim-provider` links the
+   profile to their account automatically.

@@ -394,6 +394,7 @@ footer ul a:hover{color:var(--bg)}
 </nav>
 <div class="toast" id="toast"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 /* ---------- Seed data (stage 1; replaced by backend in stage 2) ---------- */
@@ -443,18 +444,157 @@ try{DB=JSON.parse(localStorage.getItem(DB_KEY))||seedDB();}catch(e){DB=seedDB();
 PROVIDERS=DB.providers;SERVICES=DB.services;
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;try{localStorage.setItem(DB_KEY,JSON.stringify(DB));}catch(e){}}
 saveDB();
+
+/* ================= Supabase integration (Stage 3) =================
+   TO ACTIVATE REAL ACCOUNTS/DATA:
+   1. Supabase dashboard -> project "dronemapcanada" -> Project Settings
+      -> API Keys -> copy the "anon public" key.
+   2. Paste it below replacing REPLACE_ME (keep the quotes), commit/push.
+      The anon key is public-safe: row-level security protects the data.
+      NEVER paste the service_role key here.
+   Until then the site runs in local demo mode exactly as before. */
+const SUPABASE_URL = "https://rybrfcktxcvocigvdnui.supabase.co";
+const SUPABASE_ANON_KEY = "REPLACE_ME";
+const SB_LIVE = Boolean(SUPABASE_ANON_KEY && SUPABASE_ANON_KEY !== "REPLACE_ME" && window.supabase);
+let sb = null, sbUser = null, sbProfile = null, SB_READY = !SB_LIVE;
+if (SB_LIVE) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const fmtDuration = m => m >= 60 ? ((m/60) % 1 ? (m/60).toFixed(1).replace(/\.0$/,"") : m/60) + " hr" : m + " min";
+const fmtTime = t => { if(!t) return ""; const [h,mi] = String(t).split(":").map(Number);
+  return `${h>12?h-12:(h||12)}:${String(mi||0).padStart(2,"0")} ${h>=12?"PM":"AM"}`; };
+const CAT_LABEL = {prep_session:"Prep training",flight_review:"Flight review",roc_a_exam:"Exam",training:"Training"};
+function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
+  city:r.city,province:r.province,lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
+  verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
+  credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
+  availability:r.availability||[],pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner};}
+function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
+  return {id:r.id,providerId:r.provider_id,providerUserId:r.provider_user_id||null,title:r.title,
+  category:CAT_LABEL[r.service_type]||r.service_type,price:Math.round(r.price_cents/100),priceCents:r.price_cents,
+  unit:r.price_unit||"flat",durationMin:r.duration_min,duration:fmtDuration(r.duration_min),
+  desc:r.description||"",includes:r.includes||[],city:r.city,province:r.province,
+  lat:r.lat??p.lat,lng:r.lng??p.lng,img:r.image_url||(r.city==="Kelowna"?IMG.kelowna:IMG.toronto),
+  rating:Number(r.rating)||0,reviews:r.review_count||0,verified:!!p.verified,available:r.is_active!==false,
+  offeringKey:r.offering_key||""};}
+function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.service_title||"Session",
+  providerId:r.provider_id,providerUserId:r.provider_user_id,providerName:r.provider_name||"",
+  candidateId:r.candidate_id,candidateName:r.candidate_name||"",candidateEmail:r.candidate_email||"",
+  province:r.province,city:r.city||"",date:r.scheduled_date,time:fmtTime(r.scheduled_time),
+  duration:fmtDuration(r.duration_min),totalCents:r.total_cents,status:r.status,notes:r.notes||"",
+  paidAt:r.paid_at?r.paid_at.slice(0,10):null,completedAt:r.completed_at?r.completed_at.slice(0,10):null,
+  tcRef:r.tc_reference_number||"",candidateConfirmed:!!r.candidate_confirmed,
+  disputeReason:r.dispute_reason||"",payoutReleased:!!r.payout_released};}
+function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
+  const prov=PROVIDERS.find(x=>x.userId&&x.userId===r.provider_user_id);
+  return {id:r.id,bookingId:r.booking_id,province:r.province,grossCents:r.gross_cents,
+  providerCents:r.provider_cents,adminCents:r.admin_cents,providerId:b?b.providerId:(prov?prov.id:null),
+  providerUserId:r.provider_user_id,providerName:r.provider_name||"",adminName:r.admin_name||"",
+  status:r.status,paidAt:r.paid_at?r.paid_at.slice(0,10):null,
+  reference:r.provider_transfer_id||r.admin_transfer_id||r.notes||""};}
+
+async function sbLoadCatalog(){
+  if(!SB_LIVE) return;
+  try{
+    const [pr,sv,pv] = await Promise.all([
+      sb.from("provider_profiles").select("*").order("created_at"),
+      sb.from("services").select("*").eq("is_active",true).order("created_at"),
+      sb.from("provinces").select("*")]);
+    if(pr.error) throw pr.error; if(sv.error) throw sv.error;
+    if(pr.data && pr.data.length) PROVIDERS = pr.data.map(mapProviderRow);
+    if(sv.data && sv.data.length){
+      const byId={}; PROVIDERS.forEach(x=>byId[x.id]=x);
+      SERVICES = sv.data.map(r=>mapServiceRow(r,byId));
+    } /* else: seed fallback stays until providers/services are seeded */
+    if(pv.data) pv.data.forEach(r=>{ if(r.admin_email) DB.provinceAdmins[r.code]=r.admin_email; });
+  }catch(e){ console.warn("Supabase catalog load failed, using seed data", e); }
+}
+async function sbLoadUserData(){
+  if(!SB_LIVE || !sbUser) return;
+  try{
+    const [bk,po] = await Promise.all([
+      sb.from("bookings").select("*").order("scheduled_date",{ascending:false}),
+      sb.from("payouts").select("*").order("created_at",{ascending:false})]);
+    if(!bk.error && bk.data) DB.bookings = bk.data.map(mapBookingRow);
+    if(!po.error && po.data) DB.payouts = po.data.map(mapPayoutRow);
+  }catch(e){ console.warn("Supabase bookings/payouts load failed", e); }
+}
+async function sbApi(path, body){
+  const {data} = await sb.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  const r = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",
+    ...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body||{})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
+  return j;
+}
+function homeRouteForRole(){
+  const u = currentUser(), role = sbProfile ? sbProfile.role : (u && u.role);
+  if(role==="platform_admin") return "platform";
+  if(role==="province_admin") return "admin";
+  if(role==="provider" || (u && u.providerId)) return "provider";
+  return "bookings";
+}
+async function sbSyncProfile(){
+  if(!SB_LIVE || !sbUser){ sbProfile=null; return; }
+  let prof=null;
+  for(let i=0;i<5 && !prof;i++){ /* profile row is created by DB trigger */
+    const {data} = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
+    prof = data; if(!prof) await new Promise(r=>setTimeout(r,600));
+  }
+  sbProfile = prof;
+  /* Claim an admin-invited provider profile matching this email, if any. */
+  let {data:pp} = await sb.from("provider_profiles").select("*").eq("user_id",sbUser.id).maybeSingle();
+  if(!pp){
+    try{ const res = await sbApi("/api/claim-provider",{});
+      if(res && res.claimed){ await sbLoadCatalog();
+        const again = await sb.from("provider_profiles").select("*").eq("user_id",sbUser.id).maybeSingle();
+        pp = again.data;
+        const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
+        if(pr.data) sbProfile = pr.data;
+        toast("Your reviewer profile has been linked to your account.");
+      }
+    }catch(e){ /* API not configured yet; invited profile stays claimable later */ }
+  }
+  const email = (sbUser.email||"").toLowerCase();
+  const name = (sbProfile && sbProfile.display_name) ||
+    (sbUser.user_metadata && sbUser.user_metadata.display_name) || email;
+  let u = DB.users.find(x=>x.email===email);
+  if(!u){ u={id:sbUser.id,name,email,role:"candidate",province:"BC"}; DB.users.push(u); }
+  u.id = sbUser.id; u.name = name;
+  u.role = sbProfile ? sbProfile.role : "candidate";
+  u.province = (sbProfile && sbProfile.province_admin_code) || u.province || "BC";
+  if(pp) u.providerId = pp.id;
+  DB.sessionEmail = email; DB.roleOverride = null;
+}
+async function sbInit(){
+  if(!SB_LIVE) return;
+  await sbLoadCatalog();
+  const {data} = await sb.auth.getSession();
+  sbUser = data && data.session ? data.session.user : null;
+  if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
+  SB_READY = true;
+  sb.auth.onAuthStateChange(async (event,session)=>{
+    sbUser = session ? session.user : null;
+    if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
+    else { sbProfile=null; DB.sessionEmail=null; }
+    if(event==="SIGNED_IN" && ["#/login","#/register"].includes(location.hash))
+      location.hash = "#/" + (sessionStorage.getItem("dmc_return") || homeRouteForRole());
+    render();
+  });
+  render();
+}
 const currentUser=()=>DB.users.find(u=>u.email===DB.sessionEmail)||null;
-const effectiveRole=()=>{const u=currentUser();return u?(DB.roleOverride||u.role):null;};
-const effectiveProvince=()=>{const u=currentUser();return DB.provinceOverride||(u?u.province:"BC")||"BC";};
-function myProvider(){const u=currentUser();if(u&&u.providerId)return providerById(u.providerId);return PROVIDERS[0];}
+const effectiveRole=()=>{const u=currentUser();if(!u)return null;return SB_LIVE?(sbProfile?sbProfile.role:u.role):(DB.roleOverride||u.role);};
+const effectiveProvince=()=>{const u=currentUser();if(SB_LIVE&&sbProfile){if(sbProfile.role==="province_admin")return sbProfile.province_admin_code||"BC";if(sbProfile.role==="platform_admin")return DB.provinceOverride||sbProfile.province_admin_code||"BC";}return DB.provinceOverride||(u?u.province:"BC")||"BC";};
+function myProvider(){const u=currentUser();if(u&&u.providerId)return providerById(u.providerId);return SB_LIVE?null:PROVIDERS[0];}
 function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(s.replace(/_/g," "))}</span>`;}
 function updateChrome(){
   const u=currentUser(),nav=$("#mainNav"),bar=$("#demoBar");
   if(nav)nav.innerHTML=`<a href="#/">Find training</a><a href="#/bookings">My bookings</a><a href="#/onboarding">Become a reviewer</a>`+
-    (u?`<a href="#/provider">Studio</a><button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
+    (u?`<a href="#/provider">Studio</a>${["province_admin","platform_admin"].includes(effectiveRole())?'<a href="#/admin">Province desk</a>':""}${effectiveRole()==="platform_admin"?'<a href="#/platform">Platform</a>':""}<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
        :`<a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>`);
-  const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",()=>{DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
-  if(bar)bar.innerHTML=u?`<div class="demo-bar"><div class="wrap"><b>Demo mode</b><span>${esc(u.email)} · local data only, no real payments yet</span>
+  const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
+  if(bar)bar.innerHTML=(u&&!SB_LIVE)?`<div class="demo-bar"><div class="wrap"><b>Demo mode</b><span>${esc(u.email)} · local data only, no real payments yet</span>
     <label>View as <select id="roleSwitch">${["candidate","provider","province_admin","platform_admin"].map(r=>`<option value="${r}" ${effectiveRole()===r?"selected":""}>${r.replace(/_/g," ")}</option>`).join("")}</select></label>
     <label>Province <select id="provSwitch">${PROVINCES.map(p=>`<option value="${p[0]}" ${effectiveProvince()===p[0]?"selected":""}>${p[0]}</option>`).join("")}</select></label>
     <a href="#/admin" style="font-weight:700;text-decoration:underline">Province desk</a><a href="#/platform" style="font-weight:700;text-decoration:underline">Platform</a></div></div>`:"";
@@ -495,7 +635,14 @@ function render(){
   if(parts[0]==="register")return viewAuth("register");
   if(parts[0]==="forgot-password")return viewAuth("forgot");
   if(["bookings","onboarding","provider","admin","platform"].includes(parts[0])){
+    if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
     if(!requireAuth(parts[0]))return;
+    if(SB_LIVE){
+      const role=effectiveRole(),u=currentUser();
+      if(parts[0]==="platform"&&role!=="platform_admin"){toast("Platform admin only.");location.hash="#/"+homeRouteForRole();return;}
+      if(parts[0]==="admin"&&!["province_admin","platform_admin"].includes(role)){toast("Provincial admins only.");location.hash="#/"+homeRouteForRole();return;}
+      if(parts[0]==="provider"&&role!=="provider"&&!(u&&u.providerId)){location.hash="#/onboarding";return;}
+    }
     if(parts[0]==="bookings")return viewBookings(params);
     if(parts[0]==="onboarding")return viewOnboarding();
     if(parts[0]==="provider")return viewStudio(params);
@@ -749,8 +896,26 @@ function viewService(id,params){
     payBtn.disabled=false;
     payBtn.textContent=`Pay $${s.price} & book`;
   }));
-  payBtn.addEventListener("click",()=>{
-    if(!currentUser()){sessionStorage.setItem("dmc_return","services/"+s.id);toast("Sign in to book — demo accounts are listed on the login page.");location.hash="#/login";return;}
+  payBtn.addEventListener("click",async()=>{
+    if(!currentUser()){sessionStorage.setItem("dmc_return","services/"+s.id);toast(SB_LIVE?"Sign in to book.":"Sign in to book — demo accounts are listed on the login page.");location.hash="#/login";return;}
+    if(SB_LIVE){
+      payBtn.disabled=true;payBtn.textContent="Redirecting to secure checkout…";
+      try{
+        const res=await sbApi("/api/create-checkout",{
+          service_id:s.id,
+          scheduled_date:days[selDay].toISOString().slice(0,10),
+          scheduled_time:String(selTime).padStart(2,"0")+":00:00",
+          notes:$("#notes").value.trim(),candidate_name:currentUser().name});
+        if(res.url){location.href=res.url;return;}
+        throw new Error("checkout_unavailable");
+      }catch(err){
+        payBtn.disabled=false;payBtn.textContent=`Pay $${s.price} & book`;
+        toast(err.message==="provider_not_payable"?"This reviewer hasn't finished payout setup yet.":
+              err.message==="slot_taken"?"That slot is already booked. Pick another time.":
+              "Checkout isn't available yet ("+err.message+").");
+      }
+      return;
+    }
     const dateIso=days[selDay].toISOString().slice(0,10);
     const timeLabel=`${selTime>12?selTime-12:selTime}:00 ${selTime>=12?"PM":"AM"}`;
     if(DB.bookings.some(b=>b.serviceId===s.id&&b.date===dateIso&&b.time===timeLabel&&["pending_payment","scheduled"].includes(b.status))){toast("That slot is already booked. Pick another time.");return;}
@@ -812,24 +977,55 @@ function viewAuth(mode){
     ${mode!=="forgot"?`<div class="field"><label>Password</label><div class="pw-wrap"><input id="aPw" type="password" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">👁</button></div></div>`:""}
     <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":"Log in"}</button>
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="#/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="#/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
-    <div class="demo-note"><b>Demo accounts</b> (password <b>demo1234</b>):<br>candidate@demo.ca · provider@demo.ca<br>bc@demo.ca (province admin) · admin@demo.ca (platform)<br>Local demo auth only — real accounts arrive with the backend stage. Don't reuse a real password.</div>
+    ${SB_LIVE?'<div class="demo-note">Real accounts powered by Supabase. Provincial admins sign in here and land on their province desk; the platform admin lands on Platform control.</div>':'<div class="demo-note"><b>Demo accounts</b> (password <b>demo1234</b>):<br>candidate@demo.ca · provider@demo.ca<br>bc@demo.ca (province admin) · admin@demo.ca (platform)<br>Local demo auth only until the Supabase anon key is pasted in. Don\'t reuse a real password.</div>'}
    </form></div></div>`;
   const pt=$("#pwToggle");if(pt)pt.addEventListener("click",()=>{const i=$("#aPw");i.type=i.type==="password"?"text":"password";});
-  const gb=$("#googleBtn");if(gb)gb.addEventListener("click",()=>toast("Google sign-in arrives with the real backend — use email for now."));
-  $("#authForm").addEventListener("submit",e=>{
+  const gb=$("#googleBtn");if(gb)gb.addEventListener("click",async()=>{
+    if(!SB_LIVE)return toast("Google sign-in activates with the real backend — use email for now.");
+    const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
+    if(error)toast(error.message);});
+  $("#authForm").addEventListener("submit",async e=>{
     e.preventDefault();const email=$("#aEmail").value.trim().toLowerCase();
+    if(SB_LIVE){
+      try{
+        if(mode==="forgot"){
+          const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+"#/login"});
+          if(error)throw error; toast("Reset link sent to "+email); return;
+        }
+        if(mode==="register"){
+          const {data,error}=await sb.auth.signUp({email,password:$("#aPw").value,
+            options:{data:{display_name:$("#aName").value.trim()},
+                     emailRedirectTo:location.origin+location.pathname}});
+          if(error)throw error;
+          if(!data.session){toast("Account created — check your email to confirm, then log in.");location.hash="#/login";return;}
+          sbUser=data.user;
+        }else{
+          const {data,error}=await sb.auth.signInWithPassword({email,password:$("#aPw").value});
+          if(error)throw error; sbUser=data.user;
+        }
+        await sbSyncProfile(); await sbLoadUserData();
+        toast("Welcome to Drone Map Canada.");
+        const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
+        location.hash="#/"+(ret||homeRouteForRole());render();
+      }catch(err){toast(err.message||"Sign-in failed.");}
+      return;
+    }
     if(mode==="forgot"){toast("Demo: reset link would be emailed to "+email);return;}
     const pw=hashPw($("#aPw").value);
     if(mode==="register"){
       if(DB.users.some(u=>u.email===email))return toast("That email already has an account. Log in instead.");
-      DB.users.push({id:uid(),name:$("#aName").value.trim(),email,pw,role:"candidate",province:"BC"});
+      const invited=PROVIDERS.find(p=>p.invitedEmail===email&&!p.userId);
+      DB.users.push({id:uid(),name:$("#aName").value.trim(),email,pw,
+        role:invited?"provider":"candidate",province:invited?invited.province:"BC",
+        providerId:invited?invited.id:undefined});
+      if(invited){invited.userId=email;invited.invitedEmail="";}
     }else{
       const u=DB.users.find(x=>x.email===email);
       if(!u||u.pw!==pw)return toast("Email or password doesn't match our demo records.");
     }
     DB.sessionEmail=email;DB.roleOverride=null;saveDB();toast("Welcome to Drone Map Canada.");
     const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
-    location.hash="#/"+(ret||"bookings");render();
+    location.hash="#/"+(ret||homeRouteForRole());render();
   });
 }
 function bookingCard(b,opts={}){
@@ -863,22 +1059,30 @@ function wireBookingActions(){
       <div class="kv"><span>Status</span>${statusBadge(b.status)}</div>
       <p class="fine">Demo receipt — funds are shown as held in escrow until completion. Real Stripe receipts arrive in the payments stage.</p>
       <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
-    if(btn.dataset.act==="confirm"){b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
-    if(btn.dataset.act==="dispute"){const r=prompt("Tell us what went wrong:");if(r){b.status="disputed";b.disputeReason=r;const po=DB.payouts.find(x=>x.bookingId===b.id);if(po&&po.status==="paid")po.status="pending";saveDB();toast("Dispute raised — payout held for review.");render();}}
+    if(btn.dataset.act==="confirm"){if(SB_LIVE)return toast("Confirmation endpoint not wired yet — payout releases after the dispute window.");b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
+    if(btn.dataset.act==="dispute"){if(SB_LIVE)return toast("Dispute endpoint not wired yet — contact the platform admin.");const r=prompt("Tell us what went wrong:");if(r){b.status="disputed";b.disputeReason=r;const po=DB.payouts.find(x=>x.bookingId===b.id);if(po&&po.status==="paid")po.status="pending";saveDB();toast("Dispute raised — payout held for review.");render();}}
     if(btn.dataset.act==="review"){
       let rating=5;
       modal(`<h3>Review ${esc(b.providerName)}</h3><div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="on">★</button>`).join("")}</div>
       <div class="field" style="margin-top:14px"><label>Your review</label><textarea id="revText" placeholder="How was your session?"></textarea></div>
       <div class="row-actions"><button class="btn" id="revSubmit">Submit review</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
       document.querySelectorAll("#starPick button").forEach(s=>s.addEventListener("click",()=>{rating=+s.dataset.n;document.querySelectorAll("#starPick button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=rating));}));
-      $("#revSubmit").addEventListener("click",()=>{
+      $("#revSubmit").addEventListener("click",async()=>{
+        if(SB_LIVE){
+          const {error}=await sb.from("reviews").insert({booking_id:b.id,service_id:b.serviceId,
+            provider_id:b.providerId,provider_user_id:b.providerUserId||null,
+            candidate_id:currentUser().id,candidate_name:b.candidateName,rating,
+            comment:$("#revText").value.trim()||null});
+          if(error)return toast(error.message);
+          b.reviewId="live";closeModal();toast("Review published. Thank you!");render();return;
+        }
         const rev={id:uid(),bookingId:b.id,serviceId:b.serviceId,providerId:b.providerId,candidateName:b.candidateName,rating,comment:$("#revText").value.trim()};
         DB.reviews.push(rev);b.reviewId=rev.id;
         [providerById(b.providerId),SERVICES.find(s=>s.id===b.serviceId)].forEach(o=>{if(o){o.rating=((o.rating*o.reviews)+rating)/(o.reviews+1);o.reviews++;}});
         saveDB();closeModal();toast("Review published. Thank you!");render();
       });
     }
-    if(btn.dataset.act==="complete"){
+    if(btn.dataset.act==="complete"){if(SB_LIVE)return toast("Completion endpoint not wired yet — sessions are completed via the backend stage.");
       const svc=SERVICES.find(s=>s.id===b.serviceId);
       let tc="";
       if(svc&&svc.category==="Flight review"){tc=prompt("Transport Canada reference number for this flight review:");if(!tc)return toast("A TC reference number is required to complete a flight review.");}
@@ -918,8 +1122,34 @@ function viewOnboarding(){
     <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> I am an authorized ROC-A examiner</label></div>
     <div class="field full"><label>Bio</label><textarea id="oBio" placeholder="Tell pilots about your experience…"></textarea></div>
   </div><div class="row-actions"><button class="btn" type="submit">Create reviewer profile</button></div></form></div>`;
-  $("#onboardForm").addEventListener("submit",e=>{
+  $("#onboardForm").addEventListener("submit",async e=>{
     e.preventDefault();
+    if(SB_LIVE){
+      try{
+        const prov=$("#oProv").value,pp=PROVINCES.find(x=>x[0]===prov);
+        const cert=$("#oCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
+        const {data:prof,error}=await sb.from("provider_profiles").insert({
+          user_id:currentUser().id,display_name:$("#oName").value.trim(),province:prov,
+          city:$("#oCity").value.trim(),lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||null,
+          years_experience:+$("#oYears").value||0,service_area:$("#oArea").value.trim()||null,
+          pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
+          credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
+          availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))})
+          .select("*").single();
+        if(error)throw error;
+        const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
+        const {error:se}=await sb.from("services").insert(OFFERINGS.map(o=>({
+          provider_id:prof.id,provider_user_id:currentUser().id,provider_name:prof.display_name,
+          title:o.title,description:o.desc,includes:o.includes,service_type:typeMap[o.key],
+          offering_key:o.key,price_cents:o.price*100,price_unit:o.unit,duration_min:o.durationMin,
+          province:prov,city:prof.city,lat:pp[2],lng:pp[3]})));
+        if(se)throw se;
+        currentUser().providerId=prof.id;
+        await sbLoadCatalog();toast("Reviewer profile created — welcome to your studio.");
+        location.hash="#/provider";render();
+      }catch(err){toast(err.message||"Could not create profile.");}
+      return;
+    }
     const prov=$("#oProv").value,pp=PROVINCES.find(p=>p[0]===prov);
     const prof={id:uid(),name:$("#oName").value.trim(),city:$("#oCity").value.trim(),province:prov,lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:+$("#oYears").value||0,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))};
     PROVIDERS.push(prof);u.providerId=prof.id;u.role="provider";DB.roleOverride=null;
@@ -1001,7 +1231,7 @@ function viewProvinceDesk(){
   const payouts=DB.payouts.filter(x=>x.province===prov);
   document.title="Province desk — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Province desk</p><h1>${esc(provName(prov))}</h1>
-    <p class="sub">Read-only desk for the provincial admin. Switch province in the demo bar to preview another desk.</p>
+    <p class="sub">Read-only desk for the provincial admin.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":" Switch province in the demo bar to preview another desk."}</p>
     <div class="stat-cards">
       <div class="stat-card"><b>${bookings.length}</b><span>Bookings</span></div>
       <div class="stat-card"><b>${bookings.filter(b=>b.status==="completed").length}</b><span>Completed</span></div>
@@ -1028,9 +1258,23 @@ function viewPlatform(params){
     <td><button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></td></tr>`).join("")}</tbody></table></div>`
     :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`;
   if(tab==="payouts")body=payoutTable(DB.payouts,po=>po.status==="pending"?`<button class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"");
-  if(tab==="providers")body=PROVIDERS.map(p=>`<div class="svc-row"><span class="avatar" style="width:48px;height:48px;font-size:16px">${initials(p.name)}</span>
+  if(tab==="providers")body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
+      <h3 style="margin-bottom:6px">Add a provider manually</h3>
+      <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with the five preset services. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
+      <div class="form-grid">
+        <div class="field"><label>Full name</label><input id="apName" type="text" required placeholder="e.g. Jane Pilot"></div>
+        <div class="field"><label>Email (invite)</label><input id="apEmail" type="email" required placeholder="jane@example.ca"></div>
+        <div class="field"><label>Province</label><select id="apProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
+        <div class="field"><label>City / aerodrome</label><input id="apCity" type="text" required placeholder="e.g. Kelowna"></div>
+        <div class="field"><label>Pilot certificate</label><select id="apCert"><option>Advanced Operations</option><option>Level 1 Complex</option></select></div>
+        <div class="field"><label>Years reviewing</label><input id="apYears" type="number" min="0" value="1"></div>
+        <div class="field full"><label><input type="checkbox" id="apRoca" style="width:auto"> Authorized ROC-A examiner</label></div>
+        <div class="field full"><label>Bio</label><textarea id="apBio" placeholder="Tell pilots about this reviewer…"></textarea></div>
+      </div>
+      <div class="row-actions"><button class="btn" type="submit">Add provider &amp; invite by email</button></div>
+    </form>`+PROVIDERS.map(p=>`<div class="svc-row"><span class="avatar" style="width:48px;height:48px;font-size:16px">${initials(p.name)}</span>
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
-      <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services</span></span>
+      <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("");
@@ -1043,30 +1287,116 @@ function viewPlatform(params){
       <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
     <div class="tabs">${[["provinces","Provinces"],["transactions","Transactions"],["payouts","Payouts"],["providers","Providers"]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
-  document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",()=>{
-    const email=$("#pa-"+btn.dataset.pa).value.trim();if(!email)return toast("Enter an email to assign.");
-    DB.provinceAdmins[btn.dataset.pa]=email;
-    const u=DB.users.find(x=>x.email===email.toLowerCase());if(u){u.role="province_admin";u.province=btn.dataset.pa;}
-    saveDB();toast(btn.dataset.pa+" admin assigned to "+email);render();}));
-  document.querySelectorAll("[data-pa-clear]").forEach(btn=>btn.addEventListener("click",()=>{delete DB.provinceAdmins[btn.dataset.paClear];saveDB();render();}));
+  document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const code=btn.dataset.pa,email=$("#pa-"+code).value.trim().toLowerCase();
+    if(!email)return toast("Enter an email to assign.");
+    if(SB_LIVE){
+      const {data:prof,error}=await sb.from("profiles").select("*").eq("email",email).maybeSingle();
+      if(error)return toast(error.message);
+      if(!prof)return toast("No account with that email yet — ask them to sign up first, then assign.");
+      const {error:e1}=await sb.from("profiles").update({role:"province_admin",province_admin_code:code}).eq("id",prof.id);
+      if(e1)return toast(e1.message);
+      const {error:e2}=await sb.from("provinces").update({admin_user_id:prof.id,admin_name:prof.display_name,admin_email:email}).eq("code",code);
+      if(e2)return toast(e2.message);
+      DB.provinceAdmins[code]=email;toast(code+" admin assigned to "+email);render();return;
+    }
+    DB.provinceAdmins[code]=email;
+    const u=DB.users.find(x=>x.email===email);if(u){u.role="province_admin";u.province=code;}
+    saveDB();toast(code+" admin assigned to "+email);render();}));
+  document.querySelectorAll("[data-pa-clear]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const code=btn.dataset.paClear;
+    if(SB_LIVE){
+      const email=DB.provinceAdmins[code];
+      if(email){const {data:prof}=await sb.from("profiles").select("id").eq("email",email).maybeSingle();
+        if(prof)await sb.from("profiles").update({role:"candidate",province_admin_code:null}).eq("id",prof.id);}
+      const {error}=await sb.from("provinces").update({admin_user_id:null,admin_name:null,admin_email:null}).eq("code",code);
+      if(error)return toast(error.message);
+    }
+    delete DB.provinceAdmins[code];saveDB();toast(code+" admin cleared.");render();}));
+  const apf=$("#addProviderForm");if(apf)apf.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const name=$("#apName").value.trim(),email=$("#apEmail").value.trim().toLowerCase(),
+          prov=$("#apProv").value,city=$("#apCity").value.trim(),pp=PROVINCES.find(x=>x[0]===prov);
+    if(PROVIDERS.some(p=>p.invitedEmail===email&&!p.userId))return toast("That email already has an invited profile.");
+    if(SB_LIVE){
+      try{
+        const cert=$("#apCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
+        const {data:prof,error}=await sb.from("provider_profiles").insert({
+          user_id:null,invited_email:email,display_name:name,province:prov,city,
+          lat:pp[2],lng:pp[3],bio:$("#apBio").value.trim()||null,
+          years_experience:+$("#apYears").value||0,pilot_certificate:cert,
+          roc_a_examiner:$("#apRoca").checked,verified:true,
+          credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
+          availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))})
+          .select("*").single();
+        if(error)throw error;
+        const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
+        const {error:se}=await sb.from("services").insert(OFFERINGS.map(o=>({
+          provider_id:prof.id,provider_user_id:null,provider_name:name,title:o.title,
+          description:o.desc,includes:o.includes,service_type:typeMap[o.key],offering_key:o.key,
+          price_cents:o.price*100,price_unit:o.unit,duration_min:o.durationMin,
+          province:prov,city,lat:pp[2],lng:pp[3]})));
+        if(se)throw se;
+        await sbLoadCatalog();
+        toast("Provider added. They claim this profile by signing up with "+email+".");
+        render();
+      }catch(err){toast(err.message||"Could not add provider.");}
+      return;
+    }
+    const prof={id:uid(),name,city,province:prov,lat:pp[2],lng:pp[3],
+      bio:$("#apBio").value.trim()||"Transport Canada flight reviewer.",
+      years:+$("#apYears").value||0,verified:true,rating:0,reviews:0,invitedEmail:email,userId:null,
+      credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
+      languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))};
+    PROVIDERS.push(prof);
+    OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city,province:prov,
+      lat:pp[2],lng:pp[3],img:IMG.kelowna,rating:0,reviews:0,verified:true,available:true}));
+    saveDB();toast("Provider added (demo). They claim it by signing up with "+email+".");render();
+  });
   document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",()=>{
+    if(SB_LIVE)return toast("Booking removal needs a backend endpoint (RLS blocks client deletes).");
     if(!confirm("Remove this booking?"))return;
     DB.bookings=DB.bookings.filter(b=>b.id!==btn.dataset.delBooking);
     DB.payouts=DB.payouts.filter(x=>x.bookingId!==btn.dataset.delBooking);saveDB();render();}));
-  document.querySelectorAll("[data-release]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll("[data-release]").forEach(btn=>btn.addEventListener("click",async()=>{
     const po=DB.payouts.find(x=>x.id===btn.dataset.release);if(!po)return;
+    if(SB_LIVE){
+      try{const res=await sbApi("/api/release-payout",{payout_id:po.id});
+        toast(res.skipped?("Not released: "+res.skipped.replace(/_/g," ")):"Payout released.");
+        await sbLoadUserData();render();
+      }catch(err){toast("Release failed: "+err.message);}
+      return;
+    }
     const ref=prompt("Transfer reference (optional):","demo-"+uid());
     po.status="paid";po.paidAt=new Date().toISOString().slice(0,10);po.reference=ref||("manual-"+uid());
     const b=DB.bookings.find(x=>x.id===po.bookingId);if(b)b.payoutReleased=true;
     saveDB();toast("Payout released (demo ledger).");render();}));
-  document.querySelectorAll("[data-prov-act]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll("[data-prov-act]").forEach(btn=>btn.addEventListener("click",async()=>{
     const p=providerById(btn.dataset.id);if(!p)return;
+    if(SB_LIVE){
+      try{
+        if(btn.dataset.provAct==="verify"){
+          const {error}=await sb.from("provider_profiles").update({verified:!p.verified}).eq("id",p.id);
+          if(error)throw error;}
+        if(btn.dataset.provAct==="suspend"){
+          const {error}=await sb.from("provider_profiles").update({suspended:!p.suspended}).eq("id",p.id);
+          if(error)throw error;
+          await sb.from("services").update({is_active:p.suspended}).eq("provider_id",p.id);}
+        if(btn.dataset.provAct==="delete"){
+          if(!confirm("Delete "+p.name+" and their services?"))return;
+          const {error}=await sb.from("provider_profiles").delete().eq("id",p.id);
+          if(error)throw error;}
+        await sbLoadCatalog();render();
+      }catch(err){toast(err.message||"Action failed.");}
+      return;
+    }
     if(btn.dataset.provAct==="verify"){p.verified=!p.verified;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.verified=p.verified);}
     if(btn.dataset.provAct==="suspend"){p.suspended=!p.suspended;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.available=!p.suspended);}
     if(btn.dataset.provAct==="delete"&&confirm("Delete "+p.name+" and their services?")){PROVIDERS=PROVIDERS.filter(x=>x.id!==p.id);SERVICES=SERVICES.filter(s=>s.providerId!==p.id);}
     saveDB();render();}));
 }
 render();
+sbInit();
 </script>
 </body>
 </html>
