@@ -1597,6 +1597,21 @@ function viewProvider(id,params){
   const p=providerById(id);
   if(!p){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Reviewer not found</h3><p>This profile may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
   const services=orderedServices(SERVICES.filter(s=>s.providerId===p.id));
+  const me=currentUser();
+  const completedWithProvider=me?DB.bookings.filter(b=>b.status==="completed"&&
+    (b.candidateId===me.id||(b.candidateEmail&&me.email&&b.candidateEmail.toLowerCase()===me.email.toLowerCase()))&&
+    (b.providerId===p.id||(p.userId&&b.providerUserId===p.userId)||
+     (b.providerName&&b.providerName.toLowerCase()===p.name.toLowerCase()&&provCode(b.province)===p.province))):[];
+  const reviewableBookings=completedWithProvider.filter(b=>!DB.reviews.some(r=>r.bookingId===b.id));
+  const reviewedBookings=completedWithProvider.filter(b=>DB.reviews.some(r=>r.bookingId===b.id));
+  const reviewCTA=reviewableBookings.length?`<div class="empty" style="margin:14px 0 18px;text-align:left">
+      <h3>Leave a review for ${esc(p.name)}</h3>
+      <p>You have ${reviewableBookings.length} completed booking${reviewableBookings.length===1?"":"s"} with this reviewer. Your review is screened before it appears publicly.</p>
+      <div class="row-actions">${reviewableBookings.map(b=>`<button class="btn" data-act="review" data-id="${b.id}">Leave a review — ${esc(b.serviceTitle)}${b.date?" ("+esc(b.date)+")":""}</button>`).join("")}</div>
+    </div>`
+    :reviewedBookings.length?`<p class="fine" style="margin:10px 0 16px">${reviewedBookings.map(b=>{const r=DB.reviews.find(x=>x.bookingId===b.id);return `Your review for ${esc(b.serviceTitle)} is ${esc(r.status)}${r.status==="pending"?" — awaiting screening":""}.`;}).join(" ")}</p>`
+    :me?`<p class="fine" style="margin:10px 0 16px">You can leave a review here after completing a booking with ${esc(p.name)}.</p>`
+    :`<p class="fine" style="margin:10px 0 16px">Completed a booking with ${esc(p.name)}? <a href="#/login" style="font-weight:700;text-decoration:underline">Sign in</a> to leave a review.</p>`;
   document.title=p.name+" — Drone Map Canada";
   $("#app").innerHTML=`
   <div class="wrap detail">
@@ -1621,9 +1636,11 @@ function viewProvider(id,params){
       <span class="grow"><b>${esc(s.title)}</b><br><span class="meta">🕐 ${esc(s.duration)} · ${esc(s.category)}</span></span>
       <b>${priceLabel(s)}</b><span>→</span></a>`).join("")}
     <h2>Reviews</h2>
-    ${publicReviewsHTML(approvedReviews().filter(r=>r.providerId===p.id),"No approved reviews yet.")}
+    ${reviewCTA}
+    ${publicReviewsHTML(approvedReviews().filter(r=>r.providerId===p.id||(r.providerName&&r.providerName.toLowerCase()===p.name.toLowerCase()&&provCode(r.province)===p.province)),"No approved reviews yet.")}
     <p class="fine">Reviews are screened before they appear publicly.</p>
   </div>`;
+  wireBookingActions();
   if(params&&params.get("view")==="services")
     setTimeout(()=>document.getElementById("providerServices")?.scrollIntoView({behavior:"smooth",block:"start"}),60);
 }
