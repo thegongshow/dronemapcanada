@@ -1219,7 +1219,7 @@ function viewHome(params){
       <div class="steps">
         <div class="step"><span class="num">01</span><h3>Find a reviewer on the map</h3><p>Zoom into your province, compare prices and ratings, and open the reviewer nearest your operating area.</p></div>
         <div class="step"><span class="num">02</span><h3>Pick a slot and pay once</h3><p>Choose a date and time, then pay the full fee. Your payment is held in escrow until the review is done.</p></div>
-        <div class="step"><span class="num">03</span><h3>Complete, then release</h3><p>Your reviewer marks the session completed; the 70/30 split is released and the ledger stays visible to everyone involved.</p></div>
+        <div class="step"><span class="num">03</span><h3>Complete, then release</h3><p>Your reviewer marks the session completed and confirms the result; your payment is then released from escrow.</p></div>
       </div>
     </section>
   </div>
@@ -1522,7 +1522,7 @@ function viewService(id,params){
         <label for="notes">Notes for your reviewer</label>
         <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
         <button class="btn" id="payBtn" disabled>Select a time</button>
-        <p class="fine">Your payment is held in escrow until the session is completed, then released as a 70/30 split between your reviewer and the province desk.</p>
+        <p class="fine">Your payment is held securely in escrow until the session is completed.</p>
       </aside>
     </div>
   </div>
@@ -1694,14 +1694,13 @@ function bookingCard(b,opts={}){
     ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))} ${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
     <div class="row-actions">
-      <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}">Receipt</button>
+      <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}"${opts.providerView?' data-provider-view="1"':""}>Receipt</button>
       ${!opts.providerView&&b.status==="completed"&&!b.candidateConfirmed?`<button class="btn btn-sm" data-act="confirm" data-id="${b.id}">Confirm completion</button>`:""}
       ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
       ${!opts.providerView&&b.status==="completed"&&!existingReview?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
       ${!opts.providerView&&existingReview?`<span class="badge ${existingReview.status==="approved"?"good":existingReview.status==="rejected"?"bad":"warn"}">Review ${esc(existingReview.status)}${existingReview.status==="pending"?" — awaiting screening":""}</span>`:""}
       ${opts.providerView&&b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-id="${b.id}">Submit completion details</button>`:""}
     </div>
-    <span hidden data-split="${provCut}/${adminCut}"></span>
   </div>`;
 }
 function wireBookingActions(){
@@ -1712,10 +1711,10 @@ function wireBookingActions(){
       <div class="kv"><span>Date</span><b>${esc(b.date)} ${esc(b.time)}</b></div>
       <div class="kv"><span>Reviewer</span><b>${esc(b.providerName)}</b></div>
       ${taxBreakdownHTML(bookingTax(b))}
-      <div class="kv"><span>Reviewer share (70% of subtotal${b.taxCents?" + tax":""})</span><b>${money(provCut)}</b></div>
-      <div class="kv"><span>Province desk share (30% of subtotal)</span><b>${money(adminCut)}</b></div>
+      ${btn.dataset.providerView?`<div class="kv"><span>Reviewer share (70% of subtotal${b.taxCents?" + tax":""})</span><b>${money(provCut)}</b></div>
+      <div class="kv"><span>Province desk share (30% of subtotal)</span><b>${money(adminCut)}</b></div>`:""}
       <div class="kv"><span>Status</span>${statusBadge(b.status)}</div>
-      <p class="fine">Funds are held in escrow until the session is completed, then released as a 70/30 split.</p>
+      <p class="fine">Funds are held securely in escrow until the session is completed.</p>
       <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
     if(btn.dataset.act==="confirm"){
       if(SB_LIVE){btn.disabled=true;

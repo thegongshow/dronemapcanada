@@ -100,7 +100,7 @@ export function bookingReceiptEmail({ booking }) {
       ...taxRows(b),
       ["Total paid", money(b.total_cents)],
     ])}
-    <p style="color:${MUTED}">Escrow: your payment is released to your reviewer (70%) and the provincial admin (30%) only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
+    <p style="color:${MUTED}">Escrow: your payment is released only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
     ${btn("View my bookings", "/#/bookings")}`);
   const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/#/bookings`;
   return { subject, html, text };
