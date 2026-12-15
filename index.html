@@ -619,7 +619,14 @@ async function sbLoadUserData(){
       sb.from("bookings").select("*").order("scheduled_date",{ascending:false}),
       sb.from("payouts").select("*").order("created_at",{ascending:false})]);
     if(!bk.error && bk.data) DB.bookings = bk.data.map(mapBookingRow);
+    else if(bk.error) console.warn("Bookings load failed", bk.error);
     if(!po.error && po.data) DB.payouts = po.data.map(mapPayoutRow);
+    else if(po.error){ /* legacy payouts may lack created_at: retry unordered */
+      console.warn("Payouts load failed, retrying unordered", po.error);
+      const retry = await sb.from("payouts").select("*");
+      if(!retry.error && retry.data) DB.payouts = retry.data.map(mapPayoutRow);
+      else console.warn("Payouts load failed", retry.error);
+    }
     await sbLoadReviews(); /* RLS adds own / province / platform-admin reviews */
   }catch(e){ console.warn("Bookings load failed", e); }
 }
@@ -1845,7 +1852,8 @@ function viewPlatform(params){
     const po=DB.payouts.find(x=>x.id===btn.dataset.release);if(!po)return;
     if(SB_LIVE){
       try{const res=await sbApi("/api/release-payout",{payout_id:po.id});
-        toast(res.skipped?("Not released: "+res.skipped.replace(/_/g," ")):"Payout released.");
+        const r0=(res.results&&res.results[0])||res;
+        toast(r0.skipped?("Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped.replace(/_/g," "))+"."):"Payout released.");
         await sbLoadUserData();render();
       }catch(err){toast("Release failed: "+err.message);}
       return;

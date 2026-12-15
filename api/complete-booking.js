@@ -57,6 +57,54 @@ async function profileOf(userId) {
   return p || {};
 }
 
+// Create (or fetch) the pending 70/30 payout for a completed booking.
+// Self-healing: safe to call on complete, on an already-completed retry,
+// and on candidate confirm — a payout insert that failed after the
+// booking flipped to "completed" must never strand the money with no row.
+// Province-admin lookup and optional columns are best-effort so legacy
+// schema drift (missing provinces.admin_* / payouts columns) can't abort.
+async function ensurePayout(booking, providerUserId) {
+  const [existing] = await db(`payouts?booking_id=eq.${booking.id}&select=*`);
+  if (existing) return existing;
+  const subtotal = booking.subtotal_cents ?? booking.total_cents;
+  const adminCents = Math.round(subtotal * 0.3);
+  let prov = null;
+  try {
+    [prov] = await db(
+      `provinces?code=eq.${booking.province}&select=admin_user_id,admin_name`);
+  } catch (e) { console.warn("province admin lookup skipped:", e.message); }
+  const full = {
+    booking_id: booking.id,
+    province: booking.province,
+    gross_cents: booking.total_cents,
+    provider_cents: booking.total_cents - adminCents,
+    admin_cents: adminCents,
+    provider_user_id: providerUserId || booking.provider_user_id || null,
+    provider_name: booking.provider_name,
+    admin_user_id: prov?.admin_user_id || null,
+    admin_name: prov?.admin_name || "Platform treasury",
+    status: "pending",
+  };
+  const core = { booking_id: full.booking_id, province: full.province,
+    gross_cents: full.gross_cents, provider_cents: full.provider_cents,
+    admin_cents: full.admin_cents, status: "pending" };
+  let lastErr;
+  for (const body of [full, core]) {
+    try {
+      const inserted = await db("payouts", { method: "POST",
+        prefer: "return=representation", body });
+      return Array.isArray(inserted) ? inserted[0] : inserted;
+    } catch (e) {
+      lastErr = e;
+      // Unique booking_id race: another call created it first.
+      const [raced] = await db(`payouts?booking_id=eq.${booking.id}&select=*`)
+        .catch(() => []);
+      if (raced) return raced;
+    }
+  }
+  throw lastErr;
+}
+
 async function complete(req, res, user, body) {
   const { fields, value } = validateCompletion(body);
   if (Object.keys(fields).length)
@@ -80,8 +128,12 @@ async function complete(req, res, user, body) {
       providerUserId = pp?.user_id || null;
     } catch (e) { console.warn("provider resolve skipped:", e.message); }
   }
-  if (booking.status === "completed")
-    return res.status(200).json({ ok: true, already_completed: true });
+  if (booking.status === "completed") {
+    // Heal a missing payout row from an earlier partial completion.
+    const payout = await ensurePayout(booking, providerUserId);
+    return res.status(200).json({ ok: true, already_completed: true,
+      payout_id: payout?.id || null });
+  }
   if (booking.status !== "scheduled")
     return bad(res, "booking_not_scheduled");
 
@@ -109,30 +161,7 @@ async function complete(req, res, user, body) {
   });
 
   // Create the pending 70/30 payout (tax goes to provider in full).
-  let [payout] = await db(`payouts?booking_id=eq.${booking.id}&select=*`);
-  if (!payout) {
-    const subtotal = booking.subtotal_cents ?? booking.total_cents;
-    const adminCents = Math.round(subtotal * 0.3);
-    const [prov] = await db(
-      `provinces?code=eq.${booking.province}&select=admin_user_id,admin_name`);
-    const inserted = await db("payouts", {
-      method: "POST",
-      prefer: "return=representation",
-      body: {
-        booking_id: booking.id,
-        province: booking.province,
-        gross_cents: booking.total_cents,
-        provider_cents: booking.total_cents - adminCents,
-        admin_cents: adminCents,
-        provider_user_id: providerUserId,
-        provider_name: booking.provider_name,
-        admin_user_id: prov?.admin_user_id || null,
-        admin_name: prov?.admin_name || "Platform treasury",
-        status: "pending",
-      },
-    });
-    payout = Array.isArray(inserted) ? inserted[0] : inserted;
-  }
+  const payout = await ensurePayout(booking, providerUserId);
 
   // Auto-create the provider's service record (also enforced by the
   // bookings trigger in the service-records migration). Best-effort so a
@@ -194,7 +223,10 @@ async function confirmOrDispute(req, res, user, body) {
       return bad(res, "completion_details_missing");
     await db(`bookings?id=eq.${booking.id}`, {
       method: "PATCH", body: { candidate_confirmed: true } });
-    return res.status(200).json({ ok: true, payout_ready: true });
+    // Confirm must also heal a missing payout row, not just flag ready.
+    const payout = await ensurePayout(booking, booking.provider_user_id);
+    return res.status(200).json({ ok: true, payout_ready: true,
+      payout_id: payout?.id || null });
   }
   const reason = String(body.reason || "").trim();
   if (!reason) return bad(res, "dispute_reason_required");
