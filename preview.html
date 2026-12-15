@@ -1459,13 +1459,21 @@ function initMap(results,province){
   try{
   destroyMap();
   map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[54,-96.5],zoom:4,zoomSnap:0,worldCopyJump:true});
-  const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-    {attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18});
+  /* detectRetina loads the next zoom level's tiles on HiDPI screens
+     (including Windows display scaling), so the map stays sharp
+     instead of stretching standard tiles — especially at the
+     fractional zoom used to frame Canada. maxNativeZoom stops
+     requests past the imagery's real detail level. */
+  const tileOpts={detectRetina:true,maxZoom:19,maxNativeZoom:18,updateWhenZooming:false,keepBuffer:3};
+  const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+    {...tileOpts,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    {attribution:'Imagery © Esri, Maxar, Earthstar Geographics',maxZoom:18});
+    {...tileOpts,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+  const satRoads=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+    {...tileOpts,pane:"overlayPane",opacity:.85});
   const satLabels=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-    {maxZoom:18,pane:"overlayPane"});
-  satellite.addTo(map);satLabels.addTo(map);
+    {...tileOpts,pane:"overlayPane"});
+  satellite.addTo(map);satRoads.addTo(map);satLabels.addTo(map);
   const toggle=L.control({position:"topright"});
   toggle.onAdd=()=>{
     const d=L.DomUtil.create("div","map-toggle");
@@ -1474,8 +1482,8 @@ function initMap(results,province){
     L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
     d.querySelectorAll("button[data-layer]").forEach(btn=>btn.addEventListener("click",()=>{
       const sat=btn.dataset.layer==="satellite";
-      if(sat){if(map.hasLayer(street))map.removeLayer(street);if(!map.hasLayer(satellite))satellite.addTo(map);if(!map.hasLayer(satLabels))satLabels.addTo(map);}
-      else{if(map.hasLayer(satellite))map.removeLayer(satellite);if(map.hasLayer(satLabels))map.removeLayer(satLabels);if(!map.hasLayer(street))street.addTo(map);}
+      if(sat){if(map.hasLayer(street))map.removeLayer(street);if(!map.hasLayer(satellite))satellite.addTo(map);if(!map.hasLayer(satRoads))satRoads.addTo(map);if(!map.hasLayer(satLabels))satLabels.addTo(map);}
+      else{if(map.hasLayer(satellite))map.removeLayer(satellite);if(map.hasLayer(satRoads))map.removeLayer(satRoads);if(map.hasLayer(satLabels))map.removeLayer(satLabels);if(!map.hasLayer(street))street.addTo(map);}
       d.querySelectorAll("button[data-layer=street],button[data-layer=satellite]").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);});
     }));
     return d;
