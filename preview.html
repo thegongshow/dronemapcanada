@@ -1817,7 +1817,7 @@ function viewBookings(params){
   document.title="My bookings — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">${assigned.length?"Reviewer bookings":"Candidate workspace"}</p><h1>My bookings</h1><p class="muted">${assigned.length?"Bookings assigned to you as a reviewer, plus sessions you booked as a pilot.":"Sessions you booked as a pilot."}</p>
     <div class="stat-cards">${assigned.length?`<div class="stat-card"><b>${assigned.filter(b=>b.status==="scheduled").length}</b><span>Assigned upcoming</span></div>`:""}<div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
-    <div class="stat-card"><b>${mine.length}</b><span>Booked by you</span></div></div>
+    <div class="stat-card"><b>${mine.length}</b><span>Total bookings</span></div></div>
     <div class="tabs">${[["upcoming","Upcoming"],["completed","Completed"],["all","All"]].map(t=>`<a href="#/bookings?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${assigned.length?`<h2 style="margin:10px 0 14px">Assigned to you as reviewer</h2>${assignedList.length?assignedList.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No ${tab} assigned bookings</h3></div>`}<h2 style="margin:28px 0 14px">Booked by you</h2>`:""}
     ${list.length?list.map(b=>bookingCard(b)).join(""):`<div class="empty"><h3>No ${tab} bookings</h3><p>Find a reviewer and book your first session.</p><a class="btn" href="#/">Browse training</a></div>`}
