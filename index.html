@@ -490,7 +490,7 @@ const splitOf=b=>{const t=bookingTax(b),adminCut=Math.round(t.subtotalCents*0.3)
       NEVER paste the service_role key here.
    Until then the site runs in local demo mode exactly as before. */
 const SUPABASE_URL = "https://rybrfcktxcvocigvdnui.supabase.co";
-const SUPABASE_ANON_KEY = "REPLACE_ME";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5YnJmY2t0eGN2b2NpZ3ZkbnVpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzkwNjAsImV4cCI6MjExMjg1NTA2MH0.ui-_GaTADaCc-NxrJetwgv0uNnKHHs6pr6KTBfP67uo";
 const SB_LIVE = Boolean(SUPABASE_ANON_KEY && SUPABASE_ANON_KEY !== "REPLACE_ME" && window.supabase);
 let sb = null, sbUser = null, sbProfile = null, SB_READY = !SB_LIVE;
 if (SB_LIVE) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);

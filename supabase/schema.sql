@@ -17,6 +17,31 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Existing projects may already have a bare public.profiles table (e.g. from
+-- a starter template) without email/role/etc. Add every column idempotently
+-- BEFORE any function/policy below references them.
+alter table public.profiles add column if not exists email text;
+alter table public.profiles add column if not exists display_name text;
+alter table public.profiles add column if not exists phone text;
+alter table public.profiles add column if not exists role text not null default 'candidate';
+alter table public.profiles add column if not exists province_admin_code text;
+alter table public.profiles add column if not exists created_at timestamptz not null default now();
+alter table public.profiles add column if not exists updated_at timestamptz not null default now();
+-- Backfill email from auth.users where missing, then enforce defaults.
+update public.profiles p set email = u.email
+  from auth.users u where u.id = p.id and (p.email is null or p.email = '');
+update public.profiles set role = 'candidate' where role is null;
+alter table public.profiles alter column role set default 'candidate';
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'profiles_role_check'
+                   and conrelid = 'public.profiles'::regclass) then
+    alter table public.profiles add constraint profiles_role_check
+      check (role in ('candidate','provider','province_admin','platform_admin'));
+  end if;
+exception when others then null; -- pre-existing equivalent constraint
+end $$;
+
 -- Block self-escalation: only platform admins (or service role) may change
 -- role / province_admin_code.
 create or replace function public.guard_profile_role()
@@ -260,6 +285,125 @@ end $$;
 drop trigger if exists reviews_aggregate on public.reviews;
 create trigger reviews_aggregate after insert or update or delete on public.reviews
   for each row execute function public.refresh_rating_aggregates();
+
+
+-- Idempotency: add any missing columns on pre-existing tables before RLS.
+alter table public.provinces add column if not exists name text;
+alter table public.provinces add column if not exists is_active boolean not null default true;
+alter table public.provinces add column if not exists admin_user_id uuid;
+alter table public.provinces add column if not exists admin_name text;
+alter table public.provinces add column if not exists admin_email text;
+alter table public.provinces add column if not exists created_at timestamptz not null default now();
+alter table public.provider_profiles add column if not exists user_id uuid;
+alter table public.provider_profiles add column if not exists invited_email text;
+alter table public.provider_profiles add column if not exists display_name text;
+alter table public.provider_profiles add column if not exists avatar_url text;
+alter table public.provider_profiles add column if not exists bio text;
+alter table public.provider_profiles add column if not exists credentials text[] not null default '{}';
+alter table public.provider_profiles add column if not exists languages text[] not null default '{}';
+alter table public.provider_profiles add column if not exists pilot_certificate text;
+alter table public.provider_profiles add column if not exists roc_a_examiner boolean not null default false;
+alter table public.provider_profiles add column if not exists province text;
+alter table public.provider_profiles add column if not exists city text;
+alter table public.provider_profiles add column if not exists service_area text;
+alter table public.provider_profiles add column if not exists lat double precision;
+alter table public.provider_profiles add column if not exists lng double precision;
+alter table public.provider_profiles add column if not exists years_experience int;
+alter table public.provider_profiles add column if not exists availability jsonb not null default '[]'::jsonb;
+alter table public.provider_profiles add column if not exists tax_number text;
+alter table public.provider_profiles add column if not exists charge_taxes boolean not null default false;
+alter table public.provider_profiles add column if not exists tax_rates jsonb not null default '[]'::jsonb;
+alter table public.provider_profiles add column if not exists verified boolean not null default false;
+alter table public.provider_profiles add column if not exists suspended boolean not null default false;
+alter table public.provider_profiles add column if not exists is_demo boolean not null default false;
+alter table public.provider_profiles add column if not exists rating numeric(2,1) not null default 0;
+alter table public.provider_profiles add column if not exists review_count int not null default 0;
+alter table public.provider_profiles add column if not exists created_at timestamptz not null default now();
+alter table public.provider_profiles add column if not exists updated_at timestamptz not null default now();
+alter table public.provider_payout_accounts add column if not exists stripe_account_id text;
+alter table public.provider_payout_accounts add column if not exists stripe_onboarding_complete boolean not null default false;
+alter table public.provider_payout_accounts add column if not exists updated_at timestamptz not null default now();
+alter table public.services add column if not exists provider_id uuid;
+alter table public.services add column if not exists provider_user_id uuid;
+alter table public.services add column if not exists provider_name text;
+alter table public.services add column if not exists title text;
+alter table public.services add column if not exists description text;
+alter table public.services add column if not exists includes text[] not null default '{}';
+alter table public.services add column if not exists service_type text;
+alter table public.services add column if not exists offering_key text;
+alter table public.services add column if not exists price_cents int;
+alter table public.services add column if not exists price_unit text not null default 'flat';
+alter table public.services add column if not exists duration_min int not null default 60;
+alter table public.services add column if not exists province text;
+alter table public.services add column if not exists city text;
+alter table public.services add column if not exists lat double precision;
+alter table public.services add column if not exists lng double precision;
+alter table public.services add column if not exists image_url text;
+alter table public.services add column if not exists tags text[] not null default '{}';
+alter table public.services add column if not exists is_active boolean not null default true;
+alter table public.services add column if not exists rating numeric(2,1) not null default 0;
+alter table public.services add column if not exists review_count int not null default 0;
+alter table public.services add column if not exists bookings_count int not null default 0;
+alter table public.services add column if not exists created_at timestamptz not null default now();
+alter table public.services add column if not exists updated_at timestamptz not null default now();
+alter table public.bookings add column if not exists candidate_id uuid;
+alter table public.bookings add column if not exists service_id uuid;
+alter table public.bookings add column if not exists provider_id uuid;
+alter table public.bookings add column if not exists provider_user_id uuid;
+alter table public.bookings add column if not exists service_title text;
+alter table public.bookings add column if not exists provider_name text;
+alter table public.bookings add column if not exists province text;
+alter table public.bookings add column if not exists city text;
+alter table public.bookings add column if not exists scheduled_date date;
+alter table public.bookings add column if not exists scheduled_time time;
+alter table public.bookings add column if not exists duration_min int;
+alter table public.bookings add column if not exists subtotal_cents int;
+alter table public.bookings add column if not exists tax_cents int not null default 0;
+alter table public.bookings add column if not exists tax_breakdown jsonb not null default '[]'::jsonb;
+alter table public.bookings add column if not exists total_cents int;
+alter table public.bookings add column if not exists status text not null default 'pending_payment';
+alter table public.bookings add column if not exists notes text;
+alter table public.bookings add column if not exists candidate_name text;
+alter table public.bookings add column if not exists candidate_email text;
+alter table public.bookings add column if not exists aircraft text;
+alter table public.bookings add column if not exists stripe_checkout_session_id text;
+alter table public.bookings add column if not exists stripe_payment_intent_id text;
+alter table public.bookings add column if not exists paid_at timestamptz;
+alter table public.bookings add column if not exists completed_at timestamptz;
+alter table public.bookings add column if not exists tc_reference_number text;
+alter table public.bookings add column if not exists candidate_confirmed boolean not null default false;
+alter table public.bookings add column if not exists dispute_reason text;
+alter table public.bookings add column if not exists dispute_window_ends timestamptz;
+alter table public.bookings add column if not exists payout_released boolean not null default false;
+alter table public.bookings add column if not exists created_at timestamptz not null default now();
+alter table public.bookings add column if not exists updated_at timestamptz not null default now();
+alter table public.payouts add column if not exists booking_id uuid;
+alter table public.payouts add column if not exists province text;
+alter table public.payouts add column if not exists gross_cents int;
+alter table public.payouts add column if not exists provider_cents int;
+alter table public.payouts add column if not exists admin_cents int;
+alter table public.payouts add column if not exists provider_user_id uuid;
+alter table public.payouts add column if not exists provider_name text;
+alter table public.payouts add column if not exists admin_user_id uuid;
+alter table public.payouts add column if not exists admin_name text;
+alter table public.payouts add column if not exists status text not null default 'pending';
+alter table public.payouts add column if not exists provider_transfer_id text;
+alter table public.payouts add column if not exists admin_transfer_id text;
+alter table public.payouts add column if not exists released_by uuid;
+alter table public.payouts add column if not exists paid_at timestamptz;
+alter table public.payouts add column if not exists notes text;
+alter table public.payouts add column if not exists created_at timestamptz not null default now();
+alter table public.payouts add column if not exists updated_at timestamptz not null default now();
+alter table public.reviews add column if not exists booking_id uuid;
+alter table public.reviews add column if not exists service_id uuid;
+alter table public.reviews add column if not exists provider_id uuid;
+alter table public.reviews add column if not exists provider_user_id uuid;
+alter table public.reviews add column if not exists candidate_id uuid;
+alter table public.reviews add column if not exists candidate_name text;
+alter table public.reviews add column if not exists rating int;
+alter table public.reviews add column if not exists comment text;
+alter table public.reviews add column if not exists provider_reply text;
+alter table public.reviews add column if not exists created_at timestamptz not null default now();
 
 -- --------------------------------------------------------------------- RLS
 alter table public.profiles enable row level security;
