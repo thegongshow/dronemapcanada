@@ -62,6 +62,24 @@ export async function refreshOnboardingStatus(acct) {
   return acct;
 }
 
+// Read-only status for the payout panel on page load: never creates a
+// Connect account or mints a link. Refreshes completion from Stripe so
+// returning from hosted onboarding shows linked right away.
+export async function getConnectStatus(userId) {
+  let existing = null;
+  try {
+    [existing] = await db(
+      `provider_payout_accounts?user_id=eq.${userId}&select=*`);
+  } catch (e) {
+    console.error("payout account lookup", e);
+  }
+  if (!existing?.stripe_account_id)
+    return { linked: false, complete: false };
+  const refreshed = await refreshOnboardingStatus(existing);
+  return { linked: true,
+           complete: Boolean(refreshed.stripe_onboarding_complete) };
+}
+
 export async function ensureConnectAccount(userId, email, name) {
   let existing = null;
   try {

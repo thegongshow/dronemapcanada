@@ -1713,19 +1713,47 @@ function payoutTable(list,actions){
 }
 function payoutSetupPanel(role){
   const share=role==="province_admin"?"30% provincial share":"70% reviewer share (plus any taxes you charge)";
-  return `<div class="panel payout-setup"><div><h3 style="margin-bottom:4px">Payout setup</h3>
+  return `<div class="panel payout-setup" data-payout-panel><div><h3 style="margin-bottom:4px">Payout setup</h3>
+    <p class="fine" data-payout-status>Checking payout status…</p>
     <p class="fine">Link your financial institution through Stripe so your ${share} can be paid to your bank automatically. We never see your bank details.</p></div>
-    <div class="row-actions" style="margin:0"><button class="btn" data-payout-setup>Set up payouts</button>
+    <div class="row-actions" style="margin:0" data-payout-actions><button class="btn" data-payout-setup>Set up payouts</button>
     <button class="btn btn-ghost" data-payout-email>Email me the setup link</button></div></div>`;
 }
+async function loadPayoutStatus(){
+  const panels=document.querySelectorAll("[data-payout-panel]");
+  if(!panels.length||!SB_LIVE)return;
+  try{
+    const r=await sbApi("/api/connect-onboarding",{status_only:true});
+    panels.forEach(panel=>{
+      const status=panel.querySelector("[data-payout-status]");
+      const actions=panel.querySelector("[data-payout-actions]");
+      if(r.complete){
+        if(status)status.innerHTML="<b>✓ Bank linked — payouts are set up.</b> Your share will be paid automatically after a completed booking is released.";
+        if(actions)actions.innerHTML='<span class="badge good">✓ Linked</span>';
+      }else if(r.linked){
+        if(status)status.textContent="Payout setup started, but not finished yet — continue to link your bank.";
+        const btn=panel.querySelector("[data-payout-setup]");
+        if(btn)btn.textContent="Continue payout setup";
+      }else if(status){
+        status.textContent="Not set up yet.";
+      }
+    });
+    if(r.complete&&/stripe=return/.test(location.hash))
+      toast("Payouts are set up — your bank is linked. ✓");
+  }catch(e){
+    panels.forEach(panel=>{const s=panel.querySelector("[data-payout-status]");
+      if(s)s.textContent="Couldn't check payout status right now.";});
+  }
+}
 function wirePayoutSetup(){
+  loadPayoutStatus();
   document.querySelectorAll("[data-payout-setup],[data-payout-email]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       if(!SB_LIVE)return toast("Payout setup is available on the live site.");
       const emailOnly=btn.hasAttribute("data-payout-email");
       btn.disabled=true;
       try{const r=await sbApi("/api/connect-onboarding",{email_link:emailOnly});
-        if(r.complete)toast("Payouts are already set up — your bank is linked. ✓");
+        if(r.complete){toast("Payouts are already set up — your bank is linked. ✓");loadPayoutStatus();}
         else if(emailOnly)toast(r.emailed&&r.emailed.sent
           ?"Setup link emailed to you.":"Email isn't configured yet — use Set up payouts instead.");
         else if(r.url)location.href=r.url;

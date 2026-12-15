@@ -4,7 +4,8 @@
 // onboarding link { url } to link their financial institution.
 // { email_link:true } also emails the setup link to the user.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
-import { ensureConnectAccount, connectOnboardingLink, emailPayoutSetup }
+import { ensureConnectAccount, connectOnboardingLink, emailPayoutSetup,
+  getConnectStatus }
   from "./_connect.js";
 
 export default async function handler(req, res) {
@@ -26,6 +27,8 @@ export default async function handler(req, res) {
     }
     /* A platform admin who is also a provincial admin (Robin / BC) counts
        as province_admin here; the Connect account is per-user either way. */
+    if (req.body?.status_only)
+      return res.status(200).json(await getConnectStatus(user.id));
     const role = profile?.role === "province_admin" ||
       (profile?.role === "platform_admin" && profile?.province_admin_code)
       ? "province_admin" : "provider";
