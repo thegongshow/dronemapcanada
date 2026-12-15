@@ -301,25 +301,42 @@ h1{font-size:64px;font-weight:700;line-height:.98;letter-spacing:-.03em;margin:2
 section{padding:64px 0 0}
 .filters-btn{border:1px solid var(--line);background:transparent;padding:8px 16px;font-size:14px;font-weight:500}
 .filters-btn .badge{background:var(--teal)}
-.grid{gap:24px;margin-top:24px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
-.card{background:transparent;border:0;border-radius:0;overflow:visible}
-.card:hover{transform:none;box-shadow:none}
-.card-img{height:auto;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:var(--secondary)}
+/* Compact service cards: denser grid, shorter artwork, less scrolling */
+.grid{gap:16px;margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s,border-color .15s}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(11,59,58,.12);border-color:rgba(14,59,63,.25)}
+.card-img{position:relative;height:auto;aspect-ratio:16/9;border-radius:0;overflow:hidden;background:var(--secondary)}
 .card-img img{transition:transform .5s}
 .card:hover .card-img img{transform:scale(1.03)}
-.verified-pill{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;background:rgba(252,253,252,.95);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.verified-pill i{width:6px;height:6px;border-radius:50%;background:#059669}
-.card-body{padding:16px 0 0;gap:0}
-.cat{font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:600}
-.card h3{font-size:18.4px;font-weight:600;line-height:1.375;margin-top:6px}
+.verified-pill{position:absolute;top:8px;left:8px;display:inline-flex;align-items:center;gap:5px;background:rgba(252,253,252,.95);border-radius:999px;padding:3px 8px;font-size:10px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.verified-pill i{width:5px;height:5px;border-radius:50%;background:#059669}
+.card-body{padding:12px 14px 13px;gap:0;display:flex;flex-direction:column;flex:1}
+.cat{font-size:10.5px;letter-spacing:.07em;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card h3{font-size:16.5px;font-weight:600;line-height:1.3;margin-top:4px;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card:hover h3{color:var(--teal)}
-.provider-row{margin-top:12px;font-size:13px;color:var(--ink);font-weight:500}
+.provider-row{margin-top:8px;margin-bottom:11px;font-size:12.5px;color:var(--ink);font-weight:500;flex-wrap:nowrap;min-width:0}
+.card-avatar{width:24px;height:24px;font-size:9px}
+.provider-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .provider-ic{width:24px;height:24px;border-radius:50%;background:var(--secondary);color:#12474c;display:grid;place-items:center;font-size:12px}
-.rating-inline{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink)}
-.card-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
-.card-price{font-size:21.6px;font-weight:600;line-height:1;display:block}
-.card-dur{font-size:12px;color:var(--muted);display:block;margin-top:6px}
-.view-book{font-size:14px;font-weight:500;color:var(--teal);white-space:nowrap}
+.rating-inline{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap;flex:0 0 auto}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:auto}
+.card-price-wrap{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.card-price{font-size:18px;font-weight:700;line-height:1}
+.card-dur{font-size:11.5px;color:var(--muted)}
+.view-book{font-size:13px;font-weight:600;color:var(--teal);white-space:nowrap}
+@media(max-width:640px){
+ .grid{grid-template-columns:repeat(2,1fr);gap:12px}
+ .card-body{padding:10px 11px 11px}
+ .cat{font-size:9.5px}
+ .card h3{font-size:14.5px}
+ .provider-row{font-size:11.5px;margin-top:6px}
+ .card-avatar{width:20px;height:20px;font-size:8px}
+ .rating-inline{font-size:11px}
+ .card-price{font-size:16px}
+ .card-dur{font-size:11px}
+ .view-book{font-size:12px}
+ .verified-pill{top:6px;left:6px;font-size:9px;padding:2px 7px}
+}
 .how{width:100vw;margin-left:calc(50% - 50vw);margin-top:96px;background:var(--teal);color:#f6f9f7;padding:96px max(24px,calc((100vw - 1280px)/2 + 24px))}
 .how .eyebrow{color:rgba(246,249,247,.6);letter-spacing:.08em;font-weight:600}
 .how h2{font-size:40px;color:#f6f9f7;max-width:672px;line-height:1.15}
@@ -924,7 +941,7 @@ function cardHTML(s){
       <span class="cat">${esc(s.category)} · ${esc(s.city)}, ${esc(s.province)}</span>
       <h3>${esc(s.title)}</h3>
       <div class="meta provider-row">${avatarHTML(p,"card-avatar")}<span class="provider-name">${esc(p.name)}</span><span class="rating-inline">${stars(s)}</span></div>
-      <div class="card-foot"><div><span class="card-price">${priceLabel(s)}</span><span class="card-dur">${esc(s.duration)}</span></div><span class="view-book">View &amp; book →</span></div>
+      <div class="card-foot"><div class="card-price-wrap"><span class="card-price">${priceLabel(s)}</span><span class="card-dur">· ${esc(s.duration)}</span></div><span class="view-book">View &amp; book →</span></div>
     </div></a>`;
 }
 function viewHome(params){
@@ -1150,7 +1167,7 @@ function initMap(results,province){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:false,zoomControl:false,center:[57,-102],zoom:4,worldCopyJump:true});
+  map=L.map(el,{scrollWheelZoom:false,zoomControl:false,center:[54,-96.5],zoom:4,zoomSnap:0,worldCopyJump:true});
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
     {attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -1220,9 +1237,20 @@ function initMap(results,province){
         {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
+  /* Initial view: just Canada. On a wide map, fitting north-south would
+     show half of North America side to side, so fill the width with
+     Canada (-141 to -52) centred on the provinces and southern
+     territories; on narrow screens fit the whole country. */
+  const fitCanada=()=>{
+    const size=map.getSize();
+    if(size.x/size.y>1.6){
+      const zoom=Math.log2(Math.max(size.x-24,1)/256/(89/360));
+      map.setView([54,-96.5],zoom,{animate:false});
+    }else map.fitBounds([[41.7,-141.0],[72.0,-52.0]],{padding:[12,12],animate:false});
+  };
   if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
-  else map.fitBounds([[41.7,-141.0],[72.0,-52.0]],{padding:[12,12]});
-  const fixSize=()=>{if(map&&document.getElementById("map")===el)map.invalidateSize({pan:false});};
+  else fitCanada();
+  const fixSize=()=>{if(map&&document.getElementById("map")===el){map.invalidateSize({pan:false});if(!prov)fitCanada();}};
   map.whenReady(fixSize);
   requestAnimationFrame(fixSize);
   setTimeout(fixSize,150);setTimeout(fixSize,600);
