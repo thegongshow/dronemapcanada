@@ -2213,6 +2213,7 @@ function viewPlatform(params){
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
       ${!p.userId?`<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">Link account</button>`:""}
+      <button class="btn btn-ghost btn-sm" data-clear-bookings="${p.id}">Clear bookings${DB.bookings.some(b=>b.providerId===p.id)?" ("+DB.bookings.filter(b=>b.providerId===p.id).length+")":""}</button>
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
   if(tab==="reviews"){
     const rf=params.get("revStatus")||"pending";
@@ -2347,11 +2348,39 @@ function viewPlatform(params){
   document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",async()=>{
     const bk=DB.bookings.find(x=>x.id===btn.dataset.delBooking);
     if(!await confirmAction({title:"Remove this booking?",danger:true,
-      body:`Remove the <b>${esc(bk?bk.serviceTitle:"booking")}</b> booking${bk?` for <b>${esc(bk.candidateName)}</b> with <b>${esc(bk.providerName)}</b> (${money(bk.totalCents)})`:""}? This cannot be undone.`,
+      body:`Remove the <b>${esc(bk?bk.serviceTitle:"booking")}</b> booking${bk?` for <b>${esc(bk.candidateName)}</b> with <b>${esc(bk.providerName)}</b> (${money(bk.totalCents)})`:""}? It will disappear for the candidate, the reviewer, and the province desk, along with its payout and record. This does <b>not</b> refund any payment, and it cannot be undone.`,
       confirmLabel:"Yes, remove booking"}))return;
-    if(SB_LIVE)return toast("To remove this booking, please contact Drone Map Canada support.");
+    if(SB_LIVE){
+      btn.disabled=true;btn.textContent="Removing…";
+      try{
+        await sbApi("/api/claim-provider",{action:"admin_clear_bookings",booking_id:btn.dataset.delBooking});
+        try{await sbLoadUserData();}catch(e){console.warn(e);}
+        toast("Booking removed.");render();
+      }catch(err){btn.disabled=false;btn.textContent="Remove";toast(err.message||"Could not remove booking.");}
+      return;
+    }
     DB.bookings=DB.bookings.filter(b=>b.id!==btn.dataset.delBooking);
     DB.payouts=DB.payouts.filter(x=>x.bookingId!==btn.dataset.delBooking);saveDB();render();}));
+  document.querySelectorAll("[data-clear-bookings]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const p=providerById(btn.dataset.clearBookings);if(!p)return;
+    const mine=DB.bookings.filter(b=>b.providerId===p.id);
+    if(!mine.length)return toast(p.name+" has no bookings to clear.");
+    const total=mine.reduce((a,b)=>a+(b.totalCents||0),0);
+    if(!await confirmAction({title:"Clear this reviewer's bookings?",danger:true,
+      body:`Remove <b>all ${mine.length} booking${mine.length===1?"":"s"}</b> (${money(total)}) from <b>${esc(p.name)}</b>? They will disappear for the candidates, ${esc(p.name)}'s Studio, and the province desk, along with their payouts and records. This does <b>not</b> refund any payments, and it cannot be undone.`,
+      confirmLabel:"Yes, clear bookings"}))return;
+    if(SB_LIVE){
+      btn.disabled=true;btn.textContent="Clearing…";
+      try{
+        const res=await sbApi("/api/claim-provider",{action:"admin_clear_bookings",provider_id:p.id});
+        try{await sbLoadUserData();}catch(e){console.warn(e);}
+        toast("Cleared "+(res.cleared??mine.length)+" booking"+((res.cleared??mine.length)===1?"":"s")+" from "+p.name+".");render();
+      }catch(err){btn.disabled=false;btn.textContent="Clear bookings";toast(err.message||"Could not clear bookings.");}
+      return;
+    }
+    const ids=new Set(mine.map(b=>b.id));
+    DB.bookings=DB.bookings.filter(b=>!ids.has(b.id));
+    DB.payouts=DB.payouts.filter(x=>!ids.has(x.bookingId));saveDB();toast("Bookings cleared.");render();}));
   document.querySelectorAll("[data-release]").forEach(btn=>btn.addEventListener("click",async()=>{
     const po0=DB.payouts.find(x=>String(x.id)===String(btn.dataset.release));
     if(!await confirmAction({title:"Release this payout?",

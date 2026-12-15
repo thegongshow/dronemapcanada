@@ -96,3 +96,68 @@ export async function myBookings(req, res) {
     return res.status(500).json({ error: "my_bookings_failed" });
   }
 }
+
+// Platform-admin manual clear: remove one booking, or every booking
+// for a provider, e.g. clearing test bookings off a reviewer. Routed
+// via POST /api/claim-provider {action:"admin_clear_bookings",
+// booking_id} or {provider_id}. Deletes the booking(s) plus their
+// payout / review / service-record rows so they disappear from the
+// candidate, reviewer Studio, province desk, and platform views.
+// This does NOT refund or reverse any Stripe payment — the admin
+// confirmation in the UI says so plainly.
+export async function adminClearBookings(req, res) {
+  if (!configured()) return notConfigured(res);
+  if (req.method !== "POST") return res.status(405).json({ error: "method" });
+  const user = await requireUser(req);
+  if (!user?.id) return res.status(401).json({ error: "sign_in_required" });
+
+  try {
+    const [profile] = await db(`profiles?id=eq.${user.id}&select=role`);
+    if (profile?.role !== "platform_admin")
+      return res.status(403).json({ error: "platform_admin_only" });
+
+    const bookingId = String(req.body?.booking_id || "");
+    const providerId = String(req.body?.provider_id || "");
+    let bookings = [];
+    if (bookingId) {
+      if (!UUID.test(bookingId))
+        return res.status(400).json({ error: "bad_booking_id" });
+      bookings = await db(`bookings?id=eq.${bookingId}&select=id,provider_id`);
+    } else if (providerId) {
+      if (!UUID.test(providerId))
+        return res.status(400).json({ error: "bad_provider_id" });
+      const [prov] = await db(
+        `provider_profiles?id=eq.${providerId}&select=id,user_id`);
+      if (!prov) return res.status(404).json({ error: "provider_not_found" });
+      const ors = [`provider_id.eq.${providerId}`];
+      if (prov.user_id && UUID.test(prov.user_id))
+        ors.push(`provider_user_id.eq.${prov.user_id}`);
+      bookings = await db(
+        `bookings?or=(${ors.join(",")})&select=id,provider_id`);
+      // Only this provider's bookings, even if the account also
+      // booked as a candidate elsewhere (provider_user_id match
+      // already implies reviewer side; keep provider_id rows and
+      // legacy null-provider_id rows for the linked account).
+      bookings = (bookings || []).filter(
+        (b) => b.provider_id === providerId || !b.provider_id);
+    } else {
+      return res.status(400).json({ error: "booking_or_provider_required" });
+    }
+
+    const ids = (bookings || []).map((b) => b.id).filter((id) => UUID.test(id));
+    if (!ids.length) return res.status(200).json({ cleared: 0, booking_ids: [] });
+    const inList = `in.(${ids.join(",")})`;
+    // Dependents first (payouts restrict booking deletion); tables
+    // that may not exist in the live schema are best-effort.
+    for (const table of ["payouts", "reviews", "service_records"]) {
+      try {
+        await db(`${table}?booking_id=${inList}`, { method: "DELETE" });
+      } catch (e) { console.warn(`${table} clear skipped:`, e.message); }
+    }
+    await db(`bookings?id=${inList}`, { method: "DELETE" });
+    return res.status(200).json({ cleared: ids.length, booking_ids: ids });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: "clear_bookings_failed" });
+  }
+}

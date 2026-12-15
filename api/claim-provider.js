@@ -13,7 +13,7 @@
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, welcomeProviderEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
-import { myBookings } from "./_bookings.js";
+import { myBookings, adminClearBookings } from "./_bookings.js";
 
 // Seeded owner profile: claimable by the platform admin account(s).
 const OWNER_EMAILS = ["therealrobinbloch@gmail.com", "admin@dronemapcanada.ca"];
@@ -46,6 +46,7 @@ export default async function handler(req, res) {
   const user = await requireUser(req);
   if (!user?.email) return res.status(401).json({ error: "sign_in_required" });
   if (req.body?.action === "my_bookings") return myBookings(req, res);
+  if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
 
   try {
     const email = user.email.toLowerCase();
