@@ -1805,13 +1805,17 @@ function wireBookingActions(){
 function viewBookings(params){
   const u=currentUser(),tab=params.get("tab")||"upcoming";
   const mine=DB.bookings.filter(b=>b.candidateId===u.id);
-  const list=mine.filter(b=>tab==="all"?true:tab==="completed"?["completed","disputed"].includes(b.status):["pending_payment","scheduled"].includes(b.status));
+  const myProv=myProvider();
+  const assigned=myProv?DB.bookings.filter(b=>b.providerId===myProv.id):[];
+  const inTab=b=>tab==="all"?true:tab==="completed"?["completed","disputed"].includes(b.status):["pending_payment","scheduled"].includes(b.status);
+  const list=mine.filter(inTab),assignedList=assigned.filter(inTab);
   const escrow=mine.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   document.title="My bookings — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Candidate workspace</p><h1>My bookings</h1><p class="muted">Sessions you booked as a pilot.</p>
-    <div class="stat-cards"><div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
-    <div class="stat-card"><b>${mine.length}</b><span>Total bookings</span></div></div>
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">${assigned.length?"Reviewer bookings":"Candidate workspace"}</p><h1>My bookings</h1><p class="muted">${assigned.length?"Bookings assigned to you as a reviewer, plus sessions you booked as a pilot.":"Sessions you booked as a pilot."}</p>
+    <div class="stat-cards">${assigned.length?`<div class="stat-card"><b>${assigned.filter(b=>b.status==="scheduled").length}</b><span>Assigned upcoming</span></div>`:""}<div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
+    <div class="stat-card"><b>${mine.length}</b><span>Booked by you</span></div></div>
     <div class="tabs">${[["upcoming","Upcoming"],["completed","Completed"],["all","All"]].map(t=>`<a href="#/bookings?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    ${assigned.length?`<h2 style="margin:10px 0 14px">Assigned to you as reviewer</h2>${assignedList.length?assignedList.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No ${tab} assigned bookings</h3></div>`}<h2 style="margin:28px 0 14px">Booked by you</h2>`:""}
     ${list.length?list.map(b=>bookingCard(b)).join(""):`<div class="empty"><h3>No ${tab} bookings</h3><p>Find a reviewer and book your first session.</p><a class="btn" href="#/">Browse training</a></div>`}
   </div>`;
   wireBookingActions();
@@ -2109,7 +2113,7 @@ function viewStudio(params){
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
-    <div class="tabs">${[["overview","Overview"],["bookings","Client bookings"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["overview","Overview"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords"});
   const add=$("#svcAdd");if(add)add.addEventListener("click",()=>{
