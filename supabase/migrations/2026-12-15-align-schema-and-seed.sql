@@ -5,6 +5,27 @@
 
 create extension if not exists pgcrypto;
 
+-- Legacy tables carry NOT NULL columns the app doesn't use (e.g.
+-- provider_profiles.business_name). Relax them (except id) so app/seed
+-- inserts don't fail; the app enforces required fields itself.
+do $$
+declare r record;
+begin
+  for r in
+    select table_name, column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name in ('provider_profiles','services','bookings')
+      and is_nullable = 'NO'
+      and column_name <> 'id'
+  loop
+    execute format('alter table public.%I alter column %I drop not null',
+                   r.table_name, r.column_name);
+  end loop;
+end $$;
+
+alter table public.provider_profiles add column if not exists business_name text;
+
 alter table public.provider_profiles add column if not exists user_id uuid;
 alter table public.provider_profiles add column if not exists invited_email text;
 alter table public.provider_profiles add column if not exists display_name text;
@@ -37,6 +58,7 @@ create table if not exists public.provider_payout_accounts (
   stripe_onboarding_complete boolean not null default false,
   updated_at timestamptz not null default now()
 );
+alter table public.provider_payout_accounts enable row level security;
 
 alter table public.services add column if not exists provider_id uuid;
 alter table public.services add column if not exists provider_user_id uuid;
@@ -96,15 +118,16 @@ alter table public.bookings add column if not exists updated_at timestamptz defa
 
 -- Seed providers (deterministic ids; claimable later via invited_email).
 insert into public.provider_profiles
-  (id, display_name, city, province, lat, lng, years_experience, verified, roc_a_examiner, pilot_certificate, bio, credentials, languages)
+  (id, display_name, business_name, city, province, lat, lng, years_experience, verified, roc_a_examiner, pilot_certificate, bio, credentials, languages)
 values
-  ('11111111-1111-4111-8111-111111111111','Robin Bloch','Kelowna','BC',49.888,-119.496,6,true,true,'level_1_complex',
+  ('11111111-1111-4111-8111-111111111111','Robin Bloch','Robin Bloch','Kelowna','BC',49.888,-119.496,6,true,true,'level_1_complex',
    'Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification.',
    array['Transport Canada Flight Reviewer','Advanced Operations','Level 1 Complex','ROC-A Examiner'], array['English']),
-  ('22222222-2222-4222-8222-222222222222','Scott Stren','Toronto','ON',43.653,-79.383,2,true,true,'level_1_complex',
+  ('22222222-2222-4222-8222-222222222222','Scott Stren','Scott Stren','Toronto','ON',43.653,-79.383,2,true,true,'level_1_complex',
    'Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.',
    array['Transport Canada Flight Reviewer','Advanced Operations','Level 1 Complex','ROC-A Examiner'], array['English'])
-on conflict (id) do update set display_name=excluded.display_name, city=excluded.city,
+on conflict (id) do update set display_name=excluded.display_name,
+  business_name=excluded.business_name, city=excluded.city,
   province=excluded.province, verified=true;
 
 -- Seed the five preset services per provider.
