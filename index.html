@@ -445,6 +445,36 @@ PROVIDERS=DB.providers;SERVICES=DB.services;
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;try{localStorage.setItem(DB_KEY,JSON.stringify(DB));}catch(e){}}
 saveDB();
 
+/* ---------- Provider taxes ----------
+   Providers with a tax number can charge taxes. Rates default by province
+   (GST/HST/PST/QST) and are editable per provider in Studio -> Profile.
+   The 70/30 split applies to the pre-tax subtotal; tax collected is
+   remitted by the provider, so it goes to them in full at payout. */
+const TAX_DEFAULTS={BC:[["GST",5],["PST",7]],AB:[["GST",5]],SK:[["GST",5],["PST",6]],
+ MB:[["GST",5],["PST",7]],ON:[["HST",13]],QC:[["GST",5],["QST",9.975]],
+ NB:[["HST",15]],NS:[["HST",15]],PE:[["HST",15]],NL:[["HST",15]],
+ YT:[["GST",5]],NT:[["GST",5]],NU:[["GST",5]]};
+const defaultTaxRates=prov=>(TAX_DEFAULTS[prov]||[["GST",5]]).map(([label,rate])=>({label,rate}));
+function providerTaxRates(p){return (p&&p.taxRates&&p.taxRates.length)?p.taxRates:defaultTaxRates(p?p.province:"BC");}
+function calcTax(subtotalCents,p){
+  if(!p||!p.chargeTaxes)return {subtotalCents,taxCents:0,totalCents:subtotalCents,lines:[]};
+  const lines=providerTaxRates(p).filter(t=>+t.rate>0).map(t=>({
+    label:t.label,rate:+t.rate,cents:Math.round(subtotalCents*+t.rate/100)}));
+  const taxCents=lines.reduce((a,l)=>a+l.cents,0);
+  return {subtotalCents,taxCents,totalCents:subtotalCents+taxCents,lines};
+}
+function taxBreakdownHTML(t){
+  if(!t.lines.length)return `<div class="kv"><span>Total</span><b>${money(t.totalCents)}</b></div>
+    <p class="fine">No taxes charged by this reviewer.</p>`;
+  return `<div class="kv"><span>Subtotal</span><b>${money(t.subtotalCents)}</b></div>`+
+    t.lines.map(l=>`<div class="kv"><span>${esc(l.label)} (${l.rate}%)</span><b>${money(l.cents)}</b></div>`).join("")+
+    `<div class="kv"><span>Total</span><b>${money(t.totalCents)}</b></div>`;
+}
+const bookingTax=b=>({subtotalCents:b.subtotalCents??(b.totalCents-(b.taxCents||0)),
+  taxCents:b.taxCents||0,totalCents:b.totalCents,lines:b.taxLines||[]});
+const splitOf=b=>{const t=bookingTax(b),adminCut=Math.round(t.subtotalCents*0.3);
+  return {provCut:b.totalCents-adminCut,adminCut};};
+
 /* ================= Supabase integration (Stage 3) =================
    TO ACTIVATE REAL ACCOUNTS/DATA:
    1. Supabase dashboard -> project "dronemapcanada" -> Project Settings
@@ -467,7 +497,8 @@ function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r
   city:r.city,province:r.province,lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
   credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
-  availability:r.availability||[],pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner};}
+  availability:r.availability||[],pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
+  taxNumber:r.tax_number||"",chargeTaxes:!!r.charge_taxes,taxRates:r.tax_rates||[]};}
 function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   return {id:r.id,providerId:r.provider_id,providerUserId:r.provider_user_id||null,title:r.title,
   category:CAT_LABEL[r.service_type]||r.service_type,price:Math.round(r.price_cents/100),priceCents:r.price_cents,
@@ -480,7 +511,8 @@ function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.
   providerId:r.provider_id,providerUserId:r.provider_user_id,providerName:r.provider_name||"",
   candidateId:r.candidate_id,candidateName:r.candidate_name||"",candidateEmail:r.candidate_email||"",
   province:r.province,city:r.city||"",date:r.scheduled_date,time:fmtTime(r.scheduled_time),
-  duration:fmtDuration(r.duration_min),totalCents:r.total_cents,status:r.status,notes:r.notes||"",
+  duration:fmtDuration(r.duration_min),totalCents:r.total_cents,subtotalCents:r.subtotal_cents??r.total_cents,
+  taxCents:r.tax_cents||0,taxLines:r.tax_breakdown||[],status:r.status,notes:r.notes||"",
   paidAt:r.paid_at?r.paid_at.slice(0,10):null,completedAt:r.completed_at?r.completed_at.slice(0,10):null,
   tcRef:r.tc_reference_number||"",candidateConfirmed:!!r.candidate_confirmed,
   disputeReason:r.dispute_reason||"",payoutReleased:!!r.payout_released};}
@@ -867,6 +899,7 @@ function viewService(id,params){
       </div>
       <aside class="booking" id="bookingCard">
         <span class="price">$${s.price} CAD${s.unit==="hour"?" /hr":""}</span>
+        <div class="tax-breakdown" style="margin:10px 0">${taxBreakdownHTML(calcTax(s.price*100,p))}</div>
         <div class="meta">🕐 ${esc(s.duration)}</div>
         <div class="escrow">🛡️ Escrow protected</div>
         <label>Choose a date</label>
@@ -894,7 +927,7 @@ function viewService(id,params){
     selTime=+b.dataset.h;
     document.querySelectorAll(".time-btn").forEach(x=>x.classList.toggle("active",x===b));
     payBtn.disabled=false;
-    payBtn.textContent=`Pay $${s.price} & book`;
+    payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
   }));
   payBtn.addEventListener("click",async()=>{
     if(!currentUser()){sessionStorage.setItem("dmc_return","services/"+s.id);toast(SB_LIVE?"Sign in to book.":"Sign in to book — demo accounts are listed on the login page.");location.hash="#/login";return;}
@@ -909,7 +942,7 @@ function viewService(id,params){
         if(res.url){location.href=res.url;return;}
         throw new Error("checkout_unavailable");
       }catch(err){
-        payBtn.disabled=false;payBtn.textContent=`Pay $${s.price} & book`;
+        payBtn.disabled=false;payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
         toast(err.message==="provider_not_payable"?"This reviewer hasn't finished payout setup yet.":
               err.message==="slot_taken"?"That slot is already booked. Pick another time.":
               "Checkout isn't available yet ("+err.message+").");
@@ -920,7 +953,8 @@ function viewService(id,params){
     const timeLabel=`${selTime>12?selTime-12:selTime}:00 ${selTime>=12?"PM":"AM"}`;
     if(DB.bookings.some(b=>b.serviceId===s.id&&b.date===dateIso&&b.time===timeLabel&&["pending_payment","scheduled"].includes(b.status))){toast("That slot is already booked. Pick another time.");return;}
     const u=currentUser();
-    const bk={id:uid(),serviceId:s.id,serviceTitle:s.title,providerId:p.id,providerName:p.name,candidateId:u.id,candidateName:u.name,candidateEmail:u.email,province:s.province,city:s.city,date:dateIso,time:timeLabel,duration:s.duration,totalCents:s.price*100,status:"pending_payment",notes:$("#notes").value.trim(),candidateConfirmed:false};
+    const tx=calcTax(s.price*100,p);
+    const bk={id:uid(),serviceId:s.id,serviceTitle:s.title,providerId:p.id,providerName:p.name,candidateId:u.id,candidateName:u.name,candidateEmail:u.email,province:s.province,city:s.city,date:dateIso,time:timeLabel,duration:s.duration,subtotalCents:tx.subtotalCents,taxCents:tx.taxCents,taxLines:tx.lines,totalCents:tx.totalCents,status:"pending_payment",notes:$("#notes").value.trim(),candidateConfirmed:false};
     DB.bookings.unshift(bk);saveDB();
     payBtn.disabled=true;payBtn.textContent="Processing demo payment…";
     setTimeout(()=>{bk.status="scheduled";bk.paidAt=new Date().toISOString().slice(0,10);saveDB();toast("Booked — payment held in escrow (demo).");location.hash="#/bookings";},900);
@@ -1029,11 +1063,11 @@ function viewAuth(mode){
   });
 }
 function bookingCard(b,opts={}){
-  const provCut=Math.round(b.totalCents*0.7),adminCut=b.totalCents-provCut;
+  const {provCut,adminCut}=splitOf(b);
   return `<div class="booking-card">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b style="font-size:17px">${esc(b.serviceTitle)}</b>${statusBadge(b.status)}</div>
     <div class="meta" style="margin-top:6px">📍 ${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
-    <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)} (${esc(b.candidateEmail)})`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
+    <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)} (${esc(b.candidateEmail)})`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
     ${b.notes?`<p class="fine">Notes: ${esc(b.notes)}</p>`:""}
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
     <div class="row-actions">
@@ -1049,13 +1083,13 @@ function bookingCard(b,opts={}){
 function wireBookingActions(){
   document.querySelectorAll("[data-act]").forEach(btn=>btn.addEventListener("click",()=>{
     const b=DB.bookings.find(x=>x.id===btn.dataset.id);if(!b)return;
-    const provCut=Math.round(b.totalCents*0.7),adminCut=b.totalCents-provCut;
+    const {provCut,adminCut}=splitOf(b);
     if(btn.dataset.act==="receipt")modal(`<h3>Receipt — ${esc(b.serviceTitle)}</h3>
       <div class="kv"><span>Date</span><b>${esc(b.date)} ${esc(b.time)}</b></div>
       <div class="kv"><span>Reviewer</span><b>${esc(b.providerName)}</b></div>
-      <div class="kv"><span>Total paid</span><b>${money(b.totalCents)}</b></div>
-      <div class="kv"><span>Reviewer share (70%)</span><b>${money(provCut)}</b></div>
-      <div class="kv"><span>Province desk share (30%)</span><b>${money(adminCut)}</b></div>
+      ${taxBreakdownHTML(bookingTax(b))}
+      <div class="kv"><span>Reviewer share (70% of subtotal${b.taxCents?" + tax":""})</span><b>${money(provCut)}</b></div>
+      <div class="kv"><span>Province desk share (30% of subtotal)</span><b>${money(adminCut)}</b></div>
       <div class="kv"><span>Status</span>${statusBadge(b.status)}</div>
       <p class="fine">Demo receipt — funds are shown as held in escrow until completion. Real Stripe receipts arrive in the payments stage.</p>
       <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
@@ -1177,6 +1211,13 @@ function viewStudio(params){
       <div class="stat-card"><b>${money(paid)}</b><span>Payouts paid</span></div>
       <div class="stat-card"><b>${myBookings.filter(b=>b.status==="scheduled").length}</b><span>Upcoming sessions</span></div>
       <div class="stat-card"><b>${myServices.length}</b><span>Services listed</span></div></div>
+    <div class="row-actions" style="margin-top:18px">
+      <a class="btn btn-sm" href="#/provider?tab=bookings">View bookings</a>
+      <a class="btn btn-ghost btn-sm" href="#/provider?tab=services">Manage services</a>
+      <a class="btn btn-ghost btn-sm" href="#/provider?tab=profile">Tax settings</a>
+      <a class="btn btn-ghost btn-sm" href="#/providers/${p.id}">View public profile</a></div>
+    ${(()=>{const nxt=myBookings.filter(b=>b.status==="scheduled").sort((a,b)=>a.date.localeCompare(b.date))[0];
+      return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
     <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(myPayouts)}`;
   if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
   if(tab==="services")body=`<div class="panel"><h3 style="margin-bottom:14px">Add a preset offering</h3>
@@ -1201,7 +1242,16 @@ function viewStudio(params){
       <div class="field"><label>Years reviewing</label><input id="pfYears" type="number" min="0" value="${p.years}"></div>
       <div class="field"><label>Service area</label><input id="pfArea" type="text" value="${esc(p.serviceArea||"")}"></div>
       <div class="field full"><label>Bio</label><textarea id="pfBio">${esc(p.bio)}</textarea></div>
-    </div><div class="row-actions"><button class="btn" type="submit">Save profile</button></div></form>`;
+    </div>
+    <h3 style="margin:22px 0 6px">Taxes</h3>
+    <p class="fine" style="margin-bottom:12px">If you have a GST/HST (or PST/QST) number and must collect tax, turn this on. Rates default for ${esc(provName(p.province))} — edit them if yours differ. Tax shows in checkout and receipts, and is paid to you in full to remit; the 70/30 split applies to the pre-tax amount.</p>
+    <div class="form-grid">
+      <div class="field"><label><input type="checkbox" id="pfChargeTax" style="width:auto" ${p.chargeTaxes?"checked":""}> Charge taxes on my services</label></div>
+      <div class="field"><label>Tax number (GST/HST)</label><input id="pfTaxNumber" type="text" value="${esc(p.taxNumber||"")}" placeholder="e.g. 123456789RT0001"></div>
+      ${providerTaxRates(p).map((t,i)=>`<div class="field"><label>${esc(t.label)} rate %</label>
+        <input class="pfTaxRate" data-label="${esc(t.label)}" type="number" step="0.001" min="0" value="${t.rate}"></div>`).join("")}
+    </div>
+    <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button></div></form>`;
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">🛡️ Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
@@ -1221,9 +1271,21 @@ function viewStudio(params){
   const af=$("#availForm");if(af)af.addEventListener("submit",e=>{e.preventDefault();
     p.availability=[0,1,2,3,4,5,6].filter(i=>$("#avOn"+i).checked).map(i=>({day:i,start:$("#avStart"+i).value,end:$("#avEnd"+i).value}));
     saveDB();toast("Availability saved.");});
-  const pf=$("#profileForm");if(pf)pf.addEventListener("submit",e=>{e.preventDefault();
+  const pf=$("#profileForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();
     p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.years=+$("#pfYears").value||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();
-    SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.city=p.city);saveDB();toast("Profile saved.");render();});
+    p.chargeTaxes=$("#pfChargeTax").checked;p.taxNumber=$("#pfTaxNumber").value.trim();
+    p.taxRates=[...document.querySelectorAll(".pfTaxRate")].map(i=>({label:i.dataset.label,rate:+i.value||0}));
+    if(p.chargeTaxes&&!p.taxNumber)return toast("Enter your tax number to charge taxes.");
+    SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.city=p.city);
+    if(SB_LIVE){
+      const {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,
+        years_experience:p.years,service_area:p.serviceArea,bio:p.bio,
+        tax_number:p.taxNumber||null,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates}).eq("id",p.id);
+      if(error)return toast(/tax_|charge_taxes/.test(error.message)
+        ?"Tax columns missing — run supabase/migrations/2026-12-15-provider-taxes.sql first."
+        :error.message);
+    }
+    saveDB();toast("Profile & tax settings saved.");render();});
 }
 function viewProvinceDesk(){
   const prov=effectiveProvince();
@@ -1238,10 +1300,16 @@ function viewProvinceDesk(){
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.adminCents,0))}</b><span>30% share pending</span></div>
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.adminCents,0))}</b><span>30% share paid</span></div></div>
     <h2 style="margin-top:28px">Provincial bookings</h2>
+    <div class="field" style="max-width:360px;margin:10px 0"><label>Search bookings</label>
+    <input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…"></div>
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
       ${bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
     <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(payouts)}</div>`;
+  const ds=$("#deskSearch");if(ds)ds.addEventListener("input",()=>{
+    const q=ds.value.toLowerCase();
+    document.querySelectorAll("tbody tr").forEach(tr=>{
+      if(tr.closest("table"))tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
 }
 function viewPlatform(params){
   const tab=params.get("tab")||"provinces";
@@ -1268,16 +1336,20 @@ function viewPlatform(params){
         <div class="field"><label>City / aerodrome</label><input id="apCity" type="text" required placeholder="e.g. Kelowna"></div>
         <div class="field"><label>Pilot certificate</label><select id="apCert"><option>Advanced Operations</option><option>Level 1 Complex</option></select></div>
         <div class="field"><label>Years reviewing</label><input id="apYears" type="number" min="0" value="1"></div>
+        <div class="field"><label>Tax number (optional)</label><input id="apTaxNumber" type="text" placeholder="GST/HST number"></div>
+        <div class="field"><label><input type="checkbox" id="apChargeTax" style="width:auto"> Charges taxes</label></div>
         <div class="field full"><label><input type="checkbox" id="apRoca" style="width:auto"> Authorized ROC-A examiner</label></div>
         <div class="field full"><label>Bio</label><textarea id="apBio" placeholder="Tell pilots about this reviewer…"></textarea></div>
       </div>
       <div class="row-actions"><button class="btn" type="submit">Add provider &amp; invite by email</button></div>
-    </form>`+PROVIDERS.map(p=>`<div class="svc-row"><span class="avatar" style="width:48px;height:48px;font-size:16px">${initials(p.name)}</span>
+    </form><div class="field" style="max-width:360px;margin-bottom:12px"><label>Search providers</label>
+    <input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
+    <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row"><span class="avatar" style="width:48px;height:48px;font-size:16px">${initials(p.name)}</span>
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
       <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
-      <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("");
+      <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
   document.title="Platform admin — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Platform control</p><h1>Platform admin</h1>
     <div class="stat-cards">
@@ -1313,6 +1385,9 @@ function viewPlatform(params){
       if(error)return toast(error.message);
     }
     delete DB.provinceAdmins[code];saveDB();toast(code+" admin cleared.");render();}));
+  const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
+    const q=ps2.value.toLowerCase();
+    document.querySelectorAll(".prov-row").forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?"":"none");});
   const apf=$("#addProviderForm");if(apf)apf.addEventListener("submit",async e=>{
     e.preventDefault();
     const name=$("#apName").value.trim(),email=$("#apEmail").value.trim().toLowerCase(),
@@ -1326,6 +1401,8 @@ function viewPlatform(params){
           lat:pp[2],lng:pp[3],bio:$("#apBio").value.trim()||null,
           years_experience:+$("#apYears").value||0,pilot_certificate:cert,
           roc_a_examiner:$("#apRoca").checked,verified:true,
+          tax_number:$("#apTaxNumber").value.trim()||null,charge_taxes:$("#apChargeTax").checked,
+          tax_rates:defaultTaxRates(prov),
           credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
           availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))})
           .select("*").single();
@@ -1346,6 +1423,7 @@ function viewPlatform(params){
     const prof={id:uid(),name,city,province:prov,lat:pp[2],lng:pp[3],
       bio:$("#apBio").value.trim()||"Transport Canada flight reviewer.",
       years:+$("#apYears").value||0,verified:true,rating:0,reviews:0,invitedEmail:email,userId:null,
+      taxNumber:$("#apTaxNumber").value.trim(),chargeTaxes:$("#apChargeTax").checked,taxRates:defaultTaxRates(prov),
       credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
       languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))};
     PROVIDERS.push(prof);

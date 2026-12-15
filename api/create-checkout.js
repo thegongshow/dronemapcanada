@@ -43,10 +43,29 @@ export default async function handler(req, res) {
     );
     if (blocking) return res.status(409).json({ error: "slot_taken" });
 
-    const [booking] = await db("bookings", {
-      method: "POST",
-      prefer: "return=representation",
-      body: {
+    // Taxes: provider opt-in with a tax number; rates stored per provider.
+    let prov = null;
+    try {
+      [prov] = await db(
+        `provider_profiles?id=eq.${service.provider_id}` +
+          `&select=charge_taxes,tax_number,tax_rates`
+      );
+    } catch { /* tax migration not run yet: charge no tax */ }
+    const subtotal_cents = service.price_cents;
+    const taxLines =
+      prov?.charge_taxes && Array.isArray(prov.tax_rates)
+        ? prov.tax_rates
+            .filter((x) => Number(x.rate) > 0)
+            .map((x) => ({
+              label: x.label,
+              rate: Number(x.rate),
+              cents: Math.round((subtotal_cents * Number(x.rate)) / 100),
+            }))
+        : [];
+    const tax_cents = taxLines.reduce((a, l) => a + l.cents, 0);
+    const total_cents = subtotal_cents + tax_cents;
+
+    const bookingBody = {
         candidate_id: user.id,
         service_id: service.id,
         provider_id: service.provider_id,
@@ -58,13 +77,32 @@ export default async function handler(req, res) {
         scheduled_date,
         scheduled_time,
         duration_min: service.duration_min,
-        total_cents: service.price_cents,
+        subtotal_cents,
+        tax_cents,
+        tax_breakdown: taxLines,
+        total_cents,
         notes: notes || null,
         aircraft: aircraft || null,
         candidate_name: candidate_name || null,
         candidate_email: user.email,
-      },
-    });
+    };
+    let booking;
+    try {
+      [booking] = await db("bookings", {
+        method: "POST",
+        prefer: "return=representation",
+        body: bookingBody,
+      });
+    } catch (e) {
+      // Pre-migration fallback: tax columns may not exist yet.
+      const { subtotal_cents: _s, tax_cents: _t, tax_breakdown: _b, ...rest } =
+        bookingBody;
+      [booking] = await db("bookings", {
+        method: "POST",
+        prefer: "return=representation",
+        body: rest,
+      });
+    }
 
     const session = await stripe("checkout/sessions", {
       mode: "payment",
@@ -75,7 +113,7 @@ export default async function handler(req, res) {
           quantity: 1,
           price_data: {
             currency: "cad",
-            unit_amount: service.price_cents,
+            unit_amount: total_cents,
             product_data: { name: service.title },
           },
         },

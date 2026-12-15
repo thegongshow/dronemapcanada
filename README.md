@@ -67,3 +67,14 @@ The front end already points at Supabase project
    email, province, city, certificate, services auto-created). When the
    provider signs up with that email, `/api/claim-provider` links the
    profile to their account automatically.
+
+## Provider taxes
+
+Providers can charge taxes if they have a tax number: Studio → Profile →
+Taxes (toggle, tax number, editable GST/HST/PST/QST rates defaulting by
+province). Checkout, booking cards, and receipts show subtotal / each tax /
+total; the 70/30 split applies to the pre-tax subtotal and tax is paid to
+the provider in full to remit. Run
+`supabase/migrations/2026-12-15-provider-taxes.sql` once in the Supabase SQL
+editor to add `provider_profiles.tax_number/charge_taxes/tax_rates` and
+`bookings.subtotal_cents/tax_cents/tax_breakdown`.

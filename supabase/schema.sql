@@ -101,6 +101,9 @@ create table if not exists public.provider_profiles (
   lng double precision,
   years_experience int,
   availability jsonb not null default '[]'::jsonb, -- [{day:0-6,start:"09:00",end:"17:00"}]
+  tax_number text,
+  charge_taxes boolean not null default false,
+  tax_rates jsonb not null default '[]'::jsonb, -- [{"label":"GST","rate":5}]
   verified boolean not null default false,
   suspended boolean not null default false,
   is_demo boolean not null default false,
@@ -165,7 +168,10 @@ create table if not exists public.bookings (
   scheduled_date date not null,
   scheduled_time time not null,
   duration_min int not null,
-  total_cents int not null check (total_cents >= 0),
+  subtotal_cents int not null check (subtotal_cents >= 0),
+  tax_cents int not null default 0 check (tax_cents >= 0),
+  tax_breakdown jsonb not null default '[]'::jsonb, -- [{"label":"GST","rate":5,"cents":1250}]
+  total_cents int not null check (total_cents >= 0), -- subtotal + tax
   status text not null default 'pending_payment'
     check (status in ('pending_payment','scheduled','completed','disputed','cancelled')),
   notes text,
