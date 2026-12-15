@@ -238,18 +238,21 @@ footer ul a:hover{color:#fff}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
 .table-wrap{overflow-x:auto}
 /* Platform admin: compact so all 13 provinces fit one screen */
-.platform-page{padding:14px 0 6px}.platform-page .eyebrow{margin-bottom:2px}
-.platform-page h1{font-size:30px;margin:2px 0 4px}
-.platform-page .stat-cards{margin-top:10px;gap:10px}
-.platform-page .stat-card{padding:10px 14px}.platform-page .stat-card b{font-size:20px}
+.platform-page{padding:10px 0 6px}.platform-page .eyebrow{margin-bottom:2px}
+.platform-page h1{font-size:28px;margin:2px 0 2px}
+.platform-page .stat-cards{margin-top:8px;gap:10px}
+.platform-page .stat-card{padding:8px 14px}.platform-page .stat-card b{font-size:20px}
 .platform-page .stat-card span{font-size:11px}
-.platform-page .tabs{margin-top:10px}.platform-page .tabs a{padding:6px 14px;font-size:13px}
-.prov-panel{padding:6px 14px;margin-top:10px}
+.platform-page .tabs{margin-top:8px}.platform-page .tabs a{padding:6px 14px;font-size:13px}
+.prov-panel{padding:10px 18px;margin-top:10px}
 .prov-table{font-size:13px}
-.prov-table th{padding:6px 8px}
-.prov-table td{padding:3px 8px;vertical-align:middle;white-space:nowrap}
-.prov-table input{padding:5px 9px!important;border-radius:8px!important}
-.prov-table .btn-sm{padding:5px 12px}
+.prov-table th{padding:8px 10px}
+.prov-table td{padding:5px 10px;vertical-align:middle;white-space:nowrap}
+.prov-table tbody tr{transition:background .15s}
+.prov-table tbody tr:hover{background:rgba(14,59,63,.035)}
+.prov-table tbody tr:last-child td{border-bottom:0}
+.prov-table input{padding:6px 10px!important;border-radius:9px!important}
+.prov-table .btn-sm{padding:6px 14px}
 
 .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:#eef3f1;color:var(--teal)}
 .badge.warn{background:#fff7ed;color:#c2410c}.badge.bad{background:#fef2f2;color:#b91c1c}.badge.good{background:#ecfdf5;color:#047857}
@@ -909,6 +912,20 @@ function updateChrome(){
 function requireAuth(route){if(currentUser())return true;sessionStorage.setItem("dmc_return",route);location.hash="#/login";return false;}
 function modal(html){closeModal();const d=document.createElement("div");d.className="modal-backdrop";d.id="modalBackdrop";d.innerHTML=`<div class="modal">${html}</div>`;d.addEventListener("click",e=>{if(e.target===d)closeModal();});document.body.appendChild(d);}
 function closeModal(){const m=$("#modalBackdrop");if(m)m.remove();}
+/* Confirmation box for admin actions: nothing changes until confirmed. */
+function confirmAction({title,body,confirmLabel="Yes, make this change",danger=false}){
+  return new Promise(resolve=>{
+    modal(`<h3>${esc(title)}</h3><p class="body" style="margin:10px 0 4px">${body}</p>
+      <p class="fine">Nothing will change unless you confirm.</p>
+      <div class="row-actions"><button class="btn${danger?" btn-danger":""}" id="confirmYes">${esc(confirmLabel)}</button>
+      <button class="btn btn-ghost" id="confirmNo">Cancel — keep as is</button></div>`);
+    const done=v=>{closeModal();resolve(v);};
+    $("#confirmYes").addEventListener("click",()=>done(true));
+    $("#confirmNo").addEventListener("click",()=>done(false));
+    const bd=$("#modalBackdrop");if(bd)bd.addEventListener("click",e=>{if(e.target===bd)resolve(false);});
+    $("#confirmNo").focus();
+  });
+}
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2205,6 +2222,10 @@ function viewPlatform(params){
     e.preventDefault();
     const email=$("#invEmail").value.trim().toLowerCase(),name=$("#invName").value.trim(),
           role=$("#invRole").value,province=$("#invProv").value;
+    const roleLabel=role==="province_admin"?("provincial admin for "+provName(province)):role==="provider"?"reviewer / provider":"pilot / candidate";
+    if(!await confirmAction({title:"Send this invitation?",
+      body:`Invite <b>${esc(email)}</b> to join Drone Map Canada as <b>${esc(roleLabel)}</b>?${role==="province_admin"?" They will receive the secure bank-link setup for the 30% provincial share.":""}`,
+      confirmLabel:"Yes, send invitation"}))return;
     const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
     try{
       if(!SB_LIVE)throw new Error("Invites need the live site.");
@@ -2220,6 +2241,10 @@ function viewPlatform(params){
   document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.pa,email=$("#pa-"+code).value.trim().toLowerCase();
     if(!email)return toast("Enter an email to assign.");
+    const current=DB.provinceAdmins[code];
+    if(!await confirmAction({title:"Assign provincial admin?",
+      body:`Make <b>${esc(email)}</b> the provincial admin for <b>${esc(provName(code))} (${code})</b>? They will get the province desk and the 30% provincial share for ${code} bookings.${current&&current!==email?` This replaces the current admin, <b>${esc(current)}</b>.`:""}`,
+      confirmLabel:"Yes, assign admin"}))return;
     if(SB_LIVE){
       const {data:prof,error}=await sb.from("profiles").select("*").eq("email",email).maybeSingle();
       if(error)return toast(error.message);
@@ -2250,6 +2275,9 @@ function viewPlatform(params){
     saveDB();toast(code+" admin assigned to "+email);render();}));
   document.querySelectorAll("[data-pa-clear]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.paClear;
+    if(!await confirmAction({title:"Remove provincial admin?",danger:true,
+      body:`Remove <b>${esc(DB.provinceAdmins[code]||"the current admin")}</b> as provincial admin for <b>${esc(provName(code))} (${code})</b>? The province will return to unassigned (platform treasury) and they will lose the province desk and future 30% share.`,
+      confirmLabel:"Yes, remove admin"}))return;
     if(SB_LIVE){
       const email=DB.provinceAdmins[code];
       if(email){const {data:prof}=await sb.from("profiles").select("id,role").eq("email",email).maybeSingle();
@@ -2271,6 +2299,9 @@ function viewPlatform(params){
     const name=$("#apName").value.trim(),email=$("#apEmail").value.trim().toLowerCase(),
           prov=$("#apProv").value,city=$("#apCity").value.trim(),pp=PROVINCES.find(x=>x[0]===prov);
     if(PROVIDERS.some(p=>p.invitedEmail===email&&!p.userId))return toast("That email already has an invited profile.");
+    if(!await confirmAction({title:"Add this provider?",
+      body:`Create a verified reviewer profile for <b>${esc(name)}</b> (${esc(email)}) in <b>${esc(city)}, ${prov}</b> with the five preset services, and email them an invite to claim it?`,
+      confirmLabel:"Yes, add provider"}))return;
     if(SB_LIVE){
       try{
         const cert=$("#apCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
@@ -2310,12 +2341,19 @@ function viewPlatform(params){
       lat:pp[2],lng:pp[3],img:IMG.kelowna,rating:0,reviews:0,verified:true,available:true}));
     saveDB();toast("Provider added. They claim it by signing up with "+email+".");render();
   });
-  document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const bk=DB.bookings.find(x=>x.id===btn.dataset.delBooking);
+    if(!await confirmAction({title:"Remove this booking?",danger:true,
+      body:`Remove the <b>${esc(bk?bk.serviceTitle:"booking")}</b> booking${bk?` for <b>${esc(bk.candidateName)}</b> with <b>${esc(bk.providerName)}</b> (${money(bk.totalCents)})`:""}? This cannot be undone.`,
+      confirmLabel:"Yes, remove booking"}))return;
     if(SB_LIVE)return toast("To remove this booking, please contact Drone Map Canada support.");
-    if(!confirm("Remove this booking?"))return;
     DB.bookings=DB.bookings.filter(b=>b.id!==btn.dataset.delBooking);
     DB.payouts=DB.payouts.filter(x=>x.bookingId!==btn.dataset.delBooking);saveDB();render();}));
   document.querySelectorAll("[data-release]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const po0=DB.payouts.find(x=>String(x.id)===String(btn.dataset.release));
+    if(!await confirmAction({title:"Release this payout?",
+      body:`Release <b>${money(po0?po0.grossCents:0)}</b> from escrow${po0?` — <b>${money(po0.providerCents)}</b> to the reviewer (70%) and <b>${money(po0.adminCents)}</b> to the provincial admin (30%) for <b>${esc(po0.serviceTitle||"this service")}</b> in <b>${esc(po0.province||"")}</b>`:""}? Once sent, a payout cannot be pulled back.`,
+      confirmLabel:"Yes, release payout"}))return;
     const label=btn.textContent;
     btn.disabled=true;btn.textContent="Releasing…";
     toast("Releasing payout…");
@@ -2346,6 +2384,15 @@ function viewPlatform(params){
   }));
   document.querySelectorAll("[data-prov-act]").forEach(btn=>btn.addEventListener("click",async()=>{
     const p=providerById(btn.dataset.id);if(!p)return;
+    const act=btn.dataset.provAct;
+    const ask={
+      verify:p.verified?{title:"Remove verified badge?",body:`Remove the <b>verified</b> badge from <b>${esc(p.name)}</b>? Their listings will show as unverified.`,confirmLabel:"Yes, unverify"}
+                       :{title:"Verify this reviewer?",body:`Mark <b>${esc(p.name)}</b> as a <b>verified</b> reviewer? The verified badge will show on their listings.`,confirmLabel:"Yes, verify"},
+      suspend:p.suspended?{title:"Unsuspend this reviewer?",body:`Unsuspend <b>${esc(p.name)}</b>? Their services will become bookable again.`,confirmLabel:"Yes, unsuspend"}
+                         :{title:"Suspend this reviewer?",danger:true,body:`Suspend <b>${esc(p.name)}</b>? Their services will be hidden and no longer bookable until you unsuspend them.`,confirmLabel:"Yes, suspend"},
+      delete:{title:"Delete this reviewer?",danger:true,body:`Permanently delete <b>${esc(p.name)}</b> and all of their services? This cannot be undone.`,confirmLabel:"Yes, delete reviewer"}
+    }[act];
+    if(ask&&!await confirmAction(ask))return;
     if(SB_LIVE){
       try{
         if(btn.dataset.provAct==="verify"){
@@ -2356,7 +2403,6 @@ function viewPlatform(params){
           if(error)throw error;
           await sb.from("services").update({is_active:p.suspended}).eq("provider_id",p.id);}
         if(btn.dataset.provAct==="delete"){
-          if(!confirm("Delete "+p.name+" and their services?"))return;
           const {error}=await sb.from("provider_profiles").delete().eq("id",p.id);
           if(error)throw error;}
         await sbLoadCatalog();render();
@@ -2365,7 +2411,7 @@ function viewPlatform(params){
     }
     if(btn.dataset.provAct==="verify"){p.verified=!p.verified;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.verified=p.verified);}
     if(btn.dataset.provAct==="suspend"){p.suspended=!p.suspended;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.available=!p.suspended);}
-    if(btn.dataset.provAct==="delete"&&confirm("Delete "+p.name+" and their services?")){PROVIDERS=PROVIDERS.filter(x=>x.id!==p.id);SERVICES=SERVICES.filter(s=>s.providerId!==p.id);}
+    if(btn.dataset.provAct==="delete"){PROVIDERS=PROVIDERS.filter(x=>x.id!==p.id);SERVICES=SERVICES.filter(s=>s.providerId!==p.id);}
     saveDB();render();}));
   const rvs=$("#revSearch");if(rvs)rvs.addEventListener("input",()=>{
     const q=rvs.value.toLowerCase();
@@ -2389,8 +2435,14 @@ function viewPlatform(params){
   document.querySelectorAll("[data-rev-act]").forEach(btn=>btn.addEventListener("click",async()=>{
     const r=DB.reviews.find(x=>x.id===btn.dataset.id);if(!r)return;
     if(btn.dataset.revAct==="approve"){
+      if(!await confirmAction({title:"Approve this review?",
+        body:`Approve the ${r.rating}-star review from <b>${esc(r.candidateName||"this candidate")}</b> for <b>${esc(r.providerName||"this reviewer")}</b>? It will become public and count toward their rating.`,
+        confirmLabel:"Yes, approve review"}))return;
       if(await moderateReview(r,{status:"approved"})){toast("Review approved — now public.");render();}}
     if(btn.dataset.revAct==="reject"){
+      if(!await confirmAction({title:r.status==="approved"?"Hide this review?":"Reject this review?",danger:true,
+        body:`${r.status==="approved"?"Hide":"Reject"} the ${r.rating}-star review from <b>${esc(r.candidateName||"this candidate")}</b> for <b>${esc(r.providerName||"this reviewer")}</b>? It will not show publicly or count toward their rating.`,
+        confirmLabel:r.status==="approved"?"Yes, hide review":"Yes, reject review"}))return;
       if(await moderateReview(r,{status:"rejected"})){toast("Review rejected / hidden.");render();}}
     if(btn.dataset.revAct==="edit"){
       modal(`<h3>Edit review</h3>
@@ -2403,6 +2455,10 @@ function viewPlatform(params){
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
       $("#editRevSave").addEventListener("click",async()=>{
         const rating=Math.min(5,Math.max(1,+$("#editRevRating").value||r.rating));
+        const newStatus=$("#editRevStatus").value;
+        if(!await confirmAction({title:"Save review changes?",
+          body:`Save this review as <b>${rating} star${rating===1?"":"s"}</b> with status <b>${esc(newStatus==="rejected"?"rejected / hidden":newStatus)}</b>?${newStatus==="approved"?" It will be public.":""}`,
+          confirmLabel:"Yes, save changes"}))return;
         if(await moderateReview(r,{rating,comment:$("#editRevText").value.trim(),status:$("#editRevStatus").value})){
           closeModal();toast("Review updated.");render();}
       });
