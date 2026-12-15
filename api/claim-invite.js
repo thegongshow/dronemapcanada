@@ -1,0 +1,47 @@
+// POST /api/claim-invite  Auth: Supabase JWT.
+// If a province was reserved for this user's email by a platform-admin
+// invite (provinces.admin_email, admin_user_id still null), promote the
+// user to province_admin for that province and link the province row.
+// Idempotent; never demotes a platform admin. Called on every sign-in
+// sync, so an invited provincial admin lands on their desk automatically.
+import { configured, notConfigured, db, requireUser } from "./_lib.js";
+import { emailPayoutSetup } from "./_connect.js";
+
+export default async function handler(req, res) {
+  if (!configured()) return notConfigured(res);
+  if (req.method !== "POST") return res.status(405).json({ error: "method" });
+  const user = await requireUser(req);
+  if (!user?.email) return res.status(401).json({ error: "sign_in_required" });
+
+  try {
+    const email = user.email.toLowerCase();
+    const [reserved] = await db(
+      `provinces?admin_email=eq.${encodeURIComponent(email)}&select=code,admin_user_id`);
+    if (!reserved) return res.status(200).json({ claimed: false });
+    if (reserved.admin_user_id && reserved.admin_user_id !== user.id)
+      return res.status(200).json({ claimed: false });
+    const code = reserved.code;
+    const [profile] = await db(
+      `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`);
+    const already = reserved.admin_user_id === user.id &&
+      (profile?.role === "province_admin" || profile?.role === "platform_admin") &&
+      profile?.province_admin_code === code;
+    if (already) return res.status(200).json({ claimed: true, already: true, province: code });
+
+    const patch = profile?.role === "platform_admin"
+      ? { province_admin_code: code }
+      : { role: "province_admin", province_admin_code: code };
+    await db(`profiles?id=eq.${user.id}`, { method: "PATCH", body: patch });
+    await db(`provinces?code=eq.${code}`, { method: "PATCH", body: {
+      admin_user_id: user.id,
+      admin_name: profile?.display_name || user.user_metadata?.display_name || null,
+      admin_email: email } });
+    // Bank-link setup email so the new provincial admin can get paid.
+    await emailPayoutSetup({ userId: user.id, email,
+      name: profile?.display_name, role: "province_admin", province: code });
+    return res.status(200).json({ claimed: true, province: code });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: "claim_invite_failed" });
+  }
+}

@@ -776,6 +776,10 @@ async function sbApi(path, body){
 }
 function homeRouteForRole(){
   const u = currentUser(), role = sbProfile ? sbProfile.role : (u && u.role);
+  /* An invited reviewer with no studio yet lands in onboarding. */
+  try{ const inv=JSON.parse(localStorage.getItem("dmc_invite")||"null");
+    if(inv && inv.role==="provider" && role==="candidate" && !(u&&u.providerId)) return "onboarding";
+  }catch(e){}
   if(role==="platform_admin") return "platform";
   if(role==="province_admin") return "admin";
   if(role==="provider" || (u && u.providerId)) return "provider";
@@ -790,6 +794,15 @@ async function sbSyncProfile(){
     prof = data; if(!prof) await new Promise(r=>setTimeout(r,600));
   }
   sbProfile = prof;
+  /* Claim a province reserved for this email by an admin invite, if any. */
+  try{ const ci = await sbApi("/api/claim-invite",{});
+    if(ci && ci.claimed && !ci.already){
+      const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
+      if(pr.data) sbProfile = pr.data;
+      DB.provinceAdmins[ci.province]=(sbUser.email||"").toLowerCase();
+      toast("Welcome — you're the provincial admin for "+ci.province+".");
+    }
+  }catch(e){ /* invite stays claimable on next sign-in */ }
   /* Claim an admin-invited provider profile matching this email, if any. */
   let {data:pp} = await sb.from("provider_profiles").select("*").eq("user_id",sbUser.id).maybeSingle();
   const needsBackfill = pp && SERVICES.some(s=>s.providerId===pp.id&&s.providerUserId!==sbUser.id);
@@ -946,8 +959,8 @@ function render(){
   if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1],params);
   if((parts[0]==="login"||parts[0]==="register")&&currentUser()&&(!SB_LIVE||SB_READY)){
     location.hash="#/"+homeRouteForRole();return;}
-  if(parts[0]==="login")return viewAuth("login");
-  if(parts[0]==="register")return viewAuth("register");
+  if(parts[0]==="login")return viewAuth("login",params);
+  if(parts[0]==="register")return viewAuth("register",params);
   if(parts[0]==="forgot-password")return viewAuth("forgot");
   if(["bookings","onboarding","provider","admin","platform"].includes(parts[0])){
     if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
@@ -1454,7 +1467,11 @@ function viewProvider(id,params){
 }
 
 /* ---------- Account views ---------- */
-function viewAuth(mode){
+function viewAuth(mode,params){
+  const inviteRole=params&&["candidate","provider","province_admin"].includes(params.get("invite"))?params.get("invite"):null;
+  const inviteProv=params&&params.get("province")||"";
+  if(inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:inviteRole,province:inviteProv}));}catch(e){}
+  const inviteWhat=inviteRole==="province_admin"?("provincial admin"+(inviteProv?" for "+inviteProv:"")):inviteRole==="provider"?"reviewer":"pilot";
   document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
    <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7">Drone Map Canada</a>
@@ -1464,9 +1481,10 @@ function viewAuth(mode){
    <form class="auth-card" id="authForm">
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":"Log in to your account"}</p>
+    ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">🎉 You're invited to join as a <b>${inviteWhat}</b>. Use the email address the invite was sent to so it's applied automatically.</div>`:""}
     ${mode!=="forgot"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button><div class="or-divider"><span>OR</span></div>`:""}
-    ${mode==="register"?`<div class="field"><label>Full name</label><input id="aName" type="text" required placeholder="Your name"></div>`:""}
-    <div class="field"><label>Email</label><input id="aEmail" type="email" required placeholder="you@example.com"></div>
+    ${mode==="register"?`<div class="field"><label>Full name</label><input id="aName" type="text" required placeholder="Your name" value="${esc(params&&params.get("name")||"")}"></div>`:""}
+    <div class="field"><label>Email</label><input id="aEmail" type="email" required placeholder="you@example.com" value="${esc(params&&params.get("email")||"")}"></div>
     ${mode!=="forgot"?`<div class="field"><label>Password</label><div class="pw-wrap"><input id="aPw" type="password" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">👁</button></div></div>`:""}
     <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":"Log in"}</button>
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="#/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="#/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
@@ -2094,6 +2112,21 @@ function viewPlatform(params){
       <td><input type="email" id="pa-${p[0]}" placeholder="admin@example.ca" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
       <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Remove</button>`:""}</td></tr>`).join("")}
     </tbody></table></div>`;
+  if(tab==="invite")body=`<form class="panel" id="inviteForm" style="max-width:640px">
+      <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>
+      <p class="fine" style="margin-bottom:14px">Send an email invitation with a sign-up link to anyone — a pilot (candidate), a reviewer, or a provincial admin. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 30% share.</p>
+      <div class="form-grid">
+        <div class="field"><label>Email address</label><input id="invEmail" type="email" required placeholder="name@example.ca"></div>
+        <div class="field"><label>Name (optional)</label><input id="invName" type="text" placeholder="Their name"></div>
+        <div class="field"><label>Invite as</label><select id="invRole">
+          <option value="candidate">Pilot / candidate</option>
+          <option value="provider">Reviewer / provider</option>
+          <option value="province_admin">Provincial admin</option></select></div>
+        <div class="field" id="invProvField" style="display:none"><label>Province / territory</label><select id="invProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
+      </div>
+      <div class="row-actions"><button class="btn" type="submit" id="invBtn">Send invitation</button></div>
+      <div id="invResult"></div>
+    </form>`;
   if(tab==="transactions")body=(DB.bookings.length?`<p class="sub">For a scheduled booking, you can submit the completion details on the reviewer's behalf — same required fields, record, and payout trigger as the provider studio.</p><div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}${b.completionResult?`<br><span class="meta">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"} ${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}</span>`:""}</td>
     <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
@@ -2143,9 +2176,28 @@ function viewPlatform(params){
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.adminCents,0))}</b><span>Provincial 30% pending</span></div>
       <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
-    <div class="tabs">${[["provinces","Provinces"],["transactions","Transactions"],["records","Records"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["invite","Invite"],["provinces","Provinces"],["transactions","Transactions"],["records","Records"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true});
+  const invRoleEl=$("#invRole");
+  if(invRoleEl){const syncInvProv=()=>{$("#invProvField").style.display=invRoleEl.value==="province_admin"?"":"none";};
+    invRoleEl.addEventListener("change",syncInvProv);syncInvProv();}
+  const invForm=$("#inviteForm");
+  if(invForm)invForm.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const email=$("#invEmail").value.trim().toLowerCase(),name=$("#invName").value.trim(),
+          role=$("#invRole").value,province=$("#invProv").value;
+    const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
+    try{
+      if(!SB_LIVE)throw new Error("Invites need the live site.");
+      const res=await sbApi("/api/invite",{email,name,role,province:role==="province_admin"?province:undefined});
+      if(role==="province_admin"){DB.provinceAdmins[province]=email;saveDB();}
+      const what=role==="province_admin"?("provincial admin for "+province):role==="provider"?"reviewer":"pilot";
+      $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✅ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${res.existing_account?`<br><span class="meta">They already have an account${res.assigned?" — province assigned now":""}; the link takes them to sign in.</span>`:`<br><span class="meta">When they sign up with this email, their role is applied automatically.</span>`}</div>`;
+      toast(res.sent?"Invitation sent to "+email:"Invite link ready to copy.");
+    }catch(err){toast(err.message||"Could not send invitation.");}
+    btn.disabled=false;btn.textContent="Send invitation";
+  });
   if(tab==="transactions")wireBookingActions();
   document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.pa,email=$("#pa-"+code).value.trim().toLowerCase();

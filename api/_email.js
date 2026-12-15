@@ -181,6 +181,25 @@ export function providerInviteEmail({ name, city, province }) {
   return { subject, html, text };
 }
 
+export function inviteEmail({ name, role, province, url, existing }) {
+  const what = role === "province_admin"
+    ? `provincial admin${province ? ` for ${province}` : ""}`
+    : role === "provider" ? "reviewer" : "pilot";
+  const subject = `You're invited to join Drone Map Canada as a ${what}`;
+  const next = role === "province_admin"
+    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, your province desk${province ? ` for ${esc(province)}` : ""} is assigned to you automatically. You'll then get a secure link to connect your bank account so your 30% provincial share can be paid to you.</p>`
+    : role === "provider"
+    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll be guided through setting up your reviewer profile, services, and prices. Pilots can then find you on the map, book, and pay securely into escrow — you receive 70% of each booking (plus any taxes you charge) after completion.</p>`
+    : `<p>${existing ? "Sign in" : "Create your account"} with this email address to find a verified Canadian drone flight reviewer near you, book a time, and pay securely — your payment is held in escrow until your session is completed.</p>`;
+  const html = layout(`You're invited${name ? `, ${name}` : ""}`, `
+    <p>You've been invited to join <strong>Drone Map Canada</strong> as a <strong>${esc(what)}</strong>.</p>
+    ${next}
+    <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Sign in to Drone Map Canada" : "Accept invite & create account"}</a></p>
+    <p style="color:${MUTED}">Use this email address when you sign up so your invite is applied automatically. If you weren't expecting this invitation, you can ignore this email.</p>`);
+  const text = `You're invited to join Drone Map Canada as a ${what}. ${existing ? "Sign in" : "Create your account"} with this email address: ${url}`;
+  return { subject, html, text };
+}
+
 export function completionEmail({ booking, value }) {
   const b = booking;
   const subject = `Session completed: ${b.service_title || "your flight review"} — please confirm`;
