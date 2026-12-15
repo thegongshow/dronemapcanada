@@ -209,6 +209,7 @@ input[type=range]{width:100%;accent-color:var(--teal)}
 .date-btn b{font-size:17px}
 .date-btn.active{background:var(--teal);color:#fff;border-color:var(--teal)}
 .date-btn.active small{color:#bcd8d4}
+.date-btn:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
 .time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .time-btn{padding:10px 0;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:600;font-size:13px}
 .time-btn.active{background:var(--teal);color:#fff;border-color:var(--teal)}
@@ -649,8 +650,8 @@ footer ul a:hover{color:var(--bg)}
 /* ---------- Reviewer catalogue ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
 let PROVIDERS=[
- {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"]},
- {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"]}
+ {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))},
+ {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))}
 ];
 const OFFERINGS=[
  {key:"roc-a",title:"ROC-A Exam",category:"Exam",price:45,unit:"flat",durationMin:40,duration:"40 min",desc:"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",includes:["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]},
@@ -759,11 +760,18 @@ const CAT_LABEL = {prep_session:"Prep training",flight_review:"Flight review",ro
 function isFlightReviewBooking(b){const sv=SERVICES.find(x=>x.id===b.serviceId);
   if(sv)return sv.category==="Flight review"||/review$/.test(sv.offeringKey||sv.key||"");
   return /flight review/i.test(b.serviceTitle||"")&&!/prep/i.test(b.serviceTitle||"");}
+/* Availability: [{day:0-6 (Sun-Sat),start:"HH:MM",end:"HH:MM"}].
+   Only checked days are stored, so an unchecked day = not available
+   that day. Empty array = no days available. */
+function normalizeAvailability(a){if(!Array.isArray(a))return [];
+  return a.map(x=>({day:+x.day,start:String(x.start||"09:00").slice(0,5),end:String(x.end||"17:00").slice(0,5)}))
+    .filter(x=>Number.isInteger(x.day)&&x.day>=0&&x.day<=6&&/^\d{2}:\d{2}$/.test(x.start)&&/^\d{2}:\d{2}$/.test(x.end)&&x.end>x.start)
+    .sort((x,y)=>x.day-y.day);}
 function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
   city:r.city,province:provCode(r.province),lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
   avatarUrl:r.avatar_url||"",credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
-  availability:r.availability||[],pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
+  availability:normalizeAvailability(r.availability),pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
   taxNumber:r.tax_number||"",chargeTaxes:!!r.charge_taxes,taxRates:r.tax_rates||[]};}
 function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   return {id:r.id,providerId:r.provider_id,providerUserId:r.provider_user_id||null,title:r.title,
@@ -1535,9 +1543,11 @@ function viewService(id,params){
   setSEO(s.title+" in "+s.city+", "+provName(s.province)+" | Drone Map Canada",s.desc+" Book with "+p.name+" in "+s.city+", "+provName(s.province)+". Guest booking available; payment held in escrow.","#/services/"+s.id);
   const days=[];const today=new Date();
   for(let i=0;i<12;i++){const d=new Date(today);d.setDate(today.getDate()+i);days.push(d);}
+  const availByDay={};normalizeAvailability(p.availability).forEach(a=>availByDay[a.day]=a);
+  const dayAvail=d=>availByDay[d.getDay()]||null;
   const wanted=params.get("date");
-  let selDay=wanted?Math.max(0,days.findIndex(d=>d.toISOString().slice(0,10)===wanted)):0;
-  if(selDay<0)selDay=0;
+  let selDay=days.findIndex(d=>dayAvail(d)&&(!wanted||d.toISOString().slice(0,10)===wanted));
+  if(selDay<0)selDay=days.findIndex(d=>dayAvail(d));
   let selTime=null;
   $("#app").innerHTML=`
   <div class="wrap detail">
@@ -1568,12 +1578,11 @@ function viewService(id,params){
         <div class="escrow">Escrow protected</div>
         <label>Choose a date</label>
         <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
-          <button class="date-btn ${i===selDay?"active":""}" data-i="${i}"><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
+          <button class="date-btn ${i===selDay?"active":""}" data-i="${i}" ${dayAvail(d)?"":'disabled title="Reviewer not available this day"'}><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
         </div>
         <label>Start time</label>
-        <div class="time-grid" id="timeGrid">${[9,10,11,12,13,14,15,16].map(h=>`
-          <button class="time-btn" data-h="${h}">${h>12?h-12:h}:00 ${h>=12?"PM":"AM"}</button>`).join("")}
-        </div>
+        <div class="time-grid" id="timeGrid"></div>
+        <p class="fine" id="availNote"></p>
         ${currentUser()?"":`<div id="guestFields" style="border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0">
           <b>Book as a guest</b>
           <p class="fine" style="margin:6px 0 10px">No account needed. We only need your name and email for the booking and receipt.</p>
@@ -1594,16 +1603,35 @@ function viewService(id,params){
   const payBtn=$("#payBtn");
   const guestCreate=$("#guestCreateAccount");
   if(guestCreate)guestCreate.addEventListener("change",()=>{$("#guestPasswordWrap").hidden=!guestCreate.checked;});
-  document.querySelectorAll(".date-btn").forEach(b=>b.addEventListener("click",()=>{
+  const renderTimes=()=>{
+    selTime=null;payBtn.disabled=true;payBtn.textContent="Select a time";
+    const grid=$("#timeGrid"),note=$("#availNote");
+    const a=selDay>=0?dayAvail(days[selDay]):null;
+    if(!a){grid.innerHTML="";note.textContent=Object.keys(availByDay).length
+      ?"This reviewer is not available on the selected day — pick a day that isn't crossed out."
+      :"This reviewer hasn't set any available days yet, so online booking is unavailable.";
+      return;}
+    const toMin=t=>{const [h,m]=t.split(":").map(Number);return h*60+m;};
+    const now=new Date(),isToday=days[selDay].toDateString()===now.toDateString();
+    const slots=[];
+    for(let m=toMin(a.start);m<toMin(a.end);m+=60){
+      const t=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+      slots.push({t,past:isToday&&m<=now.getHours()*60+now.getMinutes()});}
+    grid.innerHTML=slots.map(x=>`<button class="time-btn" data-t="${x.t}" ${x.past?'disabled title="That time has passed"':""}>${fmtTime(x.t)}</button>`).join("");
+    note.textContent="Available "+fmtTime(a.start)+" – "+fmtTime(a.end)+" on this day.";
+    grid.querySelectorAll(".time-btn:not(:disabled)").forEach(b=>b.addEventListener("click",()=>{
+      selTime=b.dataset.t;
+      grid.querySelectorAll(".time-btn").forEach(x=>x.classList.toggle("active",x===b));
+      payBtn.disabled=false;
+      payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
+    }));
+  };
+  document.querySelectorAll(".date-btn:not(:disabled)").forEach(b=>b.addEventListener("click",()=>{
     selDay=+b.dataset.i;
     document.querySelectorAll(".date-btn").forEach(x=>x.classList.toggle("active",x===b));
+    renderTimes();
   }));
-  document.querySelectorAll(".time-btn").forEach(b=>b.addEventListener("click",()=>{
-    selTime=+b.dataset.h;
-    document.querySelectorAll(".time-btn").forEach(x=>x.classList.toggle("active",x===b));
-    payBtn.disabled=false;
-    payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
-  }));
+  renderTimes();
   payBtn.addEventListener("click",async()=>{
     const me=currentUser();
     let guestName="",guestEmail="";
@@ -1630,7 +1658,7 @@ function viewService(id,params){
         const res=await sbApi("/api/create-checkout",{
           service_id:s.id,
           scheduled_date:days[selDay].toISOString().slice(0,10),
-          scheduled_time:String(selTime).padStart(2,"0")+":00:00",
+          scheduled_time:selTime+":00",
           notes:$("#notes").value.trim(),
           candidate_name:me?me.name:guestName,
           guest_name:me?undefined:guestName,
@@ -1640,13 +1668,13 @@ function viewService(id,params){
       }catch(err){
         payBtn.disabled=false;payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
         toast(err.message==="guest_details_required"?"Enter your name and a valid email to book as a guest.":err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
-              err.message==="slot_taken"?"That slot is already booked. Pick another time.":
+              err.message==="slot_taken"?"That slot is already booked. Pick another time.":err.message==="provider_unavailable"?"This reviewer is not available at that day/time. Pick a ticked day within their hours.":
               "Checkout isn't available right now. Please try again later.");
       }
       return;
     }
     const dateIso=days[selDay].toISOString().slice(0,10);
-    const timeLabel=`${selTime>12?selTime-12:selTime}:00 ${selTime>=12?"PM":"AM"}`;
+    const timeLabel=fmtTime(selTime);
     if(DB.bookings.some(b=>b.serviceId===s.id&&b.date===dateIso&&b.time===timeLabel&&["pending_payment","scheduled"].includes(b.status))){toast("That slot is already booked. Pick another time.");return;}
     const u=currentUser()||{id:null,name:guestName,email:guestEmail};
     const tx=calcTax(s.price*100,p);
@@ -2333,10 +2361,10 @@ function viewStudio(params){
       <button class="btn btn-danger btn-sm" data-svc="delete" data-id="${s.id}">Delete</button></div>`).join("")}`;
   if(tab==="availability"){
     const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-    const avail=p.availability||[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}));
-    body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3>
+    const avail=p.availability==null?[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"})):normalizeAvailability(p.availability);
+    body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3><p class="fine" style="margin-bottom:12px">Tick the days you are available and set your hours for each. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.</p>
     ${days.map((d,i)=>{const a=avail.find(x=>x.day===i);return `<div class="avail-row"><label><input type="checkbox" id="avOn${i}" ${a?"checked":""}> ${d}</label>
-      <input type="time" id="avStart${i}" value="${a?a.start:"09:00"}"><input type="time" id="avEnd${i}" value="${a?a.end:"17:00"}"><span></span></div>`;}).join("")}
+      <input type="time" id="avStart${i}" value="${a?a.start:"09:00"}" ${a?"":"disabled"}><input type="time" id="avEnd${i}" value="${a?a.end:"17:00"}" ${a?"":"disabled"}><span></span></div>`;}).join("")}
     <div class="row-actions"><button class="btn" type="submit">Save availability</button></div></form>`;
   }
   if(tab==="profile")body=`<div class="panel photo-panel">${avatarHTML(p)}
@@ -2392,9 +2420,20 @@ function viewStudio(params){
     if(btn.dataset.svc==="toggle")s.available=!s.available;
     if(btn.dataset.svc==="delete"&&confirm("Delete "+s.title+"?"))SERVICES=SERVICES.filter(x=>x.id!==s.id);
     saveDB();render();}));
-  const af=$("#availForm");if(af)af.addEventListener("submit",e=>{e.preventDefault();
-    p.availability=[0,1,2,3,4,5,6].filter(i=>$("#avOn"+i).checked).map(i=>({day:i,start:$("#avStart"+i).value,end:$("#avEnd"+i).value}));
-    saveDB();toast("Availability saved.");});
+  [0,1,2,3,4,5,6].forEach(i=>{const cb=$("#avOn"+i);if(cb)cb.addEventListener("change",()=>{
+    $("#avStart"+i).disabled=!cb.checked;$("#avEnd"+i).disabled=!cb.checked;});});
+  const af=$("#availForm");if(af)af.addEventListener("submit",async e=>{e.preventDefault();
+    const chosen=[0,1,2,3,4,5,6].filter(i=>$("#avOn"+i).checked)
+      .map(i=>({day:i,start:$("#avStart"+i).value,end:$("#avEnd"+i).value}));
+    const bad=chosen.find(x=>!x.start||!x.end||x.end<=x.start);
+    if(bad)return toast("End time must be after start time on every ticked day.");
+    if(SB_LIVE){
+      const {error}=await sb.from("provider_profiles").update({availability:chosen}).eq("id",p.id);
+      if(error)return toast("Availability couldn't be saved: "+error.message);
+    }
+    p.availability=chosen;saveDB();
+    toast(chosen.length?"Availability saved — only your ticked days are bookable."
+      :"Availability saved — no days ticked, so you are not bookable.");render();});
   const photoInput=$("#pfPhoto");
   if(photoInput)photoInput.addEventListener("change",async()=>{
     const file=photoInput.files&&photoInput.files[0];photoInput.value="";if(!file)return;

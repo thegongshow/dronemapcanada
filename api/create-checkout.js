@@ -97,9 +97,20 @@ export default async function handler(req, res) {
       if (service.seed) throw new Error("seed service: no tax profile");
       [prov] = await db(
         `provider_profiles?id=eq.${service.provider_id}` +
-          `&select=charge_taxes,tax_number,tax_rates`
+          `&select=charge_taxes,tax_number,tax_rates,availability`
       );
     } catch { /* tax migration not run yet: charge no tax */ }
+    // Availability is a hard rule: only days the reviewer ticked in
+    // Studio (with start/end hours) are bookable. An unticked day, a
+    // time outside their hours, or no days set = not available.
+    if (prov && Array.isArray(prov.availability)) {
+      const weekday = new Date(scheduled_date + "T12:00:00Z").getUTCDay();
+      const slot = prov.availability.find((a) => Number(a.day) === weekday);
+      const t = scheduled_time.slice(0, 5);
+      if (!slot || t < String(slot.start).slice(0, 5) || t >= String(slot.end).slice(0, 5))
+        return res.status(409).json({ error: "provider_unavailable",
+          message: "This reviewer is not available at that day/time." });
+    }
     const subtotal_cents = service.price_cents;
     const taxLines =
       prov?.charge_taxes && Array.isArray(prov.tax_rates)
