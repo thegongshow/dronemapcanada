@@ -40,7 +40,9 @@ h1{font-size:clamp(32px,5.4vw,54px);line-height:1.05;letter-spacing:-.03em;margi
 .search-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:end;box-shadow:0 12px 34px rgba(11,59,58,.07)}
 .field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:800;margin-bottom:7px}
 .field select,.field input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
-.hero-map{margin-top:22px}
+.hero-img{margin-top:22px;border-radius:26px;overflow:hidden;height:300px;background:linear-gradient(160deg,#123f4a,#0b3b3a 55%,#e8501e 160%)}
+.hero-img img{width:100%;height:100%;object-fit:cover;display:block}
+.hero-map{margin-top:34px}
 .hero-map-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .hero-map-head h2{font-size:clamp(22px,3vw,30px)}
 .hero-map .map-shell{margin-top:14px;box-shadow:0 18px 44px rgba(11,59,58,.13)}
@@ -50,7 +52,8 @@ section{padding:36px 0 6px}
 h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .count-line{color:var(--muted);margin-top:6px;font-size:15px}
 .map-shell{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;border:1px solid var(--line)}
-#map{height:420px;width:100%;z-index:1}
+#map{height:420px;width:100%;z-index:1;background:#aad3df}
+.leaflet-container{background:#aad3df;font:inherit}
 .prov-pills{position:absolute;top:12px;left:56px;right:12px;z-index:800;display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .prov-pills button{flex:0 0 auto;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .prov-pills button.active{background:var(--teal);color:#fff;border-color:var(--teal)}
@@ -183,6 +186,7 @@ footer ul a:hover{color:#fff}
   #map{height:340px}
   .hero-map #map{height:380px}
   .hero{padding-top:28px}
+  .hero-img{height:220px}
 }
 
 /* Stage 2 workspaces */
@@ -277,7 +281,7 @@ const OFFERINGS=[
  {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop"};
+const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop",hero:"https://images.unsplash.com/photo-1508614589041-895b88991e3e?w=1600&q=70&auto=format&fit=crop"};
 let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
@@ -420,6 +424,7 @@ function viewHome(params){
           <input id="fDate" type="date" value="${esc(date)}"></div>
         <button class="btn" type="submit" style="padding:13px 30px">Search</button>
       </form>
+      <div class="hero-img"><img src="${IMG.hero}" alt="Person flying a drone over a mountain lake at dusk" onerror="this.remove()"></div>
       <div class="hero-map">
         <div class="hero-map-head">
           <div><h2>Drone reviewers across Canada</h2>
@@ -529,8 +534,9 @@ function viewHome(params){
 function initMap(results,province){
   if(typeof L==="undefined")return;
   map=L.map("map",{scrollWheelZoom:false});
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    {attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CARTO</a>',maxZoom:18}).addTo(map);
+  /* CARTO basemaps now return blank watermark tiles; Esri street map renders reliably */
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    {attribution:'Tiles © <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18}).addTo(map);
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
   const pts=[];
