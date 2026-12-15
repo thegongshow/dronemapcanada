@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%230e3b3f%27/%3E%3Ctext%20x%3D%2732%27%20y%3D%2744%27%20text-anchor%3D%27middle%27%20font-family%3D%27Arial%2Csans-serif%27%20font-size%3D%2736%27%20font-weight%3D%27700%27%20fill%3D%27%23f6f9f7%27%3ED%3C/text%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%275%27%20fill%3D%27%23e2472c%27/%3E%3C/svg%3E">
+<link rel="icon" href="/logo.svg">
 <title>Drone Map Canada — Drone flight reviews &amp; RPAS training</title>
 <meta name="description" content="Find Transport Canada flight reviewers and RPAS training across Canada. Book a time and pay securely with escrow protection.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -472,11 +472,28 @@ footer ul a:hover{color:var(--bg)}
 .map-airspace-note{display:none!important}
 @media(max-width:640px){.map-toggle button{padding:7px 10px;font-size:12px}}
 .hero-map{scroll-margin-top:84px}
-</style></head>
+</style><style>
+/* Original Base44 logo + one-screen auth/onboarding */
+.logo-img{width:38px;height:38px;border-radius:11px;object-fit:cover;display:block;flex:0 0 auto}
+.auth-split{height:calc(100svh - 108px);margin:20px auto}
+.auth-panel{padding:24px;gap:12px}.auth-panel h2{font-size:26px}.auth-panel p{font-size:14px;line-height:1.45}.auth-panel img{min-height:0}
+.auth-split .auth-card{padding:24px 32px;overflow:auto}.auth-card .field{margin-bottom:10px}.auth-card .field input{padding:10px 12px}
+.auth-card .btn{padding:11px}.or-divider{margin:12px 0}.auth-note{margin-top:10px;font-size:12.5px}
+.onboard-page{padding:16px 0 8px}.onboard-page h1{font-size:32px;margin:4px 0 6px}.onboard-page .sub{font-size:14.5px}
+.onboard-layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:20px;margin-top:14px;height:calc(100svh - 224px);min-height:400px}
+.onboard-layout .hero-img{margin:0;height:auto;min-height:0}
+.onboard-layout .panel{margin:0;padding:18px;overflow:auto}
+.onboard-layout .form-grid{grid-template-columns:1fr 1fr;gap:10px 14px}
+.onboard-layout .field input,.onboard-layout .field select,.onboard-layout .field textarea{padding:9px 11px}
+.onboard-layout textarea{height:58px;min-height:58px;resize:none}
+.onboard-layout .row-actions{margin-top:12px}
+@media(max-width:860px){.auth-split{height:auto;min-height:calc(100svh - 108px)}.onboard-layout{grid-template-columns:1fr;height:auto}.onboard-layout .hero-img{height:190px}}
+</style>
+</head>
 <body>
 <header>
   <div class="wrap hbar">
-    <a class="logo" href="#/"><span class="logo-tile">D</span>Drone Map Canada<span class="dot">.</span></a>
+    <a class="logo" href="#/"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada</a>
     <nav id="mainNav">
       <a href="#/" data-find-training>Find training</a>
       <a href="#/onboarding">Become a reviewer</a>
@@ -490,7 +507,7 @@ footer ul a:hover{color:var(--bg)}
   <div class="wrap">
     <div class="foot-grid">
       <div>
-        <a class="logo foot-logo" href="#/"><span class="logo-tile" style="background:#f6f9f7;color:var(--teal)">D</span>Drone Map Canada<span class="dot">.</span></a>
+        <a class="logo foot-logo" href="#/"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada<span class="dot">.</span></a>
         <p>Canada's directory for drone flight reviews and RPAS training. Find a reviewer on the map, book online, and get signed off.</p>
       </div>
       <div><h4>Explore</h4><ul>
@@ -537,7 +554,7 @@ const OFFERINGS=[
  {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={hero:"/hero-training.svg"};
+const IMG={hero:"/hero-training.svg",reviewer:"/reviewer.svg"};
 let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
@@ -1444,7 +1461,7 @@ function viewProvider(id,params){
 function viewAuth(mode){
   document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
-   <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7"><span class="logo-tile" style="background:#f6f9f7;color:var(--teal)">D</span>Drone Map Canada<span class="dot">.</span></a>
+   <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada<span class="dot">.</span></a>
     <h2>Drone flight reviews and training, mapped across Canada</h2>
     <p>Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.</p>
     <img src="${IMG.hero}" alt="" onerror="this.remove()"></div>
@@ -1695,9 +1712,9 @@ function viewOnboarding(){
   const u=currentUser();
   if(u.providerId&&providerById(u.providerId)){location.hash="#/provider";return;}
   document.title="Become a reviewer — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
+  $("#app").innerHTML=`<div class="wrap page onboard-page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
   <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live.</p>
-  <div class="hero-img" style="margin:18px 0 22px;aspect-ratio:21/9"><img src="${IMG.hero}" alt="Flight reviewer instructing a pilot with a drone beside a mountain lake in Canada"></div>
+  <div class="onboard-layout"><div class="hero-img"><img src="${IMG.reviewer}" alt="Flight reviewer assessing a pilot flying a drone in Canada"></div>
   <form class="panel" id="onboardForm"><div class="form-grid">
     <div class="field"><label>Display name</label><input id="oName" type="text" required value="${esc(u.name)}"></div>
     <div class="field"><label>Pilot certificate</label><select id="oCert"><option>Advanced Operations</option><option>Level 1 Complex</option></select></div>
@@ -1707,7 +1724,7 @@ function viewOnboarding(){
     <div class="field"><label>Service area</label><input id="oArea" type="text" placeholder="e.g. Okanagan Valley"></div>
     <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> I am an authorized ROC-A examiner</label></div>
     <div class="field full"><label>Bio</label><textarea id="oBio" placeholder="Tell pilots about your experience…"></textarea></div>
-  </div><div class="row-actions"><button class="btn" type="submit">Create reviewer profile</button></div></form></div>`;
+  </div><div class="row-actions"><button class="btn" type="submit">Create reviewer profile</button></div></form></div></div>`;
   $("#onboardForm").addEventListener("submit",async e=>{
     e.preventDefault();
     if(SB_LIVE){
