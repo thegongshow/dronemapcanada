@@ -17,8 +17,8 @@ function layout(title, bodyHtml) {
   return `<!doctype html><html><body style="margin:0;background:${BG};font-family:'Public Sans',Arial,sans-serif;color:${INK}">
 <div style="max-width:600px;margin:0 auto;padding:32px 20px">
   <div style="background:${TEAL};border-radius:20px 20px 0 0;padding:28px 32px">
-    <span style="display:inline-block;background:#fff;color:${TEAL};font-weight:800;border-radius:10px;padding:6px 12px;font-size:20px">D</span>
-    <span style="color:#fff;font-weight:800;font-size:22px;margin-left:10px">Drone Map Canada<span style="color:${SIGNAL}">.</span></span>
+    <img src="${siteUrl()}/logo.svg" alt="" width="40" height="40" style="display:inline-block;vertical-align:middle;border-radius:10px">
+    <span style="color:#fff;font-weight:800;font-size:22px;margin-left:10px">Drone Map Canada</span>
     <div style="color:#cfe0de;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training</div>
   </div>
   <div style="background:#fff;border:1px solid ${BORDER};border-top:none;border-radius:0 0 20px 20px;padding:32px">

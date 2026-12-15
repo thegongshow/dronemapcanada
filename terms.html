@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%230e3b3f%27/%3E%3Ctext%20x%3D%2732%27%20y%3D%2744%27%20text-anchor%3D%27middle%27%20font-family%3D%27Arial%2Csans-serif%27%20font-size%3D%2736%27%20font-weight%3D%27700%27%20fill%3D%27%23f6f9f7%27%3ED%3C/text%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%275%27%20fill%3D%27%23e2472c%27/%3E%3C/svg%3E">
+<link rel="icon" href="/logo.svg">
 <title>Terms of Service — Drone Map Canada</title>
 <meta name="description" content="The terms that govern bookings, payments, providers, and provincial admins on Drone Map Canada.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,8 +18,7 @@ header{position:sticky;top:0;background:rgba(244,246,245,.94);backdrop-filter:bl
 .hbar{display:flex;align-items:center;gap:14px;height:64px;max-width:1120px;margin:0 auto;padding:0 20px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--ink)}
 .logo:hover{text-decoration:none}
-.logo-tile{width:38px;height:38px;border-radius:11px;background:var(--teal);color:#f6f9f7;display:grid;place-items:center;font-size:20px;font-weight:800}
-.logo .dot{color:var(--accent)}
+.logo-img{width:38px;height:38px;border-radius:11px;object-fit:cover;display:block;flex:0 0 auto}
 .hbar nav{margin-left:auto;display:flex;gap:8px}
 .hbar nav a{padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
 .hbar nav a:hover{background:var(--secondary);color:var(--ink);text-decoration:none}
@@ -50,7 +49,7 @@ footer .logo{color:#f4f6f5}
 <body>
 <header>
   <div class="hbar">
-    <a class="logo" href="/"><span class="logo-tile">D</span>Drone Map Canada<span class="dot">.</span></a>
+    <a class="logo" href="/"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada</a>
     <nav>
       <a href="/">Find training</a>
       <a href="/#/bookings">My bookings</a>
@@ -146,7 +145,7 @@ footer .logo{color:#f4f6f5}
 </main>
 <footer>
   <div class="foot">
-    <a class="logo" href="/"><span class="logo-tile" style="background:#f6f9f7;color:var(--teal)">D</span>Drone Map Canada<span class="dot">.</span></a>
+    <a class="logo" href="/"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada</a>
     <nav class="foot-links">
       <a href="/">Find training</a>
       <a href="/#/bookings">My bookings</a>
