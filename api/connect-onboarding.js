@@ -13,9 +13,22 @@ export default async function handler(req, res) {
   const user = await requireUser(req);
   if (!user) return res.status(401).json({ error: "sign_in_required" });
   try {
-    const [profile] = await db(
-      `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`);
-    const role = profile?.role === "province_admin" ? "province_admin" : "provider";
+    let profile;
+    try {
+      [profile] = await db(
+        `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`);
+    } catch (e) {
+      /* Live DB may predate province_admin_code (see migration
+         2026-12-15-province-admin-code.sql); payout setup must not break. */
+      if (!/province_admin_code|schema cache/i.test(e.message || "")) throw e;
+      [profile] = await db(
+        `profiles?id=eq.${user.id}&select=role,display_name`);
+    }
+    /* A platform admin who is also a provincial admin (Robin / BC) counts
+       as province_admin here; the Connect account is per-user either way. */
+    const role = profile?.role === "province_admin" ||
+      (profile?.role === "platform_admin" && profile?.province_admin_code)
+      ? "province_admin" : "provider";
     const acct = await ensureConnectAccount(user.id, user.email);
     if (acct.stripe_onboarding_complete)
       return res.status(200).json({ url: null, complete: true });

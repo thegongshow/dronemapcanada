@@ -1928,13 +1928,26 @@ function viewPlatform(params){
       const {data:prof,error}=await sb.from("profiles").select("*").eq("email",email).maybeSingle();
       if(error)return toast(error.message);
       if(!prof)return toast("No account with that email yet — ask them to sign up first, then assign.");
-      const {error:e1}=await sb.from("profiles").update({role:"province_admin",province_admin_code:code}).eq("id",prof.id);
+      /* Platform admin keeps their role — a province assignment must not
+         demote them (Robin is BC admin + platform admin). */
+      const isPlatform=prof.role==="platform_admin";
+      let needsMigration=false;
+      let {error:e1}=await sb.from("profiles").update(isPlatform?{province_admin_code:code}:{role:"province_admin",province_admin_code:code}).eq("id",prof.id);
+      if(e1&&/province_admin_code|schema cache/i.test(e1.message||"")){
+        /* Live DB predates the column: fall back so assignment still works,
+           and tell the admin to run the migration to save it permanently. */
+        needsMigration=true;e1=null;
+        if(!isPlatform){const r=await sb.from("profiles").update({role:"province_admin"}).eq("id",prof.id);e1=r.error;}
+      }
       if(e1)return toast(e1.message);
-      const {error:e2}=await sb.from("provinces").update({admin_user_id:prof.id,admin_name:prof.display_name,admin_email:email}).eq("code",code);
+      let {error:e2}=await sb.from("provinces").update({admin_user_id:prof.id,admin_name:prof.display_name,admin_email:email}).eq("code",code);
+      if(e2&&/admin_(user_id|name|email)|schema cache/i.test(e2.message||"")){needsMigration=true;e2=null;}
       if(e2)return toast(e2.message);
-      DB.provinceAdmins[code]=email;
+      DB.provinceAdmins[code]=email;saveDB();
+      if(sbProfile&&prof.id===sbProfile.id){sbProfile.province_admin_code=code;DB.provinceOverride=code;}
       sbApi("/api/send-email",{type:"payout_setup",target_email:email,role:"province_admin",province:code}).catch(()=>{});
-      toast(code+" admin assigned to "+email+" — payout setup email sent.");render();return;
+      toast(needsMigration?code+" admin assigned to "+email+" on this device — run supabase/migrations/2026-12-15-province-admin-code.sql in the Supabase SQL editor to save it permanently."
+                           :code+" admin assigned to "+email+" — payout setup email sent.");render();return;
     }
     DB.provinceAdmins[code]=email;
     const u=DB.users.find(x=>x.email===email);if(u){u.role="province_admin";u.province=code;}
@@ -1943,10 +1956,15 @@ function viewPlatform(params){
     const code=btn.dataset.paClear;
     if(SB_LIVE){
       const email=DB.provinceAdmins[code];
-      if(email){const {data:prof}=await sb.from("profiles").select("id").eq("email",email).maybeSingle();
-        if(prof)await sb.from("profiles").update({role:"candidate",province_admin_code:null}).eq("id",prof.id);}
+      if(email){const {data:prof}=await sb.from("profiles").select("id,role").eq("email",email).maybeSingle();
+        if(prof){/* Never demote a platform admin when clearing a province. */
+          const patch=prof.role==="platform_admin"?{province_admin_code:null}:{role:"candidate",province_admin_code:null};
+          const r=await sb.from("profiles").update(patch).eq("id",prof.id);
+          if(r.error&&/province_admin_code|schema cache/i.test(r.error.message||"")&&prof.role!=="platform_admin")
+            await sb.from("profiles").update({role:"candidate"}).eq("id",prof.id);
+          if(sbProfile&&prof.id===sbProfile.id){sbProfile.province_admin_code=null;DB.provinceOverride=null;}}}
       const {error}=await sb.from("provinces").update({admin_user_id:null,admin_name:null,admin_email:null}).eq("code",code);
-      if(error)return toast(error.message);
+      if(error&&!/admin_(user_id|name|email)|schema cache/i.test(error.message||""))return toast(error.message);
     }
     delete DB.provinceAdmins[code];saveDB();toast(code+" admin cleared.");render();}));
   const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
