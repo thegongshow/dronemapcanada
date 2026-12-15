@@ -543,7 +543,7 @@ footer ul a:hover{color:var(--bg)}
       </div>
       <div><h4>Explore</h4><ul>
         <li><a href="#/" data-find-training>Find training</a></li>
-        <li id="footBookings" hidden><a href="#/bookings">My bookings</a></li>
+        <li id="footBookings" hidden><a href="#/bookings">Bookings I made</a></li>
         <li id="footBecome"><a href="#/onboarding">Become a reviewer</a></li>
       </ul></div>
       <div id="footPartners" hidden><h4>For partners</h4><ul>
@@ -561,7 +561,7 @@ footer ul a:hover{color:var(--bg)}
 </footer>
 <nav class="bottom-nav" id="bottomNav">
   <a href="#/" data-nav="browse" data-find-training><span class="ic">🧭</span>Browse</a>
-  <a href="#/bookings" data-nav="bookings" id="bottomBookings" hidden><span class="ic">📅</span>Bookings</a>
+  <a href="#/bookings" data-nav="bookings" id="bottomBookings" hidden><span class="ic">📅</span>My bookings</a>
   <a href="#/provider" data-nav="studio" id="bottomStudio" hidden><span class="ic">🏪</span>Studio</a>
   <a href="#/admin" data-nav="province" id="bottomProvince" hidden><span class="ic">🍁</span>Province</a>
   <a href="#/platform" data-nav="platform" id="bottomPlatform" hidden><span class="ic">🛠️</span>Platform</a>
@@ -948,7 +948,7 @@ function updateChrome(){
   const {u,hasStudio,isProvinceAdmin,isPlatformAdmin,canBecomeReviewer}=navAccess();
   const nav=$("#mainNav"),bar=$("#accountBar");
   if(nav)nav.innerHTML=`<a href="#/" data-find-training>Find training</a>`+
-    (u?'<a href="#/bookings">My bookings</a>':"")+
+    (u?'<a href="#/bookings">Bookings I made</a>':"")+
     (canBecomeReviewer?'<a href="#/onboarding">Become a reviewer</a>':"")+
     (u?(hasStudio?'<a href="#/provider">Studio</a>':"")+
        (isProvinceAdmin?'<a href="#/admin">Province desk</a>':"")+
@@ -1807,8 +1807,8 @@ function viewBookings(params){
   const mine=DB.bookings.filter(b=>b.candidateId===u.id);
   const list=mine.filter(b=>tab==="all"?true:tab==="completed"?["completed","disputed"].includes(b.status):["pending_payment","scheduled"].includes(b.status));
   const escrow=mine.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
-  document.title="My bookings — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Candidate workspace</p><h1>My bookings</h1>
+  document.title="Bookings I made — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Candidate workspace</p><h1>Bookings I made</h1><p class="muted">Sessions you booked as a pilot.</p>
     <div class="stat-cards"><div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
     <div class="stat-card"><b>${mine.length}</b><span>Total bookings</span></div></div>
     <div class="tabs">${[["upcoming","Upcoming"],["completed","Completed"],["all","All"]].map(t=>`<a href="#/bookings?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
@@ -2064,7 +2064,7 @@ function viewStudio(params){
       <div class="stat-card"><b>${myBookings.filter(b=>b.status==="scheduled").length}</b><span>Upcoming sessions</span></div>
       <div class="stat-card"><b>${myServices.length}</b><span>Services listed</span></div></div>
     <div class="row-actions" style="margin-top:18px">
-      <a class="btn btn-sm" href="#/provider?tab=bookings">View bookings</a>
+      <a class="btn btn-sm" href="#/provider?tab=bookings">View client bookings</a>
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=records">My records (${recordRows(myBookings).length})</a>
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=services">Manage services</a>
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=profile">Tax settings</a>
@@ -2116,7 +2116,7 @@ function viewStudio(params){
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
-    <div class="tabs">${[["overview","Overview"],["bookings","Bookings"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["overview","Overview"],["bookings","Client bookings"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords"});
   const add=$("#svcAdd");if(add)add.addEventListener("click",()=>{
