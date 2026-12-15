@@ -13,15 +13,22 @@ async function patchBooking(filter, paymentIntent) {
     paid_at: new Date().toISOString(),
     ...(paymentIntent ? { stripe_payment_intent_id: paymentIntent } : {}),
   };
+  // Legacy rows may sit at 'pending' instead of 'pending_payment'; both
+  // are unpaid states and this only runs for a Stripe-verified paid
+  // session, so transitioning either is safe and idempotent.
+  const unpaid = "status=in.(pending_payment,pending)";
   try {
-    return await db(`bookings?${filter}&status=eq.pending_payment`, {
+    return await db(`bookings?${filter}&${unpaid}`, {
       method: "PATCH", prefer: "return=representation", body: full,
     });
   } catch (e) {
     // Legacy schema may lack paid_at / stripe_payment_intent_id: the
-    // status transition itself must not die on optional columns.
+    // status transition itself must not die on optional columns. If the
+    // status-only patch also throws (e.g. a legacy CHECK constraint
+    // rejecting 'scheduled'), let it propagate so callers surface it —
+    // see supabase/migrations/2026-12-15-booking-status-constraints.sql.
     console.warn("booking confirm full patch failed, status-only retry", e.message);
-    return db(`bookings?${filter}&status=eq.pending_payment`, {
+    return db(`bookings?${filter}&${unpaid}`, {
       method: "PATCH", prefer: "return=representation", body: { status: "scheduled" },
     });
   }

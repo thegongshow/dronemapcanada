@@ -1258,13 +1258,17 @@ function viewBookings(params){
   wireBookingActions();
   /* Return-from-Stripe fallback: if the webhook hasn't confirmed a paid
      booking yet, ask the server to re-verify with Stripe directly. */
-  if(SB_LIVE && !window._dmcConfirmTried &&
-     (params.get("paid")==="1" || mine.some(b=>b.status==="pending_payment"))){
-    window._dmcConfirmTried=true;
+  if(SB_LIVE &&
+     (params.get("paid")==="1" || mine.some(b=>b.status==="pending_payment")) &&
+     Date.now()-(window._dmcConfirmAt||0)>10000){
+    /* Retry on every bookings view (throttled), not once per page load:
+       a transient failure must not strand a paid booking as pending. */
+    window._dmcConfirmAt=Date.now();
     sbApi("/api/confirm-booking",{session_id:params.get("session_id")||undefined})
       .then(async r=>{ if(r&&r.confirmed){ await sbLoadUserData();
-        toast("Payment confirmed — booking scheduled."); render(); } })
-      .catch(()=>{});
+          toast("Payment confirmed — booking scheduled."); render(); }
+        else console.warn("confirm-booking:",r); })
+      .catch(e=>console.warn("confirm-booking failed:",e.message));
   }
 }
 function viewOnboarding(){

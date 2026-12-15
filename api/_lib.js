@@ -44,7 +44,10 @@ export async function requireUser(req) {
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   if (!token) return null;
   const r = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, {
-    headers: { apikey: env("SUPABASE_ANON_KEY"), Authorization: `Bearer ${token}` },
+    // apikey only identifies the project; fall back to the service-role
+    // key so a missing/rotated anon-key env var can't break auth.
+    headers: { apikey: env("SUPABASE_ANON_KEY") || env("SUPABASE_SERVICE_ROLE_KEY"),
+      Authorization: `Bearer ${token}` },
   });
   if (!r.ok) return null;
   return r.json();
