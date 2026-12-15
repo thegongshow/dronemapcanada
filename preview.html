@@ -457,6 +457,18 @@ footer ul a:hover{color:var(--bg)}
  .provider-row{margin-bottom:12px}
 }
 
+
+/* One card per provider on Find training */
+.provider-list-card .card-body{gap:0}
+.provider-list-head{display:flex;align-items:center;gap:14px}
+.provider-list-avatar{width:56px;height:56px;font-size:18px;flex:0 0 auto}
+.provider-list-name{font-family:"Bricolage Grotesque",sans-serif;font-size:20px;font-weight:700;letter-spacing:-.015em;line-height:1.2;color:var(--ink)}
+.provider-list-loc{color:var(--muted);font-size:13.5px;margin-top:3px}
+.provider-list-services{list-style:none;margin:16px 0 4px;padding:14px 0 0;border-top:1px solid var(--line);display:grid;gap:7px}
+.provider-list-services li{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;color:var(--muted)}
+.provider-list-services li b{color:var(--ink);font-weight:600;white-space:nowrap}
+.provider-list-more{font-size:12.5px;color:var(--muted);margin-top:8px}
+
 /* Slow pulse on the red brand dot */
 @keyframes dotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
 .pill i{display:inline-block;animation:dotPulse 2.8s ease-in-out infinite}
@@ -1079,15 +1091,31 @@ function applyFilters(params){
   return SERVICES.filter(s=>(!province||provCode(s.province)===province)&&(!city||s.city.toLowerCase().includes(city))&&(!service||s.title.toLowerCase()===service||String(s.category||"").toLowerCase()===service)&&s.price<=maxPrice&&s.rating>=minRating&&(!available||s.available));
 }
 function activeFilterCount(params){return ["province","service","maxPrice","minRating","available"].filter(k=>params.get(k)).length;}
-function cardHTML(s){
-  const p=providerById(s.providerId)||{name:"Reviewer",verified:s.verified};
-  const verified=s.verified||p.verified;
-  return `<a class="card" href="#/services/${s.id}" aria-label="${esc(s.title)} with ${esc(p.name)} in ${esc(s.city)}, ${esc(s.province)}${verified?", verified reviewer":""}">
+function providerGroups(results){
+  const groups=new Map();
+  results.forEach(s=>{
+    if(!groups.has(s.providerId))groups.set(s.providerId,[]);
+    groups.get(s.providerId).push(s);
+  });
+  return [...groups.entries()].map(([providerId,services])=>({
+    provider:providerById(providerId)||{id:providerId,name:"Reviewer",city:services[0].city,province:services[0].province,verified:services[0].verified,rating:services[0].rating,reviews:services[0].reviews},
+    services
+  })).sort((a,b)=>String(a.provider.name).localeCompare(String(b.provider.name)));
+}
+function providerCardHTML(group){
+  const p=group.provider,services=group.services;
+  const verified=p.verified||services.some(s=>s.verified);
+  const cheapest=services.reduce((a,s)=>s.price<a.price?s:a,services[0]);
+  const shown=services.slice(0,4),extra=services.length-shown.length;
+  return `<a class="card provider-list-card" href="#/providers/${esc(p.id)}" aria-label="View ${esc(p.name)} profile and ${services.length} service${services.length===1?"":"s"} in ${esc(p.city)}, ${esc(p.province)}${verified?", verified reviewer":""}">
     <div class="card-body">
-      <div class="card-top"><span class="card-mark" aria-hidden="true">D</span><span class="cat">${esc(s.category)} · ${esc(s.city)}, ${esc(s.province)}</span></div>
-      <h3>${esc(s.title)}</h3>
-      <div class="meta provider-row">${avatarHTML(p,"card-avatar")}<span class="provider-name">${esc(p.name)}</span>${verified?'<span class="verified-check" title="Verified reviewer" aria-label="Verified reviewer">✓</span>':""}${s.reviews?`<span class="rating-inline">${stars(s)}</span>`:""}</div>
-      <div class="card-foot"><div class="card-price-wrap"><span class="card-price">${priceLabel(s)}</span><span class="card-dur">· ${esc(s.duration)}</span></div><span class="view-book">View &amp; book →</span></div>
+      <div class="provider-list-head">${avatarHTML(p,"avatar provider-list-avatar")}
+        <div><div class="provider-list-name">${esc(p.name)}${verified?' <span class="verified-check" title="Verified reviewer" aria-label="Verified reviewer">✓</span>':""}</div>
+        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${p.reviews?` · ${stars(p)}`:""}</div></div>
+      </div>
+      <ul class="provider-list-services">${shown.map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s)}</b></li>`).join("")}</ul>
+      ${extra?`<div class="provider-list-more">+ ${extra} more service${extra===1?"":"s"}</div>`:""}
+      <div class="card-foot"><div class="card-price-wrap"><span class="card-price">From ${priceLabel(cheapest)}</span><span class="card-dur">· ${services.length} service${services.length===1?"":"s"}</span></div><span class="view-book">View profile &amp; services →</span></div>
     </div></a>`;
 }
 function viewHome(params){
@@ -1095,7 +1123,8 @@ function viewHome(params){
   const province=provCode(params.get("province")||""),city=params.get("city")||"",date=params.get("date")||"",service=params.get("service")||"";
   const serviceOptions=[...new Set(SERVICES.map(s=>s.title))].sort();
   const nFilters=activeFilterCount(params);
-  const reviewerCount=new Set(results.map(s=>s.providerId)).size;
+  const providerResults=providerGroups(results);
+  const reviewerCount=providerResults.length;
   document.title="Drone Map Canada — Drone flight reviews & RPAS training";
   $("#app").innerHTML=`
   <div class="wrap">
@@ -1135,7 +1164,7 @@ function viewHome(params){
       </div>
     <section id="listings">
       <div class="list-head">
-        <div><h2>Flight reviews &amp; training</h2><p class="count-line">${results.length} service${results.length===1?"":"s"}</p></div>
+        <div><h2>Reviewers &amp; training providers</h2><p class="count-line">${reviewerCount} reviewer${reviewerCount===1?"":"s"} · ${results.length} service${results.length===1?"":"s"} — choose a reviewer to see their profile and services</p></div>
         <button class="filters-btn" id="openFilters">Filters${nFilters?`<span class="badge">${nFilters}</span>`:""}</button>
       </div>
       <div class="filter-bar" aria-label="Filter reviewers">
@@ -1145,8 +1174,8 @@ function viewHome(params){
           <select id="barService"><option value="">All services</option>${serviceOptions.map(t=>`<option value="${esc(t)}" ${t===service?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
         <button type="button" class="clear-filters" id="barClear">All Canada</button>
       </div>
-      ${results.length?`<div class="grid">${results.map(cardHTML).join("")}</div>`
-        :`<div class="empty"><h3>No reviewers here yet</h3><p>No services match your search. Try another province or clear the filters to see every reviewer.</p><a class="btn" href="#/">Clear filters</a></div>`}
+      ${providerResults.length?`<div class="grid">${providerResults.map(providerCardHTML).join("")}</div>`
+        :`<div class="empty"><h3>No reviewers here yet</h3><p>No reviewers match your search. Try another province or clear the filters to see every reviewer.</p><a class="btn" href="#/">Clear filters</a></div>`}
     </section>
     <section class="how">
       <p class="eyebrow">Built for RPAS pilots</p>
@@ -1238,8 +1267,8 @@ function viewHome(params){
     if(state.maxPrice<900)q.set("maxPrice",state.maxPrice);
     if(state.minRating)q.set("minRating",state.minRating);
     if(state.available)q.set("available","true");
-    const n=applyFilters(q).length;
-    $("#applyFilters").textContent=`Show ${n} result${n===1?"":"s"}`;
+    const n=providerGroups(applyFilters(q)).length;
+    $("#applyFilters").textContent=`Show ${n} reviewer${n===1?"":"s"}`;
   }
   $("#openFilters").addEventListener("click",()=>{backdrop.classList.add("open");syncSheet();});
   backdrop.addEventListener("click",e=>{if(e.target===backdrop)backdrop.classList.remove("open");});
