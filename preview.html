@@ -237,6 +237,20 @@ footer ul a:hover{color:#fff}
 .stat-card b{font-size:26px;display:block;letter-spacing:-.02em}.stat-card span{color:var(--muted);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
 .table-wrap{overflow-x:auto}
+/* Platform admin: compact so all 13 provinces fit one screen */
+.platform-page{padding:14px 0 6px}.platform-page .eyebrow{margin-bottom:2px}
+.platform-page h1{font-size:30px;margin:2px 0 4px}
+.platform-page .stat-cards{margin-top:10px;gap:10px}
+.platform-page .stat-card{padding:10px 14px}.platform-page .stat-card b{font-size:20px}
+.platform-page .stat-card span{font-size:11px}
+.platform-page .tabs{margin-top:10px}.platform-page .tabs a{padding:6px 14px;font-size:13px}
+.prov-panel{padding:6px 14px;margin-top:10px}
+.prov-table{font-size:13px}
+.prov-table th{padding:6px 8px}
+.prov-table td{padding:3px 8px;vertical-align:middle;white-space:nowrap}
+.prov-table input{padding:5px 9px!important;border-radius:8px!important}
+.prov-table .btn-sm{padding:5px 12px}
+
 .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:#eef3f1;color:var(--teal)}
 .badge.warn{background:#fff7ed;color:#c2410c}.badge.bad{background:#fef2f2;color:#b91c1c}.badge.good{background:#ecfdf5;color:#047857}
 .review-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}.review-card .stars{color:var(--amber);letter-spacing:2px}.review-card p{margin:8px 0;line-height:1.55}.review-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
@@ -2111,9 +2125,9 @@ function viewPlatform(params){
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";
-  if(tab==="provinces")body=`<div class="panel table-wrap"><table><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Assign by email</th><th></th></tr></thead><tbody>
+  if(tab==="provinces")body=`<div class="panel table-wrap prov-panel"><table class="prov-table"><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Assign by email</th><th></th></tr></thead><tbody>
     ${PROVINCES.map(p=>`<tr><td><b>${p[0]}</b> — ${p[1]}</td><td>${esc(DB.provinceAdmins[p[0]]||"— unassigned (platform treasury)")}</td>
-      <td><input type="email" id="pa-${p[0]}" placeholder="admin@example.ca" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
+      <td><input type="email" id="pa-${p[0]}" placeholder="Email address" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
       <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Remove</button>`:""}</td></tr>`).join("")}
     </tbody></table></div>`;
   if(tab==="invite")body=`<form class="panel" id="inviteForm" style="max-width:640px">
@@ -2174,7 +2188,7 @@ function viewPlatform(params){
       :`<div class="empty"><h3>No ${esc(rf)} reviews</h3><p>Reviews awaiting screening will appear here.</p></div>`}</div>`;
   }
   document.title="Platform admin — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Platform control</p><h1>Platform admin</h1>
+  $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Platform control</p><h1>Platform admin</h1>
     <div class="stat-cards">
       <div class="stat-card"><b>${money(escrow)}</b><span>In escrow</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
