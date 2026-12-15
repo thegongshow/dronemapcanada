@@ -435,12 +435,12 @@ footer ul a:hover{color:var(--bg)}
       <div><h4>Explore</h4><ul>
         <li><a href="#/">Find training</a></li>
         <li id="footBookings" hidden><a href="#/bookings">My bookings</a></li>
-        <li><a href="#/onboarding">Become a reviewer</a></li>
+        <li id="footBecome"><a href="#/onboarding">Become a reviewer</a></li>
       </ul></div>
-      <div><h4>For partners</h4><ul>
-        <li><a href="#/provider">Provider studio</a></li>
-        <li><a href="#/admin">Province desk</a></li>
-        <li><a href="#/platform">Platform admin</a></li>
+      <div id="footPartners" hidden><h4>For partners</h4><ul>
+        <li id="footStudio" hidden><a href="#/provider">Provider studio</a></li>
+        <li id="footProvince" hidden><a href="#/admin">Province desk</a></li>
+        <li id="footPlatform" hidden><a href="#/platform">Platform admin</a></li>
       </ul></div>
       <div><h4>Legal</h4><ul>
         <li><a href="/privacy.html">Privacy Policy</a></li>
@@ -453,8 +453,10 @@ footer ul a:hover{color:var(--bg)}
 <nav class="bottom-nav" id="bottomNav">
   <a href="#/" data-nav="browse"><span class="ic">🧭</span>Browse</a>
   <a href="#/bookings" data-nav="bookings" id="bottomBookings" hidden><span class="ic">📅</span>Bookings</a>
-  <a href="#/provider" data-nav="studio"><span class="ic">🏪</span>Studio</a>
-  <a href="#/login" data-nav="account"><span class="ic">👤</span>Account</a>
+  <a href="#/provider" data-nav="studio" id="bottomStudio" hidden><span class="ic">🏪</span>Studio</a>
+  <a href="#/admin" data-nav="province" id="bottomProvince" hidden><span class="ic">🍁</span>Province</a>
+  <a href="#/platform" data-nav="platform" id="bottomPlatform" hidden><span class="ic">🛠️</span>Platform</a>
+  <a href="#/login" data-nav="account" id="bottomAccount"><span class="ic">👤</span>Sign in</a>
 </nav>
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -769,13 +771,37 @@ function myProvider(){const u=currentUser();if(u&&u.providerId)return providerBy
       if(match.length===1)return match[0];}}
   return SB_LIVE?null:PROVIDERS[0];}
 function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",approved:"good",rejected:"bad",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(s.replace(/_/g," "))}</span>`;}
+function navAccess(){
+  const u=currentUser(),role=u?effectiveRole():null;
+  const isProvider=!!u&&(role==="provider"||!!u.providerId);
+  const isProvinceAdmin=role==="province_admin"||role==="platform_admin";
+  const isPlatformAdmin=role==="platform_admin";
+  /* Studio only for people who actually have a reviewer profile
+     (platform admin Robin included via his linked/seeded profile). */
+  const hasStudio=isProvider||(isPlatformAdmin&&!!myProvider());
+  /* "Become a reviewer" is only for visitors and candidates. */
+  const canBecomeReviewer=!u||(!isProvider&&!isProvinceAdmin&&!isPlatformAdmin);
+  return {u,role,isProvider,isProvinceAdmin,isPlatformAdmin,hasStudio,canBecomeReviewer};
+}
 function updateChrome(){
-  const u=currentUser(),nav=$("#mainNav"),bar=$("#accountBar");
-  if(nav)nav.innerHTML=`<a href="#/">Find training</a>${u?'<a href="#/bookings">My bookings</a>':""}<a href="#/onboarding">Become a reviewer</a>`+
-    (u?`<a href="#/provider">Studio</a>${["province_admin","platform_admin"].includes(effectiveRole())?'<a href="#/admin">Province desk</a>':""}${effectiveRole()==="platform_admin"?'<a href="#/platform">Platform</a>':""}<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
-       :`<a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>`);
+  const {u,hasStudio,isProvinceAdmin,isPlatformAdmin,canBecomeReviewer}=navAccess();
+  const nav=$("#mainNav"),bar=$("#accountBar");
+  if(nav)nav.innerHTML=`<a href="#/">Find training</a>`+
+    (u?'<a href="#/bookings">My bookings</a>':"")+
+    (canBecomeReviewer?'<a href="#/onboarding">Become a reviewer</a>':"")+
+    (u?(hasStudio?'<a href="#/provider">Studio</a>':"")+
+       (isProvinceAdmin?'<a href="#/admin">Province desk</a>':"")+
+       (isPlatformAdmin?'<a href="#/platform">Platform</a>':"")+
+       `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
+      :`<a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>`);
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
-  const fb=$("#footBookings");if(fb)fb.hidden=!u;const bb=$("#bottomBookings");if(bb)bb.hidden=!u;
+  const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on;};
+  show("#footBookings",!!u);show("#footBecome",canBecomeReviewer);
+  show("#footStudio",hasStudio);show("#footProvince",isProvinceAdmin);show("#footPlatform",isPlatformAdmin);
+  show("#footPartners",hasStudio||isProvinceAdmin||isPlatformAdmin);
+  show("#bottomBookings",!!u);show("#bottomStudio",hasStudio);
+  show("#bottomProvince",isProvinceAdmin);show("#bottomPlatform",isPlatformAdmin);
+  show("#bottomAccount",!u);
   if(bar)bar.innerHTML="";
 }
 function requireAuth(route){if(currentUser())return true;sessionStorage.setItem("dmc_return",route);location.hash="#/login";return false;}
@@ -837,21 +863,29 @@ function render(){
   const keepY=_preserveScrollY;_preserveScrollY=null;
   if(keepY==null)window.scrollTo(0,0);else requestAnimationFrame(()=>window.scrollTo(0,keepY));
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
-    (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="login"&&a.dataset.nav==="account")));
+    (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||(parts[0]==="login"&&a.dataset.nav==="account")));
   if(parts.length===0)return viewHome(params);
   if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
   if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1],params);
+  if((parts[0]==="login"||parts[0]==="register")&&currentUser()&&(!SB_LIVE||SB_READY)){
+    location.hash="#/"+homeRouteForRole();return;}
   if(parts[0]==="login")return viewAuth("login");
   if(parts[0]==="register")return viewAuth("register");
   if(parts[0]==="forgot-password")return viewAuth("forgot");
   if(["bookings","onboarding","provider","admin","platform"].includes(parts[0])){
     if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
     if(!requireAuth(parts[0]))return;
-    if(SB_LIVE){
-      const role=effectiveRole(),u=currentUser();
+    {
+      const {role,hasStudio,canBecomeReviewer}=navAccess();
       if(parts[0]==="platform"&&role!=="platform_admin"){toast("Platform admin only.");location.hash="#/"+homeRouteForRole();return;}
       if(parts[0]==="admin"&&!["province_admin","platform_admin"].includes(role)){toast("Provincial admins only.");location.hash="#/"+homeRouteForRole();return;}
-      if(parts[0]==="provider"&&role!=="provider"&&!(u&&u.providerId)){location.hash="#/onboarding";return;}
+      if(parts[0]==="onboarding"&&!canBecomeReviewer){
+        toast(hasStudio?"You already have a reviewer profile.":"Reviewer onboarding isn't needed for your account.");
+        location.hash="#/"+homeRouteForRole();return;}
+      if(parts[0]==="provider"&&!hasStudio){
+        if(canBecomeReviewer){location.hash="#/onboarding";}
+        else{toast("No reviewer studio for this account.");location.hash="#/"+homeRouteForRole();}
+        return;}
     }
     if(parts[0]==="bookings")return viewBookings(params);
     if(parts[0]==="onboarding")return viewOnboarding();
@@ -1004,7 +1038,7 @@ function viewHome(params){
         if(map){
           if(_userMarker)_userMarker.remove();
           _userMarker=L.circleMarker(ll,{radius:9,color:"#fff",weight:3,fillColor:"#0ea5c6",fillOpacity:1})
-            .addTo(map).bindPopup("You are here").openPopup();
+            .addTo(map);
           map.flyTo(ll,Math.max(map.getZoom(),10),{duration:.9});
         }
         toast("Centred on your location.");
@@ -1795,7 +1829,7 @@ function wirePayoutSetup(){
 }
 function viewStudio(params){
   const tab=params.get("tab")||"overview",p=myProvider();
-  if(!p){$("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>Create one to open your studio.</p><a class="btn" href="#/onboarding">Become a reviewer</a></div></div>`;return;}
+  if(!p){const can=navAccess().canBecomeReviewer;$("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>${can?"Create one to open your studio.":"Your reviewer profile isn't linked to this account yet — contact the platform admin."}</p>${can?'<a class="btn" href="#/onboarding">Become a reviewer</a>':""}</div></div>`;return;}
   const myBookings=DB.bookings.filter(b=>b.providerId===p.id);
   const myPayouts=DB.payouts.filter(x=>x.providerId===p.id);
   const pending=myPayouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.providerCents,0);
