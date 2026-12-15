@@ -547,6 +547,11 @@ const fmtDuration = m => m >= 60 ? ((m/60) % 1 ? (m/60).toFixed(1).replace(/\.0$
 const fmtTime = t => { if(!t) return ""; const [h,mi] = String(t).split(":").map(Number);
   return `${h>12?h-12:(h||12)}:${String(mi||0).padStart(2,"0")} ${h>=12?"PM":"AM"}`; };
 const CAT_LABEL = {prep_session:"Prep training",flight_review:"Flight review",roc_a_exam:"Exam",training:"Training"};
+/* TC reference / pilot cert / TC account numbers are flight-review-only:
+   ROC-A exams and prep training must not require (or show) them. */
+function isFlightReviewBooking(b){const sv=SERVICES.find(x=>x.id===b.serviceId);
+  if(sv)return sv.category==="Flight review"||/review$/.test(sv.offeringKey||sv.key||"");
+  return /flight review/i.test(b.serviceTitle||"")&&!/prep/i.test(b.serviceTitle||"");}
 function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
   city:r.city,province:provCode(r.province),lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
@@ -1368,7 +1373,7 @@ function bookingCard(b,opts={}){
     <div class="meta" style="margin-top:6px">📍 ${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
     <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)} (${esc(b.candidateEmail)})`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
     ${b.notes?`<p class="fine">Notes: ${esc(b.notes)}</p>`:""}
-    ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))} · TC ref ${esc(b.tcRef)}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
+    ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))} ${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
     <div class="row-actions">
       <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}">Receipt</button>
@@ -1434,11 +1439,12 @@ function wireBookingActions(){
     if(btn.dataset.act==="complete"){
       const today=new Date().toISOString().slice(0,10);
       const onBehalf=btn.dataset.onBehalf==="1";
-      modal(`<h3>${onBehalf?"Submit completion on behalf of "+esc(b.providerName):"Flight review completion"}</h3>
+      const needsTc=isFlightReviewBooking(b);
+      modal(`<h3>${onBehalf?"Submit completion on behalf of "+esc(b.providerName):needsTc?"Flight review completion":"Service completion"}</h3>
       <p class="fine" style="margin-bottom:16px">${esc(b.serviceTitle)} · Candidate: ${esc(b.candidateName)} · Reviewer: ${esc(b.providerName)}<br>
       ${onBehalf?"As platform admin you are submitting these details for the reviewer. ":""}Submitting these details completes the booking, creates the provider's service record, and triggers the payout
       (released on candidate confirmation, or after the 7-day dispute window).
-      All fields are required except notes.</p>
+      All fields are required except notes.${needsTc?"":" Transport Canada flight-review numbers aren't needed for this service."}</p>
       <form class="complete-form" id="completeForm" novalidate>
         <div class="form-error" id="cfError"></div>
         <div class="field"><label>Date conducted <span class="req">*</span></label>
@@ -1454,14 +1460,14 @@ function wireBookingActions(){
             <label><input type="radio" name="cfResult" value="pass"> Pass</label>
             <label><input type="radio" name="cfResult" value="fail"> Fail</label>
           </div></div>
-        <div class="field"><label>Transport Canada Flight Review Reference number <span class="req">*</span></label>
+        ${needsTc?`<div class="field"><label>Transport Canada Flight Review Reference number <span class="req">*</span></label>
           <input type="text" id="cfTcRef" required maxlength="64" placeholder="TC reference number"></div>
         <div class="form-grid">
           <div class="field"><label>Candidate pilot certificate # <span class="req">*</span></label>
             <input type="text" id="cfPilotCert" required maxlength="64" placeholder="Pilot certificate number"></div>
           <div class="field"><label>Candidate TC account # <span class="req">*</span></label>
             <input type="text" id="cfTcAccount" required maxlength="64" placeholder="TC account number"></div>
-        </div>
+        </div>`:""}
         <div class="field"><label>Notes <span class="opt">(optional)</span></label>
           <textarea id="cfNotes" maxlength="2000" placeholder="Anything the candidate or platform should know…"></textarea></div>
         <div class="row-actions"><button class="btn" type="submit" id="cfSubmit">Submit &amp; trigger payout</button>
@@ -1472,9 +1478,9 @@ function wireBookingActions(){
         const v={completion_date:$("#cfDate").value,start_time:$("#cfStart").value,
           end_time:$("#cfEnd").value,
           result:(document.querySelector('input[name="cfResult"]:checked')||{}).value||"",
-          tc_reference_number:$("#cfTcRef").value.trim(),
-          candidate_pilot_certificate_number:$("#cfPilotCert").value.trim(),
-          candidate_tc_account_number:$("#cfTcAccount").value.trim(),
+          tc_reference_number:needsTc?$("#cfTcRef").value.trim():"",
+          candidate_pilot_certificate_number:needsTc?$("#cfPilotCert").value.trim():"",
+          candidate_tc_account_number:needsTc?$("#cfTcAccount").value.trim():"",
           notes:$("#cfNotes").value.trim()};
         const errs=[];
         if(!v.completion_date)errs.push("date conducted");
@@ -1482,9 +1488,9 @@ function wireBookingActions(){
         if(!v.end_time)errs.push("end time");
         if(v.start_time&&v.end_time&&v.end_time<=v.start_time)errs.push("end time after start time");
         if(!v.result)errs.push("Pass / Fail result");
-        if(v.tc_reference_number.length<3)errs.push("TC Flight Review Reference number");
-        if(v.candidate_pilot_certificate_number.length<3)errs.push("candidate pilot certificate number");
-        if(v.candidate_tc_account_number.length<3)errs.push("candidate TC account number");
+        if(needsTc&&v.tc_reference_number.length<3)errs.push("TC Flight Review Reference number");
+        if(needsTc&&v.candidate_pilot_certificate_number.length<3)errs.push("candidate pilot certificate number");
+        if(needsTc&&v.candidate_tc_account_number.length<3)errs.push("candidate TC account number");
         const errBox=$("#cfError");
         if(errs.length){errBox.textContent="Please provide: "+errs.join(", ")+".";
           errBox.style.display="block";return;}
@@ -1693,7 +1699,7 @@ function wireRecords(bookings,opts={}){
       ${kv("Date conducted",recordDate(b))}
       ${kv("Time",`${fmtTime(b.completionStart)} – ${fmtTime(b.completionEnd)}`)}
       <div class="kv"><span>Result</span><span class="badge ${b.completionResult==="pass"?"good":"bad"}">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</span></div>
-      ${kv("TC Flight Review Reference",b.tcRef)}
+      ${b.tcRef?kv("TC Flight Review Reference",b.tcRef):""}
       ${kv("Candidate",b.candidateName)}${kv("Candidate email",b.candidateEmail)}
       ${kv("Pilot certificate #",b.pilotCertNumber)}${kv("TC account #",b.tcAccountNumber)}
       ${kv("Reviewer",b.providerName)}
@@ -1897,7 +1903,7 @@ function viewPlatform(params){
       <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Remove</button>`:""}</td></tr>`).join("")}
     </tbody></table></div>`;
   if(tab==="transactions")body=(DB.bookings.length?`<p class="sub">For a scheduled booking, you can submit the completion details on the reviewer's behalf — same required fields, record, and payout trigger as the provider studio.</p><div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-    ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}${b.completionResult?`<br><span class="meta">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"} · TC ref ${esc(b.tcRef)}</span>`:""}</td>
+    ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}${b.completionResult?`<br><span class="meta">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"} ${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}</span>`:""}</td>
     <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
     :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`);
   if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true});

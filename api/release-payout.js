@@ -9,6 +9,7 @@
 import { configured, notConfigured, env, db, requireUser, stripe } from "./_lib.js";
 import { sendEmail, payoutReleasedEmail } from "./_email.js";
 import { refreshOnboardingStatus } from "./_connect.js";
+import { bookingRequiresTc } from "./complete-booking.js";
 
 async function authorize(req) {
   if (env("CRON_SECRET") && req.headers["x-cron-secret"] === env("CRON_SECRET"))
@@ -49,10 +50,11 @@ async function releaseOne(payout, releasedBy) {
   }
   if (!booking || booking.status !== "completed")
     return { payout_id: payout.id, skipped: "booking_not_completed" };
-  // No completion details (date/times/result/TC ref) -> no payout.
+  // No completion details (date/times/result, plus TC ref for flight
+  // reviews only — ROC-A/training have none) -> no payout.
   if (!booking.completion_date || !booking.completion_start_time ||
       !booking.completion_end_time || !booking.completion_result ||
-      !booking.tc_reference_number)
+      ((await bookingRequiresTc(booking)) && !booking.tc_reference_number))
     return { payout_id: payout.id, skipped: "completion_details_missing" };
   const due =
     booking.candidate_confirmed ||

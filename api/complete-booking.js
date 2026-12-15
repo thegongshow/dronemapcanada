@@ -3,9 +3,11 @@
 //  { action:"complete", booking_id, completion_date, start_time, end_time,
 //    result:"pass"|"fail", tc_reference_number, notes? }
 //    Provider (or platform admin, on the provider's behalf from
-//    Platform -> Transactions) submits the flight-review completion
-//    details. ALL fields mandatory except notes (incl. candidate pilot
-//    certificate # and TC account #). Only then does the
+//    Platform -> Transactions) submits the completion details. Date,
+//    times and Pass/Fail are always mandatory (notes optional); the TC
+//    Flight Review Reference, candidate pilot certificate # and TC
+//    account # are mandatory ONLY for flight reviews — ROC-A exams and
+//    prep training don't have them. Only then does the
 //    booking become "completed" and the 70/30 payout row get created
 //    (pending; releasable on candidate confirm or dispute-window expiry).
 //  { action:"confirm", booking_id }  candidate confirms completion.
@@ -17,7 +19,7 @@ const DISPUTE_WINDOW_DAYS = 7;
 const bad = (res, error, fields) =>
   res.status(400).json({ error, ...(fields ? { fields } : {}) });
 
-export function validateCompletion(b) {
+export function validateCompletion(b, { requiresTc = true } = {}) {
   const fields = {};
   const date = String(b.completion_date || "").trim();
   const start = String(b.start_time || "").trim();
@@ -36,20 +38,38 @@ export function validateCompletion(b) {
     fields.end_time = "End time must be after the start time.";
   if (!["pass", "fail"].includes(result))
     fields.result = "Select Pass or Fail.";
-  if (tc.length < 3 || tc.length > 64 || !/^[A-Za-z0-9][A-Za-z0-9\-/ ]*$/.test(tc))
-    fields.tc_reference_number =
-      "Enter the Transport Canada Flight Review Reference number.";
   const pilotCert = String(b.candidate_pilot_certificate_number || "").trim();
   const tcAccount = String(b.candidate_tc_account_number || "").trim();
-  if (pilotCert.length < 3 || pilotCert.length > 64)
-    fields.candidate_pilot_certificate_number =
-      "Enter the candidate's pilot certificate number.";
-  if (tcAccount.length < 3 || tcAccount.length > 64)
-    fields.candidate_tc_account_number =
-      "Enter the candidate's TC account number.";
+  if (requiresTc) {
+    if (tc.length < 3 || tc.length > 64 || !/^[A-Za-z0-9][A-Za-z0-9\-/ ]*$/.test(tc))
+      fields.tc_reference_number =
+        "Enter the Transport Canada Flight Review Reference number.";
+    if (pilotCert.length < 3 || pilotCert.length > 64)
+      fields.candidate_pilot_certificate_number =
+        "Enter the candidate's pilot certificate number.";
+    if (tcAccount.length < 3 || tcAccount.length > 64)
+      fields.candidate_tc_account_number =
+        "Enter the candidate's TC account number.";
+  }
   if (notes.length > 2000)
     fields.notes = "Notes must be 2000 characters or fewer.";
   return { fields, value: { date, start, end, result, tc, notes, pilotCert, tcAccount } };
+}
+
+// Flight reviews require the TC numbers; ROC-A / prep training don't.
+// Prefer the service row's type; fall back to the booked title (seed
+// catalogue bookings may have no matching services row).
+export async function bookingRequiresTc(booking) {
+  if (booking.service_id) {
+    try {
+      const [svc] = await db(
+        `services?id=eq.${booking.service_id}&select=service_type,offering_key,title`);
+      if (svc?.service_type) return svc.service_type === "flight_review";
+      if (svc?.offering_key) return /review$/.test(svc.offering_key);
+    } catch (e) { console.warn("service type lookup skipped:", e.message); }
+  }
+  const title = booking.service_title || "";
+  return /flight review/i.test(title) && !/prep/i.test(title);
 }
 
 async function profileOf(userId) {
@@ -137,9 +157,6 @@ async function ensurePayout(booking, providerUserId) {
 }
 
 async function complete(req, res, user, body) {
-  const { fields, value } = validateCompletion(body);
-  if (Object.keys(fields).length)
-    return bad(res, "completion_details_required", fields);
   const [booking] = await db(`bookings?id=eq.${body.booking_id}&select=*`);
   if (!booking) return res.status(404).json({ error: "booking_not_found" });
   const profile = await profileOf(user.id);
@@ -147,6 +164,10 @@ async function complete(req, res, user, body) {
   const onBehalf = !isProvider && profile.role === "platform_admin";
   if (!isProvider && !onBehalf)
     return res.status(403).json({ error: "provider_only" });
+  const { fields, value } = validateCompletion(body,
+    { requiresTc: await bookingRequiresTc(booking) });
+  if (Object.keys(fields).length)
+    return bad(res, "completion_details_required", fields);
   // Seeded/invited providers may not be linked yet, so the booking can
   // carry provider_user_id = null. Resolve it from the provider profile
   // so the payout/record point at the real provider account (needed for
@@ -178,7 +199,7 @@ async function complete(req, res, user, body) {
       completion_start_time: value.start,
       completion_end_time: value.end,
       completion_result: value.result,
-      tc_reference_number: value.tc,
+      tc_reference_number: value.tc || null,
       completion_notes: value.notes || null,
       candidate_pilot_certificate_number: value.pilotCert || null,
       candidate_tc_account_number: value.tcAccount || null,
@@ -219,9 +240,9 @@ async function complete(req, res, user, body) {
           completion_start_time: value.start,
           completion_end_time: value.end,
           result: value.result,
-          tc_reference_number: value.tc,
-          candidate_pilot_certificate_number: value.pilotCert,
-          candidate_tc_account_number: value.tcAccount,
+          tc_reference_number: value.tc || null,
+          candidate_pilot_certificate_number: value.pilotCert || null,
+          candidate_tc_account_number: value.tcAccount || null,
           notes: value.notes || null,
           subtotal_cents: subtotal,
           tax_cents: booking.tax_cents || 0,
@@ -250,7 +271,7 @@ async function confirmOrDispute(req, res, user, body) {
     return res.status(403).json({ error: "candidate_only" });
   if (body.action === "confirm") {
     if (booking.status !== "completed" || !booking.completion_result ||
-        !booking.tc_reference_number)
+        ((await bookingRequiresTc(booking)) && !booking.tc_reference_number))
       return bad(res, "completion_details_missing");
     await db(`bookings?id=eq.${booking.id}`, {
       method: "PATCH", body: { candidate_confirmed: true } });

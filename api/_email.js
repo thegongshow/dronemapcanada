@@ -194,12 +194,12 @@ export function completionEmail({ booking, value }) {
       ["Date conducted", value.date],
       ["Time", `${value.start} – ${value.end}`],
       ["Result", value.result === "pass" ? "Pass" : "Fail"],
-      ["TC Flight Review Reference", value.tc],
+      ...(value.tc ? [["TC Flight Review Reference", value.tc]] : []),
       ...(value.pilotCert ? [["Candidate pilot certificate #", value.pilotCert]] : []),
       ...(value.tcAccount ? [["Candidate TC account #", value.tcAccount]] : []),
       ...(value.notes ? [["Reviewer notes", value.notes]] : []),
     ])}
     ${btn("Confirm in My bookings", "/#/bookings")}`);
-  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}, TC ref ${value.tc}. Confirm or dispute: ${siteUrl()}/#/bookings`;
+  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Confirm or dispute: ${siteUrl()}/#/bookings`;
   return { subject, html, text };
 }
