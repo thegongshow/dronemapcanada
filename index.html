@@ -626,7 +626,8 @@ async function sbSyncProfile(){
   if(!SB_LIVE || !sbUser){ sbProfile=null; return; }
   let prof=null;
   for(let i=0;i<5 && !prof;i++){ /* profile row is created by DB trigger */
-    const {data} = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
+    const {data,error} = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
+    if(error) console.warn("Profile load failed", error.message);
     prof = data; if(!prof) await new Promise(r=>setTimeout(r,600));
   }
   sbProfile = prof;
