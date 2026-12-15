@@ -237,6 +237,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .review-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}.review-card .stars{color:var(--amber);letter-spacing:2px}.review-card p{margin:8px 0;line-height:1.55}.review-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .btn-sm{padding:8px 16px;font-size:13px}.btn-danger{background:#b91c1c}.btn-ghost{background:#fff;color:var(--teal);border:1.5px solid var(--line)}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.records-tools{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-top:18px}.records-tools .grow{flex:1;min-width:240px}.records-tools select{padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;background:#fff;color:var(--ink)}
 .booking-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:14px}
 .modal-backdrop{position:fixed;inset:0;background:rgba(11,40,39,.5);z-index:1600;display:grid;place-items:center;padding:18px}
 .modal{background:#fff;border-radius:22px;padding:26px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
@@ -1336,7 +1337,7 @@ function wireBookingActions(){
                 status:"pending",reference:""});
             saveDB();
           }
-          closeModal();toast("Completion submitted — payout triggered.");render();
+          closeModal();toast("Completion submitted — record created and payout triggered.");render();
         }catch(err){submitBtn.disabled=false;submitBtn.textContent="Submit & trigger payout";
           errBox.textContent="Could not submit: "+err.message;errBox.style.display="block";}
       });
@@ -1423,6 +1424,116 @@ function viewOnboarding(){
     saveDB();toast("Reviewer profile created — welcome to your studio.");location.hash="#/provider";
   });
 }
+/* ---------- Service records ----------
+   A record is created automatically when a provider submits completion
+   details (see api/complete-booking + service_records trigger). The UI
+   reads them from completed bookings, which RLS already scopes to the
+   provider / province admin / platform admin viewing them. */
+const isRecord=b=>Boolean(b.completionResult&&["completed","disputed"].includes(b.status));
+const recordDate=b=>b.completionDate||b.completedAt||b.date||"";
+function recordRows(bookings){return bookings.filter(isRecord)
+  .sort((a,b)=>recordDate(b).localeCompare(recordDate(a)));}
+function recordsPanel(bookings,opts={}){
+  const list=recordRows(bookings),uidp=opts.id||"rec";
+  return `<div class="records" id="${uidp}">
+    <p class="sub">Every completed flight review or service is recorded here automatically when completion details are submitted — date, times, result, Transport Canada reference, and candidate numbers.</p>
+    <div class="stat-cards">
+      <div class="stat-card"><b data-rec-total="count">0</b><span>Records</span></div>
+      <div class="stat-card"><b data-rec-total="pass">0</b><span>Pass</span></div>
+      <div class="stat-card"><b data-rec-total="fail">0</b><span>Fail</span></div>
+      <div class="stat-card"><b data-rec-total="gross">$0</b><span>Gross (CAD)</span></div>
+      <div class="stat-card"><b data-rec-total="provider">$0</b><span>Reviewer share</span></div>
+      <div class="stat-card"><b data-rec-total="province">$0</b><span>Province share</span></div>
+    </div>
+    <div class="records-tools">
+      <div class="field grow"><label>Search records</label>
+        <input type="search" data-rec-search placeholder="Candidate, service, TC reference, certificate #, province…"></div>
+      <div class="field"><label>Result</label>
+        <select data-rec-result><option value="">All results</option><option value="pass">Pass</option><option value="fail">Fail</option></select></div>
+      <button class="btn btn-ghost" type="button" data-rec-export>Export CSV</button>
+    </div>
+    <p class="fine" data-rec-showing></p>
+    ${list.length?`<div class="panel table-wrap" style="margin-top:10px"><table><thead><tr>
+      <th>Date conducted</th><th>Service</th><th>Candidate</th>${opts.showProvider?"<th>Reviewer</th>":""}
+      <th>Result</th><th>TC reference</th><th>Total</th><th></th></tr></thead><tbody>
+      ${list.map(b=>`<tr data-rec-row="${esc(b.id)}">
+        <td>${esc(recordDate(b))}<br><span class="meta">${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))}</span></td>
+        <td><b>${esc(b.serviceTitle)}</b><br><span class="meta">${esc(b.city)}, ${esc(b.province)}</span></td>
+        <td>${esc(b.candidateName)}<br><span class="meta">Cert #${esc(b.pilotCertNumber||"—")} · TC acct #${esc(b.tcAccountNumber||"—")}</span></td>
+        ${opts.showProvider?`<td>${esc(b.providerName)}</td>`:""}
+        <td><span class="badge ${b.completionResult==="pass"?"good":"bad"}">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</span>
+          ${b.status==="disputed"?'<br><span class="badge bad">Disputed</span>':""}</td>
+        <td>${esc(b.tcRef||"—")}</td><td>${money(b.totalCents)}</td>
+        <td><button class="btn btn-ghost btn-sm" type="button" data-rec-detail="${esc(b.id)}">Details</button></td></tr>`).join("")}
+      </tbody></table></div>`
+    :`<div class="empty"><h3>No records yet</h3><p>When a flight review or service is completed and its details are submitted, its record will appear here automatically.</p></div>`}
+  </div>`;
+}
+function wireRecords(bookings,opts={}){
+  const root=document.getElementById(opts.id||"rec");if(!root)return;
+  const list=recordRows(bookings);
+  const search=root.querySelector("[data-rec-search]"),result=root.querySelector("[data-rec-result]");
+  const filtered=()=>{const q=(search.value||"").toLowerCase(),r=result.value;
+    return list.filter(b=>(!r||b.completionResult===r)&&(!q||
+      [b.serviceTitle,b.candidateName,b.candidateEmail,b.providerName,b.city,b.province,
+       provName(b.province),b.tcRef,b.pilotCertNumber,b.tcAccountNumber,recordDate(b),
+       b.completionResult,b.completionNotes].join(" ").toLowerCase().includes(q)));};
+  const refresh=()=>{const f=filtered(),ids=new Set(f.map(b=>b.id));
+    root.querySelectorAll("[data-rec-row]").forEach(tr=>
+      tr.style.display=ids.has(tr.dataset.recRow)?"":"none");
+    const tot={count:f.length,pass:f.filter(b=>b.completionResult==="pass").length,
+      fail:f.filter(b=>b.completionResult==="fail").length,
+      gross:f.reduce((a,b)=>a+b.totalCents,0),
+      provider:f.reduce((a,b)=>a+splitOf(b).provCut,0),
+      province:f.reduce((a,b)=>a+splitOf(b).adminCut,0)};
+    root.querySelectorAll("[data-rec-total]").forEach(el=>{const k=el.dataset.recTotal;
+      el.textContent=k==="count"||k==="pass"||k==="fail"?tot[k]:money(tot[k]);});
+    root.querySelector("[data-rec-showing]").textContent=
+      `Showing ${f.length} of ${list.length} record${list.length===1?"":"s"}`+
+      (tot.count?` · pass rate ${Math.round(tot.pass/tot.count*100)}%`:"");};
+  search.addEventListener("input",refresh);result.addEventListener("change",refresh);refresh();
+  root.querySelector("[data-rec-export]").addEventListener("click",()=>{
+    const f=filtered();if(!f.length)return toast("No records to export.");
+    const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;
+      return `"${s.replace(/"/g,'""')}"`;};
+    const head=["Date conducted","Start time","End time","Service","Candidate","Candidate email",
+      "Pilot certificate number","TC account number","Result","TC Flight Review Reference",
+      "Reviewer","City","Province","Subtotal CAD","Tax CAD","Total CAD","Reviewer share CAD",
+      "Province share CAD","Candidate confirmed","Status","Notes"];
+    const lines=f.map(b=>{const s=splitOf(b);return [recordDate(b),b.completionStart,b.completionEnd,
+      b.serviceTitle,b.candidateName,b.candidateEmail,b.pilotCertNumber,b.tcAccountNumber,
+      b.completionResult,b.tcRef,b.providerName,b.city,b.province,
+      (b.subtotalCents/100).toFixed(2),(b.taxCents/100).toFixed(2),(b.totalCents/100).toFixed(2),
+      (s.provCut/100).toFixed(2),(s.adminCut/100).toFixed(2),
+      b.candidateConfirmed?"yes":"no",b.status,b.completionNotes].map(cell).join(",");});
+    const blob=new Blob(["\ufeff"+[head.map(cell).join(","),...lines].join("\r\n")],
+      {type:"text/csv;charset=utf-8"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download=`drone-map-canada-records-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    toast(`Exported ${f.length} record${f.length===1?"":"s"} to CSV.`);});
+  root.querySelectorAll("[data-rec-detail]").forEach(btn=>btn.addEventListener("click",()=>{
+    const b=list.find(x=>x.id===btn.dataset.recDetail);if(!b)return;
+    const s=splitOf(b),po=DB.payouts.find(x=>x.bookingId===b.id);
+    const kv=(k,v)=>`<div class="kv"><span>${k}</span><b>${esc(v||"—")}</b></div>`;
+    modal(`<h3>Service record</h3>
+      <p class="fine" style="margin-bottom:12px">${esc(b.serviceTitle)} · ${esc(b.city)}, ${esc(provName(b.province))}</p>
+      ${kv("Date conducted",recordDate(b))}
+      ${kv("Time",`${fmtTime(b.completionStart)} – ${fmtTime(b.completionEnd)}`)}
+      <div class="kv"><span>Result</span><span class="badge ${b.completionResult==="pass"?"good":"bad"}">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</span></div>
+      ${kv("TC Flight Review Reference",b.tcRef)}
+      ${kv("Candidate",b.candidateName)}${kv("Candidate email",b.candidateEmail)}
+      ${kv("Pilot certificate #",b.pilotCertNumber)}${kv("TC account #",b.tcAccountNumber)}
+      ${kv("Reviewer",b.providerName)}
+      ${kv("Total",money(b.totalCents)+(b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""))}
+      ${kv("Reviewer share",money(s.provCut))}${kv("Province share",money(s.adminCut))}
+      ${kv("Payout",po?po.status:"pending")}${kv("Candidate confirmed",b.candidateConfirmed?"Yes":"No")}
+      ${kv("Booking status",b.status)}
+      ${b.completionNotes?`<p class="fine" style="margin-top:12px"><b>Reviewer notes:</b> ${esc(b.completionNotes)}</p>`:""}
+      ${b.status==="disputed"&&b.disputeReason?`<p class="fine" style="color:#b91c1c;margin-top:8px"><b>Dispute:</b> ${esc(b.disputeReason)}</p>`:""}
+      <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);}));
+}
 function payoutTable(list,actions){
   if(!list.length)return `<div class="empty"><h3>No payouts yet</h3><p>Completed bookings create 70/30 payout records here.</p></div>`;
   return `<div class="panel table-wrap"><table><thead><tr><th>Booking</th><th>Province</th><th>Gross</th><th>Reviewer 70%</th><th>Province 30%</th><th>Status</th><th></th></tr></thead><tbody>
@@ -1467,6 +1578,7 @@ function viewStudio(params){
       <div class="stat-card"><b>${myServices.length}</b><span>Services listed</span></div></div>
     <div class="row-actions" style="margin-top:18px">
       <a class="btn btn-sm" href="#/provider?tab=bookings">View bookings</a>
+      <a class="btn btn-ghost btn-sm" href="#/provider?tab=records">My records (${recordRows(myBookings).length})</a>
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=services">Manage services</a>
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=profile">Tax settings</a>
       <a class="btn btn-ghost btn-sm" href="#/providers/${p.id}">View public profile</a></div>
@@ -1474,6 +1586,7 @@ function viewStudio(params){
       return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
     ${payoutSetupPanel("provider")}
     <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(myPayouts)}`;
+  if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords"});
   if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
   if(tab==="services")body=`<div class="panel"><h3 style="margin-bottom:14px">Add a preset offering</h3>
       <div class="form-grid"><div class="field"><label>Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title} (${o.duration})</option>`).join("")}</select></div>
@@ -1510,9 +1623,9 @@ function viewStudio(params){
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">🛡️ Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
-    <div class="tabs">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["overview","Overview"],["bookings","Bookings"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
-  wireBookingActions();wirePayoutSetup();
+  wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords"});
   const add=$("#svcAdd");if(add)add.addEventListener("click",()=>{
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
     SERVICES.push({id:p.id+"-"+o.key+"-"+uid(),providerId:p.id,...o,price:+$("#svcPrice").value||o.price,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:IMG.kelowna,rating:0,reviews:0,verified:p.verified,available:true});
@@ -1558,8 +1671,9 @@ function viewProvinceDesk(){
     <div class="field" style="max-width:360px;margin:10px 0"><label>Search bookings</label>
     <input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…"></div>
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
-      ${bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
+      ${bookings.map(b=>`<tr data-desk-row><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
+    <h2 style="margin-top:28px">Records in ${esc(provName(prov))}</h2>${recordsPanel(bookings,{id:"provinceRecords",showProvider:true})}
     ${payoutSetupPanel("province_admin")}
     <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(payouts)}
     <h2 style="margin-top:28px">Reviews in ${esc(provName(prov))}</h2>
@@ -1567,11 +1681,11 @@ function viewProvinceDesk(){
     ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
     </div>`;
-  wirePayoutSetup();
+  wirePayoutSetup();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   const ds=$("#deskSearch");if(ds)ds.addEventListener("input",()=>{
     const q=ds.value.toLowerCase();
-    document.querySelectorAll("tbody tr").forEach(tr=>{
-      if(tr.closest("table"))tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
+    document.querySelectorAll("[data-desk-row]").forEach(tr=>{
+      tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
 }
 function viewPlatform(params){
   const tab=params.get("tab")||"provinces";
@@ -1587,6 +1701,7 @@ function viewPlatform(params){
     ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td>
     <td><button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></td></tr>`).join("")}</tbody></table></div>`
     :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`;
+  if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true});
   if(tab==="payouts")body=payoutTable(DB.payouts,po=>po.status==="pending"?`<button class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"");
   if(tab==="providers")body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add a provider manually</h3>
@@ -1631,8 +1746,9 @@ function viewPlatform(params){
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.adminCents,0))}</b><span>Provincial 30% pending</span></div>
       <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
-    <div class="tabs">${[["provinces","Provinces"],["transactions","Transactions"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["provinces","Provinces"],["transactions","Transactions"],["records","Records"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
+  if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true});
   document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.pa,email=$("#pa-"+code).value.trim().toLowerCase();
     if(!email)return toast("Enter an email to assign.");

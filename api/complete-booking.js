@@ -118,10 +118,51 @@ async function complete(req, res, user, body) {
     payout = Array.isArray(inserted) ? inserted[0] : inserted;
   }
 
+  // Auto-create the provider's service record (also enforced by the
+  // bookings trigger in the service-records migration). Best-effort so a
+  // missing table can never block completion/payout.
+  let recordId = null;
+  try {
+    const subtotal = booking.subtotal_cents ?? booking.total_cents;
+    const adminCents = Math.round(subtotal * 0.3);
+    const inserted = await db(
+      "service_records?on_conflict=booking_id", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=representation",
+        body: {
+          booking_id: booking.id,
+          provider_id: booking.provider_id,
+          provider_user_id: booking.provider_user_id,
+          provider_name: booking.provider_name,
+          candidate_id: booking.candidate_id,
+          candidate_name: booking.candidate_name,
+          candidate_email: booking.candidate_email,
+          service_title: booking.service_title,
+          city: booking.city, province: booking.province,
+          completion_date: value.date,
+          completion_start_time: value.start,
+          completion_end_time: value.end,
+          result: value.result,
+          tc_reference_number: value.tc,
+          candidate_pilot_certificate_number: value.pilotCert,
+          candidate_tc_account_number: value.tcAccount,
+          notes: value.notes || null,
+          subtotal_cents: subtotal,
+          tax_cents: booking.tax_cents || 0,
+          total_cents: booking.total_cents,
+          provider_cents: booking.total_cents - adminCents,
+          province_cents: adminCents,
+          booking_status: "completed",
+        },
+      });
+    recordId = (Array.isArray(inserted) ? inserted[0] : inserted)?.id || null;
+  } catch (e) { console.warn("service record insert skipped:", e.message); }
+
   if (booking.candidate_email)
     await sendEmail({ to: booking.candidate_email,
       ...completionEmail({ booking, value }) });
   return res.status(200).json({ ok: true, payout_id: payout?.id || null,
+    record_id: recordId,
     dispute_window_days: DISPUTE_WINDOW_DAYS });
 }
 
