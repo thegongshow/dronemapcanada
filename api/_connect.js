@@ -5,34 +5,74 @@ import { db, stripe, siteUrl } from "./_lib.js";
 import { sendEmail, payoutSetupEmail } from "./_email.js";
 
 export async function ensureConnectAccount(userId, email) {
-  const [existing] = await db(
-    `provider_payout_accounts?user_id=eq.${userId}&select=*`);
+  let existing = null;
+  try {
+    [existing] = await db(
+      `provider_payout_accounts?user_id=eq.${userId}&select=*`);
+  } catch (e) {
+    // Table/grant drift must not block onboarding; the insert below is
+    // best-effort too, and release-payout reports lookup errors.
+    console.error("payout account lookup", e);
+  }
   if (existing?.stripe_account_id) return existing;
-  const account = await stripe("accounts", {
-    type: "express",
-    country: "CA",
-    email,
-    capabilities: { transfers: { requested: true } },
-    metadata: { supabase_user_id: userId },
-  });
-  await db("provider_payout_accounts", {
-    method: "POST",
-    prefer: "resolution=merge-duplicates",
-    body: { user_id: userId, stripe_account_id: account.id },
-  });
+  let account;
+  try {
+    account = await stripe("accounts", {
+      type: "express",
+      country: "CA",
+      email,
+      capabilities: { transfers: { requested: true } },
+      business_profile: {
+        product_description:
+          "Drone flight review / RPAS training services via Drone Map Canada",
+        url: siteUrl(),
+      },
+      metadata: { supabase_user_id: userId },
+    }, { idempotencyKey: `connect-acct-${userId}` });
+  } catch (e) {
+    // Dashboard Connect configuration can reject explicit capabilities;
+    // retry minimal and let the platform configuration choose.
+    console.error("connect account create, retrying minimal", e);
+    account = await stripe("accounts", {
+      type: "express",
+      country: "CA",
+      email,
+      metadata: { supabase_user_id: userId },
+    }, { idempotencyKey: `connect-acct-min-${userId}` });
+  }
+  try {
+    await db("provider_payout_accounts?on_conflict=user_id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates",
+      body: { user_id: userId, stripe_account_id: account.id },
+    });
+  } catch (e) {
+    console.error("payout account save", e);
+  }
   return { user_id: userId, stripe_account_id: account.id,
            stripe_onboarding_complete: false };
 }
 
 export async function connectOnboardingLink(accountId, returnPath) {
   const path = returnPath || "/#/provider";
-  const link = await stripe("account_links", {
-    account: accountId,
-    type: "account_onboarding",
-    refresh_url: `${siteUrl()}${path}?stripe=refresh`,
-    return_url: `${siteUrl()}${path}?stripe=return`,
-  });
-  return link.url;
+  try {
+    const link = await stripe("account_links", {
+      account: accountId,
+      type: "account_onboarding",
+      refresh_url: `${siteUrl()}${path}?stripe=refresh`,
+      return_url: `${siteUrl()}${path}?stripe=return`,
+    });
+    return link.url;
+  } catch (e) {
+    console.error("account link, retrying plain return url", e);
+    const link = await stripe("account_links", {
+      account: accountId,
+      type: "account_onboarding",
+      refresh_url: siteUrl(),
+      return_url: siteUrl(),
+    });
+    return link.url;
+  }
 }
 
 // Email the payout-setup (link your bank) link. Creates the Connect

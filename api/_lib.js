@@ -74,7 +74,9 @@ export async function stripe(path, params = {}, { idempotencyKey } = {}) {
     body: form.toString(),
   });
   const data = await r.json();
-  if (!r.ok) throw new Error(`stripe ${path}: ${data?.error?.message || r.status}`);
+  if (!r.ok) throw new Error(`stripe ${path}: ${data?.error?.message || r.status}` +
+    (data?.error?.code ? ` [${data.error.code}]` : "") +
+    (data?.error?.param ? ` (param: ${data.error.param})` : ""));
   return data;
 }
 
@@ -84,7 +86,8 @@ export async function stripeGet(path) {
     headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}` },
   });
   const data = await r.json();
-  if (!r.ok) throw new Error(`stripe GET ${path}: ${data?.error?.message || r.status}`);
+  if (!r.ok) throw new Error(`stripe GET ${path}: ${data?.error?.message || r.status}` +
+    (data?.error?.code ? ` [${data.error.code}]` : ""));
   return data;
 }
 

@@ -42,6 +42,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ url, complete: false, emailed });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ error: "onboarding_failed" });
+    const detail = String(e.message || e).slice(0, 300);
+    return res.status(500).json({ error: "onboarding_failed", detail,
+      message: detail });
   }
 }
