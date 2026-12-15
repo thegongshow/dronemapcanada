@@ -1295,6 +1295,7 @@ function viewOnboarding(){
           province:prov,city:prof.city,lat:pp[2],lng:pp[3]})));
         if(se)throw se;
         currentUser().providerId=prof.id;
+        sbApi("/api/send-email",{type:"welcome_provider",name:prof.display_name,city:prof.city,province:prov}).catch(()=>{});
         await sbLoadCatalog();toast("Reviewer profile created — welcome to your studio.");
         location.hash="#/provider";render();
       }catch(err){toast(err.message||"Could not create profile.");}

@@ -6,6 +6,7 @@
 // (unless they already hold an admin role). Idempotent: returns
 // { claimed:false } when there is nothing to claim.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
+import { sendEmail, welcomeProviderEmail } from "./_email.js";
 
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
@@ -37,6 +38,8 @@ export default async function handler(req, res) {
         body: { role: "provider" },
       });
     }
+    await sendEmail({ to: user.email, ...welcomeProviderEmail({
+      name: invited.display_name, city: invited.city, province: invited.province }) });
     return res.status(200).json({ claimed: true, provider_id: invited.id });
   } catch (e) {
     console.error(e);

@@ -1,0 +1,144 @@
+// Transactional email for Drone Map Canada via Resend.
+// Env: RESEND_API_KEY, EMAIL_FROM (default below), SITE_URL.
+// Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
+import { env, siteUrl } from "./_lib.js";
+
+const TEAL = "#0e3b3f", SIGNAL = "#e2472c", BG = "#f4f6f5",
+  INK = "#0f2224", MUTED = "#5b6e71", BORDER = "#dae2e1";
+
+export const emailConfigured = () => Boolean(env("RESEND_API_KEY"));
+const from = () => env("EMAIL_FROM") || "Drone Map Canada <hello@dronemapcanada.ca>";
+export const money = (cents) =>
+  `$${((cents || 0) / 100).toFixed(2)} CAD`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function layout(title, bodyHtml) {
+  return `<!doctype html><html><body style="margin:0;background:${BG};font-family:'Public Sans',Arial,sans-serif;color:${INK}">
+<div style="max-width:600px;margin:0 auto;padding:32px 20px">
+  <div style="background:${TEAL};border-radius:20px 20px 0 0;padding:28px 32px">
+    <span style="display:inline-block;background:#fff;color:${TEAL};font-weight:800;border-radius:10px;padding:6px 12px;font-size:20px">D</span>
+    <span style="color:#fff;font-weight:800;font-size:22px;margin-left:10px">Drone Map Canada<span style="color:${SIGNAL}">.</span></span>
+    <div style="color:#cfe0de;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training</div>
+  </div>
+  <div style="background:#fff;border:1px solid ${BORDER};border-top:none;border-radius:0 0 20px 20px;padding:32px">
+    <h1 style="margin:0 0 16px;font-size:24px;line-height:1.2">${esc(title)}</h1>
+    ${bodyHtml}
+  </div>
+  <p style="color:${MUTED};font-size:12px;text-align:center;margin:20px 0 0">
+    Drone Map Canada · <a href="${siteUrl()}" style="color:${TEAL}">dronemapcanada.ca</a><br>
+    Payments are held in escrow until your review is completed.
+  </p>
+</div></body></html>`;
+}
+const btn = (label, path) =>
+  `<p style="margin:24px 0"><a href="${siteUrl()}${path}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${esc(label)}</a></p>`;
+const rows = (pairs) =>
+  `<table style="width:100%;border-collapse:collapse;margin:16px 0">${pairs
+    .map(([k, v]) => `<tr><td style="padding:8px 0;border-bottom:1px solid ${BORDER};color:${MUTED}">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid ${BORDER};text-align:right;font-weight:600">${esc(v)}</td></tr>`)
+    .join("")}</table>`;
+
+// Low-level send. Returns {sent} / {skipped} — never throws.
+export async function sendEmail({ to, subject, html, text }) {
+  if (!emailConfigured() || !to) return { sent: false, skipped: "not_configured" };
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env("RESEND_API_KEY")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from: from(), to: [to], subject, html, text }),
+    });
+    if (!r.ok) {
+      console.error("resend", r.status, await r.text());
+      return { sent: false, error: r.status };
+    }
+    const data = await r.json().catch(() => ({}));
+    return { sent: true, id: data.id };
+  } catch (e) {
+    console.error("resend", e);
+    return { sent: false, error: String(e) };
+  }
+}
+
+export function welcomeProviderEmail({ name, city, province }) {
+  const subject = "Welcome to Drone Map Canada — your reviewer studio is ready";
+  const html = layout("Welcome aboard" + (name ? `, ${name}` : ""), `
+    <p>Your reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""} is set up on Drone Map Canada.
+    Pilots across Canada can now find you on the map, book a time, and pay securely — funds are held in escrow and released to you after the session is completed.</p>
+    <p><strong>Next steps:</strong></p>
+    <ol style="line-height:1.7">
+      <li>Review your services and prices in your studio.</li>
+      <li>Set your weekly availability.</li>
+      <li>Complete Stripe payout setup so we can pay you (70% of each booking; taxes you charge are paid to you in full).</li>
+      <li>Add your tax number in Studio → Profile → Taxes if you charge GST/HST/PST.</li>
+    </ol>
+    ${btn("Open your studio", "/#/provider")}
+    <p style="color:${MUTED}">Questions? Just reply to this email.</p>`);
+  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/#/provider — review services/prices, set availability, and complete Stripe payout setup.`;
+  return { subject, html, text };
+}
+
+function taxRows(booking) {
+  const lines = Array.isArray(booking.tax_breakdown) ? booking.tax_breakdown : [];
+  return lines.map((l) => [`${l.label} (${l.rate}%)`, money(l.cents)]);
+}
+
+export function bookingReceiptEmail({ booking }) {
+  const b = booking;
+  const subject = `Receipt: ${b.service_title || "Drone Map Canada booking"}`;
+  const html = layout("Booking confirmed — receipt", `
+    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Reviewer", b.provider_name || "—"],
+      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Date", b.scheduled_date],
+      ["Start time", String(b.scheduled_time || "").slice(0, 5)],
+      ["Subtotal", money(b.subtotal_cents ?? b.total_cents)],
+      ...taxRows(b),
+      ["Total paid", money(b.total_cents)],
+    ])}
+    <p style="color:${MUTED}">Escrow: your payment is released to your reviewer (70%) and the provincial admin (30%) only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
+    ${btn("View my bookings", "/#/bookings")}`);
+  const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/#/bookings`;
+  return { subject, html, text };
+}
+
+export function providerBookingEmail({ booking }) {
+  const b = booking;
+  const subject = `New booking: ${b.service_title || "session"} on ${b.scheduled_date}`;
+  const html = layout("You have a new booking", `
+    <p>${esc(b.candidate_name || "A pilot")} booked and paid for a session with you. Payment is held in escrow and released after you mark the session completed.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Candidate", b.candidate_name || b.candidate_email || "—"],
+      ["Date", b.scheduled_date],
+      ["Start time", String(b.scheduled_time || "").slice(0, 5)],
+      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...(b.aircraft ? [["Aircraft", b.aircraft]] : []),
+      ["Total paid by candidate", money(b.total_cents)],
+    ])}
+    ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
+    ${btn("Open your studio", "/#/provider")}`);
+  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/#/provider`;
+  return { subject, html, text };
+}
+
+export function payoutReleasedEmail({ payout, booking, share }) {
+  const isProvider = share !== "admin";
+  const amount = isProvider ? payout.provider_cents : payout.admin_cents;
+  const subject = `Payout released: ${money(amount)}`;
+  const html = layout("Your payout is on its way", `
+    <p>Your ${isProvider ? "70% reviewer" : "30% provincial admin"} share for a completed booking has been released via Stripe. It typically arrives in your bank account within a few business days, depending on your bank.</p>
+    ${rows([
+      ["Service", booking?.service_title || "—"],
+      ["Province", payout.province || booking?.province || "—"],
+      ["Booking total (pre-tax)", money(payout.gross_cents)],
+      ["Your share", money(amount)],
+    ])}
+    ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/#/provider" : "/#/admin")}`);
+  const text = `Payout released: ${money(amount)} for ${booking?.service_title || "a completed booking"}. ${siteUrl()}${isProvider ? "/#/provider" : "/#/admin"}`;
+  return { subject, html, text };
+}

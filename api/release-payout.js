@@ -5,6 +5,7 @@
 // completed booking once candidate confirmed OR dispute window passed.
 // Idempotent via Stripe idempotency keys + payout status checks.
 import { configured, notConfigured, env, db, requireUser, stripe } from "./_lib.js";
+import { sendEmail, payoutReleasedEmail } from "./_email.js";
 
 async function authorize(req) {
   if (env("CRON_SECRET") && req.headers["x-cron-secret"] === env("CRON_SECRET"))
@@ -86,6 +87,16 @@ async function releaseOne(payout, releasedBy) {
     method: "PATCH",
     body: { payout_released: true },
   });
+  // Payout emails (no-op until RESEND_API_KEY is set).
+  for (const [uid, share] of [[payout.provider_user_id, "provider"],
+                              [payout.admin_user_id, "admin"]]) {
+    if (!uid) continue;
+    if (share === "admin" && !payout.admin_transfer_id) continue;
+    const [pp] = await db(`profiles?id=eq.${uid}&select=email`);
+    if (pp?.email)
+      await sendEmail({ to: pp.email,
+        ...payoutReleasedEmail({ payout, booking, share }) });
+  }
   return { ...result, released: true };
 }
 

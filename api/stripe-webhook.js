@@ -6,6 +6,7 @@
 // charge.dispute.created.
 import crypto from "node:crypto";
 import { configured, env, db } from "./_lib.js";
+import { sendEmail, bookingReceiptEmail, providerBookingEmail } from "./_email.js";
 
 // Vercel: need the raw body for signature verification.
 export const config = { api: { bodyParser: false } };
@@ -66,6 +67,19 @@ export default async function handler(req, res) {
               method: "PATCH",
               body: { bookings_count: (s.bookings_count || 0) + 1 },
             });
+            // Receipt to candidate + notification to provider (no-op
+            // until RESEND_API_KEY is set; never fails the webhook).
+            const booking = updated[0];
+            if (booking.candidate_email)
+              await sendEmail({ to: booking.candidate_email,
+                ...bookingReceiptEmail({ booking }) });
+            if (booking.provider_user_id) {
+              const [pp] = await db(
+                `profiles?id=eq.${booking.provider_user_id}&select=email`);
+              if (pp?.email)
+                await sendEmail({ to: pp.email,
+                  ...providerBookingEmail({ booking }) });
+            }
           }
         }
         break;

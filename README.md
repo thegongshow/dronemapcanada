@@ -78,3 +78,33 @@ the provider in full to remit. Run
 `supabase/migrations/2026-12-15-provider-taxes.sql` once in the Supabase SQL
 editor to add `provider_profiles.tax_number/charge_taxes/tax_rates` and
 `bookings.subtotal_cents/tax_cents/tax_breakdown`.
+
+## Transactional email (Resend)
+
+Branded emails are built in and send automatically once configured —
+until then they are a graceful no-op and nothing breaks:
+
+- **Welcome email** to new providers (onboarding + invite claim).
+- **Booking receipt** to the candidate after payment (service, reviewer,
+  date/time, subtotal / taxes / total, escrow note).
+- **New-booking notification** to the provider.
+- **Payout released** email to provider (70%) and province admin (30%).
+
+Setup (after `dronemapcanada.ca` DNS is at Web Hosting Canada):
+
+1. Create a free account at resend.com → **Domains → Add domain** →
+   `dronemapcanada.ca`.
+2. Resend shows DNS records to add at **Web Hosting Canada** (cPanel →
+   Zone Editor): typically a DKIM `TXT` record (`resend._domainkey`),
+   an SPF `TXT` record on the `send` subdomain, and an `MX` record on
+   `send` for bounce handling. Copy the exact values Resend displays —
+   do not overwrite existing MX records for the root domain if email
+   mailboxes are in use there.
+3. Wait for Resend to show the domain **Verified** (minutes to a few
+   hours), then create an API key (Resend → API Keys).
+4. In Vercel (Project → Settings → Environment Variables) add
+   `RESEND_API_KEY` (server only) and optionally `EMAIL_FROM`
+   (default `Drone Map Canada <hello@dronemapcanada.ca>`), then redeploy.
+5. Test: onboard a test provider and book with a Stripe test card —
+   welcome, receipt, and provider notification should arrive; release a
+   test payout to check the payout email.
