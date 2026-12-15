@@ -392,7 +392,7 @@ footer ul a:hover{color:var(--bg)}
 .form-error{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:14px}
 .payout-setup{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px}
 </style>
-</head>
+<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.leaflet-control-layers{border-radius:12px!important;border:1px solid var(--line)!important;box-shadow:0 4px 16px rgba(15,34,36,.12)!important;font-family:inherit}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}</style></head>
 <body>
 <header>
   <div class="wrap hbar">
@@ -1005,8 +1005,15 @@ function initMap(results,province){
   if(typeof L==="undefined")return;
   map=L.map("map",{scrollWheelZoom:false});
   /* CARTO basemaps now return blank watermark tiles; Esri street map renders reliably */
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-    {attribution:'Tiles © <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18}).addTo(map);
+  const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    {attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18});
+  const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    {attribution:'Imagery © Esri, Maxar, Earthstar Geographics',maxZoom:18});
+  street.addTo(map);
+  L.control.layers({"Street":street,"Satellite":satellite},{},{position:"topright",collapsed:false}).addTo(map);
+  const note=L.control({position:"bottomleft"});
+  note.onAdd=()=>{const d=L.DomUtil.create("div","map-airspace-note");d.innerHTML='Airspace layers coming soon — verify in <a href="https://www.navcanada.ca/en/nav-drone.aspx" target="_blank" rel="noopener">NAV Drone</a>. Not for navigation.';return d;};
+  note.addTo(map);
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
   const pts=[];
