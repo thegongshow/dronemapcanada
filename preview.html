@@ -498,7 +498,7 @@ footer ul a:hover{color:var(--bg)}
 .provider-list-card{height:100%}
 .provider-list-head{min-height:56px}
 .provider-list-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.provider-list-loc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.provider-list-loc{white-space:normal;overflow:visible;line-height:1.35;overflow-wrap:break-word}
 .provider-list-services{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:0}
 .provider-list-services li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;font-size:13.5px;color:var(--ink)}
 .provider-list-services li+li{border-top:1px dashed rgba(15,34,36,.07)}
@@ -586,7 +586,7 @@ footer ul a:hover{color:var(--bg)}
       <div id="footPartners" hidden><h4>For partners</h4><ul>
         <li id="footStudio" hidden><a href="#/provider">Provider studio</a></li>
         <li id="footProvince" hidden><a href="#/admin">Province desk</a></li>
-        <li id="footPlatform" hidden><a href="#/platform">Platform admin</a></li>
+        <li id="footPlatform" hidden><a href="#/platform">Admin panel</a></li>
       </ul></div>
       <div><h4>Legal</h4><ul>
         <li><a href="/privacy.html">Privacy Policy</a></li>
@@ -601,7 +601,7 @@ footer ul a:hover{color:var(--bg)}
   <a href="#/bookings" data-nav="bookings" id="bottomBookings" hidden><span class="ic">📅</span>My bookings</a>
   <a href="#/provider" data-nav="studio" id="bottomStudio" hidden><span class="ic">🏪</span>Studio</a>
   <a href="#/admin" data-nav="province" id="bottomProvince" hidden><span class="ic">🍁</span>Province</a>
-  <a href="#/platform" data-nav="platform" id="bottomPlatform" hidden><span class="ic">🛠️</span>Platform</a>
+  <a href="#/platform" data-nav="platform" id="bottomPlatform" hidden><span class="ic">🛠️</span>Admin panel</a>
   <a href="#/login" data-nav="account" id="bottomAccount"><span class="ic">👤</span>Sign in</a>
 </nav>
 <div class="toast" id="toast"></div>
@@ -925,7 +925,7 @@ async function sbSyncProfile(){
     if(ci && ci.claimed && !ci.already){
       const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
       if(pr.data) sbProfile = pr.data;
-      if(ci.role==="platform_admin") toast("Welcome — you now have platform admin access.");
+      if(ci.role==="platform_admin") toast("Welcome — you now have admin panel access.");
       else if(ci.province){
         DB.provinceAdmins[ci.province]=(sbUser.email||"").toLowerCase();
         toast("Welcome — you're the provincial admin for "+ci.province+".");
@@ -1009,7 +1009,7 @@ function updateChrome(){
     (canBecomeReviewer?'<a href="#/onboarding">Become a reviewer</a>':"")+
     (u?(hasStudio?'<a href="#/provider">Studio</a>':"")+
        (isProvinceAdmin?'<a href="#/admin">Province desk</a>':"")+
-       (isPlatformAdmin?'<a href="#/platform">Platform</a>':"")+
+       (isPlatformAdmin?'<a href="#/platform">Admin panel</a>':"")+
        `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
       :`<a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>`);
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
@@ -1111,7 +1111,7 @@ function render(){
     if(!requireAuth(parts[0]))return;
     {
       const {role,hasStudio,canBecomeReviewer}=navAccess();
-      if(parts[0]==="platform"&&role!=="platform_admin"){toast("Platform admin only.");location.hash="#/"+homeRouteForRole();return;}
+      if(parts[0]==="platform"&&role!=="platform_admin"){toast("Admin panel only.");location.hash="#/"+homeRouteForRole();return;}
       if(parts[0]==="admin"&&!["province_admin","platform_admin"].includes(role)){toast("Provincial admins only.");location.hash="#/"+homeRouteForRole();return;}
       if(parts[0]==="onboarding"&&!canBecomeReviewer){
         toast(hasStudio?"You already have a reviewer profile.":"Reviewer onboarding isn't needed for your account.");
@@ -1708,6 +1708,8 @@ function viewAuth(mode,params){
 function bookingCard(b,opts={}){
   const {provCut,adminCut}=splitOf(b);
   const existingReview=DB.reviews.find(r=>r.bookingId===b.id)||null;
+  const me=currentUser();
+  const isCandidate=!!me&&(b.candidateId===me.id||(b.candidateEmail&&me.email&&b.candidateEmail.toLowerCase()===me.email.toLowerCase()));
   return `<div class="booking-card">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b style="font-size:17px">${esc(b.serviceTitle)}</b>${statusBadge(b.status)}</div>
     <div class="meta" style="margin-top:6px">${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
@@ -1719,8 +1721,8 @@ function bookingCard(b,opts={}){
       <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}"${opts.providerView?' data-provider-view="1"':""}>Receipt</button>
       ${!opts.providerView&&b.status==="completed"&&!b.candidateConfirmed?`<button class="btn btn-sm" data-act="confirm" data-id="${b.id}">Confirm completion</button>`:""}
       ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
-      ${!opts.providerView&&b.status==="completed"&&!existingReview?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
-      ${!opts.providerView&&existingReview?`<span class="badge ${existingReview.status==="approved"?"good":existingReview.status==="rejected"?"bad":"warn"}">Review ${esc(existingReview.status)}${existingReview.status==="pending"?" — awaiting screening":""}</span>`:""}
+      ${isCandidate&&b.status==="completed"&&!existingReview?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
+      ${isCandidate&&existingReview?`<span class="badge ${existingReview.status==="approved"?"good":existingReview.status==="rejected"?"bad":"warn"}">Review ${esc(existingReview.status)}${existingReview.status==="pending"?" — awaiting screening":""}</span>`:""}
       ${opts.providerView&&b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-id="${b.id}">Submit completion details</button>`:""}
     </div>
   </div>`;
@@ -1862,7 +1864,8 @@ function wireBookingActions(){
 }
 function viewBookings(params){
   const u=currentUser(),tab=params.get("tab")||"upcoming";
-  const mine=DB.bookings.filter(b=>b.candidateId===u.id);
+  const mine=DB.bookings.filter(b=>b.candidateId===u.id||(b.candidateEmail&&u.email&&b.candidateEmail.toLowerCase()===u.email.toLowerCase()));
+  const needsReview=mine.filter(b=>b.status==="completed"&&!DB.reviews.some(r=>r.bookingId===b.id));
   const myProv=myProvider();
   const assigned=myProv?DB.bookings.filter(b=>b.providerId===myProv.id):[];
   const inTab=b=>tab==="all"?true:tab==="completed"?["completed","disputed"].includes(b.status):["pending_payment","scheduled"].includes(b.status);
@@ -1872,7 +1875,8 @@ function viewBookings(params){
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">${assigned.length?"Reviewer bookings":"Candidate workspace"}</p><h1>My bookings</h1><p class="muted">${assigned.length?"Bookings assigned to you as a reviewer, plus sessions you booked as a pilot.":"Sessions you booked as a pilot."}</p>
     <div class="stat-cards">${assigned.length?`<div class="stat-card"><b>${assigned.filter(b=>b.status==="scheduled").length}</b><span>Assigned upcoming</span></div>`:""}<div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
     <div class="stat-card"><b>${mine.length}</b><span>Total bookings</span></div></div>
-    <div class="tabs">${[["upcoming","Upcoming"],["completed","Completed"],["all","All"]].map(t=>`<a href="#/bookings?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["upcoming","Upcoming"],["completed","Completed"],["all","All"]].map(t=>`<a href="#/bookings?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}${t[0]==="completed"&&needsReview.length?" ("+needsReview.length+" to review)":""}</a>`).join("")}</div>
+    ${tab!=="completed"&&needsReview.length?`<div class="empty" style="margin-bottom:16px"><h3>${needsReview.length} completed session${needsReview.length===1?"":"s"} ready to review</h3><p>Leave a review — it is screened before it appears publicly.</p><a class="btn" href="#/bookings?tab=completed">Leave a review</a></div>`:""}
     ${assigned.length?`<h2 style="margin:10px 0 14px">Assigned to you as reviewer</h2>${assignedList.length?assignedList.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No ${tab} assigned bookings</h3></div>`}<h2 style="margin:28px 0 14px">Booked by you</h2>`:""}
     ${list.length?list.map(b=>bookingCard(b)).join(""):`<div class="empty"><h3>No ${tab} bookings</h3><p>Find a reviewer and book your first session.</p><a class="btn" href="#/">Browse training</a></div>`}
   </div>`;
@@ -2319,7 +2323,7 @@ function viewPlatform(params){
           <option value="candidate">Pilot / candidate</option>
           <option value="provider">Reviewer / provider</option>
           <option value="province_admin">Provincial admin</option>
-          <option value="platform_admin">Platform admin (full access)</option></select></div>
+          <option value="platform_admin">Admin panel (full access)</option></select></div>
         <div class="field" id="invProvField" style="display:none"><label>Province / territory</label><select id="invProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
       </div>
       <div class="row-actions"><button class="btn" type="submit" id="invBtn">Send invitation</button></div>
@@ -2370,8 +2374,8 @@ function viewPlatform(params){
     <div id="revList">${list.length?list.map(r=>moderationReviewCard(r,{actions:true})).join("")
       :`<div class="empty"><h3>No ${esc(rf)} reviews</h3><p>Reviews awaiting screening will appear here.</p></div>`}</div>`;
   }
-  document.title="Platform admin — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Platform control</p><h1>Platform admin</h1>
+  document.title="Admin panel — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1>
     <div class="stat-cards">
       <div class="stat-card"><b>${money(escrow)}</b><span>In escrow</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
@@ -2389,7 +2393,7 @@ function viewPlatform(params){
     const email=$("#invEmail").value.trim().toLowerCase(),name=$("#invName").value.trim(),
           role=$("#invRole").value,province=$("#invProv").value;
     const roleLabel=role==="province_admin"?("provincial admin for "+provName(province)):role==="platform_admin"?"platform admin with FULL access to everything (all provinces, bookings, payouts, providers, and settings)":role==="provider"?"reviewer / provider":"pilot / candidate";
-    if(!await confirmAction({title:role==="platform_admin"?"Grant platform admin?":"Send this invitation?",danger:role==="platform_admin",
+    if(!await confirmAction({title:role==="platform_admin"?"Grant admin panel access?":"Send this invitation?",danger:role==="platform_admin",
       body:`Invite <b>${esc(email)}</b> to join Drone Map Canada as <b>${esc(roleLabel)}</b>?${role==="province_admin"?" They will receive the secure bank-link setup for the 30% provincial share.":""}`,
       confirmLabel:"Yes, send invitation"}))return;
     const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
