@@ -40,8 +40,11 @@ h1{font-size:clamp(32px,5.4vw,54px);line-height:1.05;letter-spacing:-.03em;margi
 .search-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:end;box-shadow:0 12px 34px rgba(11,59,58,.07)}
 .field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:800;margin-bottom:7px}
 .field select,.field input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
-.hero-img{margin-top:22px;border-radius:26px;overflow:hidden;height:300px;background:linear-gradient(160deg,#123f4a,#0b3b3a 55%,#e8501e 160%)}
-.hero-img img{width:100%;height:100%;object-fit:cover;display:block}
+.hero-map{margin-top:22px}
+.hero-map-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.hero-map-head h2{font-size:clamp(22px,3vw,30px)}
+.hero-map .map-shell{margin-top:14px;box-shadow:0 18px 44px rgba(11,59,58,.13)}
+.hero-map #map{height:460px}
 /* Map */
 section{padding:36px 0 6px}
 h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
@@ -178,6 +181,8 @@ footer ul a:hover{color:#fff}
   .sticky-book b{font-size:19px}
   .sticky-book .btn{flex:1}
   #map{height:340px}
+  .hero-map #map{height:380px}
+  .hero{padding-top:28px}
 }
 
 /* Stage 2 workspaces */
@@ -272,7 +277,7 @@ const OFFERINGS=[
  {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop",hero:"https://images.unsplash.com/photo-1508614589041-895b88991e3e?w=1600&q=70&auto=format&fit=crop"};
+const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop"};
 let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
@@ -415,17 +420,18 @@ function viewHome(params){
           <input id="fDate" type="date" value="${esc(date)}"></div>
         <button class="btn" type="submit" style="padding:13px 30px">Search</button>
       </form>
-      <div class="hero-img"><img src="${IMG.hero}" alt="Drone flying over a mountain lake at dusk" onerror="this.remove()"></div>
-    </div>
-    <section>
-      <h2>Drone reviewers across Canada</h2>
-      <p class="count-line">${reviewerCount} reviewer${reviewerCount===1?"":"s"} on the map · ${results.length} service${results.length===1?"":"s"}</p>
-      <div class="map-shell">
-        <div id="map"></div>
-        <div class="prov-pills">${PROVINCES.map(p=>`<button data-prov="${p[0]}" class="${p[0]===province?"active":""}">${p[0]}</button>`).join("")}</div>
-        <button class="find-me" id="findMe">◎ Find me</button>
+      <div class="hero-map">
+        <div class="hero-map-head">
+          <div><h2>Drone reviewers across Canada</h2>
+          <p class="count-line">${reviewerCount} reviewer${reviewerCount===1?"":"s"} on the map · ${results.length} service${results.length===1?"":"s"}</p></div>
+        </div>
+        <div class="map-shell">
+          <div id="map" role="application" aria-label="Map of drone flight reviewers across Canada"></div>
+          <div class="prov-pills">${PROVINCES.map(p=>`<button data-prov="${p[0]}" class="${p[0]===province?"active":""}">${p[0]}</button>`).join("")}</div>
+          <button class="find-me" id="findMe">◎ Find me</button>
+        </div>
       </div>
-    </section>
+    </div>
     <section id="listings">
       <div class="list-head">
         <div><h2>Flight reviews &amp; training</h2><p class="count-line">${results.length} service${results.length===1?"":"s"}</p></div>
@@ -540,9 +546,8 @@ function initMap(results,province){
   });
   const prov=PROVINCES.find(p=>p[0]===province);
   if(prov)map.setView([prov[2],prov[3]],prov[4]);
-  else if(pts.length>1)map.fitBounds(pts,{padding:[50,50]});
-  else if(pts.length===1)map.setView(pts[0],10);
-  else map.setView([56.5,-96],4);
+  else map.fitBounds([[41.7,-141.0],[72.0,-52.0]]); /* Canada-wide hero view */
+  requestAnimationFrame(()=>{if(map)map.invalidateSize();});
 }
 /* ---------- Service detail ---------- */
 function viewService(id,params){
