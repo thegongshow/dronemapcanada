@@ -493,6 +493,19 @@ footer ul a:hover{color:var(--bg)}
 .provider-list-card .view-book .arrow{display:inline-block;transition:transform .18s}
 .provider-list-card:hover .view-book .arrow{transform:translateX(3px)}
 .provider-list-card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Uniform provider cards: identical structure + standardized services */
+.grid{align-items:stretch}
+.provider-list-card{height:100%}
+.provider-list-head{min-height:56px}
+.provider-list-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.provider-list-loc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.provider-list-services{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:0}
+.provider-list-services li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;font-size:13.5px;color:var(--ink)}
+.provider-list-services li+li{border-top:1px dashed rgba(15,34,36,.07)}
+.provider-list-services li b{font-weight:700;white-space:nowrap}
+.provider-list-services li.not-offered{color:var(--muted);opacity:.55}
+.provider-list-services li.not-offered b{font-weight:500}
+.provider-list-summary{padding-top:12px}
 /* Slow pulse on the red brand dot */
 @keyframes dotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
 .pill i{display:inline-block;animation:dotPulse 2.8s ease-in-out infinite}
@@ -772,7 +785,7 @@ function mapReviewRow(r){const sv=SERVICES.find(x=>x.id===r.service_id);const pr
 async function sbLoadReviews(){
   if(!SB_LIVE)return;
   const {data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:false});
-  if(!error&&data)DB.reviews=data.map(mapReviewRow);
+  if(!error&&data){DB.reviews=data.map(mapReviewRow);recomputeApprovedRatings();}
 }
 /* Service display order: sort_order from the DB when present, with a
    per-provider local fallback so reordering works before the
@@ -787,6 +800,13 @@ function orderedServices(list){
     if(ao==null&&bo!=null)return 1;
     return rank(a.id)-rank(b.id);});
 }
+/* Standardized service order for provider cards, so every card lists
+   services the same way and pilots can compare at a glance. The
+   reviewer's own Studio order still applies on their profile page. */
+function standardServiceOrder(list){
+  const rank=s=>{const i=OFFERINGS.findIndex(o=>o.key===s.offeringKey||o.title===s.title);
+    return i<0?100:i;};
+  return [...list].sort((a,b)=>rank(a)-rank(b)||String(a.title).localeCompare(String(b.title)));}
 async function sbLoadCatalog(){
   if(!SB_LIVE) return;
   try{
@@ -1136,7 +1156,7 @@ function providerGroups(results){
   });
   return [...groups.entries()].map(([providerId,services])=>({
     provider:providerById(providerId)||{id:providerId,name:"Reviewer",city:services[0].city,province:services[0].province,verified:services[0].verified,rating:services[0].rating,reviews:services[0].reviews},
-    services:orderedServices(services)
+    services:standardServiceOrder(services)
   })).sort((a,b)=>String(a.provider.name).localeCompare(String(b.provider.name)));
 }
 function providerCardHTML(group){
@@ -1149,7 +1169,9 @@ function providerCardHTML(group){
         <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
         <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${p.years?` · ${p.years} yr${p.years===1?"":"s"} reviewing`:""}${p.reviews?` · ${stars(p)}`:""}</div></div>
       </div>
-      <div class="provider-list-chips">${services.slice(0,3).map(s=>`<span>${esc(s.title)}</span>`).join("")}${services.length>3?`<span class="more">+${services.length-3} more</span>`:""}</div>
+      <ul class="provider-list-services">${OFFERINGS.map(o=>{const s=services.find(x=>x.offeringKey===o.key||x.title===o.title);
+        return s?`<li><span>${esc(o.title)}</span><b>${priceLabel(s)}</b></li>`
+                :`<li class="not-offered"><span>${esc(o.title)}</span><b>—</b></li>`;}).join("")}${services.filter(s=>!OFFERINGS.some(o=>o.key===s.offeringKey||o.title===s.title)).map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s)}</b></li>`).join("")}</ul>
       <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
       <div class="card-foot"><span class="view-book">View profile &amp; services <span class="arrow">→</span></span></div>
     </div></a>`;
