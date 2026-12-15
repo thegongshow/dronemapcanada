@@ -388,7 +388,30 @@ footer ul a:hover{color:var(--bg)}
 .form-error{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:14px}
 .payout-setup{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px}
 </style>
-<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}.map-airspace-note{max-width:270px;line-height:1.35}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}</style></head>
+<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}.map-airspace-note{max-width:270px;line-height:1.35}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
+/* Map control panel (right side) */
+.leaflet-top.leaflet-right{margin:0;z-index:1000}
+.leaflet-top.leaflet-right .leaflet-control{margin:8px 12px 0 0;clear:both}
+.leaflet-top.leaflet-right .leaflet-control:first-child{margin-top:12px}
+.map-toggle{gap:2px;background:rgba(255,255,255,.94);border:1px solid rgba(15,34,36,.08);border-radius:14px;padding:4px;box-shadow:0 12px 32px -12px rgba(15,34,36,.4);backdrop-filter:blur(10px)}
+.map-toggle button{border-radius:10px;padding:7px 12px;font-size:12.5px;transition:background .15s,color .15s}
+.map-toggle button:hover:not(.active){background:rgba(14,59,63,.08);color:var(--ink)}
+.map-toggle button:focus-visible,.find-me:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.leaflet-control-zoom{border:1px solid rgba(15,34,36,.08)!important;border-radius:14px!important;box-shadow:0 12px 32px -12px rgba(15,34,36,.4)!important;background:rgba(255,255,255,.94);backdrop-filter:blur(10px)}
+.leaflet-control-zoom a{width:40px!important;height:38px!important;line-height:38px!important;font-size:19px!important;font-weight:500;background:transparent!important}
+.leaflet-control-zoom a:hover{background:rgba(14,59,63,.08)!important}
+.leaflet-control-zoom-in{border-bottom:1px solid rgba(15,34,36,.1)!important;border-radius:14px 14px 0 0!important}
+.leaflet-control-zoom-out{border-radius:0 0 14px 14px!important}
+.find-me{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:14px;background:rgba(255,255,255,.94);border:1px solid rgba(15,34,36,.08);color:var(--teal);box-shadow:0 12px 32px -12px rgba(15,34,36,.4);backdrop-filter:blur(10px);cursor:pointer;transition:background .15s,color .15s}
+.find-me:hover{background:#fff;color:var(--accent,#e2472c)}
+.find-me svg{width:21px;height:21px}
+.find-me.locating{cursor:wait;color:var(--accent,#e2472c)}
+.find-me.locating svg{animation:findme-pulse 1s ease-in-out infinite}
+@keyframes findme-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
+.leaflet-control.find-me{position:static}
+.map-airspace-note{display:none!important}
+@media(max-width:640px){.map-toggle button{padding:7px 10px;font-size:12px}}
+</style></head>
 <body>
 <header>
   <div class="wrap hbar">
@@ -898,7 +921,7 @@ function viewHome(params){
         </div>
         <div class="map-shell">
           <div id="map" role="application" aria-label="Map of drone flight reviewers across Canada"></div>
-          <button type="button" class="find-me" id="findMe">◎ Find me</button>
+          <button type="button" class="find-me" id="findMe" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>
         </div>
       </div>
     </div>
@@ -972,8 +995,8 @@ function viewHome(params){
     const btn=e.currentTarget;
     if(!window.isSecureContext)return toast("Location needs a secure (https) page.",8000);
     if(!navigator.geolocation)return toast("Location isn't available in this browser — use the province filter instead.",8000);
-    btn.disabled=true;btn.textContent="◎ Locating…";
-    const done=()=>{btn.disabled=false;btn.textContent="◎ Find me";};
+    btn.disabled=true;btn.classList.add("locating");btn.setAttribute("aria-label","Locating…");
+    const done=()=>{btn.disabled=false;btn.classList.remove("locating");btn.setAttribute("aria-label","Find my location");};
     navigator.geolocation.getCurrentPosition(
       pos=>{
         done();
@@ -988,8 +1011,8 @@ function viewHome(params){
       },
       err=>{
         done();
-        if(err&&err.code===1)toast("Location is blocked for this site. Allow location in your browser's site settings, then tap Find me again.",9000);
-        else if(err&&err.code===3)toast("Location timed out — please tap Find me to try again.",8000);
+        if(err&&err.code===1)toast("Location is blocked for this site. Allow location in your browser's site settings, then tap the location button again.",9000);
+        else if(err&&err.code===3)toast("Location timed out — please tap the location button to try again.",8000);
         else toast("Couldn't get your location — check location services and try again.",8000);
       },
       {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
@@ -1084,7 +1107,7 @@ function initMap(results,province){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:false,center:[57,-102],zoom:4,worldCopyJump:true});
+  map=L.map(el,{scrollWheelZoom:false,zoomControl:false,center:[57,-102],zoom:4,worldCopyJump:true});
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
     {attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -1106,12 +1129,15 @@ function initMap(results,province){
     return d;
   };
   toggle.addTo(map);
+  L.control.zoom({position:"topright"}).addTo(map);
+  const locateBtn=document.getElementById("findMe");
+  if(locateBtn){const locate=L.control({position:"topright"});locate.onAdd=()=>{L.DomEvent.disableClickPropagation(locateBtn);return locateBtn;};locate.addTo(map);}
   const note=L.control({position:"bottomleft"});
   let noteEl=null;
   const NOTE_OFF='Controlled airspace: tap <b>Airspace</b> (top right). Always verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a>.';
   const NOTE_ON='Surface controlled + restricted airspace · Data: <a href="https://www.openaip.net" target="_blank" rel="noopener">openAIP</a> (CC BY-NC 4.0), community data, <b>not for navigation</b> — verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a> / NRC Drone Site Selection Tool before flying.';
   note.onAdd=()=>{noteEl=L.DomUtil.create("div","map-airspace-note");noteEl.innerHTML=NOTE_OFF;L.DomEvent.disableClickPropagation(noteEl);return noteEl;};
-  note.addTo(map);
+  /* airspace note box removed per Robin; disclaimer in popups/button title */
   let airspaceLayer=null,airspaceLoading=false;
   function toggleAirspace(btn){
     if(airspaceLayer){
