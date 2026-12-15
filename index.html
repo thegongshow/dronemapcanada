@@ -333,6 +333,22 @@ footer ul a:hover{color:var(--bg)}
  .how h2{font-size:28px}
  .foot-grid{grid-template-columns:1fr}
 }
+
+/* Auth (Base44-style split panel) */
+.auth-split{display:grid;grid-template-columns:1fr 1fr;max-width:980px;margin:44px auto;border:1px solid var(--line);border-radius:24px;overflow:hidden;background:var(--card)}
+.auth-panel{background:var(--teal);color:#f6f9f7;padding:36px;display:flex;flex-direction:column;gap:18px}
+.auth-panel h2{font-size:32px;line-height:1.1;color:#f6f9f7}
+.auth-panel p{color:rgba(246,249,247,.75);line-height:1.6}
+.auth-panel img{width:100%;flex:1;min-height:180px;object-fit:cover;border-radius:16px}
+.auth-split .auth-card{margin:0;border:0;border-radius:0;max-width:none;padding:40px 36px}
+.google-btn{width:100%;padding:13px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:600}
+.g-mark{font-weight:800;color:var(--accent)}
+.or-divider{display:flex;align-items:center;gap:14px;margin:20px 0;color:var(--muted);font-size:12px;font-weight:600}
+.or-divider::before,.or-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+.pw-wrap{position:relative}.pw-wrap input{width:100%}
+.pw-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:16px;padding:6px}
+@media(max-width:860px){.hbar nav a.auth-link{display:inline-flex}.hbar nav{gap:6px}.auth-split{grid-template-columns:1fr}.auth-panel{display:none}}
+@media(max-width:480px){.hbar nav a.auth-link{padding:8px 12px!important;font-size:13px}.logo{font-size:14px}}
 </style>
 </head>
 <body>
@@ -343,7 +359,7 @@ footer ul a:hover{color:var(--bg)}
       <a href="#/">Find training</a>
       <a href="#/bookings">My bookings</a>
       <a href="#/onboarding">Become a reviewer</a>
-      <a class="btn" href="#/login" style="color:#fff;padding:9px 20px">Sign in</a>
+      <a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>
     </nav>
   </div>
 </header>
@@ -436,7 +452,7 @@ function updateChrome(){
   const u=currentUser(),nav=$("#mainNav"),bar=$("#demoBar");
   if(nav)nav.innerHTML=`<a href="#/">Find training</a><a href="#/bookings">My bookings</a><a href="#/onboarding">Become a reviewer</a>`+
     (u?`<a href="#/provider">Studio</a><button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
-       :`<a class="btn" href="#/login" style="color:#fff;padding:9px 20px">Sign in</a>`);
+       :`<a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>`);
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",()=>{DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
   if(bar)bar.innerHTML=u?`<div class="demo-bar"><div class="wrap"><b>Demo mode</b><span>${esc(u.email)} · local data only, no real payments yet</span>
     <label>View as <select id="roleSwitch">${["candidate","provider","province_admin","platform_admin"].map(r=>`<option value="${r}" ${effectiveRole()===r?"selected":""}>${r.replace(/_/g," ")}</option>`).join("")}</select></label>
@@ -782,16 +798,24 @@ function viewProvider(id){
 /* ---------- Stage 2 views ---------- */
 function viewAuth(mode){
   document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap"><form class="auth-card" id="authForm">
+  $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
+   <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7"><span class="logo-tile" style="background:#f6f9f7;color:var(--teal)">D</span>Drone Map Canada<span class="dot">.</span></a>
+    <h2>Drone flight reviews and training, mapped across Canada</h2>
+    <p>Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.</p>
+    <img src="${IMG.hero}" alt="" onerror="this.remove()"></div>
+   <form class="auth-card" id="authForm">
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Welcome back"}</h2>
-    <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to book flight reviews.":mode==="forgot"?"Enter your email to receive a reset link (demo).":"Log in to your account"}</p>
+    <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":"Log in to your account"}</p>
+    ${mode!=="forgot"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button><div class="or-divider"><span>OR</span></div>`:""}
     ${mode==="register"?`<div class="field"><label>Full name</label><input id="aName" type="text" required placeholder="Your name"></div>`:""}
     <div class="field"><label>Email</label><input id="aEmail" type="email" required placeholder="you@example.com"></div>
-    ${mode!=="forgot"?`<div class="field"><label>Password</label><input id="aPw" type="password" required placeholder="••••••••"></div>`:""}
+    ${mode!=="forgot"?`<div class="field"><label>Password</label><div class="pw-wrap"><input id="aPw" type="password" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">👁</button></div></div>`:""}
     <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":"Log in"}</button>
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="#/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="#/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
     <div class="demo-note"><b>Demo accounts</b> (password <b>demo1234</b>):<br>candidate@demo.ca · provider@demo.ca<br>bc@demo.ca (province admin) · admin@demo.ca (platform)<br>Local demo auth only — real accounts arrive with the backend stage. Don't reuse a real password.</div>
-  </form></div>`;
+   </form></div></div>`;
+  const pt=$("#pwToggle");if(pt)pt.addEventListener("click",()=>{const i=$("#aPw");i.type=i.type==="password"?"text":"password";});
+  const gb=$("#googleBtn");if(gb)gb.addEventListener("click",()=>toast("Google sign-in arrives with the real backend — use email for now."));
   $("#authForm").addEventListener("submit",e=>{
     e.preventDefault();const email=$("#aEmail").value.trim().toLowerCase();
     if(mode==="forgot"){toast("Demo: reset link would be emailed to "+email);return;}
