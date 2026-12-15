@@ -349,6 +349,12 @@ footer ul a:hover{color:var(--bg)}
 .pw-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:16px;padding:6px}
 @media(max-width:860px){.hbar nav a.auth-link{display:inline-flex}.hbar nav{gap:6px}.auth-split{grid-template-columns:1fr}.auth-panel{display:none}}
 @media(max-width:480px){.hbar nav a.auth-link{padding:8px 12px!important;font-size:13px}.logo{font-size:14px}}
+
+/* Branded service artwork (logo + service name, inline SVG) */
+.service-art{width:100%;height:100%;display:block}
+.card-img .service-art{transition:transform .5s}
+.card:hover .card-img .service-art{transform:scale(1.03)}
+.detail-hero{height:auto;aspect-ratio:4/3}
 </style>
 </head>
 <body>
@@ -639,6 +645,37 @@ function closeModal(){const m=$("#modalBackdrop");if(m)m.remove();}
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Branded service graphic: site logo with the service name under it (inline SVG, 4/3) */
+function serviceArt(svc){
+  const title=String(svc.title||"Drone training");
+  const words=title.split(/\s+/);const lines=[];let line="";
+  words.forEach(w=>{if((line+" "+w).trim().length>20&&line){lines.push(line);line=w;}else line=(line+" "+w).trim();});
+  if(line)lines.push(line);
+  const shown=lines.slice(0,3);
+  const startY=362-(shown.length-1)*34;
+  const tspans=shown.map((l,i)=>`<tspan x="400" y="${startY+i*68}">${esc(l)}</tspan>`).join("");
+  const gid="sg"+Math.random().toString(36).slice(2,9);
+  return `<svg class="service-art" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(title)} — Drone Map Canada">
+  <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#12474c"/><stop offset=".55" stop-color="#0e3b3f"/><stop offset="1" stop-color="#0a2c2f"/>
+  </linearGradient></defs>
+  <rect width="800" height="600" fill="url(#${gid})"/>
+  <g fill="none" stroke="rgba(246,249,247,.09)" stroke-width="1.5">
+    <circle cx="690" cy="60" r="120"/><circle cx="690" cy="60" r="190"/><circle cx="690" cy="60" r="260"/>
+    <circle cx="70" cy="560" r="110"/><circle cx="70" cy="560" r="180"/>
+  </g>
+  <circle cx="690" cy="60" r="7" fill="#e2472c"/>
+  <g>
+    <rect x="198" y="128" width="72" height="72" rx="20" fill="#f6f9f7"/>
+    <text x="234" y="179" text-anchor="middle" font-family="'Bricolage Grotesque',sans-serif" font-size="40" font-weight="700" fill="#0e3b3f">D</text>
+    <text x="288" y="176" font-family="'Bricolage Grotesque',sans-serif" font-size="37" font-weight="700" letter-spacing="-.5" fill="#f6f9f7">Drone Map Canada<tspan fill="#e2472c">.</tspan></text>
+  </g>
+  <rect x="368" y="232" width="64" height="5" rx="2.5" fill="#e2472c"/>
+  <text text-anchor="middle" font-family="'Bricolage Grotesque',sans-serif" font-size="56" font-weight="700" letter-spacing="-.5" fill="#f6f9f7">${tspans}</text>
+  <text x="400" y="${startY+shown.length*68+6}" text-anchor="middle" font-family="'Public Sans',sans-serif" font-size="19" font-weight="600" letter-spacing="3" fill="rgba(246,249,247,.62)">${esc(String(svc.category||"RPAS TRAINING").toUpperCase())}</text>
+</svg>`;
+}
+
 const provName=c=>(PROVINCES.find(p=>p[0]===c)||[])[1]||c;
 const providerById=id=>PROVIDERS.find(p=>p.id===id);
 const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
@@ -695,7 +732,7 @@ function activeFilterCount(params){return ["province","maxPrice","minRating","av
 function cardHTML(s){
   const p=providerById(s.providerId);
   return `<a class="card" href="#/services/${s.id}">
-    <div class="card-img"><img src="${s.img}" alt="" loading="lazy" onerror="this.remove()">${s.verified?'<span class="verified-pill"><i></i>Verified reviewer</span>':""}</div>
+    <div class="card-img">${serviceArt(s)}${s.verified?'<span class="verified-pill"><i></i>Verified reviewer</span>':""}</div>
     <div class="card-body">
       <span class="cat">${esc(s.category)} · ${esc(s.city)}, ${esc(s.province)}</span>
       <h3>${esc(s.title)}</h3>
@@ -879,7 +916,7 @@ function viewService(id,params){
   $("#app").innerHTML=`
   <div class="wrap detail">
     <p class="crumbs"><a href="#/">Home</a> / <a href="#/?province=${s.province}">${esc(provName(s.province))}</a> / ${esc(s.title)}</p>
-    <div class="detail-hero"><img src="${s.img}" alt="" onerror="this.remove()"></div>
+    <div class="detail-hero">${serviceArt(s)}</div>
     <div class="detail-grid">
       <div>
         <span class="cat">${esc(s.category)}</span>
