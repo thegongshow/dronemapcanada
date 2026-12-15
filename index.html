@@ -475,6 +475,24 @@ footer ul a:hover{color:var(--bg)}
 .provider-list-name,.provider-list-loc{overflow-wrap:anywhere}
 .provider-list-card .card-foot{flex-wrap:wrap}
 .grid{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr))}
+/* Provider card polish */
+.provider-list-card{text-decoration:none}
+.provider-list-card .card-body{display:flex;flex-direction:column;height:100%}
+.provider-list-avatar{border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--secondary)}
+.provider-list-name{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.verified-pill{display:inline-flex;align-items:center;gap:3px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:1px 8px;font-family:inherit;font-size:11px;font-weight:700;letter-spacing:.01em}
+.provider-list-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.provider-list-chips span{background:var(--secondary);color:var(--teal);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;line-height:1.3}
+.provider-list-chips .more{background:transparent;color:var(--muted);border:1px dashed var(--line)}
+.provider-list-summary{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:auto}
+.provider-list-summary .from{color:var(--muted);font-size:13px}
+.provider-list-summary .from b{color:var(--ink);font-size:18px;font-weight:800}
+.provider-list-card .card-foot{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.provider-list-card .view-book{font-weight:700;color:var(--teal)}
+.provider-list-card:hover .view-book{text-decoration:none}
+.provider-list-card .view-book .arrow{display:inline-block;transition:transform .18s}
+.provider-list-card:hover .view-book .arrow{transform:translateX(3px)}
+.provider-list-card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 /* Slow pulse on the red brand dot */
 @keyframes dotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
 .pill i{display:inline-block;animation:dotPulse 2.8s ease-in-out infinite}
@@ -704,7 +722,7 @@ function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   desc:r.description||"",includes:r.includes||[],city:r.city,province:provCode(r.province||p.province),
   lat:r.lat??p.lat,lng:r.lng??p.lng,img:r.image_url||(r.city==="Kelowna"?IMG.kelowna:IMG.toronto),
   rating:Number(r.rating)||0,reviews:r.review_count||0,verified:!!p.verified,available:r.is_active!==false,
-  offeringKey:r.offering_key||""};}
+  offeringKey:r.offering_key||"",sortOrder:(r.sort_order??null)};}
 function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.service_title||"Session",
   providerId:r.provider_id,providerUserId:r.provider_user_id,providerName:r.provider_name||"",
   candidateId:r.candidate_id,candidateName:r.candidate_name||"",candidateEmail:r.candidate_email||"",
@@ -755,6 +773,19 @@ async function sbLoadReviews(){
   if(!SB_LIVE)return;
   const {data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:false});
   if(!error&&data)DB.reviews=data.map(mapReviewRow);
+}
+/* Service display order: sort_order from the DB when present, with a
+   per-provider local fallback so reordering works before the
+   sort_order migration is run. */
+function orderedServices(list){
+  let stored=[];try{stored=JSON.parse(localStorage.getItem("dmc-service-order")||"[]");}catch(e){}
+  const rank=id=>{const i=stored.indexOf(id);return i<0?1e9:i;};
+  return [...list].sort((a,b)=>{
+    const ao=a.sortOrder??null,bo=b.sortOrder??null;
+    if(ao!=null&&bo!=null&&ao!==bo)return ao-bo;
+    if(ao!=null&&bo==null)return -1;
+    if(ao==null&&bo!=null)return 1;
+    return rank(a.id)-rank(b.id);});
 }
 async function sbLoadCatalog(){
   if(!SB_LIVE) return;
@@ -1105,7 +1136,7 @@ function providerGroups(results){
   });
   return [...groups.entries()].map(([providerId,services])=>({
     provider:providerById(providerId)||{id:providerId,name:"Reviewer",city:services[0].city,province:services[0].province,verified:services[0].verified,rating:services[0].rating,reviews:services[0].reviews},
-    services
+    services:orderedServices(services)
   })).sort((a,b)=>String(a.provider.name).localeCompare(String(b.provider.name)));
 }
 function providerCardHTML(group){
@@ -1115,11 +1146,12 @@ function providerCardHTML(group){
   return `<a class="card provider-list-card" href="#/providers/${esc(p.id)}" aria-label="View ${esc(p.name)} profile and ${services.length} service${services.length===1?"":"s"} in ${esc(p.city)}, ${esc(p.province)}${verified?", verified reviewer":""}">
     <div class="card-body">
       <div class="provider-list-head">${avatarHTML(p,"avatar provider-list-avatar")}
-        <div><div class="provider-list-name">${esc(p.name)}${verified?' <span class="verified-check" title="Verified reviewer" aria-label="Verified reviewer">✓</span>':""}</div>
-        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${p.reviews?` · ${stars(p)}`:""}</div></div>
+        <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
+        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${p.years?` · ${p.years} yr${p.years===1?"":"s"} reviewing`:""}${p.reviews?` · ${stars(p)}`:""}</div></div>
       </div>
-      <div class="provider-list-summary">${services.length} service${services.length===1?"":"s"} · From ${priceLabel(cheapest)}</div>
-      <div class="card-foot"><span class="view-book">View profile &amp; services →</span></div>
+      <div class="provider-list-chips">${services.slice(0,3).map(s=>`<span>${esc(s.title)}</span>`).join("")}${services.length>3?`<span class="more">+${services.length-3} more</span>`:""}</div>
+      <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
+      <div class="card-foot"><span class="view-book">View profile &amp; services <span class="arrow">→</span></span></div>
     </div></a>`;
 }
 function viewHome(params){
@@ -1542,7 +1574,7 @@ function viewService(id,params){
 function viewProvider(id,params){
   const p=providerById(id);
   if(!p){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Reviewer not found</h3><p>This profile may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
-  const services=SERVICES.filter(s=>s.providerId===p.id);
+  const services=orderedServices(SERVICES.filter(s=>s.providerId===p.id));
   document.title=p.name+" — Drone Map Canada";
   $("#app").innerHTML=`
   <div class="wrap detail">
@@ -1653,6 +1685,7 @@ function viewAuth(mode,params){
 }
 function bookingCard(b,opts={}){
   const {provCut,adminCut}=splitOf(b);
+  const existingReview=DB.reviews.find(r=>r.bookingId===b.id)||null;
   return `<div class="booking-card">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b style="font-size:17px">${esc(b.serviceTitle)}</b>${statusBadge(b.status)}</div>
     <div class="meta" style="margin-top:6px">${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
@@ -1664,8 +1697,8 @@ function bookingCard(b,opts={}){
       <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}">Receipt</button>
       ${!opts.providerView&&b.status==="completed"&&!b.candidateConfirmed?`<button class="btn btn-sm" data-act="confirm" data-id="${b.id}">Confirm completion</button>`:""}
       ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
-      ${!opts.providerView&&b.status==="completed"&&!b.reviewId?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
-      ${!opts.providerView&&b.reviewId?(()=>{const r=DB.reviews.find(x=>x.id===b.reviewId);return r?`<span class="badge ${r.status==="approved"?"good":r.status==="rejected"?"bad":"warn"}">Review ${esc(r.status)}${r.status==="pending"?" — awaiting screening":""}</span>`:"";})():""}
+      ${!opts.providerView&&b.status==="completed"&&!existingReview?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
+      ${!opts.providerView&&existingReview?`<span class="badge ${existingReview.status==="approved"?"good":existingReview.status==="rejected"?"bad":"warn"}">Review ${esc(existingReview.status)}${existingReview.status==="pending"?" — awaiting screening":""}</span>`:""}
       ${opts.providerView&&b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-id="${b.id}">Submit completion details</button>`:""}
     </div>
     <span hidden data-split="${provCut}/${adminCut}"></span>
@@ -2025,11 +2058,13 @@ async function loadPayoutStatus(){
       const actions=panel.querySelector("[data-payout-actions]");
       if(r.complete){
         if(status)status.innerHTML="<b>✓ Bank linked — payouts are set up.</b> Your share will be paid automatically after a completed booking is released.";
-        if(actions)actions.innerHTML='<span class="badge good">✓ Linked</span>';
+        if(actions)actions.innerHTML='<span class="badge good">✓ Linked</span><button class="btn btn-ghost btn-sm" data-payout-unlink>Unlink Stripe account</button>';
       }else if(r.linked){
         if(status)status.textContent="Payout setup started, but not finished yet — continue to link your bank.";
         const btn=panel.querySelector("[data-payout-setup]");
         if(btn)btn.textContent="Continue payout setup";
+        if(actions&&!actions.querySelector("[data-payout-unlink]"))
+          actions.insertAdjacentHTML("beforeend",'<button class="btn btn-ghost btn-sm" data-payout-unlink>Unlink Stripe account</button>');
       }else if(status){
         status.textContent="Not set up yet.";
       }
@@ -2043,6 +2078,19 @@ async function loadPayoutStatus(){
 }
 function wirePayoutSetup(){
   loadPayoutStatus();
+  document.querySelectorAll("[data-payout-panel]").forEach(panel=>{
+    if(panel.dataset.unlinkWired)return;panel.dataset.unlinkWired="1";
+    panel.addEventListener("click",async e=>{
+      const btn=e.target.closest("[data-payout-unlink]");if(!btn)return;
+      if(!await confirmAction({title:"Unlink your Stripe account?",danger:true,
+        body:"Your payouts will <b>stop</b> until you link a Stripe account again — any pending share stays held in escrow, and payouts already sent are not affected. You will need to redo the Stripe identity and bank setup to get paid again. The old Stripe account itself is not deleted.",
+        confirmLabel:"Yes, unlink Stripe"}))return;
+      btn.disabled=true;btn.textContent="Unlinking…";
+      try{await sbApi("/api/connect-onboarding",{action:"unlink"});
+        toast("Stripe account unlinked. Use Set up payouts when you're ready to link a new one.");render();
+      }catch(err){btn.disabled=false;btn.textContent="Unlink Stripe account";
+        toast(err.message||"Could not unlink Stripe account.");}
+    });});
   document.querySelectorAll("[data-payout-setup],[data-payout-email]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       if(!SB_LIVE)return toast("Payout setup is available on the live site.");
@@ -2064,7 +2112,7 @@ function viewStudio(params){
   const myPayouts=DB.payouts.filter(x=>x.providerId===p.id);
   const pending=myPayouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.providerCents,0);
   const paid=myPayouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.providerCents,0);
-  const myServices=SERVICES.filter(s=>s.providerId===p.id);
+  const myServices=orderedServices(SERVICES.filter(s=>s.providerId===p.id));
   let body="";
   if(tab==="overview")body=`<div class="stat-cards">
       <div class="stat-card"><b>${money(pending)}</b><span>Payouts pending</span></div>
@@ -2077,11 +2125,13 @@ function viewStudio(params){
     <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(myPayouts)}`;
   if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords"});
   if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
-  if(tab==="services")body=`<div class="panel"><h3 style="margin-bottom:14px">Add a preset offering</h3>
+  if(tab==="services")body=`<p class="sub">Use ↑ and ↓ to reorder your services — this is the order pilots see on your public profile.</p><div class="panel"><h3 style="margin-bottom:14px">Add a preset offering</h3>
       <div class="form-grid"><div class="field"><label>Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title} (${o.duration})</option>`).join("")}</select></div>
       <div class="field"><label>Your price (CAD)</label><input id="svcPrice" type="number" min="1" value="250"></div></div>
       <div class="row-actions"><button class="btn" id="svcAdd">Add service</button></div></div>
-    ${myServices.map(s=>`<div class="svc-row"><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.category)} · ${esc(s.duration)} · ${s.available?"Active":"Paused"}</span></span><b>${priceLabel(s)}</b>
+    ${myServices.map((s,i)=>`<div class="svc-row"><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.category)} · ${esc(s.duration)} · ${s.available?"Active":"Paused"}</span></span><b>${priceLabel(s)}</b>
+      <button class="btn btn-ghost btn-sm" data-svc="up" data-id="${s.id}" ${i===0?"disabled":""} aria-label="Move ${esc(s.title)} up" title="Move up">↑</button>
+      <button class="btn btn-ghost btn-sm" data-svc="down" data-id="${s.id}" ${i===myServices.length-1?"disabled":""} aria-label="Move ${esc(s.title)} down" title="Move down">↓</button>
       <button class="btn btn-ghost btn-sm" data-svc="price" data-id="${s.id}">Edit price</button>
       <button class="btn btn-ghost btn-sm" data-svc="toggle" data-id="${s.id}">${s.available?"Pause":"Activate"}</button>
       <button class="btn btn-danger btn-sm" data-svc="delete" data-id="${s.id}">Delete</button></div>`).join("")}`;
@@ -2124,8 +2174,24 @@ function viewStudio(params){
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
     SERVICES.push({id:p.id+"-"+o.key+"-"+uid(),providerId:p.id,...o,price:+$("#svcPrice").value||o.price,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:IMG.kelowna,rating:0,reviews:0,verified:p.verified,available:true});
     saveDB();toast("Service added.");render();});
-  document.querySelectorAll("[data-svc]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll("[data-svc]").forEach(btn=>btn.addEventListener("click",async()=>{
     const s=SERVICES.find(x=>x.id===btn.dataset.id);if(!s)return;
+    if(btn.dataset.svc==="up"||btn.dataset.svc==="down"){
+      const ordered=orderedServices(SERVICES.filter(x=>x.providerId===p.id));
+      const i=ordered.findIndex(x=>x.id===s.id),j=i+(btn.dataset.svc==="up"?-1:1);
+      if(i<0||j<0||j>=ordered.length)return;
+      [ordered[i],ordered[j]]=[ordered[j],ordered[i]];
+      ordered.forEach((x,n)=>x.sortOrder=n);
+      try{const rest=JSON.parse(localStorage.getItem("dmc-service-order")||"[]")
+        .filter(id=>!ordered.some(x=>x.id===id));
+        localStorage.setItem("dmc-service-order",JSON.stringify([...ordered.map(x=>x.id),...rest]));}catch(e){}
+      saveDB();render();
+      if(SB_LIVE){let ok=true;
+        for(const x of ordered){const {error}=await sb.from("services")
+          .update({sort_order:x.sortOrder}).eq("id",x.id);if(error){ok=false;break;}}
+        toast(ok?"Service order saved.":"Order saved on this device — it will apply everywhere once the sort_order update is run.");}
+      else toast("Service order saved.");
+      return;}
     if(btn.dataset.svc==="price"){const v=prompt("Price in CAD:",s.price);if(v&&+v>0)s.price=+v;}
     if(btn.dataset.svc==="toggle")s.available=!s.available;
     if(btn.dataset.svc==="delete"&&confirm("Delete "+s.title+"?"))SERVICES=SERVICES.filter(x=>x.id!==s.id);
@@ -2269,6 +2335,7 @@ function viewPlatform(params){
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
       ${!p.userId?`<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">Link account</button>`:""}
       <button class="btn btn-ghost btn-sm" data-clear-bookings="${p.id}">Clear bookings${DB.bookings.some(b=>b.providerId===p.id)?" ("+DB.bookings.filter(b=>b.providerId===p.id).length+")":""}</button>
+      ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
   if(tab==="reviews"){
     const rf=params.get("revStatus")||"pending";
@@ -2416,6 +2483,17 @@ function viewPlatform(params){
     }
     DB.bookings=DB.bookings.filter(b=>b.id!==btn.dataset.delBooking);
     DB.payouts=DB.payouts.filter(x=>x.bookingId!==btn.dataset.delBooking);saveDB();render();}));
+  document.querySelectorAll("[data-prov-unlink]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const p=providerById(btn.dataset.provUnlink);if(!p||!p.userId)return;
+    if(!await confirmAction({title:"Unlink this reviewer's Stripe account?",danger:true,
+      body:`Unlink the Stripe payout account for <b>${esc(p.name)}</b>? Their payouts will stop until they link a Stripe account again — pending shares stay held in escrow, and payouts already sent are not affected. They will need to redo the Stripe identity and bank setup.`,
+      confirmLabel:"Yes, unlink Stripe"}))return;
+    btn.disabled=true;btn.textContent="Unlinking…";
+    try{const res=await sbApi("/api/connect-onboarding",{action:"admin_unlink",user_id:p.userId});
+      toast(res.unlinked?"Stripe account unlinked for "+p.name+".":p.name+" had no linked Stripe account.");
+      btn.disabled=false;btn.textContent="Unlink Stripe";
+    }catch(err){btn.disabled=false;btn.textContent="Unlink Stripe";
+      toast(err.message||"Could not unlink Stripe account.");}}));
   document.querySelectorAll("[data-clear-bookings]").forEach(btn=>btn.addEventListener("click",async()=>{
     const p=providerById(btn.dataset.clearBookings);if(!p)return;
     const mine=DB.bookings.filter(b=>b.providerId===p.id);

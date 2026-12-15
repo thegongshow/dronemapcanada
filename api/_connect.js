@@ -159,3 +159,23 @@ export async function emailPayoutSetup({ userId, email, name, role, province }) 
     return { sent: false, error: String(e.message || e) };
   }
 }
+
+// Unlink a user's Stripe payout account from Drone Map Canada: removes
+// our association row so the next "Set up payouts" creates/links a fresh
+// account. The Stripe account itself is not deleted (balance/history
+// stay with Stripe); pending shares simply can't release until a new
+// account is linked. Returns { unlinked, was_complete }.
+export async function unlinkConnectAccount(userId) {
+  let existing = null;
+  [existing] = await db(
+    `provider_payout_accounts?user_id=eq.${userId}&select=*`);
+  if (!existing?.stripe_account_id)
+    return { unlinked: false, was_complete: false };
+  const deleted = await db(
+    `provider_payout_accounts?user_id=eq.${userId}`,
+    { method: "DELETE", prefer: "return=representation" });
+  if (!Array.isArray(deleted) || !deleted.length)
+    throw new Error("unlink_failed: payout account row was not removed");
+  return { unlinked: true,
+           was_complete: Boolean(existing.stripe_onboarding_complete) };
+}

@@ -3,9 +3,12 @@
 // Accounts v2 recipient account for the signed-in user and returns a hosted
 // onboarding link { url } to link their financial institution.
 // { email_link:true } also emails the setup link to the user.
+// { action:"unlink" } removes the caller's linked Stripe account;
+// { action:"admin_unlink", user_id|email } (platform admin only)
+// removes another user's.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { ensureConnectAccount, connectOnboardingLink, emailPayoutSetup,
-  getConnectStatus }
+  getConnectStatus, unlinkConnectAccount }
   from "./_connect.js";
 
 export default async function handler(req, res) {
@@ -29,6 +32,21 @@ export default async function handler(req, res) {
        as province_admin here; the Connect account is per-user either way. */
     if (req.body?.status_only)
       return res.status(200).json(await getConnectStatus(user.id));
+    if (req.body?.action === "unlink")
+      return res.status(200).json(await unlinkConnectAccount(user.id));
+    if (req.body?.action === "admin_unlink") {
+      if (profile?.role !== "platform_admin")
+        return res.status(403).json({ error: "platform_admin_only" });
+      let targetId = req.body.user_id || null;
+      if (!targetId && req.body.email) {
+        const [target] = await db(
+          `profiles?email=eq.${encodeURIComponent(String(req.body.email).trim().toLowerCase())}&select=id`);
+        targetId = target?.id || null;
+      }
+      if (!targetId)
+        return res.status(404).json({ error: "user_not_found" });
+      return res.status(200).json(await unlinkConnectAccount(targetId));
+    }
     const role = profile?.role === "province_admin" ||
       (profile?.role === "platform_admin" && profile?.province_admin_code)
       ? "province_admin" : "provider";

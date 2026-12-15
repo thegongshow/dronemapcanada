@@ -93,6 +93,7 @@ create table if not exists public.provinces (
   code text primary key,
   name text not null,
   is_active boolean not null default true,
+  sort_order int, -- provider-chosen display order in Studio
   admin_user_id uuid references public.profiles (id) on delete set null,
   admin_name text,
   admin_email text,
@@ -169,6 +170,7 @@ create table if not exists public.services (
   image_url text,
   tags text[] not null default '{}',
   is_active boolean not null default true,
+  sort_order int, -- provider-chosen display order in Studio
   rating numeric(2,1) not null default 0,
   review_count int not null default 0,
   bookings_count int not null default 0,
