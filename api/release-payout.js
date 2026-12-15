@@ -60,47 +60,80 @@ async function releaseOne(payout, releasedBy) {
   const transferGroup = `booking_${booking.id}`;
   const result = { payout_id: payout.id };
 
+  // Connect-account lookup must never throw the whole release into a
+  // generic failure: a missing table/column/grant or no row simply
+  // means "not onboarded yet" — funds stay in escrow, with the real
+  // lookup error surfaced in `detail` for diagnosis.
+  async function payoutAccount(userId) {
+    try {
+      const [acct] = await db(
+        `provider_payout_accounts?user_id=eq.${userId}&select=*`
+      );
+      return { acct: acct || null };
+    } catch (e) {
+      console.warn("payout account lookup failed:", e.message);
+      return { acct: null, error: e.message };
+    }
+  }
+
   // 70% → provider
   if (!payout.provider_user_id)
-    return { ...result, skipped: "provider_not_onboarded" };
-  const [provAcct] = await db(
-    `provider_payout_accounts?user_id=eq.${payout.provider_user_id}&select=stripe_account_id,stripe_onboarding_complete`
-  );
+    return { ...result, skipped: "provider_not_onboarded",
+      detail: "provider account not linked yet (no provider_user_id on payout, booking, or provider profile)" };
+  if (!payout.provider_cents || payout.provider_cents <= 0)
+    return { ...result, skipped: "amount_missing",
+      detail: `provider share could not be derived (gross_cents=${payout.gross_cents})` };
+  const { acct: provAcct, error: provAcctErr } =
+    await payoutAccount(payout.provider_user_id);
   if (!provAcct?.stripe_account_id || !provAcct.stripe_onboarding_complete)
-    return { ...result, skipped: "provider_not_onboarded" };
+    return { ...result, skipped: "provider_not_onboarded",
+      detail: provAcctErr
+        ? `Connect account lookup failed: ${provAcctErr}`
+        : provAcct
+          ? "provider started Stripe payout setup but has not finished linking their bank"
+          : "provider has no Stripe payout account yet" };
   if (!payout.provider_transfer_id) {
-    const t = await stripe(
-      "transfers",
-      {
-        amount: payout.provider_cents,
-        currency: "cad",
-        destination: provAcct.stripe_account_id,
-        transfer_group: transferGroup,
-        metadata: { payout_id: payout.id, share: "provider_70" },
-      },
-      { idempotencyKey: `payout_${payout.id}_provider` }
-    );
-    payout.provider_transfer_id = t.id;
+    try {
+      const t = await stripe(
+        "transfers",
+        {
+          amount: payout.provider_cents,
+          currency: "cad",
+          destination: provAcct.stripe_account_id,
+          transfer_group: transferGroup,
+          metadata: { payout_id: payout.id, share: "provider_70" },
+        },
+        { idempotencyKey: `payout_${payout.id}_provider` }
+      );
+      payout.provider_transfer_id = t.id;
+    } catch (e) {
+      console.error("provider transfer failed", payout.id, e);
+      return { ...result, error: "stripe_transfer_failed", detail: e.message };
+    }
   }
 
   // 30% → province admin (held as platform treasury if none onboarded)
   if (!payout.admin_transfer_id && payout.admin_user_id) {
-    const [adminAcct] = await db(
-      `provider_payout_accounts?user_id=eq.${payout.admin_user_id}&select=stripe_account_id,stripe_onboarding_complete`
-    );
+    const { acct: adminAcct } = await payoutAccount(payout.admin_user_id);
     if (adminAcct?.stripe_account_id && adminAcct.stripe_onboarding_complete) {
-      const t = await stripe(
-        "transfers",
-        {
-          amount: payout.admin_cents,
-          currency: "cad",
-          destination: adminAcct.stripe_account_id,
-          transfer_group: transferGroup,
-          metadata: { payout_id: payout.id, share: "province_30" },
-        },
-        { idempotencyKey: `payout_${payout.id}_admin` }
-      );
-      payout.admin_transfer_id = t.id;
+      try {
+        const t = await stripe(
+          "transfers",
+          {
+            amount: payout.admin_cents,
+            currency: "cad",
+            destination: adminAcct.stripe_account_id,
+            transfer_group: transferGroup,
+            metadata: { payout_id: payout.id, share: "province_30" },
+          },
+          { idempotencyKey: `payout_${payout.id}_admin` }
+        );
+        payout.admin_transfer_id = t.id;
+      } catch (e) {
+        console.error("province transfer failed", payout.id, e);
+        result.admin_share = "held_treasury";
+        result.detail = `province share held: ${e.message}`;
+      }
     } else {
       result.admin_share = "held_treasury";
     }
@@ -167,12 +200,15 @@ export default async function handler(req, res) {
         results.push(await releaseOne(p, actor.id));
       } catch (e) {
         console.error("releaseOne failed", p.id, e);
-        results.push({ payout_id: p.id, error: e.message || "release_failed" });
+        results.push({ payout_id: p.id, error: "release_failed",
+          detail: e.message || String(e) });
       }
     }
     return res.status(200).json({ results });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ error: "release_failed", message: e.message || "release_failed" });
+    return res.status(500).json({ error: "release_failed",
+      detail: e.message || String(e),
+      message: `Release failed: ${e.message || String(e)}` });
   }
 }

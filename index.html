@@ -1891,7 +1891,7 @@ function viewPlatform(params){
         const res=await sbApi("/api/release-payout",{payout_id:po.id});
         const r0=(res.results&&res.results[0])||null;
         if(!r0)msg="Not released — payout not found or already processed. Refresh to check its status.";
-        else if(r0.error)msg="Release failed: "+String(r0.error).replace(/_/g," ");
+        else if(r0.error)msg="Release failed: "+String(r0.detail||r0.error).replace(/_/g," ");
         else if(r0.skipped)msg="Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped.replace(/_/g," "))+".";
         else msg="Payout released.";
         try{await sbLoadUserData();}catch(e){console.warn("Reload after release failed",e);}
