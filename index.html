@@ -6,7 +6,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%230e3b3f%27/%3E%3Ctext%20x%3D%2732%27%20y%3D%2744%27%20text-anchor%3D%27middle%27%20font-family%3D%27Arial%2Csans-serif%27%20font-size%3D%2736%27%20font-weight%3D%27700%27%20fill%3D%27%23f6f9f7%27%3ED%3C/text%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%275%27%20fill%3D%27%23e2472c%27/%3E%3C/svg%3E">
 <title>Drone Map Canada — Drone flight reviews &amp; RPAS training</title>
 <meta name="description" content="Find Transport Canada flight reviewers and RPAS training across Canada. Book a time and pay securely with escrow protection.">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -393,7 +394,7 @@ footer ul a:hover{color:var(--bg)}
 .form-error{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:14px}
 .payout-setup{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px}
 </style>
-<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.leaflet-control-layers{border-radius:12px!important;border:1px solid var(--line)!important;box-shadow:0 4px 16px rgba(15,34,36,.12)!important;font-family:inherit}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}</style></head>
+<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.leaflet-control-layers{border-radius:12px!important;border:1px solid var(--line)!important;box-shadow:0 4px 16px rgba(15,34,36,.12)!important;font-family:inherit}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}</style></head>
 <body>
 <header>
   <div class="wrap hbar">
@@ -436,7 +437,7 @@ footer ul a:hover{color:var(--bg)}
   <a href="#/login" data-nav="account"><span class="ic">👤</span>Account</a>
 </nav>
 <div class="toast" id="toast"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
@@ -1008,14 +1009,44 @@ function providerPopupHTML(p,visibleList){
     </div>
   </div>`;
 }
+let _leafletLoading=false;
+function loadLeafletFallback(done){
+  if(typeof L!=="undefined")return done();
+  if(_leafletLoading){setTimeout(()=>loadLeafletFallback(done),250);return;}
+  _leafletLoading=true;
+  const urls=["https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
+              "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"];
+  const tryNext=i=>{
+    if(typeof L!=="undefined"){_leafletLoading=false;return done();}
+    if(i>=urls.length){_leafletLoading=false;
+      const el=document.getElementById("map");
+      if(el)el.innerHTML='<div class="map-loading">Map could not load — check your connection and refresh.</div>';
+      return;}
+    const sc=document.createElement("script");sc.src=urls[i];
+    sc.onload=()=>tryNext(i+1);sc.onerror=()=>tryNext(i+1);
+    document.head.appendChild(sc);
+  };
+  tryNext(0);
+}
 function initMap(results,province){
-  if(typeof L==="undefined")return;
-  map=L.map("map",{scrollWheelZoom:false});
-  /* CARTO basemaps now return blank watermark tiles; Esri street map renders reliably */
+  const el=document.getElementById("map");if(!el)return;
+  if(typeof L==="undefined"){
+    el.innerHTML='<div class="map-loading">Loading map…</div>';
+    loadLeafletFallback(()=>{if(document.getElementById("map")===el&&!map)initMap(results,province);});
+    return;
+  }
+  try{
+  destroyMap();
+  map=L.map(el,{scrollWheelZoom:false,center:[57,-102],zoom:4,worldCopyJump:true});
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
     {attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     {attribution:'Imagery © Esri, Maxar, Earthstar Geographics',maxZoom:18});
+  const osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {attribution:'© OpenStreetMap contributors',maxZoom:19});
+  let tileErrors=0,swapped=false;
+  street.on("tileerror",()=>{if(++tileErrors>6&&!swapped&&map&&map.hasLayer(street)){
+    swapped=true;map.removeLayer(street);osm.addTo(map);}});
   street.addTo(map);
   L.control.layers({"Street":street,"Satellite":satellite},{},{position:"topright",collapsed:false}).addTo(map);
   const note=L.control({position:"bottomleft"});
@@ -1023,10 +1054,9 @@ function initMap(results,province){
   note.addTo(map);
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
-  const pts=[];
   Object.values(byProvider).forEach(list=>{
     const s=list[0],p=providerById(s.providerId);
-    pts.push([s.lat,s.lng]);
+    if(!p||!isFinite(s.lat)||!isFinite(s.lng))return;
     const icon=L.divIcon({className:"",html:`<div class="pin">${list.length}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
     L.marker([s.lat,s.lng],{icon,title:p.name,alt:p.name}).addTo(map)
       .bindPopup(providerPopupHTML(p,list),
@@ -1034,8 +1064,17 @@ function initMap(results,province){
   });
   const prov=PROVINCES.find(p=>p[0]===province);
   if(prov)map.setView([prov[2],prov[3]],prov[4]);
-  else map.fitBounds([[41.7,-141.0],[72.0,-52.0]]); /* Canada-wide hero view */
-  requestAnimationFrame(()=>{if(map)map.invalidateSize();});
+  else map.fitBounds([[41.7,-141.0],[72.0,-52.0]],{padding:[12,12]});
+  const fixSize=()=>{if(map&&document.getElementById("map")===el)map.invalidateSize({pan:false});};
+  map.whenReady(fixSize);
+  requestAnimationFrame(fixSize);
+  setTimeout(fixSize,150);setTimeout(fixSize,600);
+  }catch(err){
+    console.error("Map init failed",err);
+    if(!el.dataset.mapRetry){el.dataset.mapRetry="1";map=null;
+      setTimeout(()=>{if(document.getElementById("map")===el)initMap(results,province);},400);}
+    else el.innerHTML='<div class="map-loading">Map could not load — please refresh.</div>';
+  }
 }
 /* ---------- Service detail ---------- */
 function viewService(id,params){
