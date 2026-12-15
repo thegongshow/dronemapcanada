@@ -1,0 +1,79 @@
+// Shared helpers for Drone Map Canada serverless functions (Vercel).
+// No secrets in code — everything comes from environment variables.
+// See .env.example. Until env vars are set, handlers return 501.
+
+export function env(name) {
+  return process.env[name] || "";
+}
+
+export function configured() {
+  return Boolean(
+    env("SUPABASE_URL") &&
+    env("SUPABASE_SERVICE_ROLE_KEY") &&
+    env("STRIPE_SECRET_KEY")
+  );
+}
+
+export function notConfigured(res) {
+  return res.status(501).json({
+    error: "not_configured",
+    message: "Backend not configured yet. Set env vars per .env.example.",
+  });
+}
+
+// Minimal Supabase REST client using the service-role key (server only).
+export async function db(path, { method = "GET", body, prefer } = {}) {
+  const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/${path}`, {
+    method,
+    headers: {
+      apikey: env("SUPABASE_SERVICE_ROLE_KEY"),
+      Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`,
+      "Content-Type": "application/json",
+      ...(prefer ? { Prefer: prefer } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!r.ok) throw new Error(`supabase ${method} ${path}: ${r.status} ${text}`);
+  return data;
+}
+
+// Verify a Supabase user JWT from the Authorization header; returns user or null.
+export async function requireUser(req) {
+  const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const r = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, {
+    headers: { apikey: env("SUPABASE_ANON_KEY"), Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) return null;
+  return r.json();
+}
+
+// Minimal Stripe API client (form-encoded), no SDK dependency.
+export async function stripe(path, params = {}, { idempotencyKey } = {}) {
+  const form = new URLSearchParams();
+  const add = (k, v) => {
+    if (v === undefined || v === null) return;
+    if (Array.isArray(v)) v.forEach((item, i) => add(`${k}[${i}]`, item));
+    else if (typeof v === "object")
+      Object.entries(v).forEach(([kk, vv]) => add(`${k}[${kk}]`, vv));
+    else form.append(k, String(v));
+  };
+  Object.entries(params).forEach(([k, v]) => add(k, v));
+  const r = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
+    body: form.toString(),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(`stripe ${path}: ${data?.error?.message || r.status}`);
+  return data;
+}
+
+export const siteUrl = () =>
+  env("SITE_URL") || "https://dronemapcanada.ca";
