@@ -66,6 +66,33 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .pop-title{font-weight:800;font-size:15px;margin:3px 0}
 .pop-price{color:var(--accent);font-weight:800}
 .pop-link{display:inline-block;margin-top:8px;background:var(--teal);color:#fff;padding:8px 16px;border-radius:999px;font-weight:700;font-size:13px}
+/* Provider card popup (map marker) */
+.leaflet-popup.provider-popup-wrap .leaflet-popup-content-wrapper{border-radius:20px;padding:0;box-shadow:0 18px 44px rgba(15,34,36,.28);overflow:hidden}
+.leaflet-popup.provider-popup-wrap .leaflet-popup-content{margin:0;line-height:1.45}
+.leaflet-popup.provider-popup-wrap .leaflet-popup-tip{box-shadow:none}
+.leaflet-popup.provider-popup-wrap a.leaflet-popup-close-button{top:8px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--secondary,#e3edea);color:var(--ink);font-size:17px;line-height:28px;text-align:center;z-index:2}
+.provider-card{width:292px;max-width:calc(100vw - 56px);padding:18px;background:var(--card);color:var(--ink);font-family:"Public Sans",ui-sans-serif,system-ui,sans-serif}
+.provider-card-head{display:flex;gap:13px;align-items:center;padding-right:22px}
+.provider-card-avatar{width:54px;height:54px;border-radius:50%;background:var(--teal);color:#f6f9f7;display:grid;place-items:center;font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:19px;flex:0 0 auto;overflow:hidden}
+.provider-card-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.provider-card-name{font-family:"Bricolage Grotesque",sans-serif;font-size:19px;font-weight:700;letter-spacing:-.015em;line-height:1.15}
+.provider-card-loc{color:var(--muted);font-size:13px;margin-top:3px}
+.provider-card-badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.provider-card-verified{display:inline-flex;align-items:center;gap:6px;background:#ecfdf5;color:#047857;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700}
+.provider-card-verified i{width:6px;height:6px;border-radius:50%;background:#059669}
+.provider-card-rating{display:inline-flex;align-items:center;gap:4px;background:var(--secondary,#e3edea);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700}
+.provider-card-rating .star{color:var(--amber)}
+.provider-card-meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin-top:15px;padding-top:13px;font-size:13.5px;color:var(--muted)}
+.provider-card-meta b{color:var(--ink);font-weight:700}
+.provider-card-from{text-align:right;white-space:nowrap}
+.provider-card-from b{font-family:"Bricolage Grotesque",sans-serif;font-size:19px;color:var(--teal)}
+.provider-card-actions{display:flex;gap:9px;margin-top:15px}
+.provider-card-actions a{flex:1;text-align:center;border-radius:999px;padding:10px 8px;font-size:13.5px;font-weight:700;white-space:nowrap}
+.provider-card-actions .pc-primary{background:var(--teal);color:#f6f9f7}
+.provider-card-actions .pc-primary:hover{background:var(--teal2)}
+.provider-card-actions .pc-secondary{background:transparent;color:var(--teal);border:1.5px solid var(--teal)}
+.provider-card-actions .pc-secondary:hover{background:var(--secondary,#e3edea)}
+@media(max-width:420px){.provider-card{width:264px;padding:16px}.provider-card-actions{flex-direction:column}.provider-card-actions a{width:100%}}
 /* Listings */
 .list-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .filters-btn{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:700}
@@ -502,7 +529,7 @@ const CAT_LABEL = {prep_session:"Prep training",flight_review:"Flight review",ro
 function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
   city:r.city,province:r.province,lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
-  credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
+  avatarUrl:r.avatar_url||"",credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
   availability:r.availability||[],pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
   taxNumber:r.tax_number||"",chargeTaxes:!!r.charge_taxes,taxRates:r.tax_rates||[]};}
 function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
@@ -699,7 +726,7 @@ function render(){
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="login"&&a.dataset.nav==="account")));
   if(parts.length===0)return viewHome(params);
   if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
-  if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1]);
+  if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1],params);
   if(parts[0]==="login")return viewAuth("login");
   if(parts[0]==="register")return viewAuth("register");
   if(parts[0]==="forgot-password")return viewAuth("forgot");
@@ -877,6 +904,33 @@ function viewHome(params){
   });
   initMap(results,province);
 }
+/* Provider card shown when a map marker is clicked (provider, not one service) */
+function providerPopupHTML(p,visibleList){
+  const all=SERVICES.filter(x=>x.providerId===p.id);
+  const services=all.length?all:(visibleList||[]);
+  const cheapest=services.length?services.reduce((a,x)=>x.price<a.price?x:a,services[0]):null;
+  const avatar=p.avatarUrl
+    ?`<span class="provider-card-avatar"><img src="${esc(p.avatarUrl)}" alt="${esc(p.name)}" onerror="this.remove()"></span>`
+    :`<span class="provider-card-avatar" aria-hidden="true">${esc(initials(p.name||"?"))}</span>`;
+  return `<div class="provider-card">
+    <div class="provider-card-head">${avatar}
+      <div><div class="provider-card-name">${esc(p.name)}</div>
+      <div class="provider-card-loc">📍 ${esc(p.city)}, ${esc(provName(p.province))}</div></div>
+    </div>
+    <div class="provider-card-badges">
+      ${p.verified?'<span class="provider-card-verified"><i></i>Verified reviewer</span>':""}
+      <span class="provider-card-rating">${stars(p)} review${p.reviews===1?"":"s"}</span>
+    </div>
+    <div class="provider-card-meta">
+      <span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span>
+      ${cheapest?`<span class="provider-card-from">From <b>${esc(priceLabel(cheapest))}</b></span>`:""}
+    </div>
+    <div class="provider-card-actions">
+      <a class="pc-primary" href="#/providers/${esc(p.id)}">View profile</a>
+      <a class="pc-secondary" href="#/providers/${esc(p.id)}?view=services">View services</a>
+    </div>
+  </div>`;
+}
 function initMap(results,province){
   if(typeof L==="undefined")return;
   map=L.map("map",{scrollWheelZoom:false});
@@ -890,11 +944,9 @@ function initMap(results,province){
     const s=list[0],p=providerById(s.providerId);
     pts.push([s.lat,s.lng]);
     const icon=L.divIcon({className:"",html:`<div class="pin">${list.length}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
-    L.marker([s.lat,s.lng],{icon}).addTo(map).bindPopup(
-      `<div class="pop-city">${esc(s.city)}, ${esc(provName(s.province))}</div>
-       <div class="pop-title">${esc(p.name)} — ${list.length} service${list.length===1?"":"s"}</div>
-       <div>From <span class="pop-price">$${Math.min(...list.map(x=>x.price))}</span></div>
-       <a class="pop-link" href="#/providers/${p.id}">View reviewer</a>`);
+    L.marker([s.lat,s.lng],{icon,title:p.name,alt:p.name}).addTo(map)
+      .bindPopup(providerPopupHTML(p,list),
+        {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
   });
   const prov=PROVINCES.find(p=>p[0]===province);
   if(prov)map.setView([prov[2],prov[3]],prov[4]);
@@ -999,7 +1051,7 @@ function viewService(id,params){
   $("#stickyBook").addEventListener("click",()=>$("#bookingCard").scrollIntoView({behavior:"smooth"}));
 }
 /* ---------- Provider profile ---------- */
-function viewProvider(id){
+function viewProvider(id,params){
   const p=providerById(id);
   if(!p){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Reviewer not found</h3><p>This profile may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
   const services=SERVICES.filter(s=>s.providerId===p.id);
@@ -1022,13 +1074,15 @@ function viewProvider(id){
     <h2>About</h2>
     <p class="body">${esc(p.bio)}</p>
     <div class="chips">${p.credentials.concat(p.languages).map(c=>`<span>${esc(c)}</span>`).join("")}</div>
-    <h2>Services by this reviewer</h2>
+    <h2 id="providerServices">Services by this reviewer</h2>
     ${services.map(s=>`<a class="svc-row" href="#/services/${s.id}">
       <span class="grow"><b>${esc(s.title)}</b><br><span class="meta">🕐 ${esc(s.duration)} · ${esc(s.category)}</span></span>
       <b>${priceLabel(s)}</b><span>→</span></a>`).join("")}
     <h2>Reviews</h2>
     <p class="body">No reviews yet.</p>
   </div>`;
+  if(params&&params.get("view")==="services")
+    setTimeout(()=>document.getElementById("providerServices")?.scrollIntoView({behavior:"smooth",block:"start"}),60);
 }
 
 /* ---------- Stage 2 views ---------- */
