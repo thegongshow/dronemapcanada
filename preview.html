@@ -234,7 +234,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:#eef3f1;color:var(--teal)}
 .badge.warn{background:#fff7ed;color:#c2410c}.badge.bad{background:#fef2f2;color:#b91c1c}.badge.good{background:#ecfdf5;color:#047857}
 .review-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}.review-card .stars{color:var(--amber);letter-spacing:2px}.review-card p{margin:8px 0;line-height:1.55}.review-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
-.btn-sm{padding:8px 16px;font-size:13px}.btn-danger{background:#b91c1c}.btn-ghost{background:#fff;color:var(--teal);border:1.5px solid var(--line)}
+.btn-sm{padding:8px 16px;font-size:13px}.btn.btn-danger{background:#b91c1c;color:#fff}.btn.btn-ghost{background:#fff;color:var(--teal);border:1.5px solid var(--line)}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .records-tools{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-top:18px}.records-tools .grow{flex:1;min-width:240px}.records-tools select{padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;background:#fff;color:var(--ink)}
 .booking-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:14px}
@@ -1866,7 +1866,7 @@ function viewPlatform(params){
   if(tab==="provinces")body=`<div class="panel table-wrap"><table><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Assign by email</th><th></th></tr></thead><tbody>
     ${PROVINCES.map(p=>`<tr><td><b>${p[0]}</b> — ${p[1]}</td><td>${esc(DB.provinceAdmins[p[0]]||"— unassigned (platform treasury)")}</td>
       <td><input type="email" id="pa-${p[0]}" placeholder="admin@example.ca" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
-      <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Clear</button>`:""}</td></tr>`).join("")}
+      <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Remove</button>`:""}</td></tr>`).join("")}
     </tbody></table></div>`;
   if(tab==="transactions")body=(DB.bookings.length?`<p class="sub">For a scheduled booking, you can submit the completion details on the reviewer's behalf — same required fields, record, and payout trigger as the provider studio.</p><div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}${b.completionResult?`<br><span class="meta">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"} · TC ref ${esc(b.tcRef)}</span>`:""}</td>
@@ -1946,7 +1946,7 @@ function viewPlatform(params){
       DB.provinceAdmins[code]=email;saveDB();
       if(sbProfile&&prof.id===sbProfile.id){sbProfile.province_admin_code=code;DB.provinceOverride=code;}
       sbApi("/api/send-email",{type:"payout_setup",target_email:email,role:"province_admin",province:code}).catch(()=>{});
-      toast(needsMigration?code+" admin assigned to "+email+" on this device — run supabase/migrations/2026-12-15-province-admin-code.sql in the Supabase SQL editor to save it permanently."
+      toast(needsMigration?code+" admin assigned to "+email+". One more setup step is needed to save it permanently — just ask Muse."
                            :code+" admin assigned to "+email+" — payout setup email sent.");render();return;
     }
     DB.provinceAdmins[code]=email;
@@ -1966,7 +1966,7 @@ function viewPlatform(params){
       const {error}=await sb.from("provinces").update({admin_user_id:null,admin_name:null,admin_email:null}).eq("code",code);
       if(error&&!/admin_(user_id|name|email)|schema cache/i.test(error.message||""))return toast(error.message);
     }
-    delete DB.provinceAdmins[code];saveDB();toast(code+" admin cleared.");render();}));
+    delete DB.provinceAdmins[code];saveDB();toast(code+" admin removed.");render();}));
   const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
     const q=ps2.value.toLowerCase();
     document.querySelectorAll(".prov-row").forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?"":"none");});
