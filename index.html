@@ -471,13 +471,14 @@ footer ul a:hover{color:var(--bg)}
 .leaflet-control.find-me{position:static}
 .map-airspace-note{display:none!important}
 @media(max-width:640px){.map-toggle button{padding:7px 10px;font-size:12px}}
+.hero-map{scroll-margin-top:84px}
 </style></head>
 <body>
 <header>
   <div class="wrap hbar">
     <a class="logo" href="#/"><span class="logo-tile">D</span>Drone Map Canada<span class="dot">.</span></a>
     <nav id="mainNav">
-      <a href="#/">Find training</a>
+      <a href="#/" data-find-training>Find training</a>
       <a href="#/onboarding">Become a reviewer</a>
       <a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>
     </nav>
@@ -493,7 +494,7 @@ footer ul a:hover{color:var(--bg)}
         <p>Canada's directory for drone flight reviews and RPAS training. Find a reviewer on the map, book online, and get signed off.</p>
       </div>
       <div><h4>Explore</h4><ul>
-        <li><a href="#/">Find training</a></li>
+        <li><a href="#/" data-find-training>Find training</a></li>
         <li id="footBookings" hidden><a href="#/bookings">My bookings</a></li>
         <li id="footBecome"><a href="#/onboarding">Become a reviewer</a></li>
       </ul></div>
@@ -511,7 +512,7 @@ footer ul a:hover{color:var(--bg)}
   </div>
 </footer>
 <nav class="bottom-nav" id="bottomNav">
-  <a href="#/" data-nav="browse"><span class="ic">🧭</span>Browse</a>
+  <a href="#/" data-nav="browse" data-find-training><span class="ic">🧭</span>Browse</a>
   <a href="#/bookings" data-nav="bookings" id="bottomBookings" hidden><span class="ic">📅</span>Bookings</a>
   <a href="#/provider" data-nav="studio" id="bottomStudio" hidden><span class="ic">🏪</span>Studio</a>
   <a href="#/admin" data-nav="province" id="bottomProvince" hidden><span class="ic">🍁</span>Province</a>
@@ -846,7 +847,7 @@ function navAccess(){
 function updateChrome(){
   const {u,hasStudio,isProvinceAdmin,isPlatformAdmin,canBecomeReviewer}=navAccess();
   const nav=$("#mainNav"),bar=$("#accountBar");
-  if(nav)nav.innerHTML=`<a href="#/">Find training</a>`+
+  if(nav)nav.innerHTML=`<a href="#/" data-find-training>Find training</a>`+
     (u?'<a href="#/bookings">My bookings</a>':"")+
     (canBecomeReviewer?'<a href="#/onboarding">Become a reviewer</a>':"")+
     (u?(hasStudio?'<a href="#/provider">Studio</a>':"")+
@@ -918,7 +919,7 @@ function parseRoute(){
   const [path,qs]=h.split("?");
   return {parts:path.split("/").filter(Boolean),params:new URLSearchParams(qs||"")};
 }
-let map=null,_preserveScrollY=null,_userMarker=null;
+let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
 function destroyMap(){if(map){map.remove();map=null;}_userMarker=null;}
 function render(){
   destroyMap();updateChrome();
@@ -927,7 +928,7 @@ function render(){
   if(keepY==null)window.scrollTo(0,0);else requestAnimationFrame(()=>window.scrollTo(0,keepY));
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||(parts[0]==="login"&&a.dataset.nav==="account")));
-  if(parts.length===0)return viewHome(params);
+  if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
   if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
   if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1],params);
   if((parts[0]==="login"||parts[0]==="register")&&currentUser()&&(!SB_LIVE||SB_READY)){
@@ -959,6 +960,15 @@ function render(){
   $("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>404 — Page not found</h3><p>The page you are looking for doesn't exist or has been moved.</p><a class="btn" href="#/">Go home</a></div></div>`;
 }
 window.addEventListener("hashchange",render);
+/* "Find training" always takes you to the reviewers/map section:
+   scrolls there on the home page, navigates home first from elsewhere. */
+function scrollToTraining(){const el=document.querySelector(".hero-map")||document.getElementById("listings");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-find-training]");if(!a)return;
+  e.preventDefault();
+  if(parseRoute().parts.length===0)scrollToTraining();
+  else{_scrollToTraining=true;location.hash="#/";}
+});
 /* ---------- Home ---------- */
 function applyFilters(params){
   const province=provCode(params.get("province")||""),city=(params.get("city")||"").toLowerCase(),
