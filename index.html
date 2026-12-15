@@ -412,6 +412,31 @@ footer ul a:hover{color:var(--bg)}
 .seg label:has(input:checked){border-color:var(--teal);background:var(--secondary)}
 .form-error{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:14px}
 .payout-setup{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px}
+
+/* Calm service cards: title once, verified inline, no artwork repetition */
+.grid{gap:20px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.card{border-radius:18px;box-shadow:0 1px 3px rgba(15,34,36,.05);transition:box-shadow .18s,border-color .18s}
+.card:hover{transform:none;box-shadow:0 10px 30px rgba(15,34,36,.10);border-color:rgba(14,59,63,.22)}
+.card-body{padding:20px 20px 18px}
+.card-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.card-mark{width:34px;height:34px;border-radius:10px;background:var(--teal);color:#f6f9f7;display:grid;place-items:center;font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:16px;flex:0 0 auto;position:relative}
+.card-mark::after{content:"";position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.card .cat{font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.card h3{font-size:19px;line-height:1.3;margin:0;min-height:2.6em}
+.provider-row{margin-top:10px;margin-bottom:16px;font-size:13.5px}
+.card-avatar{width:28px;height:28px;font-size:10px}
+.verified-check{color:#059669;font-weight:700;font-size:13px;flex:0 0 auto}
+.rating-inline{font-size:12.5px}
+.card-foot{padding-top:14px}
+.card-price{font-size:19px}
+.view-book{font-size:13.5px}
+.card:hover .view-book{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:640px){
+ .grid{grid-template-columns:1fr;gap:14px}
+ .card-body{padding:16px}
+ .card h3{font-size:17px;min-height:0}
+ .provider-row{margin-bottom:12px}
+}
 </style>
 <style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}.map-airspace-note{max-width:270px;line-height:1.35}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
 /* Map control panel (right side) */
@@ -935,12 +960,12 @@ function applyFilters(params){
 function activeFilterCount(params){return ["province","service","maxPrice","minRating","available"].filter(k=>params.get(k)).length;}
 function cardHTML(s){
   const p=providerById(s.providerId)||{name:"Reviewer",verified:s.verified};
-  return `<a class="card" href="#/services/${s.id}">
-    <div class="card-img">${serviceArt(s)}${s.verified?'<span class="verified-pill"><i></i>Verified reviewer</span>':""}</div>
+  const verified=s.verified||p.verified;
+  return `<a class="card" href="#/services/${s.id}" aria-label="${esc(s.title)} with ${esc(p.name)} in ${esc(s.city)}, ${esc(s.province)}${verified?", verified reviewer":""}">
     <div class="card-body">
-      <span class="cat">${esc(s.category)} · ${esc(s.city)}, ${esc(s.province)}</span>
+      <div class="card-top"><span class="card-mark" aria-hidden="true">D</span><span class="cat">${esc(s.category)} · ${esc(s.city)}, ${esc(s.province)}</span></div>
       <h3>${esc(s.title)}</h3>
-      <div class="meta provider-row">${avatarHTML(p,"card-avatar")}<span class="provider-name">${esc(p.name)}</span><span class="rating-inline">${stars(s)}</span></div>
+      <div class="meta provider-row">${avatarHTML(p,"card-avatar")}<span class="provider-name">${esc(p.name)}</span>${verified?'<span class="verified-check" title="Verified reviewer" aria-label="Verified reviewer">✓</span>':""}${s.reviews?`<span class="rating-inline">${stars(s)}</span>`:""}</div>
       <div class="card-foot"><div class="card-price-wrap"><span class="card-price">${priceLabel(s)}</span><span class="card-dur">· ${esc(s.duration)}</span></div><span class="view-book">View &amp; book →</span></div>
     </div></a>`;
 }
