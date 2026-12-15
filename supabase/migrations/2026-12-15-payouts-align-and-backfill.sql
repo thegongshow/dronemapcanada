@@ -117,6 +117,25 @@ grant all on public.payouts, public.provinces to service_role;
 grant execute on function public.is_platform_admin() to anon, authenticated;
 grant execute on function public.my_province_admin_code() to anon, authenticated;
 
+-- Backfill EXISTING legacy rows (amount/amount_cents, status 'held',
+-- no split/province columns) from their booking; held -> pending.
+alter table public.payouts add column if not exists amount numeric;
+alter table public.payouts add column if not exists amount_cents int;
+alter table public.payouts add column if not exists provider_id uuid;
+alter table public.payouts add column if not exists stripe_transfer_id text;
+update public.payouts po set
+  province=coalesce(po.province,b.province),
+  gross_cents=coalesce(po.gross_cents,b.total_cents),
+  admin_cents=coalesce(po.admin_cents,round(coalesce(b.subtotal_cents,b.total_cents)*0.3)::int),
+  provider_cents=coalesce(po.provider_cents,b.total_cents-round(coalesce(b.subtotal_cents,b.total_cents)*0.3)::int),
+  provider_user_id=coalesce(po.provider_user_id,b.provider_user_id),
+  provider_name=coalesce(po.provider_name,b.provider_name),
+  status=case when po.status is null or po.status='held' then 'pending' else po.status end
+from public.bookings b where po.booking_id=b.id and b.total_cents is not null;
+update public.payouts set amount_cents=provider_cents, amount=provider_cents/100.0
+where provider_cents is not null;
+update public.payouts set status='pending' where status='held';
+
 -- Backfill: pending 70/30 for completed bookings with no payout row.
 -- 30% of pre-tax subtotal to province; provider gets the rest incl. tax.
 insert into public.payouts

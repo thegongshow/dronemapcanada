@@ -463,7 +463,7 @@ PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
 const DB_KEY="dmc_v2";
 const uid=()=>"id-"+Math.random().toString(36).slice(2,10);
 const hashPw=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return "h-"+x.toString(16);};
-const money=c=>"$"+(c/100).toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" CAD";
+const money=c=>"$"+((Number.isFinite(+c)?+c:0)/100).toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" CAD";
 function initialDB(){
   return {users:[],sessionEmail:null,roleOverride:null,provinceOverride:null,providers:JSON.parse(JSON.stringify(PROVIDERS)),services:JSON.parse(JSON.stringify(SERVICES)),bookings:[],payouts:[],reviews:[],provinceAdmins:{}};
 }
@@ -577,12 +577,29 @@ function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.
   tcAccountNumber:r.candidate_tc_account_number||"",
   disputeReason:r.dispute_reason||"",payoutReleased:!!r.payout_released};}
 function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
-  const prov=PROVIDERS.find(x=>x.userId&&x.userId===r.provider_user_id);
-  return {id:r.id,bookingId:r.booking_id,province:r.province,grossCents:r.gross_cents,
-  providerCents:r.provider_cents,adminCents:r.admin_cents,providerId:b?b.providerId:(prov?prov.id:null),
-  providerUserId:r.provider_user_id,providerName:r.provider_name||"",adminName:r.admin_name||"",
-  status:r.status,paidAt:r.paid_at?r.paid_at.slice(0,10):null,
-  reference:r.provider_transfer_id||r.admin_transfer_id||r.notes||""};}
+  const prov=PROVIDERS.find(x=>x.id===(r.provider_id||(b&&b.providerId))||(x.userId&&x.userId===r.provider_user_id));
+  /* Legacy payouts rows: amount/amount_cents + provider_id + status
+     'held', no province/gross/provider/admin columns. Normalize from
+     the booking (70/30 of pre-tax subtotal, tax to provider). */
+  const num=v=>v==null||v===""||!Number.isFinite(+v)?null:Math.round(+v);
+  const legacyCents=num(r.amount_cents)??(num(r.amount)!=null?Math.round(+r.amount*100):null);
+  const gross=num(r.gross_cents)??num(r.total_cents)??(b?num(b.totalCents):null)??legacyCents??0;
+  const subtotal=b?(num(b.subtotalCents)??gross):gross;
+  let admin=num(r.admin_cents)??num(r.province_cents)??num(r.province_admin_cents);
+  let provider=num(r.provider_cents)??num(r.reviewer_cents);
+  if(admin==null&&provider==null){admin=Math.round(subtotal*0.3);provider=gross-admin;}
+  else if(admin==null)admin=Math.max(0,gross-provider);
+  else if(provider==null)provider=Math.max(0,gross-admin);
+  const status=(r.status==="held"||!r.status)?"pending":r.status;
+  return {id:r.id,bookingId:r.booking_id,
+  province:r.province||r.province_code||(b&&b.province)||(prov&&prov.province)||"—",
+  grossCents:gross,providerCents:provider,adminCents:admin,
+  providerId:(b&&b.providerId)||r.provider_id||(prov?prov.id:null),
+  providerUserId:r.provider_user_id||(b&&b.providerUserId)||null,
+  providerName:r.provider_name||(b&&b.providerName)||(prov&&prov.name)||"",
+  adminName:r.admin_name||"Platform treasury",
+  status,paidAt:(r.paid_at||r.released_at)?String(r.paid_at||r.released_at).slice(0,10):null,
+  reference:r.provider_transfer_id||r.stripe_transfer_id||r.admin_transfer_id||r.notes||""};}
 
 function mapReviewRow(r){const sv=SERVICES.find(x=>x.id===r.service_id);const pr=PROVIDERS.find(x=>x.id===r.provider_id);
   return {id:r.id,bookingId:r.booking_id,serviceId:r.service_id,serviceTitle:sv?sv.title:"Session",
@@ -1555,7 +1572,7 @@ function wireRecords(bookings,opts={}){
 function payoutTable(list,actions){
   if(!list.length)return `<div class="empty"><h3>No payouts yet</h3><p>Completed bookings create 70/30 payout records here.</p></div>`;
   return `<div class="panel table-wrap"><table><thead><tr><th>Booking</th><th>Province</th><th>Gross</th><th>Reviewer 70%</th><th>Province 30%</th><th>Status</th><th></th></tr></thead><tbody>
-  ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);return `<tr><td>${esc(b?b.serviceTitle:po.bookingId)}<br><span class="meta">${esc(po.providerName)}</span></td><td>${po.province}</td><td>${money(po.grossCents)}</td><td>${money(po.providerCents)}</td><td>${money(po.adminCents)}</td><td>${statusBadge(po.status)}${po.reference?`<br><span class="meta">${esc(po.reference)}</span>`:""}</td><td>${actions?actions(po):""}</td></tr>`;}).join("")}
+  ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);return `<tr><td>${esc(b?b.serviceTitle:po.bookingId)}<br><span class="meta">${esc(po.providerName)}</span></td><td>${esc(po.province||"—")}</td><td>${money(po.grossCents)}</td><td>${money(po.providerCents)}</td><td>${money(po.adminCents)}</td><td>${statusBadge(po.status)}${po.reference?`<br><span class="meta">${esc(po.reference)}</span>`:""}</td><td>${actions?actions(po):""}</td></tr>`;}).join("")}
   </tbody></table></div>`;
 }
 function payoutSetupPanel(role){

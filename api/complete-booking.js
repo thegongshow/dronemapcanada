@@ -65,7 +65,33 @@ async function profileOf(userId) {
 // schema drift (missing provinces.admin_* / payouts columns) can't abort.
 async function ensurePayout(booking, providerUserId) {
   const [existing] = await db(`payouts?booking_id=eq.${booking.id}&select=*`);
-  if (existing) return existing;
+  if (existing) {
+    // Legacy row (amount/amount_cents, status 'held', no split columns):
+    // backfill normalized values best-effort, return normalized shape.
+    const sub0 = booking.subtotal_cents ?? booking.total_cents;
+    const adm0 = Math.round(sub0 * 0.3);
+    const norm = { ...existing, province: existing.province || booking.province,
+      gross_cents: existing.gross_cents ?? booking.total_cents,
+      admin_cents: existing.admin_cents ?? adm0,
+      provider_cents: existing.provider_cents ?? (booking.total_cents - adm0),
+      provider_user_id: existing.provider_user_id || providerUserId || booking.provider_user_id || null,
+      provider_name: existing.provider_name || booking.provider_name,
+      status: existing.status === "held" || !existing.status ? "pending" : existing.status };
+    if (norm.status === "pending") {
+      for (const body of [
+        { province: norm.province, gross_cents: norm.gross_cents,
+          provider_cents: norm.provider_cents, admin_cents: norm.admin_cents,
+          provider_user_id: norm.provider_user_id, provider_name: norm.provider_name,
+          status: "pending" },
+        { amount_cents: norm.provider_cents, amount: norm.provider_cents / 100,
+          provider_user_id: norm.provider_user_id, status: "pending" },
+      ]) {
+        try { await db(`payouts?id=eq.${existing.id}`, { method: "PATCH", body }); break; }
+        catch (e) { console.warn("payout backfill skipped:", e.message); }
+      }
+    }
+    return norm;
+  }
   const subtotal = booking.subtotal_cents ?? booking.total_cents;
   const adminCents = Math.round(subtotal * 0.3);
   let prov = null;
@@ -89,7 +115,12 @@ async function ensurePayout(booking, providerUserId) {
     gross_cents: full.gross_cents, provider_cents: full.provider_cents,
     admin_cents: full.admin_cents, status: "pending" };
   let lastErr;
-  for (const body of [full, core]) {
+  const legacy = { booking_id: full.booking_id,
+    provider_id: booking.provider_id || null,
+    provider_user_id: full.provider_user_id,
+    amount_cents: full.provider_cents, amount: full.provider_cents / 100,
+    currency: "cad", status: "pending" };
+  for (const body of [full, core, legacy]) {
     try {
       const inserted = await db("payouts", { method: "POST",
         prefer: "return=representation", body });
