@@ -1089,20 +1089,52 @@ function initMap(results,province){
   toggle.onAdd=()=>{
     const d=L.DomUtil.create("div","map-toggle");
     d.setAttribute("role","group");d.setAttribute("aria-label","Map style");
-    d.innerHTML='<button type="button" data-layer="street" class="active" aria-pressed="true">Street</button><button type="button" data-layer="satellite" aria-pressed="false">Satellite</button>';
+    d.innerHTML='<button type="button" data-layer="street" class="active" aria-pressed="true">Street</button><button type="button" data-layer="satellite" aria-pressed="false">Satellite</button><button type="button" data-layer="airspace" aria-pressed="false" title="Surface controlled airspace (community data)">Airspace</button>';
     L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
-    d.querySelectorAll("button").forEach(btn=>btn.addEventListener("click",()=>{
+    d.querySelectorAll("button[data-layer]").forEach(btn=>btn.addEventListener("click",()=>{
+      if(btn.dataset.layer==="airspace")return toggleAirspace(btn);
       const sat=btn.dataset.layer==="satellite";
       if(sat){if(map.hasLayer(street))map.removeLayer(street);if(!map.hasLayer(satellite))satellite.addTo(map);}
       else{if(map.hasLayer(satellite))map.removeLayer(satellite);if(!map.hasLayer(street))street.addTo(map);}
-      d.querySelectorAll("button").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);});
+      d.querySelectorAll("button[data-layer=street],button[data-layer=satellite]").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);});
     }));
     return d;
   };
   toggle.addTo(map);
   const note=L.control({position:"bottomleft"});
-  note.onAdd=()=>{const d=L.DomUtil.create("div","map-airspace-note");d.innerHTML='Airspace layers coming soon — verify in <a href="https://www.navcanada.ca/en/nav-drone.aspx" target="_blank" rel="noopener">NAV Drone</a>. Not for navigation.';return d;};
+  let noteEl=null;
+  const NOTE_OFF='Controlled airspace: tap <b>Airspace</b> (top right). Always verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a>.';
+  const NOTE_ON='Surface controlled + restricted airspace · Data: <a href="https://www.openaip.net" target="_blank" rel="noopener">openAIP</a> (CC BY-NC 4.0), community data, <b>not for navigation</b> — verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a> / NRC Drone Site Selection Tool before flying.';
+  note.onAdd=()=>{noteEl=L.DomUtil.create("div","map-airspace-note");noteEl.innerHTML=NOTE_OFF;L.DomEvent.disableClickPropagation(noteEl);return noteEl;};
   note.addTo(map);
+  let airspaceLayer=null,airspaceLoading=false;
+  function toggleAirspace(btn){
+    if(airspaceLayer){
+      const on=!map.hasLayer(airspaceLayer);
+      if(on)airspaceLayer.addTo(map);else map.removeLayer(airspaceLayer);
+      btn.classList.toggle("active",on);btn.setAttribute("aria-pressed",on);
+      if(noteEl)noteEl.innerHTML=on?NOTE_ON:NOTE_OFF;
+      return;
+    }
+    if(airspaceLoading)return;
+    airspaceLoading=true;btn.textContent="Loading…";
+    fetch("/api/airspace").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(data=>{
+      const colour=k=>k==="Prohibited"?"#b91c1c":k==="Restricted"?"#d97706":"#2563eb";
+      airspaceLayer=L.geoJSON(data,{
+        style:f=>({color:colour(f.properties.kind),weight:1.5,opacity:.85,fillColor:colour(f.properties.kind),fillOpacity:.14}),
+        onEachFeature:(f,layer)=>{
+          const p=f.properties;
+          layer.bindPopup(`<b>${esc(p.name)}</b><br>${esc(p.kind)}${p.class?` · Class ${esc(p.class)}`:""}<br>${esc(p.floor||"SFC")}${p.ceiling?` – ${esc(p.ceiling)}`:""}<br><small>Community data (openAIP) — not for navigation. Verify in NAV Drone.</small>`);
+        }
+      });
+      airspaceLayer.addTo(map);
+      btn.textContent="Airspace";btn.classList.add("active");btn.setAttribute("aria-pressed","true");
+      if(noteEl)noteEl.innerHTML=NOTE_ON;
+    }).catch(()=>{
+      btn.textContent="Airspace";
+      if(noteEl)noteEl.innerHTML='Airspace layer could not load — verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a>.';
+    }).finally(()=>{airspaceLoading=false;});
+  }
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
   Object.values(byProvider).forEach(list=>{
