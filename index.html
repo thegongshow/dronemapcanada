@@ -6,6 +6,8 @@
 <title>Drone Map Canada — Drone flight reviews &amp; RPAS training</title>
 <meta name="description" content="Find Transport Canada flight reviewers and RPAS training across Canada. Book a time and pay securely with escrow protection.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--teal:#0b3b3a;--teal2:#0e4f4d;--accent:#e8501e;--bg:#faf8f4;--card:#fff;--ink:#17302f;--muted:#64748b;--line:#e7e2d9;--amber:#f59e0b;--radius:18px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -221,6 +223,116 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .avail-row input[type=time]{padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit}
 .star-pick button{background:none;border:0;font-size:30px;color:#d6dcd9}.star-pick button.on{color:var(--amber)}
 @media(max-width:640px){.avail-row{grid-template-columns:1fr 1fr}}
+
+/* ===== Base44 visual match (exact palette/fonts/spacing) ===== */
+:root{--teal:#0e3b3f;--teal2:#12474c;--accent:#e2472c;--bg:#f4f6f5;--card:#fcfdfc;--ink:#0f2224;--muted:#5b6e71;--line:#dae2e1;--amber:#fbbf24;--secondary:#e3edea;--radius:14px}
+body{font-family:"Public Sans",ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3,.logo,.stats b,.card-price,.booking .price,.step .num,.stat-card b{font-family:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif}
+.wrap{max-width:1280px;padding:0 24px}
+header{background:rgba(244,246,245,.85);backdrop-filter:blur(8px)}
+.hbar{height:72px;gap:12px}
+.logo{font-size:18px;font-weight:700;letter-spacing:-.02em;gap:10px}
+.logo-tile{width:36px;height:36px;border-radius:12px;font-size:14px}
+.hbar nav a{font-weight:500;color:var(--muted);padding:8px 12px}
+.hbar nav a:hover{background:transparent;color:var(--ink)}
+.hbar nav .btn{background:var(--ink);color:#f6f9f7}
+.btn{background:var(--teal);font-weight:600}
+.hero{padding:48px 0 0}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.pill{background:var(--secondary);border:0;color:#12474c;font-size:12px;font-weight:600;padding:6px 12px}
+.pill i{width:6px;height:6px}
+h1{font-size:64px;font-weight:700;line-height:.98;letter-spacing:-.03em;margin:20px 0 0;max-width:none}
+.h1-accent{color:var(--teal)}
+.sub{margin-top:20px;font-size:17px;line-height:1.625;max-width:52ch}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;max-width:576px;margin:32px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats>div{padding:16px}
+.stats>div:first-child{padding-left:0}
+.stats>div+div{border-left:1px solid var(--line)}
+.stats b{font-size:20px;font-weight:600;display:flex;align-items:center;gap:6px}
+.stat-star{color:var(--amber);font-size:15px}
+.stats span{font-size:11px;letter-spacing:.08em;font-weight:400;margin-top:4px;display:block}
+.hero-img{margin:0;border-radius:28px;border:1px solid var(--line);background:var(--secondary);height:auto;aspect-ratio:4/5}
+.search-card{position:relative;z-index:20;margin-top:-56px;border-radius:20px;padding:0;gap:0;grid-template-columns:1fr 1fr .9fr auto;align-items:stretch;box-shadow:0 16px 40px -16px rgba(15,34,36,.22);overflow:hidden}
+.search-card .field{padding:10px 16px}
+.search-card .field+.field{border-left:1px solid var(--line)}
+.field label{font-size:11px;letter-spacing:.08em;font-weight:600;margin-bottom:2px}
+.search-card .field select,.search-card .field input{border:0;padding:4px 0;height:28px;font-size:15px;font-weight:500;background:transparent;border-radius:0}
+.search-btn{background:var(--accent);border-radius:0;padding:0 32px;font-size:15px;font-weight:600;min-height:56px}
+.search-btn:hover{background:#c93e26}
+.hero-map{margin-top:64px}
+.hero-map-head h2,section h2{font-size:32px;font-weight:600;letter-spacing:-.02em}
+.count-line{font-size:14px;margin-top:4px}
+.map-shell{border-radius:24px;margin-top:20px}
+.hero-map #map{height:460px}
+.prov-pills{top:12px;left:12px;right:auto;max-width:calc(100% - 24px);background:rgba(252,253,252,.95);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 16px 40px -16px rgba(15,34,36,.22);backdrop-filter:blur(8px)}
+.prov-pills button{border:0;background:transparent;box-shadow:none;padding:6px 12px;font-size:12px;font-weight:600;color:var(--muted)}
+.prov-pills button.active{background:var(--teal);color:#f6f9f7}
+.leaflet-top.leaflet-left{margin-top:64px}
+section{padding:64px 0 0}
+.filters-btn{border:1px solid var(--line);background:transparent;padding:8px 16px;font-size:14px;font-weight:500}
+.filters-btn .badge{background:var(--teal)}
+.grid{gap:24px;margin-top:24px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.card{background:transparent;border:0;border-radius:0;overflow:visible}
+.card:hover{transform:none;box-shadow:none}
+.card-img{height:auto;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:var(--secondary)}
+.card-img img{transition:transform .5s}
+.card:hover .card-img img{transform:scale(1.03)}
+.verified-pill{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;background:rgba(252,253,252,.95);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.verified-pill i{width:6px;height:6px;border-radius:50%;background:#059669}
+.card-body{padding:16px 0 0;gap:0}
+.cat{font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.card h3{font-size:18.4px;font-weight:600;line-height:1.375;margin-top:6px}
+.card:hover h3{color:var(--teal)}
+.provider-row{margin-top:12px;font-size:13px;color:var(--ink);font-weight:500}
+.provider-ic{width:24px;height:24px;border-radius:50%;background:var(--secondary);color:#12474c;display:grid;place-items:center;font-size:12px}
+.rating-inline{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink)}
+.card-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+.card-price{font-size:21.6px;font-weight:600;line-height:1;display:block}
+.card-dur{font-size:12px;color:var(--muted);display:block;margin-top:6px}
+.view-book{font-size:14px;font-weight:500;color:var(--teal);white-space:nowrap}
+.how{width:100vw;margin-left:calc(50% - 50vw);margin-top:96px;background:var(--teal);color:#f6f9f7;padding:96px max(24px,calc((100vw - 1280px)/2 + 24px))}
+.how .eyebrow{color:rgba(246,249,247,.6);letter-spacing:.08em;font-weight:600}
+.how h2{font-size:40px;color:#f6f9f7;max-width:672px;line-height:1.15}
+.steps{gap:40px;margin-top:40px}
+.step{background:transparent;border:0;border-top:1px solid rgba(246,249,247,.2);border-radius:0;padding:20px 0 0}
+.step .num{font-size:36px;font-weight:700;color:rgba(246,249,247,.4);letter-spacing:0}
+.step h3{font-size:18px;font-weight:600;color:#f6f9f7;margin:16px 0 8px}
+.step p{color:rgba(246,249,247,.7);font-size:14px}
+footer{background:var(--ink);color:rgba(244,246,245,.7);margin-top:80px;padding:64px 0 0}
+.foot-grid{grid-template-columns:1.4fr 1fr 1fr;gap:40px}
+.foot-logo{font-size:20px;color:var(--bg)}
+footer p{color:rgba(244,246,245,.6);font-size:14px;max-width:320px}
+footer h4{font-size:11px;letter-spacing:.08em;color:rgba(244,246,245,.45);font-weight:600}
+footer ul{gap:12px}footer ul a{color:rgba(244,246,245,.7);font-size:14px}
+footer ul a:hover{color:var(--bg)}
+.foot-bottom{border-top:1px solid rgba(244,246,245,.1);margin-top:48px;padding:20px 0;text-align:center;font-size:12px;color:rgba(244,246,245,.45)}
+.bottom-nav{background:rgba(252,253,252,.95);backdrop-filter:blur(8px);padding:6px 8px calc(6px + env(safe-area-inset-bottom));justify-content:center}
+.bottom-nav a{flex:0 1 112px;font-size:11px;font-weight:500;padding:6px 0;border-radius:0}
+.bottom-nav a .ic{display:grid;place-items:center;width:48px;height:32px;margin:0 auto 4px;border-radius:999px;font-size:18px}
+.bottom-nav a.active{background:transparent;color:var(--ink);font-weight:600}
+.bottom-nav a.active .ic{background:var(--teal);color:#f6f9f7}
+.panel,.booking,.mini-card,.svc-row,.booking-card,.stat-card,.auth-card{background:var(--card)}
+.detail-hero{border-radius:28px}
+@media(max-width:1023px){
+ .hero-grid{grid-template-columns:1fr;gap:32px}
+ .hero-img{aspect-ratio:5/4}
+ .search-card{margin-top:32px;grid-template-columns:1fr}
+ .search-card .field{padding:12px 16px}
+ .search-card .field+.field{border-left:0;border-top:1px solid var(--line)}
+ .search-btn{width:100%}
+}
+@media(max-width:640px){
+ .wrap{padding:0 16px}
+ .hero{padding-top:32px}
+ h1{font-size:37.6px}
+ .logo{font-size:15px}
+ .hero-map{margin-top:48px}
+ .hero-map #map{height:360px}
+ section{padding-top:48px}
+ .how{margin-top:64px;padding:64px 16px}
+ .how h2{font-size:28px}
+ .foot-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -241,8 +353,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <div class="wrap">
     <div class="foot-grid">
       <div>
-        <a class="logo" href="#/"><span class="logo-tile" style="background:#fff;color:var(--teal)">D</span>Drone Map Canada<span class="dot">.</span></a>
-        <p>Canada's directory for drone flight reviews and RPAS training. Find a reviewer on the map, book online, and pay with escrow protection.</p>
+        <a class="logo foot-logo" href="#/">Drone Map Canada<span class="dot">.</span></a>
+        <p>Canada's directory for drone flight reviews and RPAS training. Find a reviewer on the map, book online, and get signed off.</p>
       </div>
       <div><h4>Explore</h4><ul>
         <li><a href="#/">Find training</a></li>
@@ -281,7 +393,7 @@ const OFFERINGS=[
  {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop",hero:"https://images.unsplash.com/photo-1508614589041-895b88991e3e?w=1600&q=70&auto=format&fit=crop"};
+const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop",hero:"https://media.base44.com/images/public/6b1651df856bc02d298663ff/f6a5ea12286966e6f265059f2bfbe2c7_generated_image.png"};
 let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
@@ -388,14 +500,12 @@ function activeFilterCount(params){return ["province","maxPrice","minRating","av
 function cardHTML(s){
   const p=providerById(s.providerId);
   return `<a class="card" href="#/services/${s.id}">
-    <div class="card-img"><img src="${s.img}" alt="" loading="lazy" onerror="this.remove()"><span class="price-badge">${priceLabel(s)}</span></div>
+    <div class="card-img"><img src="${s.img}" alt="" loading="lazy" onerror="this.remove()">${s.verified?'<span class="verified-pill"><i></i>Verified reviewer</span>':""}</div>
     <div class="card-body">
-      <span class="cat">${esc(s.category)}</span>
+      <span class="cat">${esc(s.category)} · ${esc(s.city)}, ${esc(s.province)}</span>
       <h3>${esc(s.title)}</h3>
-      <div class="meta">📍 ${esc(s.city)}, ${esc(provName(s.province))}</div>
-      <div class="meta">${stars(s)}${s.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""}</div>
-      <div class="meta">🕐 ${esc(s.duration)} · with ${esc(p.name)}</div>
-      <span class="btn btn-outline">View &amp; book</span>
+      <div class="meta provider-row"><span class="provider-ic">◉</span><span class="provider-name">${esc(p.name)}</span><span class="rating-inline">${stars(s)}</span></div>
+      <div class="card-foot"><div><span class="card-price">${priceLabel(s)}</span><span class="card-dur">${esc(s.duration)}</span></div><span class="view-book">View &amp; book →</span></div>
     </div></a>`;
 }
 function viewHome(params){
@@ -407,14 +517,19 @@ function viewHome(params){
   $("#app").innerHTML=`
   <div class="wrap">
     <div class="hero">
+     <div class="hero-grid">
+      <div class="hero-copy">
       <span class="pill"><i></i>Verified Canadian drone reviewers</span>
-      <h1>Drone flight reviews and training, mapped across Canada</h1>
+      <h1>Drone flight reviews and training,<br><span class="h1-accent">mapped across Canada</span></h1>
       <p class="sub">For RPAS pilots who need a flight review, recurrent training or advanced-operations prep. Find a reviewer near your operating area on the map, book a time, and pay securely with escrow protection.</p>
       <div class="stats">
-        <div><b>${PROVIDERS.length}</b><span>Verified reviewers</span></div>
+        <div><b>4.9 <span class="stat-star">★</span></b><span>Average rating</span></div>
         <div><b>Escrow</b><span>Protected payments</span></div>
-        <div><b>13</b><span>Provinces &amp; territories</span></div>
+        <div><b>13</b><span>Provinces covered</span></div>
       </div>
+      </div>
+      <div class="hero-img"><img src="${IMG.hero}" alt="Person flying a drone over a mountain lake at dusk" onerror="this.remove()"></div>
+     </div>
       <form class="search-card" id="searchForm">
         <div class="field"><label for="fProvince">Province</label>
           <select id="fProvince"><option value="">All provinces</option>${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===province?"selected":""}>${p[1]}</option>`).join("")}</select></div>
@@ -422,9 +537,8 @@ function viewHome(params){
           <input id="fCity" type="text" placeholder="City or aerodrome" value="${esc(city)}"></div>
         <div class="field"><label for="fDate">Preferred date</label>
           <input id="fDate" type="date" value="${esc(date)}"></div>
-        <button class="btn" type="submit" style="padding:13px 30px">Search</button>
+        <button class="btn search-btn" type="submit">⌕&nbsp; Search</button>
       </form>
-      <div class="hero-img"><img src="${IMG.hero}" alt="Person flying a drone over a mountain lake at dusk" onerror="this.remove()"></div>
       <div class="hero-map">
         <div class="hero-map-head">
           <div><h2>Drone reviewers across Canada</h2>
@@ -445,7 +559,7 @@ function viewHome(params){
       ${results.length?`<div class="grid">${results.map(cardHTML).join("")}</div>`
         :`<div class="empty"><h3>No reviewers here yet</h3><p>No services match your search. Try another province or clear the filters to see every reviewer.</p><a class="btn" href="#/">Clear filters</a></div>`}
     </section>
-    <section>
+    <section class="how">
       <p class="eyebrow">Built for RPAS pilots</p>
       <h2>How Drone Map Canada works</h2>
       <div class="steps">
