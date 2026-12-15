@@ -4,8 +4,43 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="/logo.svg">
-<title>PREVIEW — Drone Map Canada — Drone flight reviews &amp; RPAS training</title>
-<meta name="description" content="Find Transport Canada flight reviewers and RPAS training across Canada. Book a time and pay securely with escrow protection.">
+<title>Drone Map Canada | Transport Canada Flight Reviewers &amp; RPAS Training</title>
+<meta name="description" content="Find verified Canadian drone flight reviewers and RPAS training providers on a map of Canada. Book Advanced and Level 1 Complex flight reviews, ROC-A exams and prep training — guest booking available, payment held in escrow.">
+<meta name="keywords" content="drone flight review Canada, Transport Canada flight reviewer, RPAS training Canada, Advanced flight review, Level 1 Complex flight review, ROC-A exam, drone pilot certification Canada">
+<meta name="author" content="Drone Map Canada">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0e3b3f">
+<link rel="canonical" href="https://dronemapcanada.ca/">
+<link rel="alternate" hreflang="en-CA" href="https://dronemapcanada.ca/">
+<link rel="alternate" hreflang="x-default" href="https://dronemapcanada.ca/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Drone Map Canada">
+<meta property="og:locale" content="en_CA">
+<meta property="og:title" content="Drone Map Canada | Transport Canada Flight Reviewers &amp; RPAS Training">
+<meta property="og:description" content="Find verified Canadian drone flight reviewers on the map, book a time, and pay securely with escrow protection. Guest booking available — account optional.">
+<meta property="og:url" content="https://dronemapcanada.ca/">
+<meta property="og:image" content="https://dronemapcanada.ca/hero-training.svg">
+<meta property="og:image:alt" content="Flight reviewer instructing a pilot with a drone in Canada">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Drone Map Canada | Flight Reviewers &amp; RPAS Training">
+<meta name="twitter:description" content="Book Advanced and Level 1 Complex flight reviews, ROC-A exams and RPAS prep training with verified Canadian reviewers.">
+<meta name="twitter:image" content="https://dronemapcanada.ca/hero-training.svg">
+<meta name="geo.region" content="CA">
+<meta name="geo.placename" content="Canada">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"Organization","@id":"https://dronemapcanada.ca/#organization","name":"Drone Map Canada","url":"https://dronemapcanada.ca/","logo":"https://dronemapcanada.ca/logo.svg","email":"admin@dronemapcanada.ca","areaServed":{"@type":"Country","name":"Canada"},"description":"Canadian marketplace for booking Transport Canada flight reviewers and RPAS training providers."},
+{"@type":"WebSite","@id":"https://dronemapcanada.ca/#website","url":"https://dronemapcanada.ca/","name":"Drone Map Canada","publisher":{"@id":"https://dronemapcanada.ca/#organization"},"inLanguage":"en-CA"},
+{"@type":"WebPage","@id":"https://dronemapcanada.ca/#webpage","url":"https://dronemapcanada.ca/","name":"Transport Canada Flight Reviewers & RPAS Training in Canada","isPartOf":{"@id":"https://dronemapcanada.ca/#website"},"about":{"@id":"https://dronemapcanada.ca/#organization"},"inLanguage":"en-CA"},
+{"@type":"Service","name":"Drone flight reviews and RPAS training booking","provider":{"@id":"https://dronemapcanada.ca/#organization"},"areaServed":{"@type":"Country","name":"Canada"},"serviceType":["Advanced Operations flight review","Level 1 Complex flight review","ROC-A exam","RPAS prep training"]},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Do I need an account to book a flight review?","acceptedAnswer":{"@type":"Answer","text":"No. You can book as a guest with your name and email. Creating an account is optional; if you create one later with the same email, your booking appears in My bookings."}},
+{"@type":"Question","name":"Are the flight reviewers aligned with Transport Canada?","acceptedAnswer":{"@type":"Answer","text":"Reviewers offering flight reviews must hold the required Transport Canada pilot certificate with a flight reviewer rating for the review type offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace and is not Transport Canada."}},
+{"@type":"Question","name":"How does escrow payment work?","acceptedAnswer":{"@type":"Answer","text":"You pay when you book and the payment is held in escrow. It is released after the reviewer submits completion details and you confirm, or after the dispute window if there is no dispute."}},
+{"@type":"Question","name":"What services can I book?","acceptedAnswer":{"@type":"Answer","text":"Depending on the reviewer, services include Advanced Operations flight reviews, Level 1 Complex flight reviews, ROC-A exams, and prep training."}}
+]}
+]}
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -516,7 +551,7 @@ footer ul a:hover{color:var(--bg)}
 .hero-grid{flex:1;align-content:center;width:100%}
 .hero .search-card{margin-top:28px}
 </style>
-<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}.map-airspace-note{max-width:270px;line-height:1.35}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
+<style>.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
 /* Map control panel (right side) */
 .leaflet-top.leaflet-right{margin:0;z-index:1000}
 .leaflet-top.leaflet-right .leaflet-control{margin:8px 12px 0 0;clear:both}
@@ -537,7 +572,7 @@ footer ul a:hover{color:var(--bg)}
 .find-me.locating svg{animation:findme-pulse 1s ease-in-out infinite}
 @keyframes findme-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
 .leaflet-control.find-me{position:static}
-.map-airspace-note{display:none!important}
+
 @media(max-width:640px){.map-toggle button{padding:7px 10px;font-size:12px}}
 </style><style>:root{--teal:#0a2540;--accent:#0ea5c6;--bg:#f2f7fa;--card:#ffffff;--ink:#102a43;--muted:#5b7186;--line:#d7e6ef;--amber:#f5a623;--secondary:#e2f0f7;--radius:16px}body{background:linear-gradient(180deg,#eaf4f9,#f7fbfd)}.hero-map{scroll-margin-top:84px}
 </style><style>
@@ -581,6 +616,7 @@ footer ul a:hover{color:var(--bg)}
       <div><h4>Explore</h4><ul>
         <li><a href="#/" data-find-training>Find training</a></li>
         <li id="footBookings" hidden><a href="#/bookings">My bookings</a></li>
+        <li id="footAccount" hidden><a href="#/account">Account</a></li>
         <li id="footBecome"><a href="#/onboarding">Become a reviewer</a></li>
       </ul></div>
       <div id="footPartners" hidden><h4>For partners</h4><ul>
@@ -603,6 +639,7 @@ footer ul a:hover{color:var(--bg)}
   <a href="#/admin" data-nav="province" id="bottomProvince" hidden><span class="ic">🍁</span>Province</a>
   <a href="#/platform" data-nav="platform" id="bottomPlatform" hidden><span class="ic">🛠️</span>Admin panel</a>
   <a href="#/login" data-nav="account" id="bottomAccount"><span class="ic">👤</span>Sign in</a>
+  <a href="#/account" data-nav="account" id="bottomAccountSettings" hidden><span class="ic">👤</span>Account</a>
 </nav>
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1010,16 +1047,17 @@ function updateChrome(){
     (u?(hasStudio?'<a href="#/provider">Studio</a>':"")+
        (isProvinceAdmin?'<a href="#/admin">Province desk</a>':"")+
        (isPlatformAdmin?'<a href="#/platform">Admin panel</a>':"")+
+       '<a href="#/account">Account</a>'+
        `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
       :`<a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>`);
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
   const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on;};
-  show("#footBookings",!!u);show("#footBecome",canBecomeReviewer);
+  show("#footBookings",!!u);show("#footAccount",!!u);show("#footBecome",canBecomeReviewer);
   show("#footStudio",hasStudio);show("#footProvince",isProvinceAdmin);show("#footPlatform",isPlatformAdmin);
   show("#footPartners",hasStudio||isProvinceAdmin||isPlatformAdmin);
   show("#bottomBookings",!!u);show("#bottomStudio",hasStudio);
   show("#bottomProvince",isProvinceAdmin);show("#bottomPlatform",isPlatformAdmin);
-  show("#bottomAccount",!u);
+  show("#bottomAccount",!u);show("#bottomAccountSettings",!!u);
   if(bar)bar.innerHTML="";
 }
 function requireAuth(route){if(currentUser())return true;sessionStorage.setItem("dmc_return",route);location.hash="#/login";return false;}
@@ -1042,6 +1080,16 @@ function confirmAction({title,body,confirmLabel="Yes, make this change",danger=f
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function setSEO(title,description,path){
+  document.title=title;
+  const set=(sel,val)=>{const el=document.querySelector(sel);if(el)el.setAttribute("content",val);};
+  set('meta[name="description"]',description);
+  set('meta[property="og:title"]',title);set('meta[property="og:description"]',description);
+  set('meta[name="twitter:title"]',title);set('meta[name="twitter:description"]',description);
+  const url="https://dronemapcanada.ca/"+(path||"");
+  set('meta[property="og:url"]',url);
+  const can=document.querySelector('link[rel="canonical"]');if(can)can.setAttribute("href",url);
+}
 /* Branded service graphic: site logo with the service name under it (inline SVG, 4/3) */
 function serviceArt(svc){
   const title=String(svc.title||"Drone training");
@@ -1074,6 +1122,10 @@ function serviceArt(svc){
 const provName=c=>(PROVINCES.find(p=>p[0]===c)||[])[1]||c;
 const provCode=v=>{const t=String(v||"").trim().toLowerCase();const f=PROVINCES.find(p=>p[0].toLowerCase()===t||p[1].toLowerCase()===t);return f?f[0]:String(v||"").trim().toUpperCase();};
 const providerById=id=>PROVIDERS.find(p=>p.id===id);
+const slugify=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+const providerSlug=p=>slugify((p.name||"reviewer")+" "+(p.city||""))||p.id;
+const providerUrl=p=>"#/providers/"+providerSlug(p);
+const providerBySlugOrId=v=>providerById(v)||PROVIDERS.find(p=>providerSlug(p)===String(v||"").toLowerCase());
 const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
 const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
 /* Provider photo with initials fallback (cards, profile, service, map, studio). */
@@ -1097,7 +1149,7 @@ function render(){
   const keepY=_preserveScrollY;_preserveScrollY=null;
   if(keepY==null)window.scrollTo(0,0);else requestAnimationFrame(()=>window.scrollTo(0,keepY));
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
-    (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||(parts[0]==="login"&&a.dataset.nav==="account")));
+    (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||((parts[0]==="login"||parts[0]==="account")&&a.dataset.nav==="account")));
   if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
   if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
   if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1],params);
@@ -1106,7 +1158,8 @@ function render(){
   if(parts[0]==="login")return viewAuth("login",params);
   if(parts[0]==="register")return viewAuth("register",params);
   if(parts[0]==="forgot-password")return viewAuth("forgot");
-  if(["bookings","onboarding","provider","admin","platform"].includes(parts[0])){
+  if(parts[0]==="booking-confirmed")return viewBookingConfirmed(params);
+  if(["bookings","onboarding","provider","admin","platform","account"].includes(parts[0])){
     if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
     if(!requireAuth(parts[0]))return;
     {
@@ -1122,6 +1175,7 @@ function render(){
         return;}
     }
     if(parts[0]==="bookings")return viewBookings(params);
+    if(parts[0]==="account")return viewAccount();
     if(parts[0]==="onboarding")return viewOnboarding();
     if(parts[0]==="provider")return viewStudio(params);
     if(parts[0]==="admin")return viewProvinceDesk();
@@ -1163,7 +1217,7 @@ function providerCardHTML(group){
   const p=group.provider,services=group.services;
   const verified=p.verified||services.some(s=>s.verified);
   const cheapest=services.reduce((a,s)=>s.price<a.price?s:a,services[0]);
-  return `<a class="card provider-list-card" href="#/providers/${esc(p.id)}" aria-label="View ${esc(p.name)} profile and ${services.length} service${services.length===1?"":"s"} in ${esc(p.city)}, ${esc(p.province)}${verified?", verified reviewer":""}">
+  return `<a class="card provider-list-card" href="${providerUrl(p)}" aria-label="View ${esc(p.name)} profile and ${services.length} service${services.length===1?"":"s"} in ${esc(p.city)}, ${esc(p.province)}${verified?", verified reviewer":""}">
     <div class="card-body">
       <div class="provider-list-head">${avatarHTML(p,"avatar provider-list-avatar")}
         <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
@@ -1183,7 +1237,7 @@ function viewHome(params){
   const nFilters=activeFilterCount(params);
   const providerResults=providerGroups(results);
   const reviewerCount=providerResults.length;
-  document.title="Drone Map Canada — Drone flight reviews & RPAS training";
+  setSEO("Drone Map Canada | Transport Canada Flight Reviewers & RPAS Training","Find verified Canadian drone flight reviewers and RPAS training providers on a map of Canada. Guest booking available, payment held in escrow.","");
   $("#app").innerHTML=`
   <div class="wrap">
     <div class="hero">
@@ -1242,6 +1296,15 @@ function viewHome(params){
         <div class="step"><span class="num">01</span><h3>Find a reviewer on the map</h3><p>Zoom into your province, compare prices and ratings, and open the reviewer nearest your operating area.</p></div>
         <div class="step"><span class="num">02</span><h3>Pick a slot and pay once</h3><p>Choose a date and time, then pay the full fee. Your payment is held in escrow until the review is done.</p></div>
         <div class="step"><span class="num">03</span><h3>Complete, then release</h3><p>Your reviewer marks the session completed and confirms the result; your payment is then released from escrow.</p></div>
+      </div>
+    </section>
+    <section class="how" aria-label="Frequently asked questions">
+      <p class="eyebrow">Questions</p>
+      <h2>Flight review booking FAQ</h2>
+      <div class="steps">
+        <div class="step"><h3>Do I need an account to book?</h3><p>No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.</p></div>
+        <div class="step"><h3>Are reviewers aligned with Transport Canada?</h3><p>Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.</p></div>
+        <div class="step"><h3>How does escrow work?</h3><p>You pay when you book and funds are held in escrow. They are released after completion details are submitted and you confirm, or after the dispute window if there is no dispute.</p></div>
       </div>
     </section>
   </div>
@@ -1367,8 +1430,8 @@ function providerPopupHTML(p,visibleList){
       ${cheapest?`<span class="provider-card-from">From <b>${esc(priceLabel(cheapest))}</b></span>`:""}
     </div>
     <div class="provider-card-actions">
-      <a class="pc-primary" href="#/providers/${esc(p.id)}">View profile</a>
-      <a class="pc-secondary" href="#/providers/${esc(p.id)}?view=services">View services</a>
+      <a class="pc-primary" href="${providerUrl(p)}">View profile</a>
+      <a class="pc-secondary" href="${providerUrl(p)}?view=services">View services</a>
     </div>
   </div>`;
 }
@@ -1405,18 +1468,19 @@ function initMap(results,province){
     {attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:18});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     {attribution:'Imagery © Esri, Maxar, Earthstar Geographics',maxZoom:18});
-  street.addTo(map);
+  const satLabels=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    {maxZoom:18,pane:"overlayPane"});
+  satellite.addTo(map);satLabels.addTo(map);
   const toggle=L.control({position:"topright"});
   toggle.onAdd=()=>{
     const d=L.DomUtil.create("div","map-toggle");
     d.setAttribute("role","group");d.setAttribute("aria-label","Map style");
-    d.innerHTML='<button type="button" data-layer="street" class="active" aria-pressed="true">Street</button><button type="button" data-layer="satellite" aria-pressed="false">Satellite</button><button type="button" data-layer="airspace" aria-pressed="false" title="Surface controlled airspace (community data)">Airspace</button>';
+    d.innerHTML='<button type="button" data-layer="satellite" class="active" aria-pressed="true">Satellite</button><button type="button" data-layer="street" aria-pressed="false">Street</button>';
     L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
     d.querySelectorAll("button[data-layer]").forEach(btn=>btn.addEventListener("click",()=>{
-      if(btn.dataset.layer==="airspace")return toggleAirspace(btn);
       const sat=btn.dataset.layer==="satellite";
-      if(sat){if(map.hasLayer(street))map.removeLayer(street);if(!map.hasLayer(satellite))satellite.addTo(map);}
-      else{if(map.hasLayer(satellite))map.removeLayer(satellite);if(!map.hasLayer(street))street.addTo(map);}
+      if(sat){if(map.hasLayer(street))map.removeLayer(street);if(!map.hasLayer(satellite))satellite.addTo(map);if(!map.hasLayer(satLabels))satLabels.addTo(map);}
+      else{if(map.hasLayer(satellite))map.removeLayer(satellite);if(map.hasLayer(satLabels))map.removeLayer(satLabels);if(!map.hasLayer(street))street.addTo(map);}
       d.querySelectorAll("button[data-layer=street],button[data-layer=satellite]").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);});
     }));
     return d;
@@ -1425,40 +1489,6 @@ function initMap(results,province){
   L.control.zoom({position:"topright"}).addTo(map);
   const locateBtn=document.getElementById("findMe");
   if(locateBtn){const locate=L.control({position:"topright"});locate.onAdd=()=>{L.DomEvent.disableClickPropagation(locateBtn);return locateBtn;};locate.addTo(map);}
-  const note=L.control({position:"bottomleft"});
-  let noteEl=null;
-  const NOTE_OFF='Controlled airspace: tap <b>Airspace</b> (top right). Always verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a>.';
-  const NOTE_ON='Surface controlled + restricted airspace · Data: <a href="https://www.openaip.net" target="_blank" rel="noopener">openAIP</a> (CC BY-NC 4.0), community data, <b>not for navigation</b> — verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a> / NRC Drone Site Selection Tool before flying.';
-  note.onAdd=()=>{noteEl=L.DomUtil.create("div","map-airspace-note");noteEl.innerHTML=NOTE_OFF;L.DomEvent.disableClickPropagation(noteEl);return noteEl;};
-  /* airspace note box removed per Robin; disclaimer in popups/button title */
-  let airspaceLayer=null,airspaceLoading=false;
-  function toggleAirspace(btn){
-    if(airspaceLayer){
-      const on=!map.hasLayer(airspaceLayer);
-      if(on)airspaceLayer.addTo(map);else map.removeLayer(airspaceLayer);
-      btn.classList.toggle("active",on);btn.setAttribute("aria-pressed",on);
-      if(noteEl)noteEl.innerHTML=on?NOTE_ON:NOTE_OFF;
-      return;
-    }
-    if(airspaceLoading)return;
-    airspaceLoading=true;btn.textContent="Loading…";
-    fetch("/api/airspace").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(data=>{
-      const colour=k=>k==="Prohibited"?"#b91c1c":k==="Restricted"?"#d97706":"#2563eb";
-      airspaceLayer=L.geoJSON(data,{
-        style:f=>({color:colour(f.properties.kind),weight:1.5,opacity:.85,fillColor:colour(f.properties.kind),fillOpacity:.14}),
-        onEachFeature:(f,layer)=>{
-          const p=f.properties;
-          layer.bindPopup(`<b>${esc(p.name)}</b><br>${esc(p.kind)}${p.class?` · Class ${esc(p.class)}`:""}<br>${esc(p.floor||"SFC")}${p.ceiling?` – ${esc(p.ceiling)}`:""}<br><small>Community data (openAIP) — not for navigation. Verify in NAV Drone.</small>`);
-        }
-      });
-      airspaceLayer.addTo(map);
-      btn.textContent="Airspace";btn.classList.add("active");btn.setAttribute("aria-pressed","true");
-      if(noteEl)noteEl.innerHTML=NOTE_ON;
-    }).catch(()=>{
-      btn.textContent="Airspace";
-      if(noteEl)noteEl.innerHTML='Airspace layer could not load — verify in <a href="https://map.navdrone.ca" target="_blank" rel="noopener">NAV Drone</a>.';
-    }).finally(()=>{airspaceLoading=false;});
-  }
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
   Object.values(byProvider).forEach(list=>{
@@ -1499,7 +1529,7 @@ function viewService(id,params){
   const s=SERVICES.find(x=>x.id===id);
   if(!s){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Service not found</h3><p>This listing may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
   const p=providerById(s.providerId);
-  document.title=s.title+" — Drone Map Canada";
+  setSEO(s.title+" in "+s.city+", "+provName(s.province)+" | Drone Map Canada",s.desc+" Book with "+p.name+" in "+s.city+", "+provName(s.province)+". Guest booking available; payment held in escrow.","#/services/"+s.id);
   const days=[];const today=new Date();
   for(let i=0;i<12;i++){const d=new Date(today);d.setDate(today.getDate()+i);days.push(d);}
   const wanted=params.get("date");
@@ -1515,7 +1545,7 @@ function viewService(id,params){
         <span class="cat">${esc(s.category)}</span>
         <h1>${esc(s.title)}</h1>
         <div class="meta">${esc(s.city)}, ${esc(provName(s.province))} · ${stars(s)} (${s.reviews} reviews)${s.verified?' · <span class="verified">Verified reviewer</span>':""}</div>
-        <a class="mini-card" href="#/providers/${p.id}">
+        <a class="mini-card" href="${providerUrl(p)}">
           ${avatarHTML(p)}
           <span class="grow"><b>${esc(p.name)}</b><br><span class="meta">${esc(p.city)}, ${esc(provName(p.province))} · ${p.years} years reviewing</span></span>
           <b>View profile →</b>
@@ -1541,6 +1571,15 @@ function viewService(id,params){
         <div class="time-grid" id="timeGrid">${[9,10,11,12,13,14,15,16].map(h=>`
           <button class="time-btn" data-h="${h}">${h>12?h-12:h}:00 ${h>=12?"PM":"AM"}</button>`).join("")}
         </div>
+        ${currentUser()?"":`<div id="guestFields" style="border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0">
+          <b>Book as a guest</b>
+          <p class="fine" style="margin:6px 0 10px">No account needed. We only need your name and email for the booking and receipt.</p>
+          <div class="field"><label for="guestName">Your name</label><input id="guestName" type="text" autocomplete="name" placeholder="Your name"></div>
+          <div class="field"><label for="guestEmail">Email</label><input id="guestEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+          <label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input id="guestCreateAccount" type="checkbox" style="width:auto;margin-top:3px"> Create an account with this email (optional)</label>
+          <div class="field" id="guestPasswordWrap" hidden><label for="guestPassword">Choose a password</label><input id="guestPassword" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+          <p class="fine">Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Sign in</a>. If you created your account with Google, use Continue with Google — a password won't work unless you reset/set one.</p>
+        </div>`}
         <label for="notes">Notes for your reviewer</label>
         <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
         <button class="btn" id="payBtn" disabled>Select a time</button>
@@ -1550,6 +1589,8 @@ function viewService(id,params){
   </div>
   <div class="sticky-book"><b>${priceLabel(s)}</b><button class="btn" id="stickyBook">Book flight review</button></div>`;
   const payBtn=$("#payBtn");
+  const guestCreate=$("#guestCreateAccount");
+  if(guestCreate)guestCreate.addEventListener("change",()=>{$("#guestPasswordWrap").hidden=!guestCreate.checked;});
   document.querySelectorAll(".date-btn").forEach(b=>b.addEventListener("click",()=>{
     selDay=+b.dataset.i;
     document.querySelectorAll(".date-btn").forEach(x=>x.classList.toggle("active",x===b));
@@ -1561,20 +1602,41 @@ function viewService(id,params){
     payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
   }));
   payBtn.addEventListener("click",async()=>{
-    if(!currentUser()){sessionStorage.setItem("dmc_return","services/"+s.id);toast("Sign in to book.");location.hash="#/login";return;}
+    const me=currentUser();
+    let guestName="",guestEmail="";
+    if(!me){
+      guestName=($("#guestName")?.value||"").trim();
+      guestEmail=($("#guestEmail")?.value||"").trim().toLowerCase();
+      if(!guestName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)){
+        toast("Enter your name and a valid email to book as a guest.");return;}
+      if(guestCreate&&guestCreate.checked&&($("#guestPassword")?.value||"").length<6){
+        toast("Choose a password of at least 6 characters, or untick create account.");return;}
+    }
     if(SB_LIVE){
       payBtn.disabled=true;payBtn.textContent="Redirecting to secure checkout…";
       try{
+        if(!me&&guestCreate&&guestCreate.checked){
+          const {data,error}=await sb.auth.signUp({email:guestEmail,
+            password:$("#guestPassword").value,
+            options:{data:{display_name:guestName},
+                     emailRedirectTo:location.origin+location.pathname}});
+          if(error&&!/already|registered|exists/i.test(error.message))throw error;
+          if(data&&data.session){sbUser=data.user;await sbSyncProfile();}
+          else toast("Account created — check your email to confirm. Your guest booking will link to it by email.");
+        }
         const res=await sbApi("/api/create-checkout",{
           service_id:s.id,
           scheduled_date:days[selDay].toISOString().slice(0,10),
           scheduled_time:String(selTime).padStart(2,"0")+":00:00",
-          notes:$("#notes").value.trim(),candidate_name:currentUser().name});
+          notes:$("#notes").value.trim(),
+          candidate_name:me?me.name:guestName,
+          guest_name:me?undefined:guestName,
+          guest_email:me?undefined:guestEmail});
         if(res.url){location.href=res.url;return;}
         throw new Error("checkout_unavailable");
       }catch(err){
         payBtn.disabled=false;payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
-        toast(err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
+        toast(err.message==="guest_details_required"?"Enter your name and a valid email to book as a guest.":err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
               err.message==="slot_taken"?"That slot is already booked. Pick another time.":
               "Checkout isn't available right now. Please try again later.");
       }
@@ -1583,18 +1645,22 @@ function viewService(id,params){
     const dateIso=days[selDay].toISOString().slice(0,10);
     const timeLabel=`${selTime>12?selTime-12:selTime}:00 ${selTime>=12?"PM":"AM"}`;
     if(DB.bookings.some(b=>b.serviceId===s.id&&b.date===dateIso&&b.time===timeLabel&&["pending_payment","scheduled"].includes(b.status))){toast("That slot is already booked. Pick another time.");return;}
-    const u=currentUser();
+    const u=currentUser()||{id:null,name:guestName,email:guestEmail};
     const tx=calcTax(s.price*100,p);
     const bk={id:uid(),serviceId:s.id,serviceTitle:s.title,providerId:p.id,providerName:p.name,candidateId:u.id,candidateName:u.name,candidateEmail:u.email,province:s.province,city:s.city,date:dateIso,time:timeLabel,duration:s.duration,subtotalCents:tx.subtotalCents,taxCents:tx.taxCents,taxLines:tx.lines,totalCents:tx.totalCents,status:"pending_payment",notes:$("#notes").value.trim(),candidateConfirmed:false};
     DB.bookings.unshift(bk);saveDB();
     payBtn.disabled=true;payBtn.textContent="Processing payment…";
-    setTimeout(()=>{bk.status="scheduled";bk.paidAt=new Date().toISOString().slice(0,10);saveDB();toast("Booked — payment held in escrow.");location.hash="#/bookings";},900);
+    setTimeout(()=>{bk.status="scheduled";bk.paidAt=new Date().toISOString().slice(0,10);saveDB();toast("Booked — payment held in escrow.");location.hash=currentUser()?"#/bookings":"#/booking-confirmed?email="+encodeURIComponent(guestEmail)+"&name="+encodeURIComponent(guestName);},900);
   });
   $("#stickyBook").addEventListener("click",()=>$("#bookingCard").scrollIntoView({behavior:"smooth"}));
 }
 /* ---------- Provider profile ---------- */
 function viewProvider(id,params){
-  const p=providerById(id);
+  const p=providerBySlugOrId(id);
+  if(p&&id!==providerSlug(p)){
+    const q=params&&params.toString()?"?"+params:"";
+    history.replaceState(null,"","#/providers/"+providerSlug(p)+q);
+  }
   if(!p){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Reviewer not found</h3><p>This profile may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
   const services=orderedServices(SERVICES.filter(s=>s.providerId===p.id));
   const me=currentUser();
@@ -1612,7 +1678,7 @@ function viewProvider(id,params){
     :reviewedBookings.length?`<p class="fine" style="margin:10px 0 16px">${reviewedBookings.map(b=>{const r=DB.reviews.find(x=>x.bookingId===b.id);return `Your review for ${esc(b.serviceTitle)} is ${esc(r.status)}${r.status==="pending"?" — awaiting screening":""}.`;}).join(" ")}</p>`
     :me?`<p class="fine" style="margin:10px 0 16px">You can leave a review here after completing a booking with ${esc(p.name)}.</p>`
     :`<p class="fine" style="margin:10px 0 16px">Completed a booking with ${esc(p.name)}? <a href="#/login" style="font-weight:700;text-decoration:underline">Sign in</a> to leave a review.</p>`;
-  document.title=p.name+" — Drone Map Canada";
+  setSEO(p.name+" — Drone Flight Reviewer in "+p.city+", "+provName(p.province)+" | Drone Map Canada",p.bio,"#/providers/"+providerSlug(p));
   $("#app").innerHTML=`
   <div class="wrap detail">
     <p class="crumbs"><a href="#/">← Back to training</a></p>
@@ -1665,7 +1731,9 @@ function viewAuth(mode,params){
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":"Log in to your account"}</p>
     ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">🎉 You're invited to join as a <b>${inviteWhat}</b>. Use the email address the invite was sent to so it's applied automatically.</div>`:""}
-    ${mode!=="forgot"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button><div class="or-divider"><span>OR</span></div>`:""}
+    ${mode!=="forgot"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
+    <p class="fine" style="text-align:center;margin:8px 0 0">Created your account with Google? Use <b>Continue with Google</b> — email/password sign-in won't work for a Google account unless you first use Forgot password to set a password.</p>
+    <div class="or-divider"><span>OR</span></div>`:""}
     ${mode==="register"?`<div class="field"><label>Full name</label><input id="aName" type="text" required placeholder="Your name" value="${esc(params&&params.get("name")||"")}"></div>`:""}
     <div class="field"><label>Email</label><input id="aEmail" type="email" required placeholder="you@example.com" value="${esc(params&&params.get("email")||"")}"></div>
     ${mode!=="forgot"?`<div class="field"><label>Password</label><div class="pw-wrap"><input id="aPw" type="password" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">👁</button></div></div>`:""}
@@ -1701,7 +1769,11 @@ function viewAuth(mode,params){
         toast("Welcome to Drone Map Canada.");
         const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
         location.hash="#/"+(ret||homeRouteForRole());render();
-      }catch(err){toast(err.message||"Sign-in failed.");}
+      }catch(err){
+        const msg=err.message||"Sign-in failed.";
+        toast(/invalid login credentials/i.test(msg)
+          ?"That email/password didn't match. If you created your account with Google, use Continue with Google above — a password won't work unless you reset/set one with Forgot password."
+          :msg,9000);}
       return;
     }
     if(mode==="forgot"){toast("If that email has an account, a reset link is on its way.");return;}
@@ -1879,23 +1951,102 @@ function wireBookingActions(){
     }
   }));
 }
+
+function viewBookingConfirmed(params){
+  const email=params.get("email")||"",name=params.get("name")||"";
+  const sessionId=params.get("session_id")||"";
+  document.title="Booking confirmed — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><div class="empty" style="max-width:680px;margin:40px auto;text-align:left">
+    <p class="eyebrow">Guest booking</p>
+    <h1 style="margin:8px 0">Booking received</h1>
+    <p class="body" id="guestConfirmStatus">Thanks${name?", "+esc(name):""}. Your payment is being confirmed and will be held in escrow until your session is completed.${email?" A receipt will be sent to <b>"+esc(email)+"</b>.":""}</p>
+    <p class="body">No account is needed. If you'd like to track this booking, confirm completion, raise a dispute, or leave a review later, you can optionally create an account using the same email address — this booking will appear in My bookings automatically.</p>
+    <div class="row-actions">
+      <a class="btn" href="#/register?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}">Create an account (optional)</a>
+      <a class="btn btn-ghost" href="#/login?email=${encodeURIComponent(email)}">Sign in</a>
+      <a class="btn btn-ghost" href="#/">Browse training</a>
+    </div>
+    <p class="fine">Created your account with Google? Use Continue with Google on the sign-in page — a password won't work unless you reset/set one.</p>
+  </div></div>`;
+  if(SB_LIVE&&sessionId){
+    sbApi("/api/confirm-booking",{session_id:sessionId}).then(r=>{
+      const el=$("#guestConfirmStatus");if(!el)return;
+      if(r&&r.confirmed)el.innerHTML="Payment confirmed — your booking is scheduled and held in escrow until your session is completed."+(email?" A receipt will be sent to <b>"+esc(email)+"</b>.":"");
+    }).catch(()=>{});
+  }
+}
+function viewAccount(){
+  const u=currentUser();if(!u){location.hash="#/login";return;}
+  const role=effectiveRole()||u.role||"candidate";
+  const roleLabel={candidate:"Pilot / candidate",provider:"Reviewer / provider",province_admin:"Provincial admin",platform_admin:"Platform admin"}[role]||role;
+  const provider=(sbUser&&sbUser.app_metadata&&sbUser.app_metadata.provider)||"";
+  const providers=(sbUser&&sbUser.app_metadata&&sbUser.app_metadata.providers)||[];
+  const isGoogle=provider==="google"||providers.includes("google");
+  document.title="Account — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page" style="max-width:820px">
+    <p class="eyebrow">Account</p><h1>Your account</h1>
+    <div class="panel">
+      <div class="kv"><span>Name</span><b>${esc(u.name)}</b></div>
+      <div class="kv"><span>Email</span><b>${esc(u.email)}</b></div>
+      <div class="kv"><span>Account type</span><b>${esc(roleLabel)}</b></div>
+      ${isGoogle?`<p class="fine" style="margin-top:14px"><b>Google account:</b> sign in with Continue with Google. Email/password sign-in won't work for this account unless you use Forgot password to set a password.</p>`:""}
+      <div class="row-actions"><a class="btn btn-ghost" href="#/bookings">My bookings</a>
+      <button class="btn btn-ghost" id="accountLogout">Log out</button></div>
+    </div>
+    <div class="panel" style="border-color:#fecaca">
+      <h3 style="color:#b91c1c">Delete account</h3>
+      <p class="body">Deleting your account removes your sign-in and profile. Completed booking and payment records are kept for the other party and accounting, but detached from your account and anonymized. If you are a reviewer, your public profile and services will be removed.</p>
+      <p class="fine">You can't delete while you have an upcoming/disputed booking, a pending payout, or an admin role — resolve or hand those over first.</p>
+      <div class="field" style="max-width:420px"><label for="deleteEmail">Type your account email to confirm</label>
+      <input id="deleteEmail" type="email" autocomplete="off" placeholder="${esc(u.email)}"></div>
+      <div class="row-actions"><button class="btn btn-danger" id="deleteAccountBtn">Delete my account</button></div>
+    </div>
+  </div>`;
+  $("#accountLogout").addEventListener("click",async()=>{
+    if(SB_LIVE)await sb.auth.signOut();
+    sbUser=null;sbProfile=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();
+    toast("Logged out.");location.hash="#/";render();});
+  $("#deleteAccountBtn").addEventListener("click",async()=>{
+    const typed=($("#deleteEmail").value||"").trim().toLowerCase();
+    if(typed!==u.email.toLowerCase()){toast("Type your account email exactly to confirm deletion.");return;}
+    if(!await confirmAction({title:"Delete your account?",
+      body:"This permanently deletes your Drone Map Canada sign-in and profile. Completed records are detached and anonymized. This cannot be undone.",
+      confirmLabel:"Yes, delete my account",danger:true}))return;
+    const btn=$("#deleteAccountBtn");btn.disabled=true;btn.textContent="Deleting…";
+    try{
+      if(SB_LIVE){
+        await sbApi("/api/claim-provider",{action:"delete_account",confirm_email:typed});
+        await sb.auth.signOut().catch(()=>{});
+      }
+      DB.users=DB.users.filter(x=>x.email!==u.email);
+      DB.sessionEmail=null;DB.roleOverride=null;sbUser=null;sbProfile=null;saveDB();
+      toast("Your account has been deleted.");
+      location.hash="#/";render();
+    }catch(err){
+      btn.disabled=false;btn.textContent="Delete my account";
+      toast(err.message||"We couldn't delete your account. Please contact support.",9000);
+    }
+  });
+}
 function viewBookings(params){
   const u=currentUser(),tab=params.get("tab")||"upcoming";
   const mine=DB.bookings.filter(b=>b.candidateId===u.id||(b.candidateEmail&&u.email&&b.candidateEmail.toLowerCase()===u.email.toLowerCase()));
-  const needsReview=mine.filter(b=>b.status==="completed"&&!DB.reviews.some(r=>r.bookingId===b.id));
   const myProv=myProvider();
-  const assigned=myProv?DB.bookings.filter(b=>b.providerId===myProv.id):[];
+  const assignedOnly=!!myProv;
+  const assigned=myProv?DB.bookings.filter(b=>b.providerId===myProv.id||(myProv.userId&&b.providerUserId===myProv.userId)):[];
+  const needsReview=assignedOnly?[]:mine.filter(b=>b.status==="completed"&&!DB.reviews.some(r=>r.bookingId===b.id));
   const inTab=b=>tab==="all"?true:tab==="completed"?["completed","disputed"].includes(b.status):["pending_payment","scheduled"].includes(b.status);
-  const list=mine.filter(inTab),assignedList=assigned.filter(inTab);
-  const escrow=mine.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
+  const list=(assignedOnly?assigned:mine).filter(inTab);
+  const escrow=(assignedOnly?assigned:mine).filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   document.title="My bookings — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">${assigned.length?"Reviewer bookings":"Candidate workspace"}</p><h1>My bookings</h1><p class="muted">${assigned.length?"Bookings assigned to you as a reviewer, plus sessions you booked as a pilot.":"Sessions you booked as a pilot."}</p>
-    <div class="stat-cards">${assigned.length?`<div class="stat-card"><b>${assigned.filter(b=>b.status==="scheduled").length}</b><span>Assigned upcoming</span></div>`:""}<div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
-    <div class="stat-card"><b>${mine.length}</b><span>Total bookings</span></div></div>
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">${assignedOnly?"Reviewer bookings":"Candidate workspace"}</p><h1>My bookings</h1><p class="muted">${assignedOnly?"Bookings assigned to you as a reviewer.":"Sessions you booked as a pilot."}</p>
+    <div class="stat-cards">${assignedOnly?`<div class="stat-card"><b>${assigned.filter(b=>b.status==="scheduled").length}</b><span>Assigned upcoming</span></div>`:""}<div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
+    <div class="stat-card"><b>${assignedOnly?assigned.length:mine.length}</b><span>Total bookings</span></div></div>
     <div class="tabs">${[["upcoming","Upcoming"],["completed","Completed"],["all","All"]].map(t=>`<a href="#/bookings?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}${t[0]==="completed"&&needsReview.length?" ("+needsReview.length+" to review)":""}</a>`).join("")}</div>
     ${tab!=="completed"&&needsReview.length?`<div class="empty" style="margin-bottom:16px"><h3>${needsReview.length} completed session${needsReview.length===1?"":"s"} ready to review</h3><p>Leave a review — it is screened before it appears publicly.</p><a class="btn" href="#/bookings?tab=completed">Leave a review</a></div>`:""}
-    ${assigned.length?`<h2 style="margin:10px 0 14px">Assigned to you as reviewer</h2>${assignedList.length?assignedList.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No ${tab} assigned bookings</h3></div>`}<h2 style="margin:28px 0 14px">Booked by you</h2>`:""}
-    ${list.length?list.map(b=>bookingCard(b)).join(""):`<div class="empty"><h3>No ${tab} bookings</h3><p>Find a reviewer and book your first session.</p><a class="btn" href="#/">Browse training</a></div>`}
+    ${list.length?list.map(b=>bookingCard(b,{providerView:assignedOnly})).join("")
+      :assignedOnly?`<div class="empty"><h3>No ${tab} assigned bookings</h3><p>Bookings pilots make with you will appear here automatically.</p></div>`
+      :`<div class="empty"><h3>No ${tab} bookings</h3><p>Find a reviewer and book your first session.</p><a class="btn" href="#/">Browse training</a></div>`}
   </div>`;
   wireBookingActions();
   /* Return-from-Stripe fallback: if the webhook hasn't confirmed a paid
@@ -2205,7 +2356,7 @@ function viewStudio(params){
       ${providerTaxRates(p).map((t,i)=>`<div class="field"><label>${esc(t.label)} rate %</label>
         <input class="pfTaxRate" data-label="${esc(t.label)}" type="number" step="0.001" min="0" value="${t.rate}"></div>`).join("")}
     </div>
-    <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button><a class="btn btn-ghost" href="#/providers/${p.id}">View public profile</a></div></form>`;
+    <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button><a class="btn btn-ghost" href="${providerUrl(p)}">View public profile</a></div></form>`;
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>

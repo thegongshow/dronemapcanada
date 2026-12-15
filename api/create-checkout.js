@@ -1,7 +1,10 @@
 // POST /api/create-checkout
 // Body: { service_id, scheduled_date, scheduled_time, notes?, aircraft?,
-//         candidate_name? }
-// Auth: Supabase JWT. Creates a pending_payment booking + Stripe Checkout
+//         candidate_name?, guest_name?, guest_email? }
+// Auth: Supabase JWT, or guest checkout with guest_name + guest_email
+// (account creation is optional; the booking is claimed by email if the
+// guest later creates/signs into an account with the same address).
+// Creates a pending_payment booking + Stripe Checkout
 // Session (separate charges & transfers: funds held on platform balance,
 // split later by release-payout). Returns { url } to redirect to Stripe.
 import crypto from "node:crypto";
@@ -12,12 +15,20 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
 
   const user = await requireUser(req);
-  if (!user) return res.status(401).json({ error: "sign_in_required" });
-
-  const { service_id, scheduled_date, scheduled_time, notes, aircraft, candidate_name } =
-    req.body || {};
+  const { service_id, scheduled_date, scheduled_time, notes, aircraft, candidate_name,
+          guest_name, guest_email } = req.body || {};
   if (!service_id || !scheduled_date || !scheduled_time)
     return res.status(400).json({ error: "missing_fields" });
+  const guestName = String(guest_name || candidate_name || "").trim().slice(0, 120);
+  const guestEmail = String(guest_email || "").trim().toLowerCase().slice(0, 254);
+  const candidateEmail = String(user?.email || guestEmail).trim().toLowerCase();
+  const candidateName = String(candidate_name || guestName || "").trim().slice(0, 120);
+  if (!user && (!guestName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)))
+    return res.status(400).json({ error: "guest_details_required",
+      message: "Enter your name and a valid email to book as a guest." });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduled_date) ||
+      !/^\d{2}:\d{2}(:\d{2})?$/.test(scheduled_time))
+    return res.status(400).json({ error: "invalid_schedule" });
 
   try {
     let service = null;
@@ -105,7 +116,7 @@ export default async function handler(req, res) {
 
     const bookingBody = {
         status: "pending_payment",
-        candidate_id: user.id,
+        candidate_id: user?.id || null,
         service_id: service.id,
         provider_id: service.provider_id,
         provider_user_id: service.provider_user_id,
@@ -122,8 +133,8 @@ export default async function handler(req, res) {
         total_cents,
         notes: notes || null,
         aircraft: aircraft || null,
-        candidate_name: candidate_name || null,
-        candidate_email: user.email,
+        candidate_name: candidateName || null,
+        candidate_email: candidateEmail,
     };
     let booking = null;
     const attempts = [bookingBody];
@@ -144,12 +155,19 @@ export default async function handler(req, res) {
         if (booking) break;
       } catch (e) { console.warn("booking insert attempt failed", e.message); }
     }
-    if (!booking) booking = { id: crypto.randomUUID(), unrecorded: true };
+    if (!booking) {
+      // Never take payment for a booking we could not record (e.g. guest
+      // checkout before the guest-bookings migration is run).
+      return res.status(503).json({ error: "booking_unavailable",
+        message: user
+          ? "Booking is temporarily unavailable. Please try again shortly."
+          : "Guest booking is temporarily unavailable. Please create an account or try again shortly." });
+    }
 
     const session = await stripe("checkout/sessions", {
       mode: "payment",
       currency: "cad",
-      customer_email: user.email,
+      customer_email: candidateEmail,
       line_items: [
         {
           quantity: 1,
@@ -163,8 +181,11 @@ export default async function handler(req, res) {
       payment_intent_data: { transfer_group: `booking_${booking.id}` },
       metadata: { booking_id: booking.id, service_id: String(service.id),
         service_title: service.title, provider_name: service.provider_name || "",
-        scheduled_date, scheduled_time },
-      success_url: `${siteUrl()}/#/bookings?paid=1&session_id={CHECKOUT_SESSION_ID}`,
+        scheduled_date, scheduled_time, guest: user ? "false" : "true" },
+      success_url: user
+        ? `${siteUrl()}/#/bookings?paid=1&session_id={CHECKOUT_SESSION_ID}`
+        : `${siteUrl()}/#/booking-confirmed?session_id={CHECKOUT_SESSION_ID}` +
+          `&email=${encodeURIComponent(candidateEmail)}&name=${encodeURIComponent(candidateName)}`,
       cancel_url: `${siteUrl()}/#/services/${encodeURIComponent(service.id)}?cancelled=1`,
     });
 

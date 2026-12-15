@@ -101,7 +101,9 @@ export function bookingReceiptEmail({ booking }) {
       ["Total paid", money(b.total_cents)],
     ])}
     <p style="color:${MUTED}">Escrow: your payment is released only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
-    ${btn("View my bookings", "/#/bookings")}`);
+    ${b.candidate_id ? btn("View my bookings", "/#/bookings")
+      : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking, confirm completion, or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
+    ${btn("Create an account (optional)", `/#/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
   const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/#/bookings`;
   return { subject, html, text };
 }
@@ -221,7 +223,9 @@ export function completionEmail({ booking, value }) {
       ...(value.tcAccount ? [["Candidate TC account #", value.tcAccount]] : []),
       ...(value.notes ? [["Reviewer notes", value.notes]] : []),
     ])}
-    ${btn("Confirm in My bookings", "/#/bookings")}`);
+    ${b.candidate_id ? btn("Confirm in My bookings", "/#/bookings")
+      : `<p style="color:${MUTED}">You booked as a guest. To confirm, dispute, or leave a review, optionally create an account using this same email address — this booking will be linked to it automatically.</p>
+    ${btn("Create an account (optional)", `/#/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
   const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Confirm or dispute: ${siteUrl()}/#/bookings`;
   return { subject, html, text };
 }

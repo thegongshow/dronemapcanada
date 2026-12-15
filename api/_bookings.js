@@ -32,6 +32,15 @@ export async function myBookings(req, res) {
     const role = profile?.role || "candidate";
     const isPlatform = role === "platform_admin";
 
+    // Claim guest bookings made with this email (optional-account
+    // checkout): stamp candidate_id so confirm/dispute/review work.
+    if (email) {
+      await db(
+        `bookings?candidate_email=eq.${encodeURIComponent(email)}&candidate_id=is.null`,
+        { method: "PATCH", body: { candidate_id: user.id } }
+      ).catch((e) => console.warn("guest booking claim skipped:", e.message));
+    }
+
     const linked = await db(
       `provider_profiles?user_id=eq.${user.id}&select=id`).catch(() => []);
     const providerIds = (linked || []).map((p) => p.id).filter((id) => UUID.test(id));

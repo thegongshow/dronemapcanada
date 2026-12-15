@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /preview.html
+Disallow: /api/
+
+Sitemap: https://dronemapcanada.ca/sitemap.xml

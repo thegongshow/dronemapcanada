@@ -111,7 +111,7 @@ on conflict (code) do nothing;
 -- --------------------------------------------------------- provider profiles
 create table if not exists public.provider_profiles (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.profiles (id) on delete cascade,
+  user_id uuid references public.profiles (id) on delete set null,
   invited_email text,
   display_name text not null,
   avatar_url text,
@@ -184,7 +184,7 @@ create index if not exists services_provider_idx on public.services (provider_id
 -- ---------------------------------------------------------------- bookings
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
-  candidate_id uuid not null references public.profiles (id) on delete cascade,
+  candidate_id uuid references public.profiles (id) on delete set null,
   service_id uuid not null references public.services (id) on delete restrict,
   provider_id uuid not null references public.provider_profiles (id) on delete restrict,
   provider_user_id uuid references public.profiles (id) on delete set null,
@@ -264,7 +264,7 @@ create table if not exists public.reviews (
   service_id uuid references public.services (id) on delete set null,
   provider_id uuid references public.provider_profiles (id) on delete set null,
   provider_user_id uuid references public.profiles (id) on delete set null,
-  candidate_id uuid not null references public.profiles (id) on delete cascade,
+  candidate_id uuid references public.profiles (id) on delete set null,
   candidate_name text,
   rating int not null check (rating between 1 and 5),
   comment text,
