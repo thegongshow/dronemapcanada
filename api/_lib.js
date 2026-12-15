@@ -75,5 +75,15 @@ export async function stripe(path, params = {}, { idempotencyKey } = {}) {
   return data;
 }
 
+// GET variant for retrieving Stripe objects (e.g. Checkout Sessions).
+export async function stripeGet(path) {
+  const r = await fetch(`https://api.stripe.com/v1/${path}`, {
+    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}` },
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(`stripe GET ${path}: ${data?.error?.message || r.status}`);
+  return data;
+}
+
 export const siteUrl = () =>
   env("SITE_URL") || "https://dronemapcanada.ca";

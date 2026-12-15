@@ -6,7 +6,7 @@
 // charge.dispute.created.
 import crypto from "node:crypto";
 import { configured, env, db } from "./_lib.js";
-import { sendEmail, bookingReceiptEmail, providerBookingEmail } from "./_email.js";
+import { confirmPaidBooking } from "./_confirm.js";
 
 // Vercel: need the raw body for signature verification.
 export const config = { api: { bodyParser: false } };
@@ -18,16 +18,25 @@ async function rawBody(req) {
 }
 
 function verifySignature(payload, header, secret) {
-  const parts = Object.fromEntries(
-    (header || "").split(",").map((p) => p.split("=").map((s) => s.trim()))
-  );
-  if (!parts.t || !parts.v1) return false;
-  if (Math.abs(Date.now() / 1000 - Number(parts.t)) > 300) return false;
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(`${parts.t}.${payload}`)
-    .digest("hex");
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1));
+  // Header: t=<ts>,v1=<sig>[,v1=<sig>...][,v0=...]. Stripe may send
+  // multiple v1 values (e.g. during secret rotation) — accept any match.
+  let t = null;
+  const sigs = [];
+  for (const part of (header || "").split(",")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
+    if (k === "t") t = v;
+    else if (k === "v1") sigs.push(v);
+  }
+  if (!t || !sigs.length) return false;
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+  const expected = Buffer.from(
+    crypto.createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex"));
+  return sigs.some((s) => {
+    const b = Buffer.from(s);
+    return b.length === expected.length && crypto.timingSafeEqual(expected, b);
+  });
 }
 
 export default async function handler(req, res) {
@@ -45,52 +54,30 @@ export default async function handler(req, res) {
   try {
     switch (event.type) {
       case "checkout.session.completed": {
-        const bookingId = obj.metadata?.booking_id;
-        if (bookingId && obj.payment_status === "paid") {
-          // Idempotent: only transition from pending_payment.
-          const updated = await db(
-            `bookings?id=eq.${bookingId}&status=eq.pending_payment`,
-            {
-              method: "PATCH",
-              prefer: "return=representation",
-              body: {
-                status: "scheduled",
-                paid_at: new Date().toISOString(),
-                stripe_payment_intent_id: obj.payment_intent,
-              },
-            }
-          );
-          if (updated?.length) {
-            const svc = updated[0].service_id;
-            const [s] = await db(`services?id=eq.${svc}&select=bookings_count`);
-            if (s) await db(`services?id=eq.${svc}`, {
-              method: "PATCH",
-              body: { bookings_count: (s.bookings_count || 0) + 1 },
-            });
-            // Receipt to candidate + notification to provider (no-op
-            // until RESEND_API_KEY is set; never fails the webhook).
-            const booking = updated[0];
-            if (booking.candidate_email)
-              await sendEmail({ to: booking.candidate_email,
-                ...bookingReceiptEmail({ booking }) });
-            if (booking.provider_user_id) {
-              const [pp] = await db(
-                `profiles?id=eq.${booking.provider_user_id}&select=email`);
-              if (pp?.email)
-                await sendEmail({ to: pp.email,
-                  ...providerBookingEmail({ booking }) });
-            }
-          }
+        if (obj.payment_status === "paid") {
+          // Match by metadata booking_id, falling back to the stored
+          // stripe_checkout_session_id. Idempotent transition; a DB
+          // error throws so Stripe retries instead of acking a lost
+          // confirmation (the confirm-booking fallback also covers it).
+          const booking = await confirmPaidBooking({
+            bookingId: obj.metadata?.booking_id,
+            sessionId: obj.id,
+            paymentIntent: obj.payment_intent,
+          });
+          console.log("checkout.session.completed", obj.id,
+            booking ? `booking ${booking.id} scheduled` : "no pending booking matched");
         }
         break;
       }
       case "checkout.session.expired": {
         const bookingId = obj.metadata?.booking_id;
-        if (bookingId)
-          await db(`bookings?id=eq.${bookingId}&status=eq.pending_payment`, {
-            method: "PATCH",
-            body: { status: "cancelled" },
-          });
+        const filter = bookingId
+          ? `id=eq.${encodeURIComponent(bookingId)}`
+          : `stripe_checkout_session_id=eq.${encodeURIComponent(obj.id)}`;
+        await db(`bookings?${filter}&status=eq.pending_payment`, {
+          method: "PATCH",
+          body: { status: "cancelled" },
+        });
         break;
       }
       case "account.updated": {
@@ -115,9 +102,11 @@ export default async function handler(req, res) {
         break; // ignore unhandled events
     }
   } catch (e) {
-    // Signature already verified. DB schema/seed gaps must not make Stripe
-    // retry forever; log loudly and ack. Payment itself is in Stripe.
-    console.error("webhook handler error (acked)", event.type, e);
+    // Signature verified but handling failed: return 500 so Stripe
+    // retries with backoff. Transitions are idempotent, and the
+    // confirm-booking return fallback covers the candidate meanwhile.
+    console.error("webhook handler error (will retry)", event.type, e);
+    return res.status(500).json({ error: "handler_failed" });
   }
   return res.status(200).json({ received: true });
 }

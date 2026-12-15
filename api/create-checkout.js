@@ -76,6 +76,7 @@ export default async function handler(req, res) {
     const total_cents = subtotal_cents + tax_cents;
 
     const bookingBody = {
+        status: "pending_payment",
         candidate_id: user.id,
         service_id: service.id,
         provider_id: service.provider_id,
@@ -103,6 +104,8 @@ export default async function handler(req, res) {
     // Seed service: FK columns point at rows that may not exist yet.
     const { service_id: _sid, provider_id: _pid, provider_user_id: _puid, ...noFk } = noTax;
     attempts.push(noFk);
+    const { status: _st, ...noStatus } = noFk;
+    attempts.push(noStatus);
     for (const body of attempts) {
       try {
         [booking] = await db("bookings", { method: "POST", prefer: "return=representation", body });
@@ -129,7 +132,7 @@ export default async function handler(req, res) {
       metadata: { booking_id: booking.id, service_id: String(service.id),
         service_title: service.title, provider_name: service.provider_name || "",
         scheduled_date, scheduled_time },
-      success_url: `${siteUrl()}/#/bookings?paid=1`,
+      success_url: `${siteUrl()}/#/bookings?paid=1&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl()}/#/services/${encodeURIComponent(service.id)}?cancelled=1`,
     });
 

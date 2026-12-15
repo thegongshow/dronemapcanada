@@ -1,0 +1,63 @@
+// Shared paid-booking transition used by the Stripe webhook and by
+// /api/confirm-booking (return-from-checkout fallback). Idempotent: only
+// a pending_payment booking transitions to scheduled, exactly once, so
+// whichever path fires first wins and the other is a no-op.
+import { db } from "./_lib.js";
+import { sendEmail, bookingReceiptEmail, providerBookingEmail } from "./_email.js";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function patchBooking(filter, paymentIntent) {
+  const full = {
+    status: "scheduled",
+    paid_at: new Date().toISOString(),
+    ...(paymentIntent ? { stripe_payment_intent_id: paymentIntent } : {}),
+  };
+  try {
+    return await db(`bookings?${filter}&status=eq.pending_payment`, {
+      method: "PATCH", prefer: "return=representation", body: full,
+    });
+  } catch (e) {
+    // Legacy schema may lack paid_at / stripe_payment_intent_id: the
+    // status transition itself must not die on optional columns.
+    console.warn("booking confirm full patch failed, status-only retry", e.message);
+    return db(`bookings?${filter}&status=eq.pending_payment`, {
+      method: "PATCH", prefer: "return=representation", body: { status: "scheduled" },
+    });
+  }
+}
+
+// Returns the transitioned booking row, or null if no pending booking
+// matched (already confirmed, cancelled, or unrecorded).
+export async function confirmPaidBooking({ bookingId, sessionId, paymentIntent }) {
+  let updated = null;
+  if (bookingId && UUID.test(bookingId))
+    updated = await patchBooking(`id=eq.${bookingId}`, paymentIntent);
+  if (!updated?.length && sessionId)
+    updated = await patchBooking(
+      `stripe_checkout_session_id=eq.${encodeURIComponent(sessionId)}`, paymentIntent);
+  if (!updated?.length) return null;
+
+  const booking = updated[0];
+  try {
+    if (booking.service_id && UUID.test(booking.service_id)) {
+      const [s] = await db(`services?id=eq.${booking.service_id}&select=bookings_count`);
+      if (s) await db(`services?id=eq.${booking.service_id}`, {
+        method: "PATCH", body: { bookings_count: (s.bookings_count || 0) + 1 },
+      });
+    }
+  } catch (e) { console.warn("bookings_count update failed", e.message); }
+
+  // Receipt + provider notification (no-op until RESEND_API_KEY is set).
+  try {
+    if (booking.candidate_email)
+      await sendEmail({ to: booking.candidate_email, ...bookingReceiptEmail({ booking }) });
+    if (booking.provider_user_id) {
+      const [pp] = await db(`profiles?id=eq.${booking.provider_user_id}&select=email`);
+      if (pp?.email)
+        await sendEmail({ to: pp.email, ...providerBookingEmail({ booking }) });
+    }
+  } catch (e) { console.warn("booking emails failed", e.message); }
+
+  return booking;
+}
