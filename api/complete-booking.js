@@ -3,7 +3,8 @@
 //  { action:"complete", booking_id, completion_date, start_time, end_time,
 //    result:"pass"|"fail", tc_reference_number, notes? }
 //    Provider (or platform admin) submits the flight-review completion
-//    details. ALL fields mandatory except notes. Only then does the
+//    details. ALL fields mandatory except notes (incl. candidate pilot
+//    certificate # and TC account #). Only then does the
 //    booking become "completed" and the 70/30 payout row get created
 //    (pending; releasable on candidate confirm or dispute-window expiry).
 //  { action:"confirm", booking_id }  candidate confirms completion.
@@ -39,10 +40,12 @@ export function validateCompletion(b) {
       "Enter the Transport Canada Flight Review Reference number.";
   const pilotCert = String(b.candidate_pilot_certificate_number || "").trim();
   const tcAccount = String(b.candidate_tc_account_number || "").trim();
-  if (pilotCert.length > 64)
-    fields.candidate_pilot_certificate_number = "Keep it to 64 characters or fewer.";
-  if (tcAccount.length > 64)
-    fields.candidate_tc_account_number = "Keep it to 64 characters or fewer.";
+  if (pilotCert.length < 3 || pilotCert.length > 64)
+    fields.candidate_pilot_certificate_number =
+      "Enter the candidate's pilot certificate number.";
+  if (tcAccount.length < 3 || tcAccount.length > 64)
+    fields.candidate_tc_account_number =
+      "Enter the candidate's TC account number.";
   if (notes.length > 2000)
     fields.notes = "Notes must be 2000 characters or fewer.";
   return { fields, value: { date, start, end, result, tc, notes, pilotCert, tcAccount } };

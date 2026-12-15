@@ -10,7 +10,7 @@ alter table public.bookings add column if not exists completion_notes text;
 alter table public.bookings add column if not exists completion_submitted_at timestamptz;
 alter table public.bookings add column if not exists completion_submitted_by uuid;
 alter table public.bookings add column if not exists tc_reference_number text;
--- Optional candidate identifiers recorded at completion.
+-- Candidate identifiers recorded at completion (mandatory in form/API).
 alter table public.bookings add column if not exists candidate_pilot_certificate_number text;
 alter table public.bookings add column if not exists candidate_tc_account_number text;
 alter table public.bookings add column if not exists candidate_confirmed boolean not null default false;

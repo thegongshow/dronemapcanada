@@ -1266,7 +1266,7 @@ function wireBookingActions(){
       <p class="fine" style="margin-bottom:16px">${esc(b.serviceTitle)} · Candidate: ${esc(b.candidateName)}<br>
       Submitting these details completes the booking and triggers the payout
       (released on candidate confirmation, or after the 7-day dispute window).
-      All fields are required except notes and the candidate numbers.</p>
+      All fields are required except notes.</p>
       <form class="complete-form" id="completeForm" novalidate>
         <div class="form-error" id="cfError"></div>
         <div class="field"><label>Date conducted <span class="req">*</span></label>
@@ -1285,10 +1285,10 @@ function wireBookingActions(){
         <div class="field"><label>Transport Canada Flight Review Reference number <span class="req">*</span></label>
           <input type="text" id="cfTcRef" required maxlength="64" placeholder="TC reference number"></div>
         <div class="form-grid">
-          <div class="field"><label>Candidate pilot certificate # <span class="opt">(optional)</span></label>
-            <input type="text" id="cfPilotCert" maxlength="64" placeholder="Pilot certificate number"></div>
-          <div class="field"><label>Candidate TC account # <span class="opt">(optional)</span></label>
-            <input type="text" id="cfTcAccount" maxlength="64" placeholder="TC account number"></div>
+          <div class="field"><label>Candidate pilot certificate # <span class="req">*</span></label>
+            <input type="text" id="cfPilotCert" required maxlength="64" placeholder="Pilot certificate number"></div>
+          <div class="field"><label>Candidate TC account # <span class="req">*</span></label>
+            <input type="text" id="cfTcAccount" required maxlength="64" placeholder="TC account number"></div>
         </div>
         <div class="field"><label>Notes <span class="opt">(optional)</span></label>
           <textarea id="cfNotes" maxlength="2000" placeholder="Anything the candidate or platform should know…"></textarea></div>
@@ -1311,6 +1311,8 @@ function wireBookingActions(){
         if(v.start_time&&v.end_time&&v.end_time<=v.start_time)errs.push("end time after start time");
         if(!v.result)errs.push("Pass / Fail result");
         if(v.tc_reference_number.length<3)errs.push("TC Flight Review Reference number");
+        if(v.candidate_pilot_certificate_number.length<3)errs.push("candidate pilot certificate number");
+        if(v.candidate_tc_account_number.length<3)errs.push("candidate TC account number");
         const errBox=$("#cfError");
         if(errs.length){errBox.textContent="Please provide: "+errs.join(", ")+".";
           errBox.style.display="block";return;}
