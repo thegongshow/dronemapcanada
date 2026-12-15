@@ -442,6 +442,11 @@ footer ul a:hover{color:var(--bg)}
 @keyframes dotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
 .pill i,.logo .dot{display:inline-block;animation:dotPulse 2.8s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.pill i,.logo .dot{animation:none}}
+
+/* Hero fills first view; map heading below the fold */
+.hero{min-height:calc(100svh - 72px);display:flex;flex-direction:column;padding-bottom:28px}
+.hero-grid{flex:1;align-content:center;width:100%}
+.hero .search-card{margin-top:28px}
 </style>
 <style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}.map-airspace-note{max-width:270px;line-height:1.35}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
 /* Map control panel (right side) */
@@ -1006,6 +1011,7 @@ function viewHome(params){
           <input id="fDate" type="date" value="${esc(date)}"></div>
         <button class="btn search-btn" type="submit">⌕&nbsp; Search</button>
       </form>
+    </div>
       <div class="hero-map">
         <div class="hero-map-head">
           <div><h2>Drone reviewers across Canada</h2>
@@ -1016,7 +1022,6 @@ function viewHome(params){
           <button type="button" class="find-me" id="findMe" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>
         </div>
       </div>
-    </div>
     <section id="listings">
       <div class="list-head">
         <div><h2>Flight reviews &amp; training</h2><p class="count-line">${results.length} service${results.length===1?"":"s"}</p></div>
