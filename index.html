@@ -156,7 +156,15 @@ input[type=range]{width:100%;accent-color:var(--teal)}
 .includes li::before{content:"✓";color:var(--teal2);font-weight:800;background:#e3f0ee;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;font-size:13px}
 .mini-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:22px}
 .avatar{width:58px;height:58px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:0 0 auto;overflow:hidden}
-.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.card-avatar{width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:800;font-size:11px;flex:0 0 auto;overflow:hidden}
+.card-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-panel{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.photo-panel .avatar{width:96px;height:96px;font-size:32px;border-radius:24px}
+.photo-panel h3{margin:0 0 6px}.photo-panel p{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 14px;max-width:460px}
+.photo-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.photo-choose{cursor:pointer}.photo-choose input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
+.photo-status{font-size:13px;color:var(--muted);font-weight:600}
 .mini-card .grow{flex:1}
 .booking{background:#fff;border:1px solid var(--line);border-radius:22px;padding:22px;position:sticky;top:84px;box-shadow:0 14px 38px rgba(11,59,58,.09)}
 .booking .price{font-size:26px;font-weight:800;letter-spacing:-.02em}
@@ -817,7 +825,7 @@ function serviceArt(svc){
   words.forEach(w=>{if((line+" "+w).trim().length>20&&line){lines.push(line);line=w;}else line=(line+" "+w).trim();});
   if(line)lines.push(line);
   const shown=lines.slice(0,3);
-  const startY=362-(shown.length-1)*34;
+  const startY=392-(shown.length-1)*34;
   const tspans=shown.map((l,i)=>`<tspan x="400" y="${startY+i*68}">${esc(l)}</tspan>`).join("");
   const gid="sg"+Math.random().toString(36).slice(2,9);
   return `<svg class="service-art" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(title)} — Drone Map Canada">
@@ -837,7 +845,6 @@ function serviceArt(svc){
   </g>
   <rect x="368" y="232" width="64" height="5" rx="2.5" fill="#e2472c"/>
   <text text-anchor="middle" font-family="'Bricolage Grotesque',sans-serif" font-size="56" font-weight="700" letter-spacing="-.5" fill="#f6f9f7">${tspans}</text>
-  <text x="400" y="${startY+shown.length*68+6}" text-anchor="middle" font-family="'Public Sans',sans-serif" font-size="19" font-weight="600" letter-spacing="3" fill="rgba(246,249,247,.62)">${esc(String(svc.category||"RPAS TRAINING").toUpperCase())}</text>
 </svg>`;
 }
 
@@ -845,7 +852,11 @@ const provName=c=>(PROVINCES.find(p=>p[0]===c)||[])[1]||c;
 const provCode=v=>{const t=String(v||"").trim().toLowerCase();const f=PROVINCES.find(p=>p[0].toLowerCase()===t||p[1].toLowerCase()===t);return f?f[0]:String(v||"").trim().toUpperCase();};
 const providerById=id=>PROVIDERS.find(p=>p.id===id);
 const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
-const initials=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+/* Provider photo with initials fallback (cards, profile, service, map, studio). */
+function avatarHTML(p,cls="avatar",style=""){const name=(p&&p.name)||"Reviewer";const ini=esc(initials(name));
+  return p&&p.avatarUrl?`<span class="${cls}"${style?` style="${style}"`:""}><img src="${esc(p.avatarUrl)}" alt="${esc(name)}" loading="lazy" onerror="this.parentNode.textContent='${ini}'"></span>`
+    :`<span class="${cls}"${style?` style="${style}"`:""} aria-hidden="true">${ini}</span>`;}
 let toastTimer;
 function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms||4200);}
 function stars(s){return `<span class="star">★</span> ${s.rating.toFixed(1)} (${s.reviews})`;}
@@ -912,7 +923,7 @@ function cardHTML(s){
     <div class="card-body">
       <span class="cat">${esc(s.category)} · ${esc(s.city)}, ${esc(s.province)}</span>
       <h3>${esc(s.title)}</h3>
-      <div class="meta provider-row"><span class="provider-ic">◉</span><span class="provider-name">${esc(p.name)}</span><span class="rating-inline">${stars(s)}</span></div>
+      <div class="meta provider-row">${avatarHTML(p,"card-avatar")}<span class="provider-name">${esc(p.name)}</span><span class="rating-inline">${stars(s)}</span></div>
       <div class="card-foot"><div><span class="card-price">${priceLabel(s)}</span><span class="card-dur">${esc(s.duration)}</span></div><span class="view-book">View &amp; book →</span></div>
     </div></a>`;
 }
@@ -1091,9 +1102,7 @@ function providerPopupHTML(p,visibleList){
   const all=SERVICES.filter(x=>x.providerId===p.id);
   const services=all.length?all:(visibleList||[]);
   const cheapest=services.length?services.reduce((a,x)=>x.price<a.price?x:a,services[0]):null;
-  const avatar=p.avatarUrl
-    ?`<span class="provider-card-avatar"><img src="${esc(p.avatarUrl)}" alt="${esc(p.name)}" onerror="this.remove()"></span>`
-    :`<span class="provider-card-avatar" aria-hidden="true">${esc(initials(p.name||"?"))}</span>`;
+  const avatar=avatarHTML(p,"provider-card-avatar");
   return `<div class="provider-card">
     <div class="provider-card-head">${avatar}
       <div><div class="provider-card-name">${esc(p.name)}</div>
@@ -1246,7 +1255,7 @@ function viewService(id,params){
         <h1>${esc(s.title)}</h1>
         <div class="meta">📍 ${esc(s.city)}, ${esc(provName(s.province))} · ${stars(s)} (${s.reviews} reviews)${s.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""}</div>
         <a class="mini-card" href="#/providers/${p.id}">
-          <span class="avatar">${initials(p.name)}</span>
+          ${avatarHTML(p)}
           <span class="grow"><b>${esc(p.name)}</b><br><span class="meta">${esc(p.city)}, ${esc(provName(p.province))} · ${p.years} years reviewing</span></span>
           <b>View profile →</b>
         </a>
@@ -1332,7 +1341,7 @@ function viewProvider(id,params){
   <div class="wrap detail">
     <p class="crumbs"><a href="#/">← Back to training</a></p>
     <div class="profile-head">
-      <span class="avatar">${initials(p.name)}</span>
+      ${avatarHTML(p)}
       <div>
         <h1 style="margin:0 0 8px">${esc(p.name)}</h1>
         <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""} · ${stars(p)} (${p.reviews} reviews)</div>
@@ -1846,6 +1855,7 @@ function viewStudio(params){
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=records">My records (${recordRows(myBookings).length})</a>
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=services">Manage services</a>
       <a class="btn btn-ghost btn-sm" href="#/provider?tab=profile">Tax settings</a>
+      <a class="btn btn-ghost btn-sm" href="#/provider?tab=profile">${p.avatarUrl?"Change profile photo":"Add profile photo"}</a>
       <a class="btn btn-ghost btn-sm" href="#/providers/${p.id}">View public profile</a></div>
     ${(()=>{const nxt=myBookings.filter(b=>b.status==="scheduled").sort((a,b)=>a.date.localeCompare(b.date))[0];
       return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
@@ -1869,7 +1879,12 @@ function viewStudio(params){
       <input type="time" id="avStart${i}" value="${a?a.start:"09:00"}"><input type="time" id="avEnd${i}" value="${a?a.end:"17:00"}"><span></span></div>`;}).join("")}
     <div class="row-actions"><button class="btn" type="submit">Save availability</button></div></form>`;
   }
-  if(tab==="profile")body=`<form class="panel" id="profileForm"><div class="form-grid">
+  if(tab==="profile")body=`<div class="panel photo-panel">${avatarHTML(p)}
+      <div><h3>Profile photo</h3><p>This photo shows on your service cards, your public profile and the map, so pilots can put a face to your name. A clear, square headshot works best — we crop and resize it for you.</p>
+      <div class="photo-actions"><label class="btn btn-sm photo-choose">${p.avatarUrl?"Change photo":"Choose photo"}<input type="file" id="pfPhoto" accept="image/jpeg,image/png,image/webp"></label>
+      ${p.avatarUrl?'<button type="button" class="btn btn-ghost btn-sm" id="pfPhotoRemove">Remove photo</button>':""}
+      <span class="photo-status" id="pfPhotoStatus"></span></div></div></div>
+    <form class="panel" id="profileForm"><div class="form-grid">
       <div class="field"><label>Display name</label><input id="pfName" type="text" value="${esc(p.name)}"></div>
       <div class="field"><label>City</label><input id="pfCity" type="text" value="${esc(p.city)}"></div>
       <div class="field"><label>Years reviewing</label><input id="pfYears" type="number" min="0" value="${p.years}"></div>
@@ -1904,6 +1919,36 @@ function viewStudio(params){
   const af=$("#availForm");if(af)af.addEventListener("submit",e=>{e.preventDefault();
     p.availability=[0,1,2,3,4,5,6].filter(i=>$("#avOn"+i).checked).map(i=>({day:i,start:$("#avStart"+i).value,end:$("#avEnd"+i).value}));
     saveDB();toast("Availability saved.");});
+  const photoInput=$("#pfPhoto");
+  if(photoInput)photoInput.addEventListener("change",async()=>{
+    const file=photoInput.files&&photoInput.files[0];photoInput.value="";if(!file)return;
+    const status=$("#pfPhotoStatus");const setStatus=t=>{if(status)status.textContent=t;};
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type))return toast("Please choose a JPG, PNG or WebP photo.");
+    if(file.size>10*1024*1024)return toast("That photo is too large — please choose one under 10 MB.");
+    setStatus("Preparing photo…");
+    try{
+      const dataUrl=await new Promise((resolve,reject)=>{
+        const img=new Image(),url=URL.createObjectURL(file);
+        img.onload=()=>{try{const side=Math.min(img.naturalWidth,img.naturalHeight);
+          const c=document.createElement("canvas");c.width=c.height=512;
+          c.getContext("2d").drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,512,512);
+          URL.revokeObjectURL(url);resolve(c.toDataURL("image/jpeg",0.88));}catch(err){reject(err);}};
+        img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("unreadable"));};
+        img.src=url;});
+      if(!SB_LIVE){p.avatarUrl=dataUrl;saveDB();toast("Profile photo updated.");render();return;}
+      setStatus("Uploading…");
+      const res=await sbApi("/api/provider-photo",{action:"upload",provider_id:p.id,data_url:dataUrl});
+      p.avatarUrl=res.avatar_url;saveDB();toast("Profile photo updated — it's live on your cards, profile and the map.");render();
+    }catch(err){setStatus("");toast(err.message&&err.message!=="unreadable"?err.message:"That photo couldn't be read. Please try another.");}
+  });
+  const photoRemove=$("#pfPhotoRemove");
+  if(photoRemove)photoRemove.addEventListener("click",async()=>{
+    if(!confirm("Remove your profile photo? Your initials will show instead."))return;
+    try{
+      if(SB_LIVE)await sbApi("/api/provider-photo",{action:"remove",provider_id:p.id});
+      p.avatarUrl="";saveDB();toast("Profile photo removed.");render();
+    }catch(err){toast(err.message||"Photo couldn't be removed.");}
+  });
   const pf=$("#profileForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();
     p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.years=+$("#pfYears").value||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();
     p.chargeTaxes=$("#pfChargeTax").checked;p.taxNumber=$("#pfTaxNumber").value.trim();
@@ -1986,7 +2031,7 @@ function viewPlatform(params){
       <div class="row-actions"><button class="btn" type="submit">Add provider &amp; invite by email</button></div>
     </form><div class="field" style="max-width:360px;margin-bottom:12px"><label>Search providers</label>
     <input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
-    <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row"><span class="avatar" style="width:48px;height:48px;font-size:16px">${initials(p.name)}</span>
+    <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px")}
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
       <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
