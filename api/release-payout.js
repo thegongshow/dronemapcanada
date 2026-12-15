@@ -61,6 +61,8 @@ async function releaseOne(payout, releasedBy) {
   const result = { payout_id: payout.id };
 
   // 70% → provider
+  if (!payout.provider_user_id)
+    return { ...result, skipped: "provider_not_onboarded" };
   const [provAcct] = await db(
     `provider_payout_accounts?user_id=eq.${payout.provider_user_id}&select=stripe_account_id,stripe_onboarding_complete`
   );
@@ -122,40 +124,55 @@ async function releaseOne(payout, releasedBy) {
     catch (e) { console.warn("payout patch fallback:", e.message); }
   }
   if (!patched) throw new Error("payout_status_update_failed");
-  await db(`bookings?id=eq.${booking.id}`, {
-    method: "PATCH",
-    body: { payout_released: true },
-  });
+  try {
+    await db(`bookings?id=eq.${booking.id}`, {
+      method: "PATCH",
+      body: { payout_released: true },
+    });
+  } catch (e) { console.warn("booking payout_released patch failed:", e.message); }
   // Payout emails (no-op until RESEND_API_KEY is set).
   for (const [uid, share] of [[payout.provider_user_id, "provider"],
                               [payout.admin_user_id, "admin"]]) {
     if (!uid) continue;
     if (share === "admin" && !payout.admin_transfer_id) continue;
-    const [pp] = await db(`profiles?id=eq.${uid}&select=email`);
-    if (pp?.email)
-      await sendEmail({ to: pp.email,
-        ...payoutReleasedEmail({ payout, booking, share }) });
+    try {
+      const [pp] = await db(`profiles?id=eq.${uid}&select=email`);
+      if (pp?.email)
+        await sendEmail({ to: pp.email,
+          ...payoutReleasedEmail({ payout, booking, share }) });
+    } catch (e) { console.warn("payout email failed:", e.message); }
   }
   return { ...result, released: true };
 }
 
 export default async function handler(req, res) {
-  if (!configured()) return notConfigured(res);
-  if (req.method !== "POST") return res.status(405).json({ error: "method" });
-
-  const actor = await authorize(req);
-  if (!actor) return res.status(403).json({ error: "platform_admin_only" });
-
   try {
+    if (!configured()) return notConfigured(res);
+    if (req.method !== "POST") return res.status(405).json({ error: "method" });
+
+    const actor = await authorize(req);
+    if (!actor) return res.status(403).json({ error: "platform_admin_only" });
+
     const { payout_id } = req.body || {};
     const payouts = payout_id
       ? await db(`payouts?id=eq.${payout_id}&status=in.(pending,held)&select=*`)
       : await db(`payouts?status=in.(pending,held)&select=*&limit=100`);
+    if (payout_id && !payouts.length)
+      return res.status(200).json({
+        results: [{ payout_id, skipped: "payout_not_found_or_not_pending" }],
+      });
     const results = [];
-    for (const p of payouts) results.push(await releaseOne(p, actor.id));
+    for (const p of payouts) {
+      try {
+        results.push(await releaseOne(p, actor.id));
+      } catch (e) {
+        console.error("releaseOne failed", p.id, e);
+        results.push({ payout_id: p.id, error: e.message || "release_failed" });
+      }
+    }
     return res.status(200).json({ results });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ error: "release_failed" });
+    return res.status(500).json({ error: "release_failed", message: e.message || "release_failed" });
   }
 }

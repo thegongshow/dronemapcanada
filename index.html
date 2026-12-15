@@ -651,10 +651,16 @@ async function sbLoadUserData(){
 async function sbApi(path, body){
   const {data} = await sb.auth.getSession();
   const token = data && data.session && data.session.access_token;
-  const r = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",
-    ...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body||{})});
+  let r;
+  try{
+    r = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",
+      ...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body||{}),
+      signal:AbortSignal.timeout?AbortSignal.timeout(25000):undefined});
+  }catch(e){
+    throw new Error(e&&e.name==="TimeoutError"?"request timed out — please try again":(e.message||"network error"));
+  }
   const j = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
+  if(!r.ok) throw new Error(j.message||j.error||("HTTP "+r.status));
   return j;
 }
 function homeRouteForRole(){
@@ -779,7 +785,7 @@ const providerById=id=>PROVIDERS.find(p=>p.id===id);
 const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
 const initials=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
 let toastTimer;
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),3200);}
+function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms||4200);}
 function stars(s){return `<span class="star">★</span> ${s.rating.toFixed(1)} (${s.reviews})`;}
 /* ---------- Router ---------- */
 function parseRoute(){
@@ -1745,7 +1751,7 @@ function viewPlatform(params){
     <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
     :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`);
   if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true});
-  if(tab==="payouts")body=payoutTable(DB.payouts,po=>po.status==="pending"?`<button class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"");
+  if(tab==="payouts")body=payoutTable(DB.payouts,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"");
   if(tab==="providers")body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add a provider manually</h3>
       <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with the five preset services. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
@@ -1874,19 +1880,34 @@ function viewPlatform(params){
     DB.bookings=DB.bookings.filter(b=>b.id!==btn.dataset.delBooking);
     DB.payouts=DB.payouts.filter(x=>x.bookingId!==btn.dataset.delBooking);saveDB();render();}));
   document.querySelectorAll("[data-release]").forEach(btn=>btn.addEventListener("click",async()=>{
-    const po=DB.payouts.find(x=>x.id===btn.dataset.release);if(!po)return;
-    if(SB_LIVE){
-      try{const res=await sbApi("/api/release-payout",{payout_id:po.id});
-        const r0=(res.results&&res.results[0])||res;
-        toast(r0.skipped?("Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped.replace(/_/g," "))+"."):"Payout released.");
-        await sbLoadUserData();render();
-      }catch(err){toast("Release failed: "+err.message);}
-      return;
+    const label=btn.textContent;
+    btn.disabled=true;btn.textContent="Releasing…";
+    toast("Releasing payout…");
+    let msg=null;
+    try{
+      const po=DB.payouts.find(x=>String(x.id)===String(btn.dataset.release));
+      if(!po)throw new Error("payout record not found — refresh and try again");
+      if(SB_LIVE){
+        const res=await sbApi("/api/release-payout",{payout_id:po.id});
+        const r0=(res.results&&res.results[0])||null;
+        if(!r0)msg="Not released — payout not found or already processed. Refresh to check its status.";
+        else if(r0.error)msg="Release failed: "+String(r0.error).replace(/_/g," ");
+        else if(r0.skipped)msg="Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped.replace(/_/g," "))+".";
+        else msg="Payout released.";
+        try{await sbLoadUserData();}catch(e){console.warn("Reload after release failed",e);}
+      }else{
+        const ref=prompt("Transfer reference (optional):","transfer-"+uid());
+        po.status="paid";po.paidAt=new Date().toISOString().slice(0,10);po.reference=ref||("manual-"+uid());
+        const b=DB.bookings.find(x=>x.id===po.bookingId);if(b)b.payoutReleased=true;
+        saveDB();msg="Payout released.";
+      }
+    }catch(err){
+      console.error("Release payout failed",err);
+      msg="Release failed: "+((err&&err.message)||"unknown error");
     }
-    const ref=prompt("Transfer reference (optional):","transfer-"+uid());
-    po.status="paid";po.paidAt=new Date().toISOString().slice(0,10);po.reference=ref||("manual-"+uid());
-    const b=DB.bookings.find(x=>x.id===po.bookingId);if(b)b.payoutReleased=true;
-    saveDB();toast("Payout released.");render();}));
+    try{render();}catch(e){console.warn("Render after release failed",e);}
+    toast(msg||"Release finished — refresh to check payout status.",6000);
+  }));
   document.querySelectorAll("[data-prov-act]").forEach(btn=>btn.addEventListener("click",async()=>{
     const p=providerById(btn.dataset.id);if(!p)return;
     if(SB_LIVE){
