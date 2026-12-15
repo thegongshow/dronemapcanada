@@ -537,7 +537,7 @@ const OFFERINGS=[
  {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={hero:"https://media.base44.com/images/public/6b1651df856bc02d298663ff/f6a5ea12286966e6f265059f2bfbe2c7_generated_image.png"};
+const IMG={hero:"/hero-training.svg"};
 let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
@@ -1010,7 +1010,7 @@ function viewHome(params){
         <div><b>13</b><span>Provinces &amp; territories</span></div>
       </div>
       </div>
-      <div class="hero-img"><img src="${IMG.hero}" alt="Person flying a drone over a mountain lake at dusk" onerror="this.remove()"></div>
+      <div class="hero-img"><img src="${IMG.hero}" alt="Flight reviewer instructing a pilot with a drone beside a mountain lake in Canada" onerror="this.remove()"></div>
      </div>
       <form class="search-card" id="searchForm">
         <div class="field"><label for="fProvince">Province</label>
@@ -1697,6 +1697,7 @@ function viewOnboarding(){
   document.title="Become a reviewer — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
   <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live.</p>
+  <div class="hero-img" style="margin:18px 0 22px;aspect-ratio:21/9"><img src="${IMG.hero}" alt="Flight reviewer instructing a pilot with a drone beside a mountain lake in Canada"></div>
   <form class="panel" id="onboardForm"><div class="form-grid">
     <div class="field"><label>Display name</label><input id="oName" type="text" required value="${esc(u.name)}"></div>
     <div class="field"><label>Pilot certificate</label><select id="oCert"><option>Advanced Operations</option><option>Level 1 Complex</option></select></div>
