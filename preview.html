@@ -769,7 +769,7 @@ async function sbLoadUserData(){
      must not depend on live RLS or provider_user_id being populated.
      Bookings route automatically — no admin assignment step. */
   try{
-    const r=await sbApi("/api/my-bookings",{});
+    const r=await sbApi("/api/claim-provider",{action:"my_bookings"});
     if(r&&Array.isArray(r.bookings)){
       DB.bookings=r.bookings.map(mapBookingRow);
       DB.payouts=(r.payouts||[]).map(mapPayoutRow);

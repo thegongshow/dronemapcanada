@@ -99,7 +99,13 @@ export default async function handler(req, res) {
       if (providerId) {
         [target] = await db(
           `provider_profiles?id=eq.${providerId}&user_id=is.null&select=id,display_name`);
-      } else if (name) {
+      }
+      if (!target) {
+        [target] = await db(
+          `provider_profiles?invited_email=eq.${encodeURIComponent(email)}` +
+          `&user_id=is.null&select=id,display_name`).catch(() => []);
+      }
+      if (!target && name) {
         const rows = await db(
           `provider_profiles?user_id=is.null&select=id,display_name`).catch(() => []);
         const norm = (x) => String(x || "").trim().toLowerCase();
