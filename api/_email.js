@@ -156,13 +156,13 @@ export function payoutSetupEmail({ name, role, province, url }) {
     institution / bank account information. Drone Map Canada never sees or
     stores your bank details.</p>
     ${url ? `<p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Link my bank account securely</a></p>
-    <p style="color:${MUTED}">This secure link expires soon. If it has expired, sign in and use the
-    “Set up payouts” button in your ${isAdmin ? "province desk" : "reviewer studio"} to get a fresh one.</p>`
+    <p style="color:${MUTED}">Sign in, then use the “Set up payouts” button in your
+    ${isAdmin ? "province desk" : "reviewer studio"} — Stripe's secure setup opens from there.</p>`
     : btn("Set up payouts", isAdmin ? "/#/admin" : "/#/provider")}
     <p style="color:${MUTED}">Payouts are released after a session is completed
     (and confirmed, or the dispute window passes), then sent to your bank
     automatically.</p>`);
-  const text = `Link your bank account to get paid your ${share} on Drone Map Canada: ${url || siteUrl() + (isAdmin ? "/#/admin" : "/#/provider")} (secure Stripe setup; link expires soon — sign in and use Set up payouts for a fresh one).`;
+  const text = `Link your bank account to get paid your ${share} on Drone Map Canada: sign in at ${url || siteUrl() + (isAdmin ? "/#/admin" : "/#/provider")} and use the Set up payouts button (secure Stripe setup).`;
   return { subject, html, text };
 }
 

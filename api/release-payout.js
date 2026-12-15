@@ -3,9 +3,12 @@
 // Auth: platform-admin Supabase JWT, or header x-cron-secret = CRON_SECRET.
 // Fires the 70% provider / 30% province-admin Stripe Transfers for a
 // completed booking once candidate confirmed OR dispute window passed.
+// Transfers remain the v1 API; destination is the recipient account id
+// (Accounts v2 recipient + active stripe_transfers capability).
 // Idempotent via Stripe idempotency keys + payout status checks.
 import { configured, notConfigured, env, db, requireUser, stripe } from "./_lib.js";
 import { sendEmail, payoutReleasedEmail } from "./_email.js";
+import { refreshOnboardingStatus } from "./_connect.js";
 
 async function authorize(req) {
   if (env("CRON_SECRET") && req.headers["x-cron-secret"] === env("CRON_SECRET"))
@@ -69,7 +72,10 @@ async function releaseOne(payout, releasedBy) {
       const [acct] = await db(
         `provider_payout_accounts?user_id=eq.${userId}&select=*`
       );
-      return { acct: acct || null };
+      // Don't trust the cached flag alone: v2 onboarding completion is
+      // the stripe_transfers capability status, and its webhook is a
+      // separate thin-event destination that may lag or be unconfigured.
+      return { acct: acct ? await refreshOnboardingStatus(acct) : null };
     } catch (e) {
       console.warn("payout account lookup failed:", e.message);
       return { acct: null, error: e.message };

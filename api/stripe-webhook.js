@@ -3,10 +3,14 @@
 // (HMAC-SHA256 over "<timestamp>.<raw body>"), then applies idempotent
 // state transitions. Configure endpoint in Stripe dashboard for:
 // checkout.session.completed, checkout.session.expired, account.updated,
-// charge.dispute.created.
+// charge.dispute.created. Accounts v2 updates arrive as thin events
+// (v2.core.account.updated etc.) from a separate event destination with
+// its own signing secret — set STRIPE_WEBHOOK_SECRET_V2 for that one;
+// either secret verifies here.
 import crypto from "node:crypto";
 import { configured, env, db } from "./_lib.js";
 import { confirmPaidBooking } from "./_confirm.js";
+import { fetchConnectStatus } from "./_connect.js";
 
 // Vercel: need the raw body for signature verification.
 export const config = { api: { bodyParser: false } };
@@ -45,7 +49,10 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
 
   const payload = await rawBody(req);
-  if (!verifySignature(payload, req.headers["stripe-signature"], env("STRIPE_WEBHOOK_SECRET")))
+  const secrets = [env("STRIPE_WEBHOOK_SECRET"), env("STRIPE_WEBHOOK_SECRET_V2")]
+    .filter(Boolean);
+  if (!secrets.some((s) =>
+    verifySignature(payload, req.headers["stripe-signature"], s)))
     return res.status(400).json({ error: "bad_signature" });
 
   const event = JSON.parse(payload);
@@ -81,11 +88,31 @@ export default async function handler(req, res) {
         break;
       }
       case "account.updated": {
+        // Legacy v1 snapshot event (kept for any pre-v2 accounts).
         const complete = Boolean(obj.payouts_enabled && obj.details_submitted);
         await db(`provider_payout_accounts?stripe_account_id=eq.${obj.id}`, {
           method: "PATCH",
           body: { stripe_onboarding_complete: complete, updated_at: new Date().toISOString() },
         });
+        break;
+      }
+      default: {
+        // Accounts v2 thin events (v2.core.account.updated,
+        // v2.core.account[requirements].updated, capability status
+        // updates) carry only a related_object reference — fetch the
+        // account and persist capability-derived completion.
+        if (event.type?.startsWith("v2.core.account")) {
+          const accountId = event.related_object?.id || obj.id;
+          if (accountId) {
+            const status = await fetchConnectStatus(accountId);
+            if (status)
+              await db(`provider_payout_accounts?stripe_account_id=eq.${accountId}`, {
+                method: "PATCH",
+                body: { stripe_onboarding_complete: status.complete,
+                        updated_at: new Date().toISOString() },
+              });
+          }
+        }
         break;
       }
       case "charge.dispute.created": {
@@ -98,8 +125,6 @@ export default async function handler(req, res) {
           });
         break;
       }
-      default:
-        break; // ignore unhandled events
     }
   } catch (e) {
     // Signature verified but handling failed: return 500 so Stripe

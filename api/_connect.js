@@ -1,92 +1,141 @@
-// Shared Stripe Connect helpers: create/reuse an Express account for a
-// user, mint a hosted onboarding link (link your financial institution),
-// and email that setup link to new providers / provincial admins.
-import { db, stripe, siteUrl } from "./_lib.js";
+// Shared Stripe Connect helpers (Accounts v2): create/reuse a recipient
+// connected account for a user, mint a hosted onboarding link (link your
+// financial institution), track onboarding completion, and email the
+// payout-setup prompt to new providers / provincial admins.
+//
+// Accounts v1 (type:"express") is rejected for new Connect platforms, so
+// accounts are created via POST /v2/core/accounts with the `recipient`
+// configuration + stripe_balance.stripe_transfers capability (the account
+// only receives 70/30 transfers; the platform is merchant of record and
+// collects fees/losses). Onboarding links use POST /v2/core/account_links.
+// Payouts still move via the v1 Transfers API (destination = acct id),
+// which is unchanged for v2 recipient accounts.
+import { db, stripeV2, stripeV2Get, siteUrl } from "./_lib.js";
 import { sendEmail, payoutSetupEmail } from "./_email.js";
 
-export async function ensureConnectAccount(userId, email) {
+async function savePayoutAccount(userId, accountId, complete) {
+  try {
+    await db("provider_payout_accounts?on_conflict=user_id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates",
+      body: { user_id: userId, stripe_account_id: accountId,
+              ...(complete !== undefined
+                ? { stripe_onboarding_complete: complete } : {}) },
+    });
+  } catch (e) {
+    // Table/grant drift must not block onboarding; release-payout
+    // re-checks status with Stripe directly.
+    console.error("payout account save", e);
+  }
+}
+
+// Retrieve a v2 account and derive onboarding completion: the
+// stripe_transfers capability is active once identity + bank details are
+// verified. Returns null if Stripe can't return it (e.g. a legacy v1
+// account id, which v2 endpoints reject).
+export async function fetchConnectStatus(accountId) {
+  try {
+    const account = await stripeV2Get(`core/accounts/${accountId}`,
+      ["configuration.recipient", "requirements"]);
+    const cap = account?.configuration?.recipient?.capabilities
+      ?.stripe_balance?.stripe_transfers;
+    return { account, complete: cap?.status === "active",
+             capabilityStatus: cap?.status || null };
+  } catch (e) {
+    console.error("connect status lookup", accountId, e);
+    return null;
+  }
+}
+
+// Refresh + persist stripe_onboarding_complete from Stripe (webhooks can
+// lag or, for v2 thin events, need a separate event destination).
+// Returns the (possibly updated) payout-account row.
+export async function refreshOnboardingStatus(acct) {
+  if (!acct?.stripe_account_id) return acct;
+  const status = await fetchConnectStatus(acct.stripe_account_id);
+  if (!status) return acct;
+  if (Boolean(acct.stripe_onboarding_complete) !== status.complete) {
+    acct = { ...acct, stripe_onboarding_complete: status.complete };
+    if (acct.user_id)
+      await savePayoutAccount(acct.user_id, acct.stripe_account_id, status.complete);
+  }
+  return acct;
+}
+
+export async function ensureConnectAccount(userId, email, name) {
   let existing = null;
   try {
     [existing] = await db(
       `provider_payout_accounts?user_id=eq.${userId}&select=*`);
   } catch (e) {
-    // Table/grant drift must not block onboarding; the insert below is
-    // best-effort too, and release-payout reports lookup errors.
     console.error("payout account lookup", e);
   }
-  if (existing?.stripe_account_id) return existing;
-  let account;
-  try {
-    account = await stripe("accounts", {
-      type: "express",
-      country: "CA",
-      email,
-      capabilities: { transfers: { requested: true } },
-      business_profile: {
-        product_description:
-          "Drone flight review / RPAS training services via Drone Map Canada",
-        url: siteUrl(),
-      },
-      metadata: { supabase_user_id: userId },
-    }, { idempotencyKey: `connect-acct-${userId}` });
-  } catch (e) {
-    // Dashboard Connect configuration can reject explicit capabilities;
-    // retry minimal and let the platform configuration choose.
-    console.error("connect account create, retrying minimal", e);
-    account = await stripe("accounts", {
-      type: "express",
-      country: "CA",
-      email,
-      metadata: { supabase_user_id: userId },
-    }, { idempotencyKey: `connect-acct-min-${userId}` });
+  if (existing?.stripe_account_id) {
+    // Reuse only if it's a v2 account; a stored v1 id (created before
+    // this migration, if any) can't onboard via v2 account links.
+    const status = await fetchConnectStatus(existing.stripe_account_id);
+    if (status)
+      return { ...existing, stripe_onboarding_complete: status.complete };
+    console.warn("stored Connect account not usable via v2, recreating",
+      existing.stripe_account_id);
   }
-  try {
-    await db("provider_payout_accounts?on_conflict=user_id", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates",
-      body: { user_id: userId, stripe_account_id: account.id },
-    });
-  } catch (e) {
-    console.error("payout account save", e);
-  }
+  const account = await stripeV2("core/accounts", {
+    contact_email: email,
+    display_name: name || email,
+    dashboard: "express",
+    identity: { country: "ca" },
+    defaults: { responsibilities: {
+      fees_collector: "application",
+      losses_collector: "application",
+    } },
+    configuration: { recipient: { capabilities: {
+      stripe_balance: { stripe_transfers: { requested: true } },
+    } } },
+    metadata: { supabase_user_id: userId },
+    include: ["configuration.recipient", "identity", "requirements"],
+  }, { idempotencyKey: `connect-acct-v2-${userId}` });
+  await savePayoutAccount(userId, account.id, false);
   return { user_id: userId, stripe_account_id: account.id,
            stripe_onboarding_complete: false };
 }
 
 export async function connectOnboardingLink(accountId, returnPath) {
   const path = returnPath || "/#/provider";
-  try {
-    const link = await stripe("account_links", {
-      account: accountId,
+  const link = (refresh_url, return_url) => stripeV2("core/account_links", {
+    account: accountId,
+    use_case: {
       type: "account_onboarding",
-      refresh_url: `${siteUrl()}${path}?stripe=refresh`,
-      return_url: `${siteUrl()}${path}?stripe=return`,
-    });
-    return link.url;
+      account_onboarding: {
+        configurations: ["recipient"],
+        refresh_url,
+        return_url,
+      },
+    },
+  });
+  try {
+    return (await link(`${siteUrl()}${path}?stripe=refresh`,
+                       `${siteUrl()}${path}?stripe=return`)).url;
   } catch (e) {
     console.error("account link, retrying plain return url", e);
-    const link = await stripe("account_links", {
-      account: accountId,
-      type: "account_onboarding",
-      refresh_url: siteUrl(),
-      return_url: siteUrl(),
-    });
-    return link.url;
+    return (await link(siteUrl(), siteUrl())).url;
   }
 }
 
-// Email the payout-setup (link your bank) link. Creates the Connect
-// account if needed. No-op email until RESEND_API_KEY is set; never throws.
+// Email the payout-setup prompt. Account-link URLs are single-use and
+// expire in minutes, and Stripe says not to email them — so the email
+// points at the signed-in desk/studio, where "Set up payouts" mints a
+// fresh link. Creates the Connect account if needed. No-op email until
+// RESEND_API_KEY is set; never throws.
 export async function emailPayoutSetup({ userId, email, name, role, province }) {
   try {
     if (!userId || !email) return { sent: false, skipped: "no_recipient" };
-    const acct = await ensureConnectAccount(userId, email);
+    const acct = await ensureConnectAccount(userId, email, name);
     if (acct.stripe_onboarding_complete)
       return { sent: false, skipped: "already_complete" };
     const returnPath = role === "province_admin" ? "/#/admin" : "/#/provider";
-    const url = await connectOnboardingLink(acct.stripe_account_id, returnPath);
     return await sendEmail({ to: email,
-      ...payoutSetupEmail({ name, role, province, url }) });
+      ...payoutSetupEmail({ name, role, province,
+                            url: `${siteUrl()}${returnPath}` }) });
   } catch (e) {
     console.error("payout setup email", e);
     return { sent: false, error: String(e.message || e) };

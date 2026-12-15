@@ -1,6 +1,6 @@
 // POST /api/connect-onboarding
 // Auth: Supabase JWT (provider or province admin). Creates/reuses a Stripe
-// Connect Express account for the signed-in user and returns a hosted
+// Accounts v2 recipient account for the signed-in user and returns a hosted
 // onboarding link { url } to link their financial institution.
 // { email_link:true } also emails the setup link to the user.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
@@ -29,7 +29,8 @@ export default async function handler(req, res) {
     const role = profile?.role === "province_admin" ||
       (profile?.role === "platform_admin" && profile?.province_admin_code)
       ? "province_admin" : "provider";
-    const acct = await ensureConnectAccount(user.id, user.email);
+    const acct = await ensureConnectAccount(user.id, user.email,
+      profile?.display_name);
     if (acct.stripe_onboarding_complete)
       return res.status(200).json({ url: null, complete: true });
     const url = await connectOnboardingLink(acct.stripe_account_id,

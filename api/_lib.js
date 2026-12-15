@@ -80,6 +80,40 @@ export async function stripe(path, params = {}, { idempotencyKey } = {}) {
   return data;
 }
 
+// Stripe API v2 client (JSON bodies; Stripe-Version header required).
+// Used for Accounts v2 / Account Links v2 — new Connect platforms can no
+// longer create v1 Express accounts. Version pinned to a GA release that
+// supports the recipient configuration; override via env if Stripe moves it.
+export const STRIPE_V2_VERSION =
+  env("STRIPE_API_VERSION_V2") || "2025-12-15.clover";
+
+export async function stripeV2(path, body, { method = "POST", idempotencyKey } = {}) {
+  const r = await fetch(`https://api.stripe.com/v2/${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`,
+      "Content-Type": "application/json",
+      "Stripe-Version": STRIPE_V2_VERSION,
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) {
+    // v2 errors: { error: { code, message } } (older previews: flat).
+    const err = data?.error || data || {};
+    throw new Error(`stripe v2 ${path}: ${err.message || r.status}` +
+      (err.code ? ` [${err.code}]` : ""));
+  }
+  return data;
+}
+
+// GET variant; include fields use bracket-indexed query params in v2.
+export async function stripeV2Get(path, include = []) {
+  const qs = include.map((v, i) => `include[${i}]=${encodeURIComponent(v)}`).join("&");
+  return stripeV2(qs ? `${path}?${qs}` : path, null, { method: "GET" });
+}
+
 // GET variant for retrieving Stripe objects (e.g. Checkout Sessions).
 export async function stripeGet(path) {
   const r = await fetch(`https://api.stripe.com/v1/${path}`, {
