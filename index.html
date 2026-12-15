@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drone Map Canada — Drone flight reviews &amp; RPAS training</title>
+<meta name="description" content="Find Transport Canada flight reviewers and RPAS training across Canada. Book a time and pay securely with escrow protection.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--teal:#0b3b3a;--teal2:#0e4f4d;--accent:#e8501e;--bg:#faf8f4;--card:#fff;--ink:#17302f;--muted:#64748b;--line:#e7e2d9;--amber:#f59e0b;--radius:18px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+/* Header */
+header{position:sticky;top:0;z-index:1200;background:rgba(250,248,244,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hbar{display:flex;align-items:center;gap:14px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em}
+.logo-tile{width:38px;height:38px;border-radius:11px;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:800}
+.logo .dot{color:var(--accent)}
+.hbar nav{margin-left:auto;display:flex;align-items:center;gap:8px}
+.hbar nav a{padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
+.hbar nav a:hover{background:#efe9dd;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--teal);color:#fff;border:0;border-radius:999px;padding:11px 22px;font-weight:700;font-size:15px}
+.btn:hover{background:var(--teal2)}
+.btn:disabled{background:#b9c4c2;cursor:not-allowed}
+.btn-outline{background:#fff;color:var(--teal);border:1.5px solid var(--teal);width:100%}
+.btn-outline:hover{background:#eef5f4}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;font-size:17px}
+/* Hero */
+.hero{padding:44px 0 8px}
+.pill{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+h1{font-size:clamp(32px,5.4vw,54px);line-height:1.05;letter-spacing:-.03em;margin:18px 0 14px;max-width:760px}
+.sub{color:var(--muted);font-size:17px;line-height:1.55;max-width:640px}
+.stats{display:flex;gap:34px;margin:26px 0;flex-wrap:wrap}
+.stats b{font-size:24px;display:block;letter-spacing:-.02em}
+.stats span{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700}
+.search-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:end;box-shadow:0 12px 34px rgba(11,59,58,.07)}
+.field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:800;margin-bottom:7px}
+.field select,.field input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.hero-img{margin-top:22px;border-radius:26px;overflow:hidden;height:300px;background:linear-gradient(160deg,#123f4a,#0b3b3a 55%,#e8501e 160%)}
+.hero-img img{width:100%;height:100%;object-fit:cover;display:block}
+/* Map */
+section{padding:36px 0 6px}
+h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
+.count-line{color:var(--muted);margin-top:6px;font-size:15px}
+.map-shell{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;border:1px solid var(--line)}
+#map{height:420px;width:100%;z-index:1}
+.prov-pills{position:absolute;top:12px;left:56px;right:12px;z-index:800;display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.prov-pills button{flex:0 0 auto;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.prov-pills button.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.find-me{position:absolute;right:12px;bottom:26px;z-index:800;background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.pin{background:var(--accent);color:#fff;border:2.5px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.leaflet-popup-content{font-family:inherit;margin:14px 16px}
+.pop-city{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800}
+.pop-title{font-weight:800;font-size:15px;margin:3px 0}
+.pop-price{color:var(--accent);font-weight:800}
+.pop-link{display:inline-block;margin-top:8px;background:var(--teal);color:#fff;padding:8px 16px;border-radius:999px;font-weight:700;font-size:13px}
+/* Listings */
+.list-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.filters-btn{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:700}
+.filters-btn .badge{background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;margin-top:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 16px 36px rgba(11,59,58,.12)}
+.card-img{position:relative;height:180px;background:linear-gradient(150deg,#17555a,#0b3b3a)}
+.card-img img{width:100%;height:100%;object-fit:cover;display:block}
+.price-badge{position:absolute;top:12px;right:12px;background:#fff;border-radius:999px;padding:6px 13px;font-weight:800;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.card-body{padding:18px;display:flex;flex-direction:column;gap:7px;flex:1}
+.cat{font-size:11px;text-transform:uppercase;letter-spacing:.11em;color:var(--accent);font-weight:800}
+.card h3{font-size:18px;letter-spacing:-.015em}
+.meta{color:var(--muted);font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.star{color:var(--amber)}
+.verified{color:var(--teal2);font-weight:700}
+.card .btn-outline{margin-top:auto}
+/* Filters sheet */
+.sheet-backdrop{position:fixed;inset:0;background:rgba(11,40,39,.45);z-index:1400;display:none}
+.sheet-backdrop.open{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:26px 26px 0 0;padding:24px;max-height:88vh;overflow:auto;max-width:640px;margin:0 auto}
+.sheet h3{font-size:20px;margin-bottom:16px}
+.sheet .group{margin-bottom:22px}
+.sheet .group>label{display:block;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 15px;font-weight:600;font-size:14px}
+.chip.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+input[type=range]{width:100%;accent-color:var(--teal)}
+.sheet-foot{display:flex;gap:12px;align-items:center}
+.sheet-foot .btn{flex:1}
+.link-btn{background:none;border:0;font-weight:700;text-decoration:underline;color:var(--ink)}
+.switch-row{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.switch-row small{display:block;color:var(--muted);font-weight:400}
+.switch{position:relative;width:52px;height:30px;flex:0 0 auto}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;cursor:pointer;z-index:2;margin:0}
+.switch i{position:absolute;inset:0;background:#d6dcd9;border-radius:999px;transition:.2s}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.switch input:checked+i{background:var(--teal)}
+.switch input:checked+i::after{left:25px}
+/* Empty */
+.empty{text-align:center;padding:56px 20px;background:#fff;border:1px dashed var(--line);border-radius:22px;margin-top:20px}
+.empty h3{font-size:20px;margin-bottom:8px}
+.empty p{color:var(--muted);margin-bottom:18px}
+/* How it works */
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:800;margin-bottom:8px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-top:22px}
+.step{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+.step .num{font-size:13px;font-weight:800;color:var(--accent);letter-spacing:.1em}
+.step h3{margin:10px 0 8px;font-size:18px}
+.step p{color:var(--muted);line-height:1.55;font-size:15px}
+/* Detail / profile */
+.crumbs{color:var(--muted);font-size:14px;padding:22px 0 0}
+.crumbs a{font-weight:600}
+.detail-grid{display:grid;grid-template-columns:1fr 380px;gap:34px;margin-top:20px;align-items:start}
+.detail-hero{border-radius:24px;overflow:hidden;height:340px;background:linear-gradient(150deg,#17555a,#0b3b3a);margin-top:16px}
+.detail-hero img{width:100%;height:100%;object-fit:cover}
+.detail h1{font-size:clamp(28px,4vw,40px);margin:14px 0 10px}
+.detail h2{font-size:22px;margin:30px 0 12px}
+.detail p.body{color:#3d5553;line-height:1.65}
+.includes{list-style:none;display:grid;gap:10px}
+.includes li{display:flex;gap:10px;align-items:flex-start;line-height:1.5}
+.includes li::before{content:"✓";color:var(--teal2);font-weight:800;background:#e3f0ee;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;font-size:13px}
+.mini-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:22px}
+.avatar{width:58px;height:58px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:0 0 auto;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.mini-card .grow{flex:1}
+.booking{background:#fff;border:1px solid var(--line);border-radius:22px;padding:22px;position:sticky;top:84px;box-shadow:0 14px 38px rgba(11,59,58,.09)}
+.booking .price{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.booking .escrow{color:var(--teal2);font-weight:700;font-size:13px;margin:4px 0 16px}
+.booking label{display:block;font-weight:800;font-size:13px;margin:16px 0 9px}
+.date-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.date-btn{flex:0 0 auto;width:56px;padding:10px 0;border:1.5px solid var(--line);border-radius:14px;background:#fff;text-align:center}
+.date-btn small{display:block;font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.date-btn b{font-size:17px}
+.date-btn.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.date-btn.active small{color:#bcd8d4}
+.time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.time-btn{padding:10px 0;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:600;font-size:13px}
+.time-btn.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.time-btn:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.booking textarea{width:100%;border:1.5px solid var(--line);border-radius:13px;padding:12px;font:inherit;min-height:76px;resize:vertical}
+.booking .btn{width:100%;margin-top:18px;padding:14px}
+.fine{color:var(--muted);font-size:13px;line-height:1.55;margin-top:14px}
+.sticky-book{display:none}
+.profile-head{display:flex;gap:22px;align-items:center;margin-top:22px;flex-wrap:wrap}
+.profile-head .avatar{width:110px;height:110px;font-size:38px;border-radius:26px}
+.stat-row{display:flex;gap:30px;margin-top:22px;flex-wrap:wrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chips span{background:#eef3f1;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700}
+.svc-row{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}
+.svc-row .grow{flex:1}
+.svc-row b{font-size:16px}
+/* Footer */
+footer{background:var(--teal);color:#dcebe8;margin-top:64px;padding:52px 0 30px}
+.foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:34px}
+footer .logo{color:#fff}
+footer p{color:#a9c6c1;line-height:1.6;margin-top:14px;max-width:380px;font-size:15px}
+footer h4{color:#fff;font-size:13px;text-transform:uppercase;letter-spacing:.12em;margin-bottom:14px}
+footer ul{list-style:none;display:grid;gap:10px}
+footer ul a{color:#c4dcd7;font-size:15px}
+footer ul a:hover{color:#fff}
+.foot-bottom{border-top:1px solid rgba(255,255,255,.14);margin-top:40px;padding-top:20px;font-size:13px;color:#8fb3ad}
+/* Bottom nav + toast */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:1300;background:#fff;border-top:1px solid var(--line);display:none;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.bottom-nav a{flex:1;text-align:center;font-size:12px;font-weight:700;color:var(--muted);padding:7px 0;border-radius:999px}
+.bottom-nav a .ic{display:block;font-size:19px;margin-bottom:2px}
+.bottom-nav a.active{background:var(--teal);color:#fff}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:13px 22px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:1500;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:860px){
+  .hbar nav a{display:none}
+  .search-card{grid-template-columns:1fr}
+  .detail-grid{grid-template-columns:1fr}
+  .booking{position:static}
+  .foot-grid{grid-template-columns:1fr}
+  .bottom-nav{display:flex}
+  .sticky-book{display:flex;position:fixed;left:0;right:0;bottom:64px;z-index:1250;background:#fff;border-top:1px solid var(--line);padding:12px 18px;align-items:center;gap:16px}
+  .sticky-book b{font-size:19px}
+  .sticky-book .btn{flex:1}
+  #map{height:340px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap hbar">
+    <a class="logo" href="#/"><span class="logo-tile">D</span>Drone Map Canada<span class="dot">.</span></a>
+    <nav>
+      <a href="#/">Find training</a>
+      <a href="#/bookings">My bookings</a>
+      <a href="#/onboarding">Become a reviewer</a>
+      <a class="btn" href="#/login" style="color:#fff;padding:9px 20px">Sign in</a>
+    </nav>
+  </div>
+</header>
+<main id="app"></main>
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="logo" href="#/"><span class="logo-tile" style="background:#fff;color:var(--teal)">D</span>Drone Map Canada<span class="dot">.</span></a>
+        <p>Canada's directory for drone flight reviews and RPAS training. Find a reviewer on the map, book online, and pay with escrow protection.</p>
+      </div>
+      <div><h4>Explore</h4><ul>
+        <li><a href="#/">Find training</a></li>
+        <li><a href="#/bookings">My bookings</a></li>
+        <li><a href="#/onboarding">Become a reviewer</a></li>
+      </ul></div>
+      <div><h4>For partners</h4><ul>
+        <li><a href="#/provider">Provider studio</a></li>
+        <li><a href="#/admin">Province desk</a></li>
+        <li><a href="#/platform">Platform admin</a></li>
+      </ul></div>
+    </div>
+    <div class="foot-bottom">© 2026 Drone Map Canada. Payments held in escrow until your review is completed.</div>
+  </div>
+</footer>
+<nav class="bottom-nav" id="bottomNav">
+  <a href="#/" data-nav="browse"><span class="ic">🧭</span>Browse</a>
+  <a href="#/bookings" data-nav="bookings"><span class="ic">📅</span>Bookings</a>
+  <a href="#/provider" data-nav="studio"><span class="ic">🏪</span>Studio</a>
+  <a href="#/login" data-nav="account"><span class="ic">👤</span>Account</a>
+</nav>
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+/* ---------- Seed data (stage 1; replaced by backend in stage 2) ---------- */
+const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
+const PROVIDERS=[
+ {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"]},
+ {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"]}
+];
+const OFFERINGS=[
+ {key:"roc-a",title:"ROC-A Exam",category:"Exam",price:45,unit:"flat",durationMin:40,duration:"40 min",desc:"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",includes:["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]},
+ {key:"l1-review",title:"Level 1 Complex Flight Review",category:"Flight review",price:450,unit:"flat",durationMin:150,duration:"2.5 hr",desc:"Complete your Level 1 Complex flight review with a Transport Canada flight reviewer, including the required flight exercises and knowledge verification for complex operations.",includes:["Full Level 1 Complex flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
+ {key:"l1-prep",title:"Level 1 Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Level 1 Complex flight review: practice exercises, procedures, and a mock review so there are no surprises on the day.",includes:["Practice flight exercises","Procedures and checklist coaching","Mock review with feedback"]},
+ {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
+ {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
+];
+const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop",hero:"https://images.unsplash.com/photo-1508614589041-895b88991e3e?w=1600&q=70&auto=format&fit=crop"};
+const SERVICES=[];
+PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
+  const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
+  SERVICES.push({id:p.id+"-"+o.key,providerId:p.id,...o,duration:dur,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:p.city==="Kelowna"?IMG.kelowna:IMG.toronto,rating:0,reviews:0,verified:p.verified,available:true});
+}));
+/* ---------- Helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const provName=c=>(PROVINCES.find(p=>p[0]===c)||[])[1]||c;
+const providerById=id=>PROVIDERS.find(p=>p.id===id);
+const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
+const initials=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+let toastTimer;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),3200);}
+function stars(s){return `<span class="star">★</span> ${s.rating.toFixed(1)} (${s.reviews})`;}
+/* ---------- Router ---------- */
+function parseRoute(){
+  const h=location.hash.replace(/^#/,"")||"/";
+  const [path,qs]=h.split("?");
+  return {parts:path.split("/").filter(Boolean),params:new URLSearchParams(qs||"")};
+}
+let map=null;
+function destroyMap(){if(map){map.remove();map=null;}}
+function render(){
+  destroyMap();
+  const {parts,params}=parseRoute();
+  window.scrollTo(0,0);
+  document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
+    (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="login"&&a.dataset.nav==="account")));
+  if(parts.length===0)return viewHome(params);
+  if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
+  if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1]);
+  if(["bookings","onboarding","provider","admin","platform","login","register","forgot-password"].includes(parts[0]))return viewStub(parts[0]);
+  $("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>404 — Page not found</h3><p>The page you are looking for doesn't exist or has been moved.</p><a class="btn" href="#/">Go home</a></div></div>`;
+}
+window.addEventListener("hashchange",render);
+/* ---------- Home ---------- */
+function applyFilters(params){
+  const province=params.get("province")||"",city=(params.get("city")||"").toLowerCase(),
+        maxPrice=+(params.get("maxPrice")||900),minRating=+(params.get("minRating")||0),
+        available=params.get("available")==="true";
+  return SERVICES.filter(s=>(!province||s.province===province)&&(!city||s.city.toLowerCase().includes(city))&&s.price<=maxPrice&&s.rating>=minRating&&(!available||s.available));
+}
+function activeFilterCount(params){return ["province","maxPrice","minRating","available"].filter(k=>params.get(k)).length;}
+function cardHTML(s){
+  const p=providerById(s.providerId);
+  return `<a class="card" href="#/services/${s.id}">
+    <div class="card-img"><img src="${s.img}" alt="" loading="lazy" onerror="this.remove()"><span class="price-badge">${priceLabel(s)}</span></div>
+    <div class="card-body">
+      <span class="cat">${esc(s.category)}</span>
+      <h3>${esc(s.title)}</h3>
+      <div class="meta">📍 ${esc(s.city)}, ${esc(provName(s.province))}</div>
+      <div class="meta">${stars(s)}${s.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""}</div>
+      <div class="meta">🕐 ${esc(s.duration)} · with ${esc(p.name)}</div>
+      <span class="btn btn-outline">View &amp; book</span>
+    </div></a>`;
+}
+function viewHome(params){
+  const results=applyFilters(params);
+  const province=params.get("province")||"",city=params.get("city")||"",date=params.get("date")||"";
+  const nFilters=activeFilterCount(params);
+  const reviewerCount=new Set(results.map(s=>s.providerId)).size;
+  document.title="Drone Map Canada — Drone flight reviews & RPAS training";
+  $("#app").innerHTML=`
+  <div class="wrap">
+    <div class="hero">
+      <span class="pill"><i></i>Verified Canadian drone reviewers</span>
+      <h1>Drone flight reviews and training, mapped across Canada</h1>
+      <p class="sub">For RPAS pilots who need a flight review, recurrent training or advanced-operations prep. Find a reviewer near your operating area on the map, book a time, and pay securely with escrow protection.</p>
+      <div class="stats">
+        <div><b>${PROVIDERS.length}</b><span>Verified reviewers</span></div>
+        <div><b>Escrow</b><span>Protected payments</span></div>
+        <div><b>13</b><span>Provinces &amp; territories</span></div>
+      </div>
+      <form class="search-card" id="searchForm">
+        <div class="field"><label for="fProvince">Province</label>
+          <select id="fProvince"><option value="">All provinces</option>${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===province?"selected":""}>${p[1]}</option>`).join("")}</select></div>
+        <div class="field"><label for="fCity">City or aerodrome</label>
+          <input id="fCity" type="text" placeholder="City or aerodrome" value="${esc(city)}"></div>
+        <div class="field"><label for="fDate">Preferred date</label>
+          <input id="fDate" type="date" value="${esc(date)}"></div>
+        <button class="btn" type="submit" style="padding:13px 30px">Search</button>
+      </form>
+      <div class="hero-img"><img src="${IMG.hero}" alt="Drone flying over a mountain lake at dusk" onerror="this.remove()"></div>
+    </div>
+    <section>
+      <h2>Drone reviewers across Canada</h2>
+      <p class="count-line">${reviewerCount} reviewer${reviewerCount===1?"":"s"} on the map · ${results.length} service${results.length===1?"":"s"}</p>
+      <div class="map-shell">
+        <div id="map"></div>
+        <div class="prov-pills">${PROVINCES.map(p=>`<button data-prov="${p[0]}" class="${p[0]===province?"active":""}">${p[0]}</button>`).join("")}</div>
+        <button class="find-me" id="findMe">◎ Find me</button>
+      </div>
+    </section>
+    <section id="listings">
+      <div class="list-head">
+        <div><h2>Flight reviews &amp; training</h2><p class="count-line">${results.length} service${results.length===1?"":"s"}</p></div>
+        <button class="filters-btn" id="openFilters">Filters${nFilters?`<span class="badge">${nFilters}</span>`:""}</button>
+      </div>
+      ${results.length?`<div class="grid">${results.map(cardHTML).join("")}</div>`
+        :`<div class="empty"><h3>No reviewers here yet</h3><p>No services match your search. Try another province or clear the filters to see every reviewer.</p><a class="btn" href="#/">Clear filters</a></div>`}
+    </section>
+    <section>
+      <p class="eyebrow">Built for RPAS pilots</p>
+      <h2>How Drone Map Canada works</h2>
+      <div class="steps">
+        <div class="step"><span class="num">01</span><h3>Find a reviewer on the map</h3><p>Zoom into your province, compare prices and ratings, and open the reviewer nearest your operating area.</p></div>
+        <div class="step"><span class="num">02</span><h3>Pick a slot and pay once</h3><p>Choose a date and time, then pay the full fee. Your payment is held in escrow until the review is done.</p></div>
+        <div class="step"><span class="num">03</span><h3>Complete, then release</h3><p>Your reviewer marks the session completed; the 70/30 split is released and the ledger stays visible to everyone involved.</p></div>
+      </div>
+    </section>
+  </div>
+  <div class="sheet-backdrop" id="sheetBackdrop"><div class="sheet" role="dialog" aria-label="Filters">
+    <h3>Filters</h3>
+    <div class="group"><label>Province</label><div class="chip-row" id="chipProv">
+      <button class="chip ${!province?"active":""}" data-v="">All</button>
+      ${PROVINCES.map(p=>`<button class="chip ${p[0]===province?"active":""}" data-v="${p[0]}">${p[1]}</button>`).join("")}
+    </div></div>
+    <div class="group"><label>Maximum price — <span id="priceOut"></span></label>
+      <input type="range" id="fMaxPrice" min="100" max="900" step="25"></div>
+    <div class="group"><label>Provider rating</label><div class="chip-row" id="chipRating">
+      ${[[0,"Any"],[4,"4.0+"],[4.5,"4.5+"]].map(r=>`<button class="chip" data-v="${r[0]}">${r[1]}</button>`).join("")}
+    </div></div>
+    <div class="group"><div class="switch-row">
+      <label style="margin:0;text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)">Available this month<small>Has open slots</small></label>
+      <span class="switch"><input type="checkbox" id="fAvailable"><i></i></span>
+    </div></div>
+    <div class="sheet-foot">
+      <button class="link-btn" id="clearFilters">Clear all</button>
+      <button class="btn" id="applyFilters"></button>
+    </div>
+  </div></div>`;
+  /* Search */
+  $("#searchForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const q=new URLSearchParams();
+    const pv=$("#fProvince").value,ct=$("#fCity").value.trim(),dt=$("#fDate").value;
+    if(pv)q.set("province",pv); if(ct)q.set("city",ct); if(dt)q.set("date",dt);
+    location.hash="#/"+(q.toString()?"?"+q:"");
+    if(!q.toString())render();
+    setTimeout(()=>document.getElementById("listings")?.scrollIntoView({behavior:"smooth"}),60);
+  });
+  document.querySelectorAll(".prov-pills button").forEach(b=>b.addEventListener("click",()=>{
+    const q=new URLSearchParams(params);
+    if(q.get("province")===b.dataset.prov)q.delete("province");else q.set("province",b.dataset.prov);
+    location.hash="#/?"+q;
+  }));
+  $("#findMe").addEventListener("click",()=>{
+    if(!navigator.geolocation)return toast("Location unavailable — enable location to centre the map.");
+    navigator.geolocation.getCurrentPosition(
+      pos=>{if(map)map.flyTo([pos.coords.latitude,pos.coords.longitude],10);},
+      ()=>toast("Location unavailable — enable location to centre the map."));
+  });
+  /* Filters sheet */
+  const state={province,maxPrice:+(params.get("maxPrice")||900),minRating:+(params.get("minRating")||0),available:params.get("available")==="true"};
+  const backdrop=$("#sheetBackdrop");
+  function syncSheet(){
+    document.querySelectorAll("#chipProv .chip").forEach(c=>c.classList.toggle("active",c.dataset.v===state.province));
+    document.querySelectorAll("#chipRating .chip").forEach(c=>c.classList.toggle("active",+c.dataset.v===state.minRating));
+    $("#fMaxPrice").value=state.maxPrice;
+    $("#priceOut").textContent=state.maxPrice>=900?"$900+":"$"+state.maxPrice;
+    $("#fAvailable").checked=state.available;
+    const q=new URLSearchParams();if(state.province)q.set("province",state.province);
+    if(state.maxPrice<900)q.set("maxPrice",state.maxPrice);
+    if(state.minRating)q.set("minRating",state.minRating);
+    if(state.available)q.set("available","true");
+    const n=applyFilters(q).length;
+    $("#applyFilters").textContent=`Show ${n} result${n===1?"":"s"}`;
+  }
+  $("#openFilters").addEventListener("click",()=>{backdrop.classList.add("open");syncSheet();});
+  backdrop.addEventListener("click",e=>{if(e.target===backdrop)backdrop.classList.remove("open");});
+  document.querySelectorAll("#chipProv .chip").forEach(c=>c.addEventListener("click",()=>{state.province=c.dataset.v;syncSheet();}));
+  document.querySelectorAll("#chipRating .chip").forEach(c=>c.addEventListener("click",()=>{state.minRating=+c.dataset.v;syncSheet();}));
+  $("#fMaxPrice").addEventListener("input",e=>{state.maxPrice=+e.target.value;syncSheet();});
+  $("#fAvailable").addEventListener("change",e=>{state.available=e.target.checked;syncSheet();});
+  $("#clearFilters").addEventListener("click",()=>{location.hash="#/";});
+  $("#applyFilters").addEventListener("click",()=>{
+    const q=new URLSearchParams(params);
+    ["province","maxPrice","minRating","available"].forEach(k=>q.delete(k));
+    if(state.province)q.set("province",state.province);
+    if(state.maxPrice<900)q.set("maxPrice",state.maxPrice);
+    if(state.minRating)q.set("minRating",state.minRating);
+    if(state.available)q.set("available","true");
+    backdrop.classList.remove("open");
+    location.hash="#/"+(q.toString()?"?"+q:"");
+  });
+  initMap(results,province);
+}
+function initMap(results,province){
+  if(typeof L==="undefined")return;
+  map=L.map("map",{scrollWheelZoom:false});
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    {attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CARTO</a>',maxZoom:18}).addTo(map);
+  const byProvider={};
+  results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
+  const pts=[];
+  Object.values(byProvider).forEach(list=>{
+    const s=list[0],p=providerById(s.providerId);
+    pts.push([s.lat,s.lng]);
+    const icon=L.divIcon({className:"",html:`<div class="pin">${list.length}</div>`,iconSize:[34,34],iconAnchor:[17,17]});
+    L.marker([s.lat,s.lng],{icon}).addTo(map).bindPopup(
+      `<div class="pop-city">${esc(s.city)}, ${esc(provName(s.province))}</div>
+       <div class="pop-title">${esc(p.name)} — ${list.length} service${list.length===1?"":"s"}</div>
+       <div>From <span class="pop-price">$${Math.min(...list.map(x=>x.price))}</span></div>
+       <a class="pop-link" href="#/providers/${p.id}">View reviewer</a>`);
+  });
+  const prov=PROVINCES.find(p=>p[0]===province);
+  if(prov)map.setView([prov[2],prov[3]],prov[4]);
+  else if(pts.length>1)map.fitBounds(pts,{padding:[50,50]});
+  else if(pts.length===1)map.setView(pts[0],10);
+  else map.setView([56.5,-96],4);
+}
+/* ---------- Service detail ---------- */
+function viewService(id,params){
+  const s=SERVICES.find(x=>x.id===id);
+  if(!s){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Service not found</h3><p>This listing may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
+  const p=providerById(s.providerId);
+  document.title=s.title+" — Drone Map Canada";
+  const days=[];const today=new Date();
+  for(let i=0;i<12;i++){const d=new Date(today);d.setDate(today.getDate()+i);days.push(d);}
+  const wanted=params.get("date");
+  let selDay=wanted?Math.max(0,days.findIndex(d=>d.toISOString().slice(0,10)===wanted)):0;
+  if(selDay<0)selDay=0;
+  let selTime=null;
+  $("#app").innerHTML=`
+  <div class="wrap detail">
+    <p class="crumbs"><a href="#/">Home</a> / <a href="#/?province=${s.province}">${esc(provName(s.province))}</a> / ${esc(s.title)}</p>
+    <div class="detail-hero"><img src="${s.img}" alt="" onerror="this.remove()"></div>
+    <div class="detail-grid">
+      <div>
+        <span class="cat">${esc(s.category)}</span>
+        <h1>${esc(s.title)}</h1>
+        <div class="meta">📍 ${esc(s.city)}, ${esc(provName(s.province))} · ${stars(s)} (${s.reviews} reviews)${s.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""}</div>
+        <a class="mini-card" href="#/providers/${p.id}">
+          <span class="avatar">${initials(p.name)}</span>
+          <span class="grow"><b>${esc(p.name)}</b><br><span class="meta">${esc(p.city)}, ${esc(provName(p.province))} · ${p.years} years reviewing</span></span>
+          <b>View profile →</b>
+        </a>
+        <h2>About this service</h2>
+        <p class="body">${esc(s.desc)}</p>
+        <h2>What's included</h2>
+        <ul class="includes">${s.includes.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
+        <h2>Reviews</h2>
+        <p class="body">No reviews yet — be the first to book with ${esc(p.name)}.</p>
+      </div>
+      <aside class="booking" id="bookingCard">
+        <span class="price">$${s.price} CAD${s.unit==="hour"?" /hr":""}</span>
+        <div class="meta">🕐 ${esc(s.duration)}</div>
+        <div class="escrow">🛡️ Escrow protected</div>
+        <label>Choose a date</label>
+        <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
+          <button class="date-btn ${i===selDay?"active":""}" data-i="${i}"><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
+        </div>
+        <label>Start time</label>
+        <div class="time-grid" id="timeGrid">${[9,10,11,12,13,14,15,16].map(h=>`
+          <button class="time-btn" data-h="${h}">${h>12?h-12:h}:00 ${h>=12?"PM":"AM"}</button>`).join("")}
+        </div>
+        <label for="notes">Notes for your reviewer</label>
+        <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
+        <button class="btn" id="payBtn" disabled>Select a time</button>
+        <p class="fine">Your payment is held in escrow until the session is completed, then released as a 70/30 split between your reviewer and the province desk. Online payments are coming soon — booking checkout launches in the next stage.</p>
+      </aside>
+    </div>
+  </div>
+  <div class="sticky-book"><b>${priceLabel(s)}</b><button class="btn" id="stickyBook">Book flight review</button></div>`;
+  const payBtn=$("#payBtn");
+  document.querySelectorAll(".date-btn").forEach(b=>b.addEventListener("click",()=>{
+    selDay=+b.dataset.i;
+    document.querySelectorAll(".date-btn").forEach(x=>x.classList.toggle("active",x===b));
+  }));
+  document.querySelectorAll(".time-btn").forEach(b=>b.addEventListener("click",()=>{
+    selTime=+b.dataset.h;
+    document.querySelectorAll(".time-btn").forEach(x=>x.classList.toggle("active",x===b));
+    payBtn.disabled=false;
+    payBtn.textContent=`Pay $${s.price} & book`;
+  }));
+  payBtn.addEventListener("click",()=>{
+    const d=days[selDay].toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"});
+    toast(`Payments coming soon — ${s.title} with ${p.name}, ${d} at ${selTime>12?selTime-12:selTime}:00 ${selTime>=12?"PM":"AM"} will be bookable once checkout launches.`);
+  });
+  $("#stickyBook").addEventListener("click",()=>$("#bookingCard").scrollIntoView({behavior:"smooth"}));
+}
+/* ---------- Provider profile ---------- */
+function viewProvider(id){
+  const p=providerById(id);
+  if(!p){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Reviewer not found</h3><p>This profile may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
+  const services=SERVICES.filter(s=>s.providerId===p.id);
+  document.title=p.name+" — Drone Map Canada";
+  $("#app").innerHTML=`
+  <div class="wrap detail">
+    <p class="crumbs"><a href="#/">← Back to training</a></p>
+    <div class="profile-head">
+      <span class="avatar">${initials(p.name)}</span>
+      <div>
+        <h1 style="margin:0 0 8px">${esc(p.name)}</h1>
+        <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""} · ${stars(p)} (${p.reviews} reviews)</div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div><b style="font-size:22px">${p.years}</b><br><span class="meta">Years of experience</span></div>
+      <div><b style="font-size:22px">${services.length}</b><br><span class="meta">Services offered</span></div>
+      <div><b style="font-size:22px">${p.province}</b><br><span class="meta">Province</span></div>
+    </div>
+    <h2>About</h2>
+    <p class="body">${esc(p.bio)}</p>
+    <div class="chips">${p.credentials.concat(p.languages).map(c=>`<span>${esc(c)}</span>`).join("")}</div>
+    <h2>Services by this reviewer</h2>
+    ${services.map(s=>`<a class="svc-row" href="#/services/${s.id}">
+      <span class="grow"><b>${esc(s.title)}</b><br><span class="meta">🕐 ${esc(s.duration)} · ${esc(s.category)}</span></span>
+      <b>${priceLabel(s)}</b><span>→</span></a>`).join("")}
+    <h2>Reviews</h2>
+    <p class="body">No reviews yet.</p>
+  </div>`;
+}
+/* ---------- Stub workspaces (stage 2) ---------- */
+function viewStub(route){
+  const titles={bookings:"My bookings",onboarding:"Become a reviewer",provider:"Reviewer dashboard",admin:"Province desk",platform:"Platform admin",login:"Sign in",register:"Create your account","forgot-password":"Reset password"};
+  document.title=(titles[route]||"Drone Map Canada")+" — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0">
+    <h3>${titles[route]||route}</h3>
+    <p>Accounts and this workspace arrive in stage 2 of the rebuild, together with Stripe payments.</p>
+    <a class="btn" href="#/">Browse training</a></div></div>`;
+}
+render();
+</script>
+</body>
+</html>
