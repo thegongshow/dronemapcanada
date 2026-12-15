@@ -745,6 +745,11 @@ async function sbLoadCatalog(){
       sb.from("provider_profiles").select("*").order("created_at"),
       sb.from("services").select("*").eq("is_active",true).order("created_at"),
       sb.from("provinces").select("*")]);
+    /* Provincial assignments first: a catalogue error must not skip
+       them, and the server list replaces any stale local copy (a new
+       platform admin's browser has no local assignments saved). */
+    if(pv.data){ DB.provinceAdmins={};
+      pv.data.forEach(r=>{ if(r.code&&r.admin_email) DB.provinceAdmins[r.code]=r.admin_email; }); }
     if(pr.error) throw pr.error; if(sv.error) throw sv.error;
     /* Only swap in the DB catalogue when providers AND services both
        load and match. Anon RLS can return services with zero provider
@@ -759,9 +764,27 @@ async function sbLoadCatalog(){
     } else if(svcRows.length){
       console.warn("DB catalogue incomplete (providers "+provRows.length+", services "+svcRows.length+") — keeping seed catalogue");
     }
-    if(pv.data) pv.data.forEach(r=>{ if(r.admin_email) DB.provinceAdmins[r.code]=r.admin_email; });
     await sbLoadReviews();
   }catch(e){ console.warn("Catalogue load failed", e); }
+}
+/* Provincial assignments from the server (provinces + profiles),
+   platform-admin only. The direct provinces read can miss rows
+   (RLS / pre-auth load), and a newly promoted admin has nothing in
+   local storage — this is what makes every assignment visible to
+   every platform admin, on any device. */
+let provAdminsFetchedAt=0;
+async function sbLoadProvinceAdmins(force){
+  if(!SB_LIVE||!sbUser||!sbProfile||sbProfile.role!=="platform_admin")return;
+  if(!force&&Date.now()-provAdminsFetchedAt<30000)return;
+  provAdminsFetchedAt=Date.now();
+  try{
+    const r=await sbApi("/api/invite",{action:"list_province_admins"});
+    if(r&&r.province_admins){
+      const before=JSON.stringify(DB.provinceAdmins);
+      DB.provinceAdmins=r.province_admins; saveDB();
+      if(JSON.stringify(DB.provinceAdmins)!==before&&location.hash.startsWith("#/platform"))render();
+    }
+  }catch(e){ console.warn("Province admins load failed",e); }
 }
 async function sbLoadUserData(){
   if(!SB_LIVE || !sbUser) return;
@@ -864,6 +887,7 @@ async function sbSyncProfile(){
   u.province = (sbProfile && sbProfile.province_admin_code) || u.province || "BC";
   if(pp) u.providerId = pp.id;
   DB.sessionEmail = email; DB.roleOverride = null;
+  if(sbProfile&&sbProfile.role==="platform_admin")await sbLoadProvinceAdmins(true);
 }
 async function sbInit(){
   if(!SB_LIVE) return;
@@ -2159,6 +2183,7 @@ function viewProvinceDesk(){
 }
 function viewPlatform(params){
   const tab=params.get("tab")||"provinces";
+  if(tab==="provinces")sbLoadProvinceAdmins();
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";

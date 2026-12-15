@@ -31,7 +31,8 @@ export default async function handler(req, res) {
   const providerId = /^[0-9a-f-]{36}$/i.test(req.body?.provider_id || "")
     ? req.body.provider_id : null;
   const action = req.body?.action || null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  if (action !== "list_province_admins" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return res.status(400).json({ error: "valid_email_required" });
   if (role === "province_admin" && !province)
     return res.status(400).json({ error: "province_required" });
@@ -40,6 +41,41 @@ export default async function handler(req, res) {
     const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
     if (me?.role !== "platform_admin")
       return res.status(403).json({ error: "platform_admin_only" });
+
+    // List every provincial assignment for the Platform -> Provinces
+    // tab. Server-side (service role) so visibility never depends on
+    // client RLS, the pre-auth catalogue load, or one admin's browser
+    // local storage — a newly promoted platform admin sees the same
+    // assignments as the owner. Merges provinces.admin_email (incl.
+    // reserved invites) with profiles.province_admin_code (the role
+    // actually granted), and self-heals a provinces row that is
+    // missing the admin the profile already names.
+    if (action === "list_province_admins") {
+      const [provRows, profRows] = await Promise.all([
+        db("provinces?select=code,admin_user_id,admin_name,admin_email")
+          .catch(() => []),
+        db("profiles?province_admin_code=not.is.null" +
+           "&select=id,email,display_name,role,province_admin_code")
+          .catch(() => []),
+      ]);
+      const province_admins = {};
+      for (const r of provRows || [])
+        if (r.code && r.admin_email) province_admins[r.code] = r.admin_email;
+      for (const pr of profRows || []) {
+        const code = pr.province_admin_code;
+        if (!code || !pr.email) continue;
+        province_admins[code] = pr.email.toLowerCase();
+        const row = (provRows || []).find((r) => r.code === code);
+        if (!row || row.admin_user_id !== pr.id ||
+            (row.admin_email || "").toLowerCase() !== pr.email.toLowerCase()) {
+          await db(`provinces?code=eq.${code}`, { method: "PATCH", body: {
+            admin_user_id: pr.id,
+            admin_name: pr.display_name || null,
+            admin_email: pr.email.toLowerCase() } }).catch(() => {});
+        }
+      }
+      return res.status(200).json({ province_admins });
+    }
 
     const [existing] = await db(
       `profiles?email=eq.${encodeURIComponent(email)}&select=id,role,display_name`);
