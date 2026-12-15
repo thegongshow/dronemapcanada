@@ -2,7 +2,8 @@
 // Auth: Supabase JWT. Actions:
 //  { action:"complete", booking_id, completion_date, start_time, end_time,
 //    result:"pass"|"fail", tc_reference_number, notes? }
-//    Provider (or platform admin) submits the flight-review completion
+//    Provider (or platform admin, on the provider's behalf from
+//    Platform -> Transactions) submits the flight-review completion
 //    details. ALL fields mandatory except notes (incl. candidate pilot
 //    certificate # and TC account #). Only then does the
 //    booking become "completed" and the 70/30 payout row get created
@@ -64,8 +65,21 @@ async function complete(req, res, user, body) {
   if (!booking) return res.status(404).json({ error: "booking_not_found" });
   const profile = await profileOf(user.id);
   const isProvider = booking.provider_user_id === user.id;
-  if (!isProvider && profile.role !== "platform_admin")
+  const onBehalf = !isProvider && profile.role === "platform_admin";
+  if (!isProvider && !onBehalf)
     return res.status(403).json({ error: "provider_only" });
+  // Seeded/invited providers may not be linked yet, so the booking can
+  // carry provider_user_id = null. Resolve it from the provider profile
+  // so the payout/record point at the real provider account (needed for
+  // Connect payout release), whoever submits the completion.
+  let providerUserId = booking.provider_user_id || null;
+  if (!providerUserId && booking.provider_id) {
+    try {
+      const [pp] = await db(
+        `provider_profiles?id=eq.${booking.provider_id}&select=user_id`);
+      providerUserId = pp?.user_id || null;
+    } catch (e) { console.warn("provider resolve skipped:", e.message); }
+  }
   if (booking.status === "completed")
     return res.status(200).json({ ok: true, already_completed: true });
   if (booking.status !== "scheduled")
@@ -87,6 +101,8 @@ async function complete(req, res, user, body) {
       candidate_tc_account_number: value.tcAccount || null,
       completion_submitted_at: now.toISOString(),
       completion_submitted_by: user.id,
+      ...(providerUserId && !booking.provider_user_id
+        ? { provider_user_id: providerUserId } : {}),
       dispute_window_ends:
         new Date(now.getTime() + DISPUTE_WINDOW_DAYS * 864e5).toISOString(),
     },
@@ -108,7 +124,7 @@ async function complete(req, res, user, body) {
         gross_cents: booking.total_cents,
         provider_cents: booking.total_cents - adminCents,
         admin_cents: adminCents,
-        provider_user_id: booking.provider_user_id,
+        provider_user_id: providerUserId,
         provider_name: booking.provider_name,
         admin_user_id: prov?.admin_user_id || null,
         admin_name: prov?.admin_name || "Platform treasury",
@@ -132,7 +148,7 @@ async function complete(req, res, user, body) {
         body: {
           booking_id: booking.id,
           provider_id: booking.provider_id,
-          provider_user_id: booking.provider_user_id,
+          provider_user_id: providerUserId,
           provider_name: booking.provider_name,
           candidate_id: booking.candidate_id,
           candidate_name: booking.candidate_name,
@@ -161,7 +177,8 @@ async function complete(req, res, user, body) {
   if (booking.candidate_email)
     await sendEmail({ to: booking.candidate_email,
       ...completionEmail({ booking, value }) });
-  return res.status(200).json({ ok: true, payout_id: payout?.id || null,
+  return res.status(200).json({ ok: true, on_behalf: onBehalf,
+    payout_id: payout?.id || null,
     record_id: recordId,
     dispute_window_days: DISPUTE_WINDOW_DAYS });
 }
