@@ -18,7 +18,7 @@ header{position:sticky;top:0;background:rgba(244,246,245,.94);backdrop-filter:bl
 .hbar{display:flex;align-items:center;gap:14px;height:64px;max-width:1120px;margin:0 auto;padding:0 20px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--ink)}
 .logo:hover{text-decoration:none}
-.logo-img{width:38px;height:38px;border-radius:11px;object-fit:cover;display:block;flex:0 0 auto}
+.logo-tile{width:38px;height:38px;border-radius:11px;background:var(--teal,#0b3b3a);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:0 0 auto}
 .hbar nav{margin-left:auto;display:flex;gap:8px}
 .hbar nav a{padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
 .hbar nav a:hover{background:var(--secondary);color:var(--ink);text-decoration:none}
@@ -49,7 +49,7 @@ footer .logo{color:#f4f6f5}
 <body>
 <header>
   <div class="hbar">
-    <a class="logo" href="/"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada</a>
+    <a class="logo" href="/"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
     <nav>
       <a href="/">Find training</a>
       <a href="/#/bookings">My bookings</a>
@@ -145,7 +145,7 @@ footer .logo{color:#f4f6f5}
 </main>
 <footer>
   <div class="foot">
-    <a class="logo" href="/"><img class="logo-img" src="/logo.svg" alt="">Drone Map Canada</a>
+    <a class="logo" href="/"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
     <nav class="foot-links">
       <a href="/">Find training</a>
       <a href="/#/bookings">My bookings</a>
