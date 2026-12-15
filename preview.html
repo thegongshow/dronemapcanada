@@ -765,6 +765,18 @@ async function sbLoadCatalog(){
 }
 async function sbLoadUserData(){
   if(!SB_LIVE || !sbUser) return;
+  /* Server-scoped bookings/payouts: reviewer + province visibility
+     must not depend on live RLS or provider_user_id being populated.
+     Bookings route automatically — no admin assignment step. */
+  try{
+    const r=await sbApi("/api/my-bookings",{});
+    if(r&&Array.isArray(r.bookings)){
+      DB.bookings=r.bookings.map(mapBookingRow);
+      DB.payouts=(r.payouts||[]).map(mapPayoutRow);
+      await sbLoadReviews();
+      return;
+    }
+  }catch(e){ console.warn("my-bookings failed, falling back to direct reads",e); }
   try{
     const [bk,po] = await Promise.all([
       sb.from("bookings").select("*").order("scheduled_date",{ascending:false}),
@@ -821,8 +833,11 @@ async function sbSyncProfile(){
     if(ci && ci.claimed && !ci.already){
       const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
       if(pr.data) sbProfile = pr.data;
-      DB.provinceAdmins[ci.province]=(sbUser.email||"").toLowerCase();
-      toast("Welcome — you're the provincial admin for "+ci.province+".");
+      if(ci.role==="platform_admin") toast("Welcome — you now have platform admin access.");
+      else if(ci.province){
+        DB.provinceAdmins[ci.province]=(sbUser.email||"").toLowerCase();
+        toast("Welcome — you're the provincial admin for "+ci.province+".");
+      }
     }
   }catch(e){ /* invite stays claimable on next sign-in */ }
   /* Claim an admin-invited provider profile matching this email, if any. */
@@ -2154,14 +2169,15 @@ function viewPlatform(params){
     </tbody></table></div>`;
   if(tab==="invite")body=`<form class="panel" id="inviteForm" style="max-width:640px">
       <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>
-      <p class="fine" style="margin-bottom:14px">Send an email invitation with a sign-up link to anyone — a pilot (candidate), a reviewer, or a provincial admin. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 30% share.</p>
+      <p class="fine" style="margin-bottom:14px">Send an email invitation with a sign-up link to anyone — a pilot (candidate), a reviewer, a provincial admin, or a platform admin with full access. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 30% share.</p>
       <div class="form-grid">
         <div class="field"><label>Email address</label><input id="invEmail" type="email" required placeholder="name@example.ca"></div>
         <div class="field"><label>Name (optional)</label><input id="invName" type="text" placeholder="Their name"></div>
         <div class="field"><label>Invite as</label><select id="invRole">
           <option value="candidate">Pilot / candidate</option>
           <option value="provider">Reviewer / provider</option>
-          <option value="province_admin">Provincial admin</option></select></div>
+          <option value="province_admin">Provincial admin</option>
+          <option value="platform_admin">Platform admin (full access)</option></select></div>
         <div class="field" id="invProvField" style="display:none"><label>Province / territory</label><select id="invProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
       </div>
       <div class="row-actions"><button class="btn" type="submit" id="invBtn">Send invitation</button></div>
@@ -2196,6 +2212,7 @@ function viewPlatform(params){
       <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
+      ${!p.userId?`<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">Link account</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
   if(tab==="reviews"){
     const rf=params.get("revStatus")||"pending";
@@ -2227,8 +2244,8 @@ function viewPlatform(params){
     e.preventDefault();
     const email=$("#invEmail").value.trim().toLowerCase(),name=$("#invName").value.trim(),
           role=$("#invRole").value,province=$("#invProv").value;
-    const roleLabel=role==="province_admin"?("provincial admin for "+provName(province)):role==="provider"?"reviewer / provider":"pilot / candidate";
-    if(!await confirmAction({title:"Send this invitation?",
+    const roleLabel=role==="province_admin"?("provincial admin for "+provName(province)):role==="platform_admin"?"platform admin with FULL access to everything (all provinces, bookings, payouts, providers, and settings)":role==="provider"?"reviewer / provider":"pilot / candidate";
+    if(!await confirmAction({title:role==="platform_admin"?"Grant platform admin?":"Send this invitation?",danger:role==="platform_admin",
       body:`Invite <b>${esc(email)}</b> to join Drone Map Canada as <b>${esc(roleLabel)}</b>?${role==="province_admin"?" They will receive the secure bank-link setup for the 30% provincial share.":""}`,
       confirmLabel:"Yes, send invitation"}))return;
     const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
@@ -2236,8 +2253,8 @@ function viewPlatform(params){
       if(!SB_LIVE)throw new Error("Invites need the live site.");
       const res=await sbApi("/api/invite",{email,name,role,province:role==="province_admin"?province:undefined});
       if(role==="province_admin"){DB.provinceAdmins[province]=email;saveDB();}
-      const what=role==="province_admin"?("provincial admin for "+province):role==="provider"?"reviewer":"pilot";
-      $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✅ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${res.existing_account?`<br><span class="meta">They already have an account${res.assigned?" — province assigned now":""}; the link takes them to sign in.</span>`:`<br><span class="meta">When they sign up with this email, their role is applied automatically.</span>`}</div>`;
+      const what=role==="province_admin"?("provincial admin for "+province):role==="platform_admin"?"platform admin (full access)":role==="provider"?"reviewer":"pilot";
+      $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✅ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${res.existing_account?`<br><span class="meta">They already have an account${res.assigned?" — role assigned now, effective on their next refresh":""}; the link takes them to sign in.</span>`:`<br><span class="meta">When they sign up with this email, their role is applied automatically.</span>`}</div>`;
       toast(res.sent?"Invitation sent to "+email:"Invite link ready to copy.");
     }catch(err){toast(err.message||"Could not send invitation.");}
     btn.disabled=false;btn.textContent="Send invitation";
@@ -2251,29 +2268,16 @@ function viewPlatform(params){
       body:`Make <b>${esc(email)}</b> the provincial admin for <b>${esc(provName(code))} (${code})</b>? They will get the province desk and the 30% provincial share for ${code} bookings.${current&&current!==email?` This replaces the current admin, <b>${esc(current)}</b>.`:""}`,
       confirmLabel:"Yes, assign admin"}))return;
     if(SB_LIVE){
-      const {data:prof,error}=await sb.from("profiles").select("*").eq("email",email).maybeSingle();
-      if(error)return toast(error.message);
-      if(!prof)return toast("No account with that email yet — ask them to sign up first, then assign.");
-      /* Platform admin keeps their role — a province assignment must not
-         demote them (Robin is BC admin + platform admin). */
-      const isPlatform=prof.role==="platform_admin";
-      let needsMigration=false;
-      let {error:e1}=await sb.from("profiles").update(isPlatform?{province_admin_code:code}:{role:"province_admin",province_admin_code:code}).eq("id",prof.id);
-      if(e1&&/province_admin_code|schema cache/i.test(e1.message||"")){
-        /* Live DB predates the column: fall back so assignment still works,
-           and tell the admin to run the migration to save it permanently. */
-        needsMigration=true;e1=null;
-        if(!isPlatform){const r=await sb.from("profiles").update({role:"province_admin"}).eq("id",prof.id);e1=r.error;}
-      }
-      if(e1)return toast(e1.message);
-      let {error:e2}=await sb.from("provinces").update({admin_user_id:prof.id,admin_name:prof.display_name,admin_email:email}).eq("code",code);
-      if(e2&&/admin_(user_id|name|email)|schema cache/i.test(e2.message||"")){needsMigration=true;e2=null;}
-      if(e2)return toast(e2.message);
-      DB.provinceAdmins[code]=email;saveDB();
-      if(sbProfile&&prof.id===sbProfile.id){sbProfile.province_admin_code=code;DB.provinceOverride=code;}
-      sbApi("/api/send-email",{type:"payout_setup",target_email:email,role:"province_admin",province:code}).catch(()=>{});
-      toast(needsMigration?code+" admin assigned to "+email+". One more setup step is needed to save it permanently — just ask Muse."
-                           :code+" admin assigned to "+email+" — payout setup email sent.");render();return;
+      /* Server-side assign/reserve: client RLS updates could fail to
+         persist, leaving the admin with no desk and no bookings. */
+      try{
+        const res=await sbApi("/api/invite",{email,role:"province_admin",province:code});
+        DB.provinceAdmins[code]=email;saveDB();
+        toast(res.assigned?code+" admin assigned to "+email+" — effective on their next refresh."
+          :code+" reserved for "+email+" — they must sign up with that email, then the desk is theirs automatically.");
+        render();
+      }catch(err){toast(err.message||"Could not assign admin.");}
+      return;
     }
     DB.provinceAdmins[code]=email;
     const u=DB.users.find(x=>x.email===email);if(u){u.role="province_admin";u.province=code;}
@@ -2284,16 +2288,10 @@ function viewPlatform(params){
       body:`Remove <b>${esc(DB.provinceAdmins[code]||"the current admin")}</b> as provincial admin for <b>${esc(provName(code))} (${code})</b>? The province will return to unassigned and they will lose the province desk and future 30% share.`,
       confirmLabel:"Yes, remove admin"}))return;
     if(SB_LIVE){
-      const email=DB.provinceAdmins[code];
-      if(email){const {data:prof}=await sb.from("profiles").select("id,role").eq("email",email).maybeSingle();
-        if(prof){/* Never demote a platform admin when clearing a province. */
-          const patch=prof.role==="platform_admin"?{province_admin_code:null}:{role:"candidate",province_admin_code:null};
-          const r=await sb.from("profiles").update(patch).eq("id",prof.id);
-          if(r.error&&/province_admin_code|schema cache/i.test(r.error.message||"")&&prof.role!=="platform_admin")
-            await sb.from("profiles").update({role:"candidate"}).eq("id",prof.id);
-          if(sbProfile&&prof.id===sbProfile.id){sbProfile.province_admin_code=null;DB.provinceOverride=null;}}}
-      const {error}=await sb.from("provinces").update({admin_user_id:null,admin_name:null,admin_email:null}).eq("code",code);
-      if(error&&!/admin_(user_id|name|email)|schema cache/i.test(error.message||""))return toast(error.message);
+      try{
+        await sbApi("/api/invite",{email:DB.provinceAdmins[code]||"removed@example.ca",
+          role:"province_admin",province:code,action:"remove_province_admin"});
+      }catch(err){return toast(err.message||"Could not remove admin.");}
     }
     delete DB.provinceAdmins[code];saveDB();toast(code+" admin removed.");render();}));
   const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
@@ -2386,6 +2384,21 @@ function viewPlatform(params){
     }
     try{render();}catch(e){console.warn("Render after release failed",e);}
     toast(msg||"Release finished — refresh to check payout status.",6000);
+  }));
+  document.querySelectorAll("[data-prov-link]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const p=providerById(btn.dataset.provLink);if(!p)return;
+    const email=(document.getElementById("link-"+p.id)?.value||"").trim().toLowerCase();
+    if(!email)return toast("Enter the email address they signed up with.");
+    if(!await confirmAction({title:"Link reviewer account?",
+      body:`Link <b>${esc(p.name)}</b>'s reviewer profile to the account <b>${esc(email)}</b>? Their existing bookings will appear in their Studio right away.`,
+      confirmLabel:"Yes, link account"}))return;
+    try{
+      const res=await sbApi("/api/invite",{email,name:p.name,role:"provider",provider_id:p.id});
+      toast(res.existing_account
+        ?"Linked — "+p.name+" will see their bookings on next refresh."
+        :"Invite reserved — when they sign up with "+email+", this profile and its bookings are theirs.");
+      await sbLoadCatalog();render();
+    }catch(err){toast(err.message||"Could not link account.");}
   }));
   document.querySelectorAll("[data-prov-act]").forEach(btn=>btn.addEventListener("click",async()=>{
     const p=providerById(btn.dataset.id);if(!p)return;

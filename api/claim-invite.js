@@ -15,6 +15,21 @@ export default async function handler(req, res) {
 
   try {
     const email = user.email.toLowerCase();
+    // Platform-admin reservation (admin-granted, matched by the
+    // signed-in account's email — never by a link parameter).
+    try {
+      const [grant] = await db(
+        `role_invites?email=eq.${encodeURIComponent(email)}` +
+        `&role=eq.platform_admin&claimed_at=is.null&select=id`);
+      if (grant) {
+        await db(`profiles?id=eq.${user.id}`, { method: "PATCH",
+          body: { role: "platform_admin" } });
+        await db(`role_invites?id=eq.${grant.id}`, { method: "PATCH",
+          body: { claimed_at: new Date().toISOString(), claimed_by: user.id } })
+          .catch(() => {});
+        return res.status(200).json({ claimed: true, role: "platform_admin" });
+      }
+    } catch (e) { /* role_invites migration not run yet */ }
     const [reserved] = await db(
       `provinces?admin_email=eq.${encodeURIComponent(email)}&select=code,admin_user_id`);
     if (!reserved) return res.status(200).json({ claimed: false });

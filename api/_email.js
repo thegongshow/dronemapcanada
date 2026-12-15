@@ -184,6 +184,9 @@ export function providerInviteEmail({ name, city, province }) {
 export function inviteEmail({ name, role, province, url, existing }) {
   const what = role === "province_admin"
     ? `provincial admin${province ? ` for ${province}` : ""}`
+    : role === "platform_admin" ? "platform admin"
+    : role === "platform_admin"
+    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
     : role === "provider" ? "reviewer" : "pilot";
   const subject = `You're invited to join Drone Map Canada as a ${what}`;
   const next = role === "province_admin"

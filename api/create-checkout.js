@@ -31,6 +31,34 @@ export default async function handler(req, res) {
     if (!service) service = SEED_SERVICES[service_id] || null;
     if (!service) return res.status(404).json({ error: "service_not_found" });
 
+    // Resolve the reviewer's account from their provider profile.
+    // Services created before the reviewer claimed their profile (or
+    // seed-catalogue services) carry provider_user_id null; copying
+    // that onto the booking makes it invisible to the reviewer under
+    // RLS. The profile's user_id is the source of truth.
+    if (!service.provider_user_id) {
+      try {
+        let prof = null;
+        if (service.provider_id) {
+          [prof] = await db(
+            `provider_profiles?id=eq.${service.provider_id}` +
+            `&select=id,user_id,display_name`);
+        } else if (service.provider_name) {
+          const rows = await db(
+            `provider_profiles?display_name=eq.${encodeURIComponent(service.provider_name)}` +
+            `&province=eq.${encodeURIComponent(service.province)}` +
+            `&select=id,user_id,display_name`);
+          if (rows?.length === 1) prof = rows[0];
+        }
+        if (prof) {
+          service.provider_id = prof.id;
+          service.provider_user_id = prof.user_id || null;
+          service.provider_name = service.provider_name || prof.display_name;
+          service.seed = false;
+        }
+      } catch (e) { console.warn("provider resolve skipped", e.message); }
+    }
+
     // Stripe Connect onboarding gates payout release, not checkout: funds are
     // held on the platform balance (escrow) until release-payout, which
     // requires an onboarded account. Missing table/row must not block payment.
@@ -101,7 +129,11 @@ export default async function handler(req, res) {
     const attempts = [bookingBody];
     const { subtotal_cents: _s, tax_cents: _t, tax_breakdown: _b, ...noTax } = bookingBody;
     attempts.push(noTax);
-    // Seed service: FK columns point at rows that may not exist yet.
+    // Seed service: service_id is a slug, not a DB row. Drop only it
+    // first so provider_id/provider_user_id (resolved above) survive —
+    // the reviewer/province visibility depends on them.
+    const { service_id: _sidOnly, ...noServiceFk } = noTax;
+    attempts.push(noServiceFk);
     const { service_id: _sid, provider_id: _pid, provider_user_id: _puid, ...noFk } = noTax;
     attempts.push(noFk);
     const { status: _st, ...noStatus } = noFk;

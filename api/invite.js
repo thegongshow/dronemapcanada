@@ -16,7 +16,7 @@ import { sendEmail, inviteEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
 
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
-const ROLES = ["candidate", "provider", "province_admin"];
+const ROLES = ["candidate", "provider", "province_admin", "platform_admin"];
 
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
@@ -28,6 +28,9 @@ export default async function handler(req, res) {
   const name = String(req.body?.name || "").trim().slice(0, 120);
   const role = ROLES.includes(req.body?.role) ? req.body.role : "candidate";
   const province = PROVINCES.includes(req.body?.province) ? req.body.province : null;
+  const providerId = /^[0-9a-f-]{36}$/i.test(req.body?.provider_id || "")
+    ? req.body.provider_id : null;
+  const action = req.body?.action || null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return res.status(400).json({ error: "valid_email_required" });
   if (role === "province_admin" && !province)
@@ -41,6 +44,85 @@ export default async function handler(req, res) {
     const [existing] = await db(
       `profiles?email=eq.${encodeURIComponent(email)}&select=id,role,display_name`);
     let assigned = false;
+
+    // Server-side province-admin removal (client RLS updates proved
+    // unreliable). Never demotes a platform admin.
+    if (action === "remove_province_admin") {
+      if (!province) return res.status(400).json({ error: "province_required" });
+      const [row] = await db(`provinces?code=eq.${province}&select=admin_user_id,admin_email`);
+      await db(`provinces?code=eq.${province}`, { method: "PATCH", body: {
+        admin_user_id: null, admin_name: null, admin_email: null } });
+      const targetId = row?.admin_user_id || existing?.id;
+      if (targetId) {
+        const [tp] = await db(`profiles?id=eq.${targetId}&select=role,province_admin_code`);
+        if (tp && tp.role !== "platform_admin" && tp.province_admin_code === province)
+          await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
+            body: { role: "candidate", province_admin_code: null } });
+        else if (tp?.role === "platform_admin" && tp.province_admin_code === province)
+          await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
+            body: { province_admin_code: null } });
+      }
+      return res.status(200).json({ removed: true, province });
+    }
+
+    // Platform admin grant: full access, platform-admin caller only
+    // (checked above). Existing account is promoted immediately; a
+    // new account is reserved by email in role_invites and promoted
+    // by /api/claim-invite on sign-in — never by the link alone.
+    if (role === "platform_admin") {
+      if (existing) {
+        await db(`profiles?id=eq.${existing.id}`, { method: "PATCH",
+          body: { role: "platform_admin" } });
+        assigned = true;
+      } else {
+        try {
+          await db(`role_invites?email=eq.${encodeURIComponent(email)}&role=eq.platform_admin`,
+            { method: "DELETE" }).catch(() => {});
+          await db("role_invites", { method: "POST", body: {
+            email, role: "platform_admin", invited_by: user.id } });
+        } catch (e) {
+          return res.status(503).json({ error: "invite_storage_missing",
+            message: "Platform-admin invites for new accounts need a one-time database update — ask Muse to run the role-invites migration. Granting an existing account works now." });
+        }
+      }
+    }
+
+    // Link an unclaimed reviewer profile to this invite: by explicit
+    // provider_id (Providers tab "Link by email"), or by unique
+    // display-name match when the admin supplied the name. If the
+    // account already exists, link it now and backfill services +
+    // bookings so existing bookings appear in their Studio at once;
+    // otherwise set invited_email so sign-up claims it.
+    let linkedProvider = null;
+    if (role === "provider" || role === "province_admin" || providerId) {
+      let target = null;
+      if (providerId) {
+        [target] = await db(
+          `provider_profiles?id=eq.${providerId}&user_id=is.null&select=id,display_name`);
+      } else if (name) {
+        const rows = await db(
+          `provider_profiles?user_id=is.null&select=id,display_name`).catch(() => []);
+        const norm = (x) => String(x || "").trim().toLowerCase();
+        const matches = (rows || []).filter((r) => norm(r.display_name) === norm(name));
+        if (matches.length === 1) target = matches[0];
+      }
+      if (target) {
+        if (existing) {
+          await db(`provider_profiles?id=eq.${target.id}`, { method: "PATCH",
+            body: { user_id: existing.id, invited_email: null } });
+          for (const table of ["services", "bookings"]) {
+            await db(`${table}?provider_id=eq.${target.id}&provider_user_id=is.null`,
+              { method: "PATCH", body: { provider_user_id: existing.id } })
+              .catch(() => {});
+          }
+          linkedProvider = target.id;
+        } else {
+          await db(`provider_profiles?id=eq.${target.id}`, { method: "PATCH",
+            body: { invited_email: email } });
+          linkedProvider = target.id;
+        }
+      }
+    }
 
     if (role === "province_admin") {
       if (existing) {
@@ -71,7 +153,8 @@ export default async function handler(req, res) {
       ...inviteEmail({ name, role, province, url: invite_url,
         existing: Boolean(existing) }) });
     return res.status(200).json({ ...mail, invite_url, role, province,
-      existing_account: Boolean(existing), assigned });
+      existing_account: Boolean(existing), assigned,
+      linked_provider: linkedProvider });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: "invite_failed", detail: String(e.message || e) });
