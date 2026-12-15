@@ -58,9 +58,6 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .map-shell{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;border:1px solid var(--line)}
 #map{height:420px;width:100%;z-index:1;background:#aad3df}
 .leaflet-container{background:#aad3df;font:inherit}
-.prov-pills{position:absolute;top:12px;left:56px;right:12px;z-index:800;display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.prov-pills button{flex:0 0 auto;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
-.prov-pills button.active{background:var(--teal);color:#fff;border-color:var(--teal)}
 .find-me{position:absolute;right:12px;bottom:26px;z-index:800;background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .pin{background:var(--accent);color:#fff;border:2.5px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .leaflet-popup-content{font-family:inherit;margin:14px 16px}
@@ -292,9 +289,6 @@ h1{font-size:64px;font-weight:700;line-height:.98;letter-spacing:-.03em;margin:2
 .count-line{font-size:14px;margin-top:4px}
 .map-shell{border-radius:24px;margin-top:20px}
 .hero-map #map{height:460px}
-.prov-pills{top:12px;left:12px;right:auto;max-width:calc(100% - 208px);background:rgba(252,253,252,.95);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 16px 40px -16px rgba(15,34,36,.22);backdrop-filter:blur(8px)}
-.prov-pills button{border:0;background:transparent;box-shadow:none;padding:6px 12px;font-size:12px;font-weight:600;color:var(--muted)}
-.prov-pills button.active{background:var(--teal);color:#f6f9f7}
 .leaflet-top.leaflet-left{margin-top:64px}
 section{padding:64px 0 0}
 .filters-btn{border:1px solid var(--line);background:transparent;padding:8px 16px;font-size:14px;font-weight:500}
@@ -327,7 +321,7 @@ section{padding:64px 0 0}
 .step h3{font-size:18px;font-weight:600;color:#f6f9f7;margin:16px 0 8px}
 .step p{color:rgba(246,249,247,.7);font-size:14px}
 footer{background:var(--ink);color:rgba(244,246,245,.7);margin-top:80px;padding:64px 0 0}
-.foot-grid{grid-template-columns:1.4fr 1fr 1fr;gap:40px}
+.foot-grid{grid-template-columns:1.4fr 1fr 1fr 1fr;gap:40px}
 .foot-logo{font-size:20px;color:var(--bg)}
 footer p{color:rgba(244,246,245,.6);font-size:14px;max-width:320px}
 footer h4{font-size:11px;letter-spacing:.08em;color:rgba(244,246,245,.45);font-weight:600}
@@ -394,7 +388,7 @@ footer ul a:hover{color:var(--bg)}
 .form-error{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:14px}
 .payout-setup{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px}
 </style>
-<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}.map-airspace-note{max-width:270px;line-height:1.35}@media(max-width:640px){.prov-pills{max-width:calc(100% - 24px)}.leaflet-top.leaflet-right{margin-top:54px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}</style><style>:root{--teal:#0a2540;--accent:#0ea5c6;--bg:#f2f7fa;--card:#ffffff;--ink:#102a43;--muted:#5b7186;--line:#d7e6ef;--amber:#f5a623;--secondary:#e2f0f7;--radius:16px}body{background:linear-gradient(180deg,#eaf4f9,#f7fbfd)}</style></head>
+<style>.map-airspace-note{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:10px;font-size:11px;color:#334155;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-loading{display:grid;place-items:center;height:100%;color:#33565c;font-weight:700}.map-toggle{display:flex;gap:2px;background:rgba(252,253,252,.96);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}.map-airspace-note{max-width:270px;line-height:1.35}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}</style><style>:root{--teal:#0a2540;--accent:#0ea5c6;--bg:#f2f7fa;--card:#ffffff;--ink:#102a43;--muted:#5b7186;--line:#d7e6ef;--amber:#f5a623;--secondary:#e2f0f7;--radius:16px}body{background:linear-gradient(180deg,#eaf4f9,#f7fbfd)}</style></head>
 <body>
 <header>
   <div class="wrap hbar">
@@ -425,6 +419,10 @@ footer ul a:hover{color:var(--bg)}
         <li><a href="#/provider">Provider studio</a></li>
         <li><a href="#/admin">Province desk</a></li>
         <li><a href="#/platform">Platform admin</a></li>
+      </ul></div>
+      <div><h4>Legal</h4><ul>
+        <li><a href="/privacy.html">Privacy Policy</a></li>
+        <li><a href="/terms.html">Terms of Service</a></li>
       </ul></div>
     </div>
     <div class="foot-bottom">© 2026 Drone Map Canada. Payments held in escrow until your review is completed.</div>
@@ -550,7 +548,7 @@ const fmtTime = t => { if(!t) return ""; const [h,mi] = String(t).split(":").map
   return `${h>12?h-12:(h||12)}:${String(mi||0).padStart(2,"0")} ${h>=12?"PM":"AM"}`; };
 const CAT_LABEL = {prep_session:"Prep training",flight_review:"Flight review",roc_a_exam:"Exam",training:"Training"};
 function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
-  city:r.city,province:r.province,lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
+  city:r.city,province:provCode(r.province),lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
   avatarUrl:r.avatar_url||"",credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
   availability:r.availability||[],pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
@@ -559,7 +557,7 @@ function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   return {id:r.id,providerId:r.provider_id,providerUserId:r.provider_user_id||null,title:r.title,
   category:CAT_LABEL[r.service_type]||r.service_type,price:Math.round(r.price_cents/100),priceCents:r.price_cents,
   unit:r.price_unit||"flat",durationMin:r.duration_min,duration:fmtDuration(r.duration_min),
-  desc:r.description||"",includes:r.includes||[],city:r.city,province:r.province,
+  desc:r.description||"",includes:r.includes||[],city:r.city,province:provCode(r.province||p.province),
   lat:r.lat??p.lat,lng:r.lng??p.lng,img:r.image_url||(r.city==="Kelowna"?IMG.kelowna:IMG.toronto),
   rating:Number(r.rating)||0,reviews:r.review_count||0,verified:!!p.verified,available:r.is_active!==false,
   offeringKey:r.offering_key||""};}
@@ -622,11 +620,19 @@ async function sbLoadCatalog(){
       sb.from("services").select("*").eq("is_active",true).order("created_at"),
       sb.from("provinces").select("*")]);
     if(pr.error) throw pr.error; if(sv.error) throw sv.error;
-    if(pr.data && pr.data.length) PROVIDERS = pr.data.map(mapProviderRow);
-    if(sv.data && sv.data.length){
+    /* Only swap in the DB catalogue when providers AND services both
+       load and match. Anon RLS can return services with zero provider
+       rows; mixing those with seed providers breaks every card
+       (providerById miss) and blanks the countrywide listings. */
+    const provRows=pr.data||[], svcRows=sv.data||[];
+    const provIds=new Set(provRows.map(r=>r.id));
+    if(provRows.length && svcRows.length && svcRows.every(r=>provIds.has(r.provider_id))){
+      PROVIDERS = provRows.map(mapProviderRow);
       const byId={}; PROVIDERS.forEach(x=>byId[x.id]=x);
-      SERVICES = sv.data.map(r=>mapServiceRow(r,byId));
-    } 
+      SERVICES = svcRows.map(r=>mapServiceRow(r,byId));
+    } else if(svcRows.length){
+      console.warn("DB catalogue incomplete (providers "+provRows.length+", services "+svcRows.length+") — keeping seed catalogue");
+    }
     if(pv.data) pv.data.forEach(r=>{ if(r.admin_email) DB.provinceAdmins[r.code]=r.admin_email; });
     await sbLoadReviews();
   }catch(e){ console.warn("Catalogue load failed", e); }
@@ -782,6 +788,7 @@ function serviceArt(svc){
 }
 
 const provName=c=>(PROVINCES.find(p=>p[0]===c)||[])[1]||c;
+const provCode=v=>{const t=String(v||"").trim().toLowerCase();const f=PROVINCES.find(p=>p[0].toLowerCase()===t||p[1].toLowerCase()===t);return f?f[0]:String(v||"").trim().toUpperCase();};
 const providerById=id=>PROVIDERS.find(p=>p.id===id);
 const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
 const initials=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
@@ -794,12 +801,13 @@ function parseRoute(){
   const [path,qs]=h.split("?");
   return {parts:path.split("/").filter(Boolean),params:new URLSearchParams(qs||"")};
 }
-let map=null;
-function destroyMap(){if(map){map.remove();map=null;}}
+let map=null,_preserveScrollY=null,_userMarker=null;
+function destroyMap(){if(map){map.remove();map=null;}_userMarker=null;}
 function render(){
   destroyMap();updateChrome();
   const {parts,params}=parseRoute();
-  window.scrollTo(0,0);
+  const keepY=_preserveScrollY;_preserveScrollY=null;
+  if(keepY==null)window.scrollTo(0,0);else requestAnimationFrame(()=>window.scrollTo(0,keepY));
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="login"&&a.dataset.nav==="account")));
   if(parts.length===0)return viewHome(params);
@@ -828,14 +836,15 @@ function render(){
 window.addEventListener("hashchange",render);
 /* ---------- Home ---------- */
 function applyFilters(params){
-  const province=params.get("province")||"",city=(params.get("city")||"").toLowerCase(),
+  const province=provCode(params.get("province")||""),city=(params.get("city")||"").toLowerCase(),
+        service=(params.get("service")||"").toLowerCase(),
         maxPrice=+(params.get("maxPrice")||900),minRating=+(params.get("minRating")||0),
         available=params.get("available")==="true";
-  return SERVICES.filter(s=>(!province||s.province===province)&&(!city||s.city.toLowerCase().includes(city))&&s.price<=maxPrice&&s.rating>=minRating&&(!available||s.available));
+  return SERVICES.filter(s=>(!province||provCode(s.province)===province)&&(!city||s.city.toLowerCase().includes(city))&&(!service||s.title.toLowerCase()===service||String(s.category||"").toLowerCase()===service)&&s.price<=maxPrice&&s.rating>=minRating&&(!available||s.available));
 }
-function activeFilterCount(params){return ["province","maxPrice","minRating","available"].filter(k=>params.get(k)).length;}
+function activeFilterCount(params){return ["province","service","maxPrice","minRating","available"].filter(k=>params.get(k)).length;}
 function cardHTML(s){
-  const p=providerById(s.providerId);
+  const p=providerById(s.providerId)||{name:"Reviewer",verified:s.verified};
   return `<a class="card" href="#/services/${s.id}">
     <div class="card-img">${serviceArt(s)}${s.verified?'<span class="verified-pill"><i></i>Verified reviewer</span>':""}</div>
     <div class="card-body">
@@ -847,7 +856,8 @@ function cardHTML(s){
 }
 function viewHome(params){
   const results=applyFilters(params);
-  const province=params.get("province")||"",city=params.get("city")||"",date=params.get("date")||"";
+  const province=provCode(params.get("province")||""),city=params.get("city")||"",date=params.get("date")||"",service=params.get("service")||"";
+  const serviceOptions=[...new Set(SERVICES.map(s=>s.title))].sort();
   const nFilters=activeFilterCount(params);
   const reviewerCount=new Set(results.map(s=>s.providerId)).size;
   document.title="Drone Map Canada — Drone flight reviews & RPAS training";
@@ -883,8 +893,7 @@ function viewHome(params){
         </div>
         <div class="map-shell">
           <div id="map" role="application" aria-label="Map of drone flight reviewers across Canada"></div>
-          <div class="prov-pills">${PROVINCES.map(p=>`<button data-prov="${p[0]}" class="${p[0]===province?"active":""}">${p[0]}</button>`).join("")}</div>
-          <button class="find-me" id="findMe">◎ Find me</button>
+          <button type="button" class="find-me" id="findMe">◎ Find me</button>
         </div>
       </div>
     </div>
@@ -892,6 +901,13 @@ function viewHome(params){
       <div class="list-head">
         <div><h2>Flight reviews &amp; training</h2><p class="count-line">${results.length} service${results.length===1?"":"s"}</p></div>
         <button class="filters-btn" id="openFilters">Filters${nFilters?`<span class="badge">${nFilters}</span>`:""}</button>
+      </div>
+      <div class="filter-bar" aria-label="Filter reviewers">
+        <div class="field"><label for="barProvince">Province</label>
+          <select id="barProvince"><option value="">All provinces &amp; territories</option>${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===province?"selected":""}>${p[1]}</option>`).join("")}</select></div>
+        <div class="field"><label for="barService">Service</label>
+          <select id="barService"><option value="">All services</option>${serviceOptions.map(t=>`<option value="${esc(t)}" ${t===service?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+        <button type="button" class="clear-filters" id="barClear">All Canada</button>
       </div>
       ${results.length?`<div class="grid">${results.map(cardHTML).join("")}</div>`
         :`<div class="empty"><h3>No reviewers here yet</h3><p>No services match your search. Try another province or clear the filters to see every reviewer.</p><a class="btn" href="#/">Clear filters</a></div>`}
@@ -936,16 +952,42 @@ function viewHome(params){
     if(!q.toString())render();
     setTimeout(()=>document.getElementById("listings")?.scrollIntoView({behavior:"smooth"}),60);
   });
-  document.querySelectorAll(".prov-pills button").forEach(b=>b.addEventListener("click",()=>{
+  const goFilter=(key,val)=>{
     const q=new URLSearchParams(params);
-    if(q.get("province")===b.dataset.prov)q.delete("province");else q.set("province",b.dataset.prov);
-    location.hash="#/?"+q;
-  }));
-  $("#findMe").addEventListener("click",()=>{
-    if(!navigator.geolocation)return toast("Location unavailable — enable location to centre the map.");
+    if(val)q.set(key,val);else q.delete(key);
+    _preserveScrollY=window.scrollY;
+    const target="#/"+(q.toString()?"?"+q:"");
+    if(location.hash===target)render();else location.hash=target;
+  };
+  $("#barProvince").addEventListener("change",e=>goFilter("province",e.target.value));
+  $("#barService").addEventListener("change",e=>goFilter("service",e.target.value));
+  const barClear=$("#barClear");
+  if(barClear)barClear.addEventListener("click",()=>{_preserveScrollY=window.scrollY;location.hash="#/";});
+  $("#findMe").addEventListener("click",e=>{
+    const btn=e.currentTarget;
+    if(!window.isSecureContext)return toast("Location needs a secure (https) page.",8000);
+    if(!navigator.geolocation)return toast("Location isn't available in this browser — use the province filter instead.",8000);
+    btn.disabled=true;btn.textContent="◎ Locating…";
+    const done=()=>{btn.disabled=false;btn.textContent="◎ Find me";};
     navigator.geolocation.getCurrentPosition(
-      pos=>{if(map)map.flyTo([pos.coords.latitude,pos.coords.longitude],10);},
-      ()=>toast("Location unavailable — enable location to centre the map."));
+      pos=>{
+        done();
+        const ll=[pos.coords.latitude,pos.coords.longitude];
+        if(map){
+          if(_userMarker)_userMarker.remove();
+          _userMarker=L.circleMarker(ll,{radius:9,color:"#fff",weight:3,fillColor:"#0ea5c6",fillOpacity:1})
+            .addTo(map).bindPopup("You are here").openPopup();
+          map.flyTo(ll,Math.max(map.getZoom(),10),{duration:.9});
+        }
+        toast("Centred on your location.");
+      },
+      err=>{
+        done();
+        if(err&&err.code===1)toast("Location is blocked for this site. Allow location in your browser's site settings, then tap Find me again.",9000);
+        else if(err&&err.code===3)toast("Location timed out — please tap Find me to try again.",8000);
+        else toast("Couldn't get your location — check location services and try again.",8000);
+      },
+      {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
   });
   /* Filters sheet */
   const state={province,maxPrice:+(params.get("maxPrice")||900),minRating:+(params.get("minRating")||0),available:params.get("available")==="true"};
@@ -1071,8 +1113,8 @@ function initMap(results,province){
       .bindPopup(providerPopupHTML(p,list),
         {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
   });
-  const prov=PROVINCES.find(p=>p[0]===province);
-  if(prov)map.setView([prov[2],prov[3]],prov[4]);
+  const prov=PROVINCES.find(p=>p[0]===provCode(province));
+  if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
   else map.fitBounds([[41.7,-141.0],[72.0,-52.0]],{padding:[12,12]});
   const fixSize=()=>{if(map&&document.getElementById("map")===el)map.invalidateSize({pan:false});};
   map.whenReady(fixSize);
