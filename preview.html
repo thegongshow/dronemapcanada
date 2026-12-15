@@ -1225,7 +1225,7 @@ function providerPopupHTML(p,visibleList){
   return `<div class="provider-card">
     <div class="provider-card-head">${avatar}
       <div><div class="provider-card-name">${esc(p.name)}</div>
-      <div class="provider-card-loc">📍 ${esc(p.city)}, ${esc(provName(p.province))}</div></div>
+      <div class="provider-card-loc">${esc(p.city)}, ${esc(provName(p.province))}</div></div>
     </div>
     <div class="provider-card-badges">
       ${p.verified?'<span class="provider-card-verified"><i></i>Verified reviewer</span>':""}
@@ -1383,7 +1383,7 @@ function viewService(id,params){
       <div>
         <span class="cat">${esc(s.category)}</span>
         <h1>${esc(s.title)}</h1>
-        <div class="meta">📍 ${esc(s.city)}, ${esc(provName(s.province))} · ${stars(s)} (${s.reviews} reviews)${s.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""}</div>
+        <div class="meta">${esc(s.city)}, ${esc(provName(s.province))} · ${stars(s)} (${s.reviews} reviews)${s.verified?' · <span class="verified">Verified reviewer</span>':""}</div>
         <a class="mini-card" href="#/providers/${p.id}">
           ${avatarHTML(p)}
           <span class="grow"><b>${esc(p.name)}</b><br><span class="meta">${esc(p.city)}, ${esc(provName(p.province))} · ${p.years} years reviewing</span></span>
@@ -1401,7 +1401,7 @@ function viewService(id,params){
         <span class="price">$${s.price} CAD${s.unit==="hour"?" /hr":""}</span>
         <div class="tax-breakdown" style="margin:10px 0">${taxBreakdownHTML(calcTax(s.price*100,p))}</div>
         <div class="meta">🕐 ${esc(s.duration)}</div>
-        <div class="escrow">🛡️ Escrow protected</div>
+        <div class="escrow">Escrow protected</div>
         <label>Choose a date</label>
         <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
           <button class="date-btn ${i===selDay?"active":""}" data-i="${i}"><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
@@ -1474,7 +1474,7 @@ function viewProvider(id,params){
       ${avatarHTML(p)}
       <div>
         <h1 style="margin:0 0 8px">${esc(p.name)}</h1>
-        <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">🛡️ Verified reviewer</span>':""} · ${stars(p)} (${p.reviews} reviews)</div>
+        <div class="meta">${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">Verified reviewer</span>':""} · ${stars(p)} (${p.reviews} reviews)</div>
       </div>
     </div>
     <div class="stat-row">
@@ -1578,7 +1578,7 @@ function bookingCard(b,opts={}){
   const {provCut,adminCut}=splitOf(b);
   return `<div class="booking-card">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b style="font-size:17px">${esc(b.serviceTitle)}</b>${statusBadge(b.status)}</div>
-    <div class="meta" style="margin-top:6px">📍 ${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
+    <div class="meta" style="margin-top:6px">${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
     <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)} (${esc(b.candidateEmail)})`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
     ${b.notes?`<p class="fine">Notes: ${esc(b.notes)}</p>`:""}
     ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))} ${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
@@ -2042,7 +2042,7 @@ function viewStudio(params){
     <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button></div></form>`;
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
-    <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">🛡️ Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
+    <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
     <div class="tabs">${[["overview","Overview"],["bookings","Bookings"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords"});
