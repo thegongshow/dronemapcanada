@@ -244,15 +244,20 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .platform-page .stat-card{padding:8px 14px}.platform-page .stat-card b{font-size:20px}
 .platform-page .stat-card span{font-size:11px}
 .platform-page .tabs{margin-top:8px}.platform-page .tabs a{padding:6px 14px;font-size:13px}
-.prov-panel{padding:10px 18px;margin-top:10px}
-.prov-table{font-size:13px}
-.prov-table th{padding:8px 10px}
-.prov-table td{padding:5px 10px;vertical-align:middle;white-space:nowrap}
+.prov-panel{padding:6px 22px 10px;margin-top:12px}
+.prov-table{font-size:13.5px}
+.prov-table th{padding:12px 12px 8px;border-bottom:1.5px solid var(--line)}
+.prov-table th:last-child,.prov-table td:last-child{text-align:right}
+.prov-table td{padding:4px 12px;vertical-align:middle;white-space:nowrap;border-bottom:1px solid rgba(14,59,63,.055)}
 .prov-table tbody tr{transition:background .15s}
-.prov-table tbody tr:hover{background:rgba(14,59,63,.035)}
+.prov-table tbody tr:hover{background:rgba(14,59,63,.03)}
 .prov-table tbody tr:last-child td{border-bottom:0}
-.prov-table input{padding:6px 10px!important;border-radius:9px!important}
-.prov-table .btn-sm{padding:6px 14px}
+.prov-code{display:inline-block;min-width:30px;margin-right:8px;padding:2px 0;border-radius:6px;background:#eef3f1;color:var(--teal);font-size:11.5px;font-weight:800;letter-spacing:.04em;text-align:center}
+.prov-unassigned{color:var(--muted)}
+.prov-table input{max-width:280px;padding:6px 11px!important;border:1.5px solid var(--line)!important;border-radius:9px!important;background:#fbfcfb}
+.prov-table input:focus{background:#fff}
+.prov-table .btn-sm{padding:6px 16px;background:#fff;color:var(--teal);border:1.5px solid var(--line);box-shadow:none}
+.prov-table .btn-sm:hover{background:var(--teal);color:#fff;border-color:var(--teal)}
 
 .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:#eef3f1;color:var(--teal)}
 .badge.warn{background:#fff7ed;color:#c2410c}.badge.bad{background:#fef2f2;color:#b91c1c}.badge.good{background:#ecfdf5;color:#047857}
@@ -2143,7 +2148,7 @@ function viewPlatform(params){
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";
   if(tab==="provinces")body=`<div class="panel table-wrap prov-panel"><table class="prov-table"><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Assign by email</th><th></th></tr></thead><tbody>
-    ${PROVINCES.map(p=>`<tr><td><b>${p[0]}</b> — ${p[1]}</td><td>${esc(DB.provinceAdmins[p[0]]||"— unassigned (platform treasury)")}</td>
+    ${PROVINCES.map(p=>`<tr><td><span class="prov-code">${p[0]}</span>${p[1]}</td><td>${DB.provinceAdmins[p[0]]?esc(DB.provinceAdmins[p[0]]):'<span class="prov-unassigned">Unassigned</span>'}</td>
       <td><input type="email" id="pa-${p[0]}" placeholder="Email address" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
       <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Remove</button>`:""}</td></tr>`).join("")}
     </tbody></table></div>`;
@@ -2276,7 +2281,7 @@ function viewPlatform(params){
   document.querySelectorAll("[data-pa-clear]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.paClear;
     if(!await confirmAction({title:"Remove provincial admin?",danger:true,
-      body:`Remove <b>${esc(DB.provinceAdmins[code]||"the current admin")}</b> as provincial admin for <b>${esc(provName(code))} (${code})</b>? The province will return to unassigned (platform treasury) and they will lose the province desk and future 30% share.`,
+      body:`Remove <b>${esc(DB.provinceAdmins[code]||"the current admin")}</b> as provincial admin for <b>${esc(provName(code))} (${code})</b>? The province will return to unassigned and they will lose the province desk and future 30% share.`,
       confirmLabel:"Yes, remove admin"}))return;
     if(SB_LIVE){
       const email=DB.provinceAdmins[code];
