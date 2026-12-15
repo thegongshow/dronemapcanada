@@ -179,13 +179,46 @@ footer ul a:hover{color:#fff}
   .sticky-book .btn{flex:1}
   #map{height:340px}
 }
+
+/* Stage 2 workspaces */
+.demo-bar{background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:13px}
+.demo-bar .wrap{display:flex;gap:10px;align-items:center;padding-top:8px;padding-bottom:8px;flex-wrap:wrap}
+.demo-bar select{padding:6px 10px;border:1.5px solid var(--line);border-radius:999px;font:inherit;font-size:13px;background:#fff}
+.page{padding:34px 0 10px}.page h1{font-size:clamp(28px,4vw,40px);margin:6px 0 10px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-top:18px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.form-grid .full{grid-column:1/-1}
+.field textarea,.field input[type=text],.field input[type=email],.field input[type=password],.field input[type=number]{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.tabs a{padding:9px 18px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px}
+.tabs a.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.stat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-top:18px}
+.stat-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.stat-card b{font-size:26px;display:block;letter-spacing:-.02em}.stat-card span{color:var(--muted);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.table-wrap{overflow-x:auto}
+.badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:#eef3f1;color:var(--teal)}
+.badge.warn{background:#fff7ed;color:#c2410c}.badge.bad{background:#fef2f2;color:#b91c1c}.badge.good{background:#ecfdf5;color:#047857}
+.btn-sm{padding:8px 16px;font-size:13px}.btn-danger{background:#b91c1c}.btn-ghost{background:#fff;color:var(--teal);border:1.5px solid var(--line)}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.booking-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:14px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(11,40,39,.5);z-index:1600;display:grid;place-items:center;padding:18px}
+.modal{background:#fff;border-radius:22px;padding:26px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
+.modal h3{font-size:20px;margin-bottom:14px}.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.auth-card{max-width:460px;margin:44px auto;background:#fff;border:1px solid var(--line);border-radius:24px;padding:30px}
+.auth-card .field{margin-bottom:16px}.auth-card .btn{width:100%;padding:14px}
+.demo-note{background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.6;margin-top:18px}
+.avail-row{display:grid;grid-template-columns:130px 1fr 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.avail-row input[type=time]{padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit}
+.star-pick button{background:none;border:0;font-size:30px;color:#d6dcd9}.star-pick button.on{color:var(--amber)}
+@media(max-width:640px){.avail-row{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap hbar">
     <a class="logo" href="#/"><span class="logo-tile">D</span>Drone Map Canada<span class="dot">.</span></a>
-    <nav>
+    <nav id="mainNav">
       <a href="#/">Find training</a>
       <a href="#/bookings">My bookings</a>
       <a href="#/onboarding">Become a reviewer</a>
@@ -193,6 +226,7 @@ footer ul a:hover{color:#fff}
     </nav>
   </div>
 </header>
+<div id="demoBar"></div>
 <main id="app"></main>
 <footer>
   <div class="wrap">
@@ -227,7 +261,7 @@ footer ul a:hover{color:#fff}
 "use strict";
 /* ---------- Seed data (stage 1; replaced by backend in stage 2) ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
-const PROVIDERS=[
+let PROVIDERS=[
  {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"]},
  {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"]}
 ];
@@ -239,11 +273,60 @@ const OFFERINGS=[
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
 const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop",hero:"https://images.unsplash.com/photo-1508614589041-895b88991e3e?w=1600&q=70&auto=format&fit=crop"};
-const SERVICES=[];
+let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
   SERVICES.push({id:p.id+"-"+o.key,providerId:p.id,...o,duration:dur,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:p.city==="Kelowna"?IMG.kelowna:IMG.toronto,rating:0,reviews:0,verified:p.verified,available:true});
 }));
+
+/* ---------- Stage 2: local demo state (replaced by backend + Stripe in stage 3) ---------- */
+const DB_KEY="dmc_stage2_v1";
+const uid=()=>"id-"+Math.random().toString(36).slice(2,10);
+const hashPw=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return "demo-hash-"+x.toString(16);};
+const money=c=>"$"+(c/100).toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" CAD";
+function seedDB(){
+  const today=new Date(),iso=d=>d.toISOString().slice(0,10);
+  const inDays=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return iso(d);};
+  const users=[
+    {id:"u-candidate",name:"Demo Candidate",email:"candidate@demo.ca",pw:hashPw("demo1234"),role:"candidate",province:"BC"},
+    {id:"u-provider",name:"Robin Bloch",email:"provider@demo.ca",pw:hashPw("demo1234"),role:"provider",province:"BC",providerId:"robin-bloch"},
+    {id:"u-bcadmin",name:"BC Province Admin",email:"bc@demo.ca",pw:hashPw("demo1234"),role:"province_admin",province:"BC"},
+    {id:"u-platform",name:"Platform Admin",email:"admin@demo.ca",pw:hashPw("demo1234"),role:"platform_admin",province:"BC"}
+  ];
+  const bookings=[
+    {id:"bk-seed-1",serviceId:"robin-bloch-adv-review",serviceTitle:"Advanced Flight Review",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",city:"Kelowna",date:inDays(3),time:"10:00 AM",duration:"1.5 hr",totalCents:25000,status:"scheduled",notes:"DJI Mini 4 Pro",paidAt:iso(today),candidateConfirmed:false},
+    {id:"bk-seed-2",serviceId:"robin-bloch-roc-a",serviceTitle:"ROC-A Exam",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",city:"Kelowna",date:inDays(-7),time:"9:00 AM",duration:"40 min",totalCents:4500,status:"completed",notes:"",paidAt:inDays(-9),completedAt:inDays(-7),tcRef:"TC-DEMO-001",candidateConfirmed:true,payoutReleased:true},
+    {id:"bk-seed-3",serviceId:"scott-stren-adv-prep",serviceTitle:"Advanced Prep Training",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",city:"Toronto",date:inDays(5),time:"1:00 PM",duration:"1 hr",totalCents:17500,status:"scheduled",notes:"",paidAt:iso(today),candidateConfirmed:false}
+  ];
+  const payouts=[{id:"po-seed-1",bookingId:"bk-seed-2",province:"BC",grossCents:4500,providerCents:3150,adminCents:1350,providerId:"robin-bloch",providerName:"Robin Bloch",adminName:"BC Province Admin",status:"paid",paidAt:inDays(-7),reference:"demo-transfer-001"}];
+  return {users,sessionEmail:null,roleOverride:null,provinceOverride:null,providers:JSON.parse(JSON.stringify(PROVIDERS)),services:JSON.parse(JSON.stringify(SERVICES)),bookings,payouts,reviews:[],provinceAdmins:{BC:"bc@demo.ca"}};
+}
+let DB;
+try{DB=JSON.parse(localStorage.getItem(DB_KEY))||seedDB();}catch(e){DB=seedDB();}
+PROVIDERS=DB.providers;SERVICES=DB.services;
+function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;try{localStorage.setItem(DB_KEY,JSON.stringify(DB));}catch(e){}}
+saveDB();
+const currentUser=()=>DB.users.find(u=>u.email===DB.sessionEmail)||null;
+const effectiveRole=()=>{const u=currentUser();return u?(DB.roleOverride||u.role):null;};
+const effectiveProvince=()=>{const u=currentUser();return DB.provinceOverride||(u?u.province:"BC")||"BC";};
+function myProvider(){const u=currentUser();if(u&&u.providerId)return providerById(u.providerId);return PROVIDERS[0];}
+function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(s.replace(/_/g," "))}</span>`;}
+function updateChrome(){
+  const u=currentUser(),nav=$("#mainNav"),bar=$("#demoBar");
+  if(nav)nav.innerHTML=`<a href="#/">Find training</a><a href="#/bookings">My bookings</a><a href="#/onboarding">Become a reviewer</a>`+
+    (u?`<a href="#/provider">Studio</a><button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
+       :`<a class="btn" href="#/login" style="color:#fff;padding:9px 20px">Sign in</a>`);
+  const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",()=>{DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
+  if(bar)bar.innerHTML=u?`<div class="demo-bar"><div class="wrap"><b>Demo mode</b><span>${esc(u.email)} · local data only, no real payments yet</span>
+    <label>View as <select id="roleSwitch">${["candidate","provider","province_admin","platform_admin"].map(r=>`<option value="${r}" ${effectiveRole()===r?"selected":""}>${r.replace(/_/g," ")}</option>`).join("")}</select></label>
+    <label>Province <select id="provSwitch">${PROVINCES.map(p=>`<option value="${p[0]}" ${effectiveProvince()===p[0]?"selected":""}>${p[0]}</option>`).join("")}</select></label>
+    <a href="#/admin" style="font-weight:700;text-decoration:underline">Province desk</a><a href="#/platform" style="font-weight:700;text-decoration:underline">Platform</a></div></div>`:"";
+  const rs=$("#roleSwitch");if(rs)rs.addEventListener("change",()=>{DB.roleOverride=rs.value;saveDB();render();});
+  const ps=$("#provSwitch");if(ps)ps.addEventListener("change",()=>{DB.provinceOverride=ps.value;saveDB();render();});
+}
+function requireAuth(route){if(currentUser())return true;sessionStorage.setItem("dmc_return",route);location.hash="#/login";return false;}
+function modal(html){closeModal();const d=document.createElement("div");d.className="modal-backdrop";d.id="modalBackdrop";d.innerHTML=`<div class="modal">${html}</div>`;d.addEventListener("click",e=>{if(e.target===d)closeModal();});document.body.appendChild(d);}
+function closeModal(){const m=$("#modalBackdrop");if(m)m.remove();}
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -263,7 +346,7 @@ function parseRoute(){
 let map=null;
 function destroyMap(){if(map){map.remove();map=null;}}
 function render(){
-  destroyMap();
+  destroyMap();updateChrome();
   const {parts,params}=parseRoute();
   window.scrollTo(0,0);
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
@@ -271,7 +354,17 @@ function render(){
   if(parts.length===0)return viewHome(params);
   if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
   if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1]);
-  if(["bookings","onboarding","provider","admin","platform","login","register","forgot-password"].includes(parts[0]))return viewStub(parts[0]);
+  if(parts[0]==="login")return viewAuth("login");
+  if(parts[0]==="register")return viewAuth("register");
+  if(parts[0]==="forgot-password")return viewAuth("forgot");
+  if(["bookings","onboarding","provider","admin","platform"].includes(parts[0])){
+    if(!requireAuth(parts[0]))return;
+    if(parts[0]==="bookings")return viewBookings(params);
+    if(parts[0]==="onboarding")return viewOnboarding();
+    if(parts[0]==="provider")return viewStudio(params);
+    if(parts[0]==="admin")return viewProvinceDesk();
+    if(parts[0]==="platform")return viewPlatform(params);
+  }
   $("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>404 — Page not found</h3><p>The page you are looking for doesn't exist or has been moved.</p><a class="btn" href="#/">Go home</a></div></div>`;
 }
 window.addEventListener("hashchange",render);
@@ -499,7 +592,7 @@ function viewService(id,params){
         <label for="notes">Notes for your reviewer</label>
         <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
         <button class="btn" id="payBtn" disabled>Select a time</button>
-        <p class="fine">Your payment is held in escrow until the session is completed, then released as a 70/30 split between your reviewer and the province desk. Online payments are coming soon — booking checkout launches in the next stage.</p>
+        <p class="fine">Your payment is held in escrow until the session is completed, then released as a 70/30 split between your reviewer and the province desk. Demo checkout for now — real Stripe payments arrive in the next stage.</p>
       </aside>
     </div>
   </div>
@@ -516,8 +609,15 @@ function viewService(id,params){
     payBtn.textContent=`Pay $${s.price} & book`;
   }));
   payBtn.addEventListener("click",()=>{
-    const d=days[selDay].toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"});
-    toast(`Payments coming soon — ${s.title} with ${p.name}, ${d} at ${selTime>12?selTime-12:selTime}:00 ${selTime>=12?"PM":"AM"} will be bookable once checkout launches.`);
+    if(!currentUser()){sessionStorage.setItem("dmc_return","services/"+s.id);toast("Sign in to book — demo accounts are listed on the login page.");location.hash="#/login";return;}
+    const dateIso=days[selDay].toISOString().slice(0,10);
+    const timeLabel=`${selTime>12?selTime-12:selTime}:00 ${selTime>=12?"PM":"AM"}`;
+    if(DB.bookings.some(b=>b.serviceId===s.id&&b.date===dateIso&&b.time===timeLabel&&["pending_payment","scheduled"].includes(b.status))){toast("That slot is already booked. Pick another time.");return;}
+    const u=currentUser();
+    const bk={id:uid(),serviceId:s.id,serviceTitle:s.title,providerId:p.id,providerName:p.name,candidateId:u.id,candidateName:u.name,candidateEmail:u.email,province:s.province,city:s.city,date:dateIso,time:timeLabel,duration:s.duration,totalCents:s.price*100,status:"pending_payment",notes:$("#notes").value.trim(),candidateConfirmed:false};
+    DB.bookings.unshift(bk);saveDB();
+    payBtn.disabled=true;payBtn.textContent="Processing demo payment…";
+    setTimeout(()=>{bk.status="scheduled";bk.paidAt=new Date().toISOString().slice(0,10);saveDB();toast("Booked — payment held in escrow (demo).");location.hash="#/bookings";},900);
   });
   $("#stickyBook").addEventListener("click",()=>$("#bookingCard").scrollIntoView({behavior:"smooth"}));
 }
@@ -553,14 +653,269 @@ function viewProvider(id){
     <p class="body">No reviews yet.</p>
   </div>`;
 }
-/* ---------- Stub workspaces (stage 2) ---------- */
-function viewStub(route){
-  const titles={bookings:"My bookings",onboarding:"Become a reviewer",provider:"Reviewer dashboard",admin:"Province desk",platform:"Platform admin",login:"Sign in",register:"Create your account","forgot-password":"Reset password"};
-  document.title=(titles[route]||"Drone Map Canada")+" — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0">
-    <h3>${titles[route]||route}</h3>
-    <p>Accounts and this workspace arrive in stage 2 of the rebuild, together with Stripe payments.</p>
-    <a class="btn" href="#/">Browse training</a></div></div>`;
+
+/* ---------- Stage 2 views ---------- */
+function viewAuth(mode){
+  document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap"><form class="auth-card" id="authForm">
+    <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Welcome back"}</h2>
+    <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to book flight reviews.":mode==="forgot"?"Enter your email to receive a reset link (demo).":"Log in to your account"}</p>
+    ${mode==="register"?`<div class="field"><label>Full name</label><input id="aName" type="text" required placeholder="Your name"></div>`:""}
+    <div class="field"><label>Email</label><input id="aEmail" type="email" required placeholder="you@example.com"></div>
+    ${mode!=="forgot"?`<div class="field"><label>Password</label><input id="aPw" type="password" required placeholder="••••••••"></div>`:""}
+    <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":"Log in"}</button>
+    <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="#/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="#/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
+    <div class="demo-note"><b>Demo accounts</b> (password <b>demo1234</b>):<br>candidate@demo.ca · provider@demo.ca<br>bc@demo.ca (province admin) · admin@demo.ca (platform)<br>Local demo auth only — real accounts arrive with the backend stage. Don't reuse a real password.</div>
+  </form></div>`;
+  $("#authForm").addEventListener("submit",e=>{
+    e.preventDefault();const email=$("#aEmail").value.trim().toLowerCase();
+    if(mode==="forgot"){toast("Demo: reset link would be emailed to "+email);return;}
+    const pw=hashPw($("#aPw").value);
+    if(mode==="register"){
+      if(DB.users.some(u=>u.email===email))return toast("That email already has an account. Log in instead.");
+      DB.users.push({id:uid(),name:$("#aName").value.trim(),email,pw,role:"candidate",province:"BC"});
+    }else{
+      const u=DB.users.find(x=>x.email===email);
+      if(!u||u.pw!==pw)return toast("Email or password doesn't match our demo records.");
+    }
+    DB.sessionEmail=email;DB.roleOverride=null;saveDB();toast("Welcome to Drone Map Canada.");
+    const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
+    location.hash="#/"+(ret||"bookings");render();
+  });
+}
+function bookingCard(b,opts={}){
+  const provCut=Math.round(b.totalCents*0.7),adminCut=b.totalCents-provCut;
+  return `<div class="booking-card">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b style="font-size:17px">${esc(b.serviceTitle)}</b>${statusBadge(b.status)}</div>
+    <div class="meta" style="margin-top:6px">📍 ${esc(b.city)}, ${esc(provName(b.province))} · 📅 ${esc(b.date)} at ${esc(b.time)} · 🕐 ${esc(b.duration)}</div>
+    <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)} (${esc(b.candidateEmail)})`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
+    ${b.notes?`<p class="fine">Notes: ${esc(b.notes)}</p>`:""}
+    ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
+    <div class="row-actions">
+      <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}">Receipt</button>
+      ${!opts.providerView&&b.status==="completed"&&!b.candidateConfirmed?`<button class="btn btn-sm" data-act="confirm" data-id="${b.id}">Confirm completion</button>`:""}
+      ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
+      ${!opts.providerView&&b.status==="completed"&&!b.reviewId?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
+      ${opts.providerView&&b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-id="${b.id}">Complete &amp; release payout</button>`:""}
+    </div>
+    <span hidden data-split="${provCut}/${adminCut}"></span>
+  </div>`;
+}
+function wireBookingActions(){
+  document.querySelectorAll("[data-act]").forEach(btn=>btn.addEventListener("click",()=>{
+    const b=DB.bookings.find(x=>x.id===btn.dataset.id);if(!b)return;
+    const provCut=Math.round(b.totalCents*0.7),adminCut=b.totalCents-provCut;
+    if(btn.dataset.act==="receipt")modal(`<h3>Receipt — ${esc(b.serviceTitle)}</h3>
+      <div class="kv"><span>Date</span><b>${esc(b.date)} ${esc(b.time)}</b></div>
+      <div class="kv"><span>Reviewer</span><b>${esc(b.providerName)}</b></div>
+      <div class="kv"><span>Total paid</span><b>${money(b.totalCents)}</b></div>
+      <div class="kv"><span>Reviewer share (70%)</span><b>${money(provCut)}</b></div>
+      <div class="kv"><span>Province desk share (30%)</span><b>${money(adminCut)}</b></div>
+      <div class="kv"><span>Status</span>${statusBadge(b.status)}</div>
+      <p class="fine">Demo receipt — funds are shown as held in escrow until completion. Real Stripe receipts arrive in the payments stage.</p>
+      <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
+    if(btn.dataset.act==="confirm"){b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
+    if(btn.dataset.act==="dispute"){const r=prompt("Tell us what went wrong:");if(r){b.status="disputed";b.disputeReason=r;const po=DB.payouts.find(x=>x.bookingId===b.id);if(po&&po.status==="paid")po.status="pending";saveDB();toast("Dispute raised — payout held for review.");render();}}
+    if(btn.dataset.act==="review"){
+      let rating=5;
+      modal(`<h3>Review ${esc(b.providerName)}</h3><div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="on">★</button>`).join("")}</div>
+      <div class="field" style="margin-top:14px"><label>Your review</label><textarea id="revText" placeholder="How was your session?"></textarea></div>
+      <div class="row-actions"><button class="btn" id="revSubmit">Submit review</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
+      document.querySelectorAll("#starPick button").forEach(s=>s.addEventListener("click",()=>{rating=+s.dataset.n;document.querySelectorAll("#starPick button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=rating));}));
+      $("#revSubmit").addEventListener("click",()=>{
+        const rev={id:uid(),bookingId:b.id,serviceId:b.serviceId,providerId:b.providerId,candidateName:b.candidateName,rating,comment:$("#revText").value.trim()};
+        DB.reviews.push(rev);b.reviewId=rev.id;
+        [providerById(b.providerId),SERVICES.find(s=>s.id===b.serviceId)].forEach(o=>{if(o){o.rating=((o.rating*o.reviews)+rating)/(o.reviews+1);o.reviews++;}});
+        saveDB();closeModal();toast("Review published. Thank you!");render();
+      });
+    }
+    if(btn.dataset.act==="complete"){
+      const svc=SERVICES.find(s=>s.id===b.serviceId);
+      let tc="";
+      if(svc&&svc.category==="Flight review"){tc=prompt("Transport Canada reference number for this flight review:");if(!tc)return toast("A TC reference number is required to complete a flight review.");}
+      b.status="completed";b.completedAt=new Date().toISOString().slice(0,10);b.tcRef=tc||b.tcRef;
+      if(!DB.payouts.some(x=>x.bookingId===b.id))DB.payouts.unshift({id:uid(),bookingId:b.id,province:b.province,grossCents:b.totalCents,providerCents:provCut,adminCents:adminCut,providerId:b.providerId,providerName:b.providerName,adminName:DB.provinceAdmins[b.province]||"Platform treasury",status:"pending",reference:""});
+      saveDB();toast("Session completed — 70/30 payout created (demo).");render();
+    }
+  }));
+}
+function viewBookings(params){
+  const u=currentUser(),tab=params.get("tab")||"upcoming";
+  const mine=DB.bookings.filter(b=>b.candidateId===u.id);
+  const list=mine.filter(b=>tab==="all"?true:tab==="completed"?["completed","disputed"].includes(b.status):["pending_payment","scheduled"].includes(b.status));
+  const escrow=mine.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
+  document.title="My bookings — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Candidate workspace</p><h1>My bookings</h1>
+    <div class="stat-cards"><div class="stat-card"><b>${money(escrow)}</b><span>Held in escrow</span></div>
+    <div class="stat-card"><b>${mine.length}</b><span>Total bookings</span></div></div>
+    <div class="tabs">${[["upcoming","Upcoming"],["completed","Completed"],["all","All"]].map(t=>`<a href="#/bookings?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    ${list.length?list.map(b=>bookingCard(b)).join(""):`<div class="empty"><h3>No ${tab} bookings</h3><p>Find a reviewer and book your first session.</p><a class="btn" href="#/">Browse training</a></div>`}
+  </div>`;
+  wireBookingActions();
+}
+function viewOnboarding(){
+  const u=currentUser();
+  if(u.providerId&&providerById(u.providerId)){location.hash="#/provider";return;}
+  document.title="Become a reviewer — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
+  <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live.</p>
+  <form class="panel" id="onboardForm"><div class="form-grid">
+    <div class="field"><label>Display name</label><input id="oName" type="text" required value="${esc(u.name)}"></div>
+    <div class="field"><label>Pilot certificate</label><select id="oCert"><option>Advanced Operations</option><option>Level 1 Complex</option></select></div>
+    <div class="field"><label>Province</label><select id="oProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
+    <div class="field"><label>City / aerodrome</label><input id="oCity" type="text" required placeholder="e.g. Kelowna"></div>
+    <div class="field"><label>Years reviewing</label><input id="oYears" type="number" min="0" value="1"></div>
+    <div class="field"><label>Service area</label><input id="oArea" type="text" placeholder="e.g. Okanagan Valley"></div>
+    <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> I am an authorized ROC-A examiner</label></div>
+    <div class="field full"><label>Bio</label><textarea id="oBio" placeholder="Tell pilots about your experience…"></textarea></div>
+  </div><div class="row-actions"><button class="btn" type="submit">Create reviewer profile</button></div></form></div>`;
+  $("#onboardForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const prov=$("#oProv").value,pp=PROVINCES.find(p=>p[0]===prov);
+    const prof={id:uid(),name:$("#oName").value.trim(),city:$("#oCity").value.trim(),province:prov,lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:+$("#oYears").value||0,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))};
+    PROVIDERS.push(prof);u.providerId=prof.id;u.role="provider";DB.roleOverride=null;
+    OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city:prof.city,province:prov,lat:prof.lat,lng:prof.lng,img:IMG.kelowna,rating:0,reviews:0,verified:false,available:true}));
+    saveDB();toast("Reviewer profile created — welcome to your studio.");location.hash="#/provider";
+  });
+}
+function payoutTable(list,actions){
+  if(!list.length)return `<div class="empty"><h3>No payouts yet</h3><p>Completed bookings create 70/30 payout records here.</p></div>`;
+  return `<div class="panel table-wrap"><table><thead><tr><th>Booking</th><th>Province</th><th>Gross</th><th>Reviewer 70%</th><th>Province 30%</th><th>Status</th><th></th></tr></thead><tbody>
+  ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);return `<tr><td>${esc(b?b.serviceTitle:po.bookingId)}<br><span class="meta">${esc(po.providerName)}</span></td><td>${po.province}</td><td>${money(po.grossCents)}</td><td>${money(po.providerCents)}</td><td>${money(po.adminCents)}</td><td>${statusBadge(po.status)}${po.reference?`<br><span class="meta">${esc(po.reference)}</span>`:""}</td><td>${actions?actions(po):""}</td></tr>`;}).join("")}
+  </tbody></table></div>`;
+}
+function viewStudio(params){
+  const tab=params.get("tab")||"overview",p=myProvider();
+  if(!p){$("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>Create one to open your studio.</p><a class="btn" href="#/onboarding">Become a reviewer</a></div></div>`;return;}
+  const myBookings=DB.bookings.filter(b=>b.providerId===p.id);
+  const myPayouts=DB.payouts.filter(x=>x.providerId===p.id);
+  const pending=myPayouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.providerCents,0);
+  const paid=myPayouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.providerCents,0);
+  const myServices=SERVICES.filter(s=>s.providerId===p.id);
+  let body="";
+  if(tab==="overview")body=`<div class="stat-cards">
+      <div class="stat-card"><b>${money(pending)}</b><span>Payouts pending</span></div>
+      <div class="stat-card"><b>${money(paid)}</b><span>Payouts paid</span></div>
+      <div class="stat-card"><b>${myBookings.filter(b=>b.status==="scheduled").length}</b><span>Upcoming sessions</span></div>
+      <div class="stat-card"><b>${myServices.length}</b><span>Services listed</span></div></div>
+    <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(myPayouts)}`;
+  if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
+  if(tab==="services")body=`<div class="panel"><h3 style="margin-bottom:14px">Add a preset offering</h3>
+      <div class="form-grid"><div class="field"><label>Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title} (${o.duration})</option>`).join("")}</select></div>
+      <div class="field"><label>Your price (CAD)</label><input id="svcPrice" type="number" min="1" value="250"></div></div>
+      <div class="row-actions"><button class="btn" id="svcAdd">Add service</button></div></div>
+    ${myServices.map(s=>`<div class="svc-row"><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.category)} · ${esc(s.duration)} · ${s.available?"Active":"Paused"}</span></span><b>${priceLabel(s)}</b>
+      <button class="btn btn-ghost btn-sm" data-svc="price" data-id="${s.id}">Edit price</button>
+      <button class="btn btn-ghost btn-sm" data-svc="toggle" data-id="${s.id}">${s.available?"Pause":"Activate"}</button>
+      <button class="btn btn-danger btn-sm" data-svc="delete" data-id="${s.id}">Delete</button></div>`).join("")}`;
+  if(tab==="availability"){
+    const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    const avail=p.availability||[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}));
+    body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3>
+    ${days.map((d,i)=>{const a=avail.find(x=>x.day===i);return `<div class="avail-row"><label><input type="checkbox" id="avOn${i}" ${a?"checked":""}> ${d}</label>
+      <input type="time" id="avStart${i}" value="${a?a.start:"09:00"}"><input type="time" id="avEnd${i}" value="${a?a.end:"17:00"}"><span></span></div>`;}).join("")}
+    <div class="row-actions"><button class="btn" type="submit">Save availability</button></div></form>`;
+  }
+  if(tab==="profile")body=`<form class="panel" id="profileForm"><div class="form-grid">
+      <div class="field"><label>Display name</label><input id="pfName" type="text" value="${esc(p.name)}"></div>
+      <div class="field"><label>City</label><input id="pfCity" type="text" value="${esc(p.city)}"></div>
+      <div class="field"><label>Years reviewing</label><input id="pfYears" type="number" min="0" value="${p.years}"></div>
+      <div class="field"><label>Service area</label><input id="pfArea" type="text" value="${esc(p.serviceArea||"")}"></div>
+      <div class="field full"><label>Bio</label><textarea id="pfBio">${esc(p.bio)}</textarea></div>
+    </div><div class="row-actions"><button class="btn" type="submit">Save profile</button></div></form>`;
+  document.title="Reviewer studio — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
+    <div class="meta">📍 ${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">🛡️ Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
+    <div class="tabs">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    ${body}</div>`;
+  wireBookingActions();
+  const add=$("#svcAdd");if(add)add.addEventListener("click",()=>{
+    const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
+    SERVICES.push({id:p.id+"-"+o.key+"-"+uid(),providerId:p.id,...o,price:+$("#svcPrice").value||o.price,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:IMG.kelowna,rating:0,reviews:0,verified:p.verified,available:true});
+    saveDB();toast("Service added.");render();});
+  document.querySelectorAll("[data-svc]").forEach(btn=>btn.addEventListener("click",()=>{
+    const s=SERVICES.find(x=>x.id===btn.dataset.id);if(!s)return;
+    if(btn.dataset.svc==="price"){const v=prompt("Price in CAD:",s.price);if(v&&+v>0)s.price=+v;}
+    if(btn.dataset.svc==="toggle")s.available=!s.available;
+    if(btn.dataset.svc==="delete"&&confirm("Delete "+s.title+"?"))SERVICES=SERVICES.filter(x=>x.id!==s.id);
+    saveDB();render();}));
+  const af=$("#availForm");if(af)af.addEventListener("submit",e=>{e.preventDefault();
+    p.availability=[0,1,2,3,4,5,6].filter(i=>$("#avOn"+i).checked).map(i=>({day:i,start:$("#avStart"+i).value,end:$("#avEnd"+i).value}));
+    saveDB();toast("Availability saved.");});
+  const pf=$("#profileForm");if(pf)pf.addEventListener("submit",e=>{e.preventDefault();
+    p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.years=+$("#pfYears").value||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();
+    SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.city=p.city);saveDB();toast("Profile saved.");render();});
+}
+function viewProvinceDesk(){
+  const prov=effectiveProvince();
+  const bookings=DB.bookings.filter(b=>b.province===prov);
+  const payouts=DB.payouts.filter(x=>x.province===prov);
+  document.title="Province desk — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Province desk</p><h1>${esc(provName(prov))}</h1>
+    <p class="sub">Read-only desk for the provincial admin. Switch province in the demo bar to preview another desk.</p>
+    <div class="stat-cards">
+      <div class="stat-card"><b>${bookings.length}</b><span>Bookings</span></div>
+      <div class="stat-card"><b>${bookings.filter(b=>b.status==="completed").length}</b><span>Completed</span></div>
+      <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.adminCents,0))}</b><span>30% share pending</span></div>
+      <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.adminCents,0))}</b><span>30% share paid</span></div></div>
+    <h2 style="margin-top:28px">Provincial bookings</h2>
+    ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
+      ${bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
+      :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
+    <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(payouts)}</div>`;
+}
+function viewPlatform(params){
+  const tab=params.get("tab")||"provinces";
+  const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
+  const pend=DB.payouts.filter(x=>x.status==="pending");
+  let body="";
+  if(tab==="provinces")body=`<div class="panel table-wrap"><table><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Assign by email</th><th></th></tr></thead><tbody>
+    ${PROVINCES.map(p=>`<tr><td><b>${p[0]}</b> — ${p[1]}</td><td>${esc(DB.provinceAdmins[p[0]]||"— unassigned (platform treasury)")}</td>
+      <td><input type="email" id="pa-${p[0]}" placeholder="admin@example.ca" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
+      <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Clear</button>`:""}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  if(tab==="transactions")body=DB.bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
+    ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td>
+    <td><button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></td></tr>`).join("")}</tbody></table></div>`
+    :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`;
+  if(tab==="payouts")body=payoutTable(DB.payouts,po=>po.status==="pending"?`<button class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"");
+  if(tab==="providers")body=PROVIDERS.map(p=>`<div class="svc-row"><span class="avatar" style="width:48px;height:48px;font-size:16px">${initials(p.name)}</span>
+      <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
+      <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services</span></span>
+      <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
+      <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
+      <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("");
+  document.title="Platform admin — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Platform control</p><h1>Platform admin</h1>
+    <div class="stat-cards">
+      <div class="stat-card"><b>${money(escrow)}</b><span>In escrow</span></div>
+      <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
+      <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.adminCents,0))}</b><span>Provincial 30% pending</span></div>
+      <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
+    <div class="tabs">${[["provinces","Provinces"],["transactions","Transactions"],["payouts","Payouts"],["providers","Providers"]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    ${body}</div>`;
+  document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",()=>{
+    const email=$("#pa-"+btn.dataset.pa).value.trim();if(!email)return toast("Enter an email to assign.");
+    DB.provinceAdmins[btn.dataset.pa]=email;
+    const u=DB.users.find(x=>x.email===email.toLowerCase());if(u){u.role="province_admin";u.province=btn.dataset.pa;}
+    saveDB();toast(btn.dataset.pa+" admin assigned to "+email);render();}));
+  document.querySelectorAll("[data-pa-clear]").forEach(btn=>btn.addEventListener("click",()=>{delete DB.provinceAdmins[btn.dataset.paClear];saveDB();render();}));
+  document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",()=>{
+    if(!confirm("Remove this booking?"))return;
+    DB.bookings=DB.bookings.filter(b=>b.id!==btn.dataset.delBooking);
+    DB.payouts=DB.payouts.filter(x=>x.bookingId!==btn.dataset.delBooking);saveDB();render();}));
+  document.querySelectorAll("[data-release]").forEach(btn=>btn.addEventListener("click",()=>{
+    const po=DB.payouts.find(x=>x.id===btn.dataset.release);if(!po)return;
+    const ref=prompt("Transfer reference (optional):","demo-"+uid());
+    po.status="paid";po.paidAt=new Date().toISOString().slice(0,10);po.reference=ref||("manual-"+uid());
+    const b=DB.bookings.find(x=>x.id===po.bookingId);if(b)b.payoutReleased=true;
+    saveDB();toast("Payout released (demo ledger).");render();}));
+  document.querySelectorAll("[data-prov-act]").forEach(btn=>btn.addEventListener("click",()=>{
+    const p=providerById(btn.dataset.id);if(!p)return;
+    if(btn.dataset.provAct==="verify"){p.verified=!p.verified;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.verified=p.verified);}
+    if(btn.dataset.provAct==="suspend"){p.suspended=!p.suspended;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.available=!p.suspended);}
+    if(btn.dataset.provAct==="delete"&&confirm("Delete "+p.name+" and their services?")){PROVIDERS=PROVIDERS.filter(x=>x.id!==p.id);SERVICES=SERVICES.filter(s=>s.providerId!==p.id);}
+    saveDB();render();}));
 }
 render();
 </script>
