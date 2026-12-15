@@ -6,7 +6,7 @@
 // Transfers remain the v1 API; destination is the recipient account id
 // (Accounts v2 recipient + active stripe_transfers capability).
 // Idempotent via Stripe idempotency keys + payout status checks.
-import { configured, notConfigured, env, db, requireUser, stripe } from "./_lib.js";
+import { configured, notConfigured, env, db, requireUser, stripe, stripeGet } from "./_lib.js";
 import { sendEmail, payoutReleasedEmail } from "./_email.js";
 import { refreshOnboardingStatus } from "./_connect.js";
 import { bookingRequiresTc } from "./complete-booking.js";
@@ -18,6 +18,38 @@ async function authorize(req) {
   if (!user) return null;
   const [profile] = await db(`profiles?id=eq.${user.id}&select=role`);
   return profile?.role === "platform_admin" ? user : null;
+}
+
+
+// Link transfers to the original charge (separate charges & transfers):
+// source_transaction lets Stripe pay out against that charge even before
+// funds settle into the available balance — without it, release fails
+// with balance_insufficient (always in test mode, often in live too).
+async function sourceChargeId(booking) {
+  if (booking.stripe_charge_id) return booking.stripe_charge_id;
+  let piId = booking.stripe_payment_intent_id || null;
+  try {
+    if (!piId && booking.stripe_checkout_session_id) {
+      const sess = await stripeGet(
+        `checkout/sessions/${encodeURIComponent(booking.stripe_checkout_session_id)}`);
+      piId = typeof sess.payment_intent === "string"
+        ? sess.payment_intent : sess.payment_intent?.id;
+    }
+    if (!piId) return null;
+    const pi = await stripeGet(`payment_intents/${encodeURIComponent(piId)}`);
+    const ch = pi.latest_charge;
+    return typeof ch === "string" ? ch : ch?.id || null;
+  } catch (e) {
+    console.warn("source charge lookup failed:", e.message);
+    return null;
+  }
+}
+
+function friendlyTransferError(e) {
+  const m = e.message || String(e);
+  if (/balance_insufficient|insufficient available funds/i.test(m))
+    return "the payment is still settling in Stripe — please try releasing again shortly";
+  return m;
 }
 
 async function releaseOne(payout, releasedBy) {
@@ -63,6 +95,7 @@ async function releaseOne(payout, releasedBy) {
   if (!due) return { payout_id: payout.id, skipped: "dispute_window_open" };
 
   const transferGroup = `booking_${booking.id}`;
+  const sourceTransaction = await sourceChargeId(booking);
   const result = { payout_id: payout.id };
 
   // Connect-account lookup must never throw the whole release into a
@@ -109,14 +142,15 @@ async function releaseOne(payout, releasedBy) {
           currency: "cad",
           destination: provAcct.stripe_account_id,
           transfer_group: transferGroup,
+          ...(sourceTransaction ? { source_transaction: sourceTransaction } : {}),
           metadata: { payout_id: payout.id, share: "provider_70" },
         },
-        { idempotencyKey: `payout_${payout.id}_provider` }
+        { idempotencyKey: `payout_${payout.id}_provider_src` }
       );
       payout.provider_transfer_id = t.id;
     } catch (e) {
       console.error("provider transfer failed", payout.id, e);
-      return { ...result, error: "stripe_transfer_failed", detail: e.message };
+      return { ...result, error: "stripe_transfer_failed", detail: friendlyTransferError(e) };
     }
   }
 
@@ -132,15 +166,16 @@ async function releaseOne(payout, releasedBy) {
             currency: "cad",
             destination: adminAcct.stripe_account_id,
             transfer_group: transferGroup,
+            ...(sourceTransaction ? { source_transaction: sourceTransaction } : {}),
             metadata: { payout_id: payout.id, share: "province_30" },
           },
-          { idempotencyKey: `payout_${payout.id}_admin` }
+          { idempotencyKey: `payout_${payout.id}_admin_src` }
         );
         payout.admin_transfer_id = t.id;
       } catch (e) {
         console.error("province transfer failed", payout.id, e);
         result.admin_share = "held_treasury";
-        result.detail = `province share held: ${e.message}`;
+        result.detail = `province share held: ${friendlyTransferError(e)}`;
       }
     } else {
       result.admin_share = "held_treasury";
