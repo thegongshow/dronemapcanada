@@ -1472,12 +1472,16 @@ function viewAuth(mode,params){
   const inviteProv=params&&params.get("province")||"";
   if(inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:inviteRole,province:inviteProv}));}catch(e){}
   const inviteWhat=inviteRole==="province_admin"?("provincial admin"+(inviteProv?" for "+inviteProv:"")):inviteRole==="provider"?"reviewer":"pilot";
+  /* Arriving via "Become a reviewer" (signed out -> sign-in first) or a
+     reviewer invite: show the distinct reviewer image, not the home hero. */
+  let returnRoute="";try{returnRoute=sessionStorage.getItem("dmc_return")||"";}catch(e){}
+  const reviewerIntent=inviteRole==="provider"||returnRoute==="onboarding";
   document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
    <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7">Drone Map Canada</a>
-    <h2>Drone flight reviews and training, mapped across Canada</h2>
-    <p>Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.</p>
-    <img src="${IMG.hero}" alt="" onerror="this.remove()"></div>
+    <h2>${reviewerIntent?"Become a reviewer on Drone Map Canada":"Drone flight reviews and training, mapped across Canada"}</h2>
+    <p>${reviewerIntent?"Create your reviewer profile, set your own prices, and get paid securely after each completed review.":"Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection."}</p>
+    <img src="${reviewerIntent?IMG.reviewer:IMG.hero}" alt="${reviewerIntent?"Flight reviewer assessing a pilot flying a drone in Canada":""}" onerror="this.remove()"></div>
    <form class="auth-card" id="authForm">
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":"Log in to your account"}</p>
