@@ -2063,13 +2063,6 @@ function viewStudio(params){
       <div class="stat-card"><b>${money(paid)}</b><span>Payouts paid</span></div>
       <div class="stat-card"><b>${myBookings.filter(b=>b.status==="scheduled").length}</b><span>Upcoming sessions</span></div>
       <div class="stat-card"><b>${myServices.length}</b><span>Services listed</span></div></div>
-    <div class="row-actions" style="margin-top:18px">
-      <a class="btn btn-sm" href="#/provider?tab=bookings">View client bookings</a>
-      <a class="btn btn-ghost btn-sm" href="#/provider?tab=records">My records (${recordRows(myBookings).length})</a>
-      <a class="btn btn-ghost btn-sm" href="#/provider?tab=services">Manage services</a>
-      <a class="btn btn-ghost btn-sm" href="#/provider?tab=profile">Tax settings</a>
-      <a class="btn btn-ghost btn-sm" href="#/provider?tab=profile">${p.avatarUrl?"Change profile photo":"Add profile photo"}</a>
-      <a class="btn btn-ghost btn-sm" href="#/providers/${p.id}">View public profile</a></div>
     ${(()=>{const nxt=myBookings.filter(b=>b.status==="scheduled").sort((a,b)=>a.date.localeCompare(b.date))[0];
       return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
     ${payoutSetupPanel("provider")}
@@ -2112,7 +2105,7 @@ function viewStudio(params){
       ${providerTaxRates(p).map((t,i)=>`<div class="field"><label>${esc(t.label)} rate %</label>
         <input class="pfTaxRate" data-label="${esc(t.label)}" type="number" step="0.001" min="0" value="${t.rate}"></div>`).join("")}
     </div>
-    <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button></div></form>`;
+    <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button><a class="btn btn-ghost" href="#/providers/${p.id}">View public profile</a></div></form>`;
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
