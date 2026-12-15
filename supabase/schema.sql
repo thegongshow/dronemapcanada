@@ -258,8 +258,17 @@ create table if not exists public.reviews (
   rating int not null check (rating between 1 and 5),
   comment text,
   provider_reply text,
+  province text,
+  -- Review moderation: new reviews are screened in the back end.
+  -- Only 'approved' reviews are public / count toward ratings.
+  status text not null default 'pending'
+    check (status in ('pending', 'approved', 'rejected')),
+  moderated_by uuid references public.profiles (id) on delete set null,
+  moderated_at timestamptz,
   created_at timestamptz not null default now()
 );
+create index if not exists reviews_status_idx on public.reviews (status);
+create index if not exists reviews_province_idx on public.reviews (province);
 
 -- Maintain rating aggregates on provider_profiles + services.
 create or replace function public.refresh_rating_aggregates()
@@ -269,14 +278,14 @@ declare pid uuid := coalesce(new.provider_id, old.provider_id);
 begin
   if pid is not null then
     update public.provider_profiles set
-      rating = coalesce((select round(avg(rating)::numeric,1) from public.reviews where provider_id = pid),0),
-      review_count = (select count(*) from public.reviews where provider_id = pid)
+      rating = coalesce((select round(avg(rating)::numeric,1) from public.reviews where provider_id = pid and status = 'approved'),0),
+      review_count = (select count(*) from public.reviews where provider_id = pid and status = 'approved')
     where id = pid;
   end if;
   if sid is not null then
     update public.services set
-      rating = coalesce((select round(avg(rating)::numeric,1) from public.reviews where service_id = sid),0),
-      review_count = (select count(*) from public.reviews where service_id = sid)
+      rating = coalesce((select round(avg(rating)::numeric,1) from public.reviews where service_id = sid and status = 'approved'),0),
+      review_count = (select count(*) from public.reviews where service_id = sid and status = 'approved')
     where id = sid;
   end if;
   return coalesce(new, old);
@@ -403,6 +412,10 @@ alter table public.reviews add column if not exists candidate_name text;
 alter table public.reviews add column if not exists rating int;
 alter table public.reviews add column if not exists comment text;
 alter table public.reviews add column if not exists provider_reply text;
+alter table public.reviews add column if not exists province text;
+alter table public.reviews add column if not exists status text not null default 'pending';
+alter table public.reviews add column if not exists moderated_by uuid;
+alter table public.reviews add column if not exists moderated_at timestamptz;
 alter table public.reviews add column if not exists created_at timestamptz not null default now();
 
 -- --------------------------------------------------------------------- RLS
@@ -487,21 +500,31 @@ create policy payouts_select on public.payouts for select using (
   or public.is_platform_admin()
 );
 
--- reviews: public read; candidate inserts for own completed booking;
--- provider may reply (update own provider_reply via app logic); admin all.
+-- reviews: approved are public; candidate sees own; province admin sees
+-- their province; platform admin sees/moderates all. Candidates insert
+-- only pending reviews for their own completed booking; only the platform
+-- admin may update (moderate), so providers cannot approve their own.
 drop policy if exists reviews_select on public.reviews;
-create policy reviews_select on public.reviews for select using (true);
+create policy reviews_select on public.reviews for select using (
+  status = 'approved'
+  or candidate_id = auth.uid()
+  or province = public.my_province_admin_code()
+  or public.is_platform_admin()
+);
 drop policy if exists reviews_insert on public.reviews;
 create policy reviews_insert on public.reviews for insert with check (
   candidate_id = auth.uid()
+  and status = 'pending'
+  and moderated_by is null
+  and moderated_at is null
   and exists (select 1 from public.bookings b
               where b.id = booking_id and b.candidate_id = auth.uid()
                 and b.status = 'completed')
 );
 drop policy if exists reviews_update on public.reviews;
 create policy reviews_update on public.reviews for update
-  using (provider_user_id = auth.uid() or public.is_platform_admin())
-  with check (provider_user_id = auth.uid() or public.is_platform_admin());
+  using (public.is_platform_admin())
+  with check (public.is_platform_admin());
 drop policy if exists reviews_delete on public.reviews;
 create policy reviews_delete on public.reviews for delete
   using (candidate_id = auth.uid() or public.is_platform_admin());

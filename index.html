@@ -237,6 +237,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .table-wrap{overflow-x:auto}
 .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:#eef3f1;color:var(--teal)}
 .badge.warn{background:#fff7ed;color:#c2410c}.badge.bad{background:#fef2f2;color:#b91c1c}.badge.good{background:#ecfdf5;color:#047857}
+.review-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}.review-card .stars{color:var(--amber);letter-spacing:2px}.review-card p{margin:8px 0;line-height:1.55}.review-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .btn-sm{padding:8px 16px;font-size:13px}.btn-danger{background:#b91c1c}.btn-ghost{background:#fff;color:var(--teal);border:1.5px solid var(--line)}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .booking-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:14px}
@@ -467,16 +468,56 @@ function seedDB(){
   const bookings=[
     {id:"bk-seed-1",serviceId:"robin-bloch-adv-review",serviceTitle:"Advanced Flight Review",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",city:"Kelowna",date:inDays(3),time:"10:00 AM",duration:"1.5 hr",totalCents:25000,status:"scheduled",notes:"DJI Mini 4 Pro",paidAt:iso(today),candidateConfirmed:false},
     {id:"bk-seed-2",serviceId:"robin-bloch-roc-a",serviceTitle:"ROC-A Exam",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",city:"Kelowna",date:inDays(-7),time:"9:00 AM",duration:"40 min",totalCents:4500,status:"completed",notes:"",paidAt:inDays(-9),completedAt:inDays(-7),tcRef:"TC-DEMO-001",candidateConfirmed:true,payoutReleased:true},
-    {id:"bk-seed-3",serviceId:"scott-stren-adv-prep",serviceTitle:"Advanced Prep Training",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",city:"Toronto",date:inDays(5),time:"1:00 PM",duration:"1 hr",totalCents:17500,status:"scheduled",notes:"",paidAt:iso(today),candidateConfirmed:false}
+    {id:"bk-seed-3",serviceId:"scott-stren-adv-prep",serviceTitle:"Advanced Prep Training",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",city:"Toronto",date:inDays(5),time:"1:00 PM",duration:"1 hr",totalCents:17500,status:"scheduled",notes:"",paidAt:iso(today),candidateConfirmed:false},
+    {id:"bk-seed-4",serviceId:"scott-stren-adv-review",serviceTitle:"Advanced Flight Review",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",city:"Toronto",date:inDays(-14),time:"11:00 AM",duration:"2 hr",totalCents:25000,status:"completed",notes:"",paidAt:inDays(-16),completedAt:inDays(-14),tcRef:"TC-DEMO-002",candidateConfirmed:true,payoutReleased:true,reviewId:"rev-seed-approved"}
+  ];
+  bookings[1].reviewId="rev-seed-pending";
+  const reviews=[
+    {id:"rev-seed-pending",bookingId:"bk-seed-2",serviceId:"robin-bloch-roc-a",serviceTitle:"ROC-A Exam",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",rating:5,comment:"Clear, calm and thorough — exactly what I needed before the exam.",status:"pending",createdAt:inDays(-6)},
+    {id:"rev-seed-approved",bookingId:"bk-seed-4",serviceId:"scott-stren-adv-review",serviceTitle:"Advanced Flight Review",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",rating:5,comment:"Professional and well organized from start to finish.",status:"approved",createdAt:inDays(-13),moderatedBy:"admin@demo.ca",moderatedAt:inDays(-13)}
   ];
   const payouts=[{id:"po-seed-1",bookingId:"bk-seed-2",province:"BC",grossCents:4500,providerCents:3150,adminCents:1350,providerId:"robin-bloch",providerName:"Robin Bloch",adminName:"BC Province Admin",status:"paid",paidAt:inDays(-7),reference:"demo-transfer-001"}];
-  return {users,sessionEmail:null,roleOverride:null,provinceOverride:null,providers:JSON.parse(JSON.stringify(PROVIDERS)),services:JSON.parse(JSON.stringify(SERVICES)),bookings,payouts,reviews:[],provinceAdmins:{BC:"bc@demo.ca"}};
+  return {users,sessionEmail:null,roleOverride:null,provinceOverride:null,providers:JSON.parse(JSON.stringify(PROVIDERS)),services:JSON.parse(JSON.stringify(SERVICES)),bookings,payouts,reviews,provinceAdmins:{BC:"bc@demo.ca"}};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem(DB_KEY))||seedDB();}catch(e){DB=seedDB();}
 PROVIDERS=DB.providers;SERVICES=DB.services;
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;try{localStorage.setItem(DB_KEY,JSON.stringify(DB));}catch(e){}}
 saveDB();
+DB.reviews=DB.reviews||[];
+DB.reviews.forEach(r=>{r.status=r.status||"pending";
+  if(!r.province){const b=DB.bookings.find(x=>x.id===r.bookingId);const pr=PROVIDERS.find(x=>x.id===r.providerId);r.province=(b&&b.province)||(pr&&pr.province)||"";}
+  if(!r.serviceTitle){const sv=SERVICES.find(x=>x.id===r.serviceId);r.serviceTitle=sv?sv.title:"Session";}
+  if(!r.providerName){const pr=PROVIDERS.find(x=>x.id===r.providerId);r.providerName=pr?pr.name:"";}
+});
+/* Review moderation: only approved reviews are public / count in ratings. */
+const approvedReviews=()=>DB.reviews.filter(r=>r.status==="approved");
+function recomputeApprovedRatings(){
+  /* Demo only: live aggregates come from the DB trigger and catalog load. */
+  const agg=list=>list.length?{rating:Math.round(list.reduce((a,r)=>a+r.rating,0)/list.length*10)/10,reviews:list.length}:{rating:0,reviews:0};
+  PROVIDERS.forEach(pr=>Object.assign(pr,agg(approvedReviews().filter(r=>r.providerId===pr.id))));
+  SERVICES.forEach(sv=>Object.assign(sv,agg(approvedReviews().filter(r=>r.serviceId===sv.id))));
+}
+const starRow=n=>`<span class="stars" aria-label="${n} out of 5 stars">${"★".repeat(n)}${"☆".repeat(5-n)}</span>`;
+function publicReviewsHTML(list,emptyMsg){
+  if(!list.length)return `<p class="body">${esc(emptyMsg)}</p>`;
+  return list.map(r=>`<div class="review-card"><div class="review-head"><b>${esc(r.candidateName||"Verified candidate")}</b>${starRow(r.rating)}</div>
+    ${r.comment?`<p>${esc(r.comment)}</p>`:""}
+    <span class="meta">${esc(r.serviceTitle||"Session")}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}</span></div>`).join("");
+}
+function moderationReviewCard(r,opts={}){
+  return `<div class="review-card rev-row" data-search="${esc([r.candidateName,r.candidateEmail,r.providerName,r.serviceTitle,r.province,r.comment,r.status].join(" ").toLowerCase())}">
+    <div class="review-head"><b>${esc(r.candidateName||"Candidate")}</b><span>${starRow(r.rating)} ${statusBadge(r.status)}</span></div>
+    <div class="meta" style="margin-top:6px">${esc(r.serviceTitle||"Session")} with ${esc(r.providerName||"")} · ${esc(r.province||"")}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}${r.candidateEmail?" · "+esc(r.candidateEmail):""}</div>
+    ${r.comment?`<p>${esc(r.comment)}</p>`:'<p class="meta">No written comment.</p>'}
+    ${r.moderatedAt?`<p class="fine">Moderated ${esc(String(r.moderatedAt).slice(0,10))}${r.moderatedBy?" by "+esc(r.moderatedBy):""}</p>`:""}
+    ${opts.actions?`<div class="row-actions">
+      ${r.status!=="approved"?`<button class="btn btn-sm" data-rev-act="approve" data-id="${r.id}">Approve</button>`:""}
+      ${r.status!=="rejected"?`<button class="btn btn-ghost btn-sm" data-rev-act="reject" data-id="${r.id}">${r.status==="approved"?"Hide":"Reject"}</button>`:""}
+      <button class="btn btn-ghost btn-sm" data-rev-act="edit" data-id="${r.id}">Edit</button></div>`:""}
+  </div>`;
+}
+recomputeApprovedRatings();
 
 /* ---------- Provider taxes ----------
    Providers with a tax number can charge taxes. Rates default by province
@@ -557,6 +598,17 @@ function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
   status:r.status,paidAt:r.paid_at?r.paid_at.slice(0,10):null,
   reference:r.provider_transfer_id||r.admin_transfer_id||r.notes||""};}
 
+function mapReviewRow(r){const sv=SERVICES.find(x=>x.id===r.service_id);const pr=PROVIDERS.find(x=>x.id===r.provider_id);
+  return {id:r.id,bookingId:r.booking_id,serviceId:r.service_id,serviceTitle:sv?sv.title:"Session",
+  providerId:r.provider_id,providerName:pr?pr.name:"",candidateId:r.candidate_id,
+  candidateName:r.candidate_name||"",candidateEmail:"",province:r.province||(pr?pr.province:""),
+  rating:r.rating,comment:r.comment||"",status:r.status||"approved",createdAt:r.created_at,
+  moderatedBy:r.moderated_by||"",moderatedAt:r.moderated_at||""};}
+async function sbLoadReviews(){
+  if(!SB_LIVE)return;
+  const {data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:false});
+  if(!error&&data)DB.reviews=data.map(mapReviewRow);
+}
 async function sbLoadCatalog(){
   if(!SB_LIVE) return;
   try{
@@ -571,6 +623,7 @@ async function sbLoadCatalog(){
       SERVICES = sv.data.map(r=>mapServiceRow(r,byId));
     } /* else: seed fallback stays until providers/services are seeded */
     if(pv.data) pv.data.forEach(r=>{ if(r.admin_email) DB.provinceAdmins[r.code]=r.admin_email; });
+    await sbLoadReviews();
   }catch(e){ console.warn("Supabase catalog load failed, using seed data", e); }
 }
 async function sbLoadUserData(){
@@ -581,6 +634,7 @@ async function sbLoadUserData(){
       sb.from("payouts").select("*").order("created_at",{ascending:false})]);
     if(!bk.error && bk.data) DB.bookings = bk.data.map(mapBookingRow);
     if(!po.error && po.data) DB.payouts = po.data.map(mapPayoutRow);
+    await sbLoadReviews(); /* RLS adds own / province / platform-admin reviews */
   }catch(e){ console.warn("Supabase bookings/payouts load failed", e); }
 }
 async function sbApi(path, body){
@@ -652,7 +706,7 @@ const currentUser=()=>DB.users.find(u=>u.email===DB.sessionEmail)||null;
 const effectiveRole=()=>{const u=currentUser();if(!u)return null;return SB_LIVE?(sbProfile?sbProfile.role:u.role):(DB.roleOverride||u.role);};
 const effectiveProvince=()=>{const u=currentUser();if(SB_LIVE&&sbProfile){if(sbProfile.role==="province_admin")return sbProfile.province_admin_code||"BC";if(sbProfile.role==="platform_admin")return DB.provinceOverride||sbProfile.province_admin_code||"BC";}return DB.provinceOverride||(u?u.province:"BC")||"BC";};
 function myProvider(){const u=currentUser();if(u&&u.providerId)return providerById(u.providerId);return SB_LIVE?null:PROVIDERS[0];}
-function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(s.replace(/_/g," "))}</span>`;}
+function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",approved:"good",rejected:"bad",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(s.replace(/_/g," "))}</span>`;}
 function updateChrome(){
   const u=currentUser(),nav=$("#mainNav"),bar=$("#demoBar");
   if(nav)nav.innerHTML=`<a href="#/">Find training</a><a href="#/bookings">My bookings</a><a href="#/onboarding">Become a reviewer</a>`+
@@ -984,7 +1038,8 @@ function viewService(id,params){
         <h2>What's included</h2>
         <ul class="includes">${s.includes.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
         <h2>Reviews</h2>
-        <p class="body">No reviews yet — be the first to book with ${esc(p.name)}.</p>
+        ${publicReviewsHTML(approvedReviews().filter(r=>r.serviceId===s.id),"No approved reviews yet — be the first to book with "+p.name+".")}
+        <p class="fine">Reviews are screened before they appear publicly.</p>
       </div>
       <aside class="booking" id="bookingCard">
         <span class="price">$${s.price} CAD${s.unit==="hour"?" /hr":""}</span>
@@ -1079,7 +1134,8 @@ function viewProvider(id,params){
       <span class="grow"><b>${esc(s.title)}</b><br><span class="meta">🕐 ${esc(s.duration)} · ${esc(s.category)}</span></span>
       <b>${priceLabel(s)}</b><span>→</span></a>`).join("")}
     <h2>Reviews</h2>
-    <p class="body">No reviews yet.</p>
+    ${publicReviewsHTML(approvedReviews().filter(r=>r.providerId===p.id),"No approved reviews yet.")}
+    <p class="fine">Reviews are screened before they appear publicly.</p>
   </div>`;
   if(params&&params.get("view")==="services")
     setTimeout(()=>document.getElementById("providerServices")?.scrollIntoView({behavior:"smooth",block:"start"}),60);
@@ -1166,6 +1222,7 @@ function bookingCard(b,opts={}){
       ${!opts.providerView&&b.status==="completed"&&!b.candidateConfirmed?`<button class="btn btn-sm" data-act="confirm" data-id="${b.id}">Confirm completion</button>`:""}
       ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
       ${!opts.providerView&&b.status==="completed"&&!b.reviewId?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
+      ${!opts.providerView&&b.reviewId?(()=>{const r=DB.reviews.find(x=>x.id===b.reviewId);return r?`<span class="badge ${r.status==="approved"?"good":r.status==="rejected"?"bad":"warn"}">Review ${esc(r.status)}${r.status==="pending"?" — awaiting screening":""}</span>`:"";})():""}
       ${opts.providerView&&b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-id="${b.id}">Complete &amp; release payout</button>`:""}
     </div>
     <span hidden data-split="${provCut}/${adminCut}"></span>
@@ -1190,21 +1247,25 @@ function wireBookingActions(){
       let rating=5;
       modal(`<h3>Review ${esc(b.providerName)}</h3><div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="on">★</button>`).join("")}</div>
       <div class="field" style="margin-top:14px"><label>Your review</label><textarea id="revText" placeholder="How was your session?"></textarea></div>
-      <div class="row-actions"><button class="btn" id="revSubmit">Submit review</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
+      <p class="fine">Your review will be screened by the platform team before it appears publicly or counts toward ratings.</p>
+      <div class="row-actions"><button class="btn" id="revSubmit">Submit for screening</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
       document.querySelectorAll("#starPick button").forEach(s=>s.addEventListener("click",()=>{rating=+s.dataset.n;document.querySelectorAll("#starPick button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=rating));}));
       $("#revSubmit").addEventListener("click",async()=>{
         if(SB_LIVE){
-          const {error}=await sb.from("reviews").insert({booking_id:b.id,service_id:b.serviceId,
+          const {data,error}=await sb.from("reviews").insert({booking_id:b.id,service_id:b.serviceId,
             provider_id:b.providerId,provider_user_id:b.providerUserId||null,
             candidate_id:currentUser().id,candidate_name:b.candidateName,rating,
-            comment:$("#revText").value.trim()||null});
-          if(error)return toast(error.message);
-          b.reviewId="live";closeModal();toast("Review published. Thank you!");render();return;
+            province:b.province,status:"pending",
+            comment:$("#revText").value.trim()||null}).select("*").single();
+          if(error)return toast(/status|province|column/.test(error.message)
+            ?"Review moderation isn't set up in the database yet — run supabase/migrations/2026-12-15-review-moderation.sql."
+            :error.message);
+          DB.reviews.unshift(mapReviewRow(data));b.reviewId=data.id;
+          closeModal();toast("Review submitted — it will appear after screening. Thank you!");render();return;
         }
-        const rev={id:uid(),bookingId:b.id,serviceId:b.serviceId,providerId:b.providerId,candidateName:b.candidateName,rating,comment:$("#revText").value.trim()};
-        DB.reviews.push(rev);b.reviewId=rev.id;
-        [providerById(b.providerId),SERVICES.find(s=>s.id===b.serviceId)].forEach(o=>{if(o){o.rating=((o.rating*o.reviews)+rating)/(o.reviews+1);o.reviews++;}});
-        saveDB();closeModal();toast("Review published. Thank you!");render();
+        const rev={id:uid(),bookingId:b.id,serviceId:b.serviceId,serviceTitle:b.serviceTitle,providerId:b.providerId,providerName:b.providerName,candidateId:b.candidateId,candidateName:b.candidateName,candidateEmail:b.candidateEmail,province:b.province,rating,comment:$("#revText").value.trim(),status:"pending",createdAt:new Date().toISOString().slice(0,10)};
+        DB.reviews.unshift(rev);b.reviewId=rev.id;
+        saveDB();closeModal();toast("Review submitted — it will appear after screening. Thank you!");render();
       });
     }
     if(btn.dataset.act==="complete"){if(SB_LIVE)return toast("Completion endpoint not wired yet — sessions are completed via the backend stage.");
@@ -1396,7 +1457,12 @@ function viewProvinceDesk(){
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
       ${bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
-    <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(payouts)}</div>`;
+    <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(payouts)}
+    <h2 style="margin-top:28px">Reviews in ${esc(provName(prov))}</h2>
+    <p class="sub">All reviews for this province, including those awaiting screening. Screening decisions are made by the platform admin.</p>
+    ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
+      return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
+    </div>`;
   const ds=$("#deskSearch");if(ds)ds.addEventListener("input",()=>{
     const q=ds.value.toLowerCase();
     document.querySelectorAll("tbody tr").forEach(tr=>{
@@ -1441,6 +1507,18 @@ function viewPlatform(params){
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
+  if(tab==="reviews"){
+    const rf=params.get("revStatus")||"pending";
+    const counts={pending:0,approved:0,rejected:0,all:DB.reviews.length};
+    DB.reviews.forEach(r=>{if(counts[r.status]!==undefined)counts[r.status]++;});
+    const list=DB.reviews.filter(r=>rf==="all"||r.status===rf);
+    body=`<p class="sub">Screen customer reviews before they appear publicly. Only approved reviews show on listings and count toward ratings.</p>
+    <div class="tabs" style="margin-top:6px">${[["pending","Pending"],["approved","Approved"],["rejected","Rejected / hidden"],["all","All"]].map(t=>`<a href="#/platform?tab=reviews&revStatus=${t[0]}" class="${rf===t[0]?"active":""}">${t[1]} (${counts[t[0]]})</a>`).join("")}</div>
+    <div class="field" style="max-width:420px;margin:14px 0 4px"><label>Search reviews</label>
+    <input id="revSearch" type="search" placeholder="Candidate, reviewer, service, province, text…"></div>
+    <div id="revList">${list.length?list.map(r=>moderationReviewCard(r,{actions:true})).join("")
+      :`<div class="empty"><h3>No ${esc(rf)} reviews</h3><p>Reviews awaiting screening will appear here.</p></div>`}</div>`;
+  }
   document.title="Platform admin — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Platform control</p><h1>Platform admin</h1>
     <div class="stat-cards">
@@ -1448,7 +1526,7 @@ function viewPlatform(params){
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.adminCents,0))}</b><span>Provincial 30% pending</span></div>
       <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
-    <div class="tabs">${[["provinces","Provinces"],["transactions","Transactions"],["payouts","Payouts"],["providers","Providers"]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["provinces","Provinces"],["transactions","Transactions"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.pa,email=$("#pa-"+code).value.trim().toLowerCase();
@@ -1563,6 +1641,47 @@ function viewPlatform(params){
     if(btn.dataset.provAct==="suspend"){p.suspended=!p.suspended;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.available=!p.suspended);}
     if(btn.dataset.provAct==="delete"&&confirm("Delete "+p.name+" and their services?")){PROVIDERS=PROVIDERS.filter(x=>x.id!==p.id);SERVICES=SERVICES.filter(s=>s.providerId!==p.id);}
     saveDB();render();}));
+  const rvs=$("#revSearch");if(rvs)rvs.addEventListener("input",()=>{
+    const q=rvs.value.toLowerCase();
+    document.querySelectorAll(".rev-row").forEach(r=>r.style.display=r.dataset.search.includes(q)?"":"none");});
+  async function moderateReview(r,patch){
+    const now=new Date().toISOString();
+    const full={...patch,moderatedBy:currentUser()?currentUser().email:"",moderatedAt:now};
+    if(SB_LIVE){
+      const dbPatch={moderated_by:currentUser().id,moderated_at:now};
+      if(patch.status)dbPatch.status=patch.status;
+      if(patch.comment!==undefined)dbPatch.comment=patch.comment||null;
+      if(patch.rating)dbPatch.rating=patch.rating;
+      const {error}=await sb.from("reviews").update(dbPatch).eq("id",r.id);
+      if(error){toast(/status|moderated|column/.test(error.message)
+        ?"Review moderation isn't set up in the database yet — run supabase/migrations/2026-12-15-review-moderation.sql."
+        :error.message);return false;}
+      await sbLoadReviews();await sbLoadCatalog();
+    }else{Object.assign(r,full);recomputeApprovedRatings();saveDB();}
+    return true;
+  }
+  document.querySelectorAll("[data-rev-act]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const r=DB.reviews.find(x=>x.id===btn.dataset.id);if(!r)return;
+    if(btn.dataset.revAct==="approve"){
+      if(await moderateReview(r,{status:"approved"})){toast("Review approved — now public.");render();}}
+    if(btn.dataset.revAct==="reject"){
+      if(await moderateReview(r,{status:"rejected"})){toast("Review rejected / hidden.");render();}}
+    if(btn.dataset.revAct==="edit"){
+      modal(`<h3>Edit review</h3>
+      <div class="field"><label>Rating (1–5)</label><input id="editRevRating" type="number" min="1" max="5" value="${r.rating}"></div>
+      <div class="field" style="margin-top:12px"><label>Review text</label><textarea id="editRevText">${esc(r.comment||"")}</textarea></div>
+      <div class="field" style="margin-top:12px"><label>Status</label><select id="editRevStatus">
+        ${["pending","approved","rejected"].map(st=>`<option value="${st}" ${r.status===st?"selected":""}>${st==="rejected"?"Rejected / hidden":st[0].toUpperCase()+st.slice(1)}</option>`).join("")}
+      </select></div>
+      <div class="row-actions"><button class="btn" id="editRevSave">Save</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
+      $("#editRevSave").addEventListener("click",async()=>{
+        const rating=Math.min(5,Math.max(1,+$("#editRevRating").value||r.rating));
+        if(await moderateReview(r,{rating,comment:$("#editRevText").value.trim(),status:$("#editRevStatus").value})){
+          closeModal();toast("Review updated.");render();}
+      });
+    }
+  }));
 }
 render();
 sbInit();
