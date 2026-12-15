@@ -218,10 +218,7 @@ footer ul a:hover{color:#fff}
   .hero-img{height:220px}
 }
 
-/* Stage 2 workspaces */
-.demo-bar{background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:13px}
-.demo-bar .wrap{display:flex;gap:10px;align-items:center;padding-top:8px;padding-bottom:8px;flex-wrap:wrap}
-.demo-bar select{padding:6px 10px;border:1.5px solid var(--line);border-radius:999px;font:inherit;font-size:13px;background:#fff}
+/* Workspaces */
 .page{padding:34px 0 10px}.page h1{font-size:clamp(28px,4vw,40px);margin:6px 0 10px}
 .panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-top:18px}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
@@ -246,7 +243,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .modal h3{font-size:20px;margin-bottom:14px}.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
 .auth-card{max-width:460px;margin:44px auto;background:#fff;border:1px solid var(--line);border-radius:24px;padding:30px}
 .auth-card .field{margin-bottom:16px}.auth-card .btn{width:100%;padding:14px}
-.demo-note{background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.6;margin-top:18px}
+.auth-note{background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.6;margin-top:18px}
 .avail-row{display:grid;grid-template-columns:130px 1fr 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .avail-row input[type=time]{padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit}
 .star-pick button{background:none;border:0;font-size:30px;color:#d6dcd9}.star-pick button.on{color:var(--amber)}
@@ -397,7 +394,7 @@ footer ul a:hover{color:var(--bg)}
     </nav>
   </div>
 </header>
-<div id="demoBar"></div>
+<div id="accountBar"></div>
 <main id="app"></main>
 <footer>
   <div class="wrap">
@@ -431,7 +428,7 @@ footer ul a:hover{color:var(--bg)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
-/* ---------- Seed data (stage 1; replaced by backend in stage 2) ---------- */
+/* ---------- Reviewer catalogue ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
 let PROVIDERS=[
  {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"]},
@@ -444,43 +441,23 @@ const OFFERINGS=[
  {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={kelowna:"https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=900&q=70&auto=format&fit=crop",toronto:"https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?w=900&q=70&auto=format&fit=crop",hero:"https://media.base44.com/images/public/6b1651df856bc02d298663ff/f6a5ea12286966e6f265059f2bfbe2c7_generated_image.png"};
+const IMG={hero:"https://media.base44.com/images/public/6b1651df856bc02d298663ff/f6a5ea12286966e6f265059f2bfbe2c7_generated_image.png"};
 let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
   SERVICES.push({id:p.id+"-"+o.key,providerId:p.id,...o,duration:dur,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:p.city==="Kelowna"?IMG.kelowna:IMG.toronto,rating:0,reviews:0,verified:p.verified,available:true});
 }));
 
-/* ---------- Stage 2: local demo state (replaced by backend + Stripe in stage 3) ---------- */
-const DB_KEY="dmc_stage2_v1";
+/* ---------- Local state ---------- */
+const DB_KEY="dmc_v2";
 const uid=()=>"id-"+Math.random().toString(36).slice(2,10);
-const hashPw=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return "demo-hash-"+x.toString(16);};
+const hashPw=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return "h-"+x.toString(16);};
 const money=c=>"$"+(c/100).toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" CAD";
-function seedDB(){
-  const today=new Date(),iso=d=>d.toISOString().slice(0,10);
-  const inDays=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return iso(d);};
-  const users=[
-    {id:"u-candidate",name:"Demo Candidate",email:"candidate@demo.ca",pw:hashPw("demo1234"),role:"candidate",province:"BC"},
-    {id:"u-provider",name:"Robin Bloch",email:"provider@demo.ca",pw:hashPw("demo1234"),role:"provider",province:"BC",providerId:"robin-bloch"},
-    {id:"u-bcadmin",name:"BC Province Admin",email:"bc@demo.ca",pw:hashPw("demo1234"),role:"province_admin",province:"BC"},
-    {id:"u-platform",name:"Platform Admin",email:"admin@demo.ca",pw:hashPw("demo1234"),role:"platform_admin",province:"BC"}
-  ];
-  const bookings=[
-    {id:"bk-seed-1",serviceId:"robin-bloch-adv-review",serviceTitle:"Advanced Flight Review",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",city:"Kelowna",date:inDays(3),time:"10:00 AM",duration:"1.5 hr",totalCents:25000,status:"scheduled",notes:"DJI Mini 4 Pro",paidAt:iso(today),candidateConfirmed:false},
-    {id:"bk-seed-2",serviceId:"robin-bloch-roc-a",serviceTitle:"ROC-A Exam",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",city:"Kelowna",date:inDays(-7),time:"9:00 AM",duration:"40 min",totalCents:4500,status:"completed",notes:"",paidAt:inDays(-9),completedAt:inDays(-7),tcRef:"TC-DEMO-001",candidateConfirmed:true,payoutReleased:true},
-    {id:"bk-seed-3",serviceId:"scott-stren-adv-prep",serviceTitle:"Advanced Prep Training",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",city:"Toronto",date:inDays(5),time:"1:00 PM",duration:"1 hr",totalCents:17500,status:"scheduled",notes:"",paidAt:iso(today),candidateConfirmed:false},
-    {id:"bk-seed-4",serviceId:"scott-stren-adv-review",serviceTitle:"Advanced Flight Review",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",city:"Toronto",date:inDays(-14),time:"11:00 AM",duration:"2 hr",totalCents:25000,status:"completed",notes:"",paidAt:inDays(-16),completedAt:inDays(-14),tcRef:"TC-DEMO-002",candidateConfirmed:true,payoutReleased:true,reviewId:"rev-seed-approved"}
-  ];
-  bookings[1].reviewId="rev-seed-pending";
-  const reviews=[
-    {id:"rev-seed-pending",bookingId:"bk-seed-2",serviceId:"robin-bloch-roc-a",serviceTitle:"ROC-A Exam",providerId:"robin-bloch",providerName:"Robin Bloch",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"BC",rating:5,comment:"Clear, calm and thorough — exactly what I needed before the exam.",status:"pending",createdAt:inDays(-6)},
-    {id:"rev-seed-approved",bookingId:"bk-seed-4",serviceId:"scott-stren-adv-review",serviceTitle:"Advanced Flight Review",providerId:"scott-stren",providerName:"Scott Stren",candidateId:"u-candidate",candidateName:"Demo Candidate",candidateEmail:"candidate@demo.ca",province:"ON",rating:5,comment:"Professional and well organized from start to finish.",status:"approved",createdAt:inDays(-13),moderatedBy:"admin@demo.ca",moderatedAt:inDays(-13)}
-  ];
-  const payouts=[{id:"po-seed-1",bookingId:"bk-seed-2",province:"BC",grossCents:4500,providerCents:3150,adminCents:1350,providerId:"robin-bloch",providerName:"Robin Bloch",adminName:"BC Province Admin",status:"paid",paidAt:inDays(-7),reference:"demo-transfer-001"}];
-  return {users,sessionEmail:null,roleOverride:null,provinceOverride:null,providers:JSON.parse(JSON.stringify(PROVIDERS)),services:JSON.parse(JSON.stringify(SERVICES)),bookings,payouts,reviews,provinceAdmins:{BC:"bc@demo.ca"}};
+function initialDB(){
+  return {users:[],sessionEmail:null,roleOverride:null,provinceOverride:null,providers:JSON.parse(JSON.stringify(PROVIDERS)),services:JSON.parse(JSON.stringify(SERVICES)),bookings:[],payouts:[],reviews:[],provinceAdmins:{}};
 }
 let DB;
-try{DB=JSON.parse(localStorage.getItem(DB_KEY))||seedDB();}catch(e){DB=seedDB();}
+try{DB=JSON.parse(localStorage.getItem(DB_KEY))||initialDB();}catch(e){DB=initialDB();}
 PROVIDERS=DB.providers;SERVICES=DB.services;
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;try{localStorage.setItem(DB_KEY,JSON.stringify(DB));}catch(e){}}
 saveDB();
@@ -493,7 +470,6 @@ DB.reviews.forEach(r=>{r.status=r.status||"pending";
 /* Review moderation: only approved reviews are public / count in ratings. */
 const approvedReviews=()=>DB.reviews.filter(r=>r.status==="approved");
 function recomputeApprovedRatings(){
-  /* Demo only: live aggregates come from the DB trigger and catalog load. */
   const agg=list=>list.length?{rating:Math.round(list.reduce((a,r)=>a+r.rating,0)/list.length*10)/10,reviews:list.length}:{rating:0,reviews:0};
   PROVIDERS.forEach(pr=>Object.assign(pr,agg(approvedReviews().filter(r=>r.providerId===pr.id))));
   SERVICES.forEach(sv=>Object.assign(sv,agg(approvedReviews().filter(r=>r.serviceId===sv.id))));
@@ -549,17 +525,10 @@ const bookingTax=b=>({subtotalCents:b.subtotalCents??(b.totalCents-(b.taxCents||
 const splitOf=b=>{const t=bookingTax(b),adminCut=Math.round(t.subtotalCents*0.3);
   return {provCut:b.totalCents-adminCut,adminCut};};
 
-/* ================= Supabase integration (Stage 3) =================
-   TO ACTIVATE REAL ACCOUNTS/DATA:
-   1. Supabase dashboard -> project "dronemapcanada" -> Project Settings
-      -> API Keys -> copy the "anon public" key.
-   2. Paste it below replacing REPLACE_ME (keep the quotes), commit/push.
-      The anon key is public-safe: row-level security protects the data.
-      NEVER paste the service_role key here.
-   Until then the site runs in local demo mode exactly as before. */
+/* Account & data integration */
 const SUPABASE_URL = "https://rybrfcktxcvocigvdnui.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5YnJmY2t0eGN2b2NpZ3ZkbnVpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzkwNjAsImV4cCI6MjExMjg1NTA2MH0.ui-_GaTADaCc-NxrJetwgv0uNnKHHs6pr6KTBfP67uo";
-const SB_LIVE = Boolean(SUPABASE_ANON_KEY && SUPABASE_ANON_KEY !== "REPLACE_ME" && window.supabase);
+const SB_LIVE = Boolean(SUPABASE_ANON_KEY && window.supabase);
 let sb = null, sbUser = null, sbProfile = null, SB_READY = !SB_LIVE;
 if (SB_LIVE) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -621,10 +590,10 @@ async function sbLoadCatalog(){
     if(sv.data && sv.data.length){
       const byId={}; PROVIDERS.forEach(x=>byId[x.id]=x);
       SERVICES = sv.data.map(r=>mapServiceRow(r,byId));
-    } /* else: seed fallback stays until providers/services are seeded */
+    } 
     if(pv.data) pv.data.forEach(r=>{ if(r.admin_email) DB.provinceAdmins[r.code]=r.admin_email; });
     await sbLoadReviews();
-  }catch(e){ console.warn("Supabase catalog load failed, using seed data", e); }
+  }catch(e){ console.warn("Catalogue load failed", e); }
 }
 async function sbLoadUserData(){
   if(!SB_LIVE || !sbUser) return;
@@ -635,7 +604,7 @@ async function sbLoadUserData(){
     if(!bk.error && bk.data) DB.bookings = bk.data.map(mapBookingRow);
     if(!po.error && po.data) DB.payouts = po.data.map(mapPayoutRow);
     await sbLoadReviews(); /* RLS adds own / province / platform-admin reviews */
-  }catch(e){ console.warn("Supabase bookings/payouts load failed", e); }
+  }catch(e){ console.warn("Bookings load failed", e); }
 }
 async function sbApi(path, body){
   const {data} = await sb.auth.getSession();
@@ -672,7 +641,7 @@ async function sbSyncProfile(){
         if(pr.data) sbProfile = pr.data;
         toast("Your reviewer profile has been linked to your account.");
       }
-    }catch(e){ /* API not configured yet; invited profile stays claimable later */ }
+    }catch(e){ /* invited profile stays claimable on sign-up */ }
   }
   const email = (sbUser.email||"").toLowerCase();
   const name = (sbProfile && sbProfile.display_name) ||
@@ -708,17 +677,12 @@ const effectiveProvince=()=>{const u=currentUser();if(SB_LIVE&&sbProfile){if(sbP
 function myProvider(){const u=currentUser();if(u&&u.providerId)return providerById(u.providerId);return SB_LIVE?null:PROVIDERS[0];}
 function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",approved:"good",rejected:"bad",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(s.replace(/_/g," "))}</span>`;}
 function updateChrome(){
-  const u=currentUser(),nav=$("#mainNav"),bar=$("#demoBar");
+  const u=currentUser(),nav=$("#mainNav"),bar=$("#accountBar");
   if(nav)nav.innerHTML=`<a href="#/">Find training</a><a href="#/bookings">My bookings</a><a href="#/onboarding">Become a reviewer</a>`+
     (u?`<a href="#/provider">Studio</a>${["province_admin","platform_admin"].includes(effectiveRole())?'<a href="#/admin">Province desk</a>':""}${effectiveRole()==="platform_admin"?'<a href="#/platform">Platform</a>':""}<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
        :`<a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>`);
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");location.hash="#/";render();});
-  if(bar)bar.innerHTML=(u&&!SB_LIVE)?`<div class="demo-bar"><div class="wrap"><b>Demo mode</b><span>${esc(u.email)} · local data only, no real payments yet</span>
-    <label>View as <select id="roleSwitch">${["candidate","provider","province_admin","platform_admin"].map(r=>`<option value="${r}" ${effectiveRole()===r?"selected":""}>${r.replace(/_/g," ")}</option>`).join("")}</select></label>
-    <label>Province <select id="provSwitch">${PROVINCES.map(p=>`<option value="${p[0]}" ${effectiveProvince()===p[0]?"selected":""}>${p[0]}</option>`).join("")}</select></label>
-    <a href="#/admin" style="font-weight:700;text-decoration:underline">Province desk</a><a href="#/platform" style="font-weight:700;text-decoration:underline">Platform</a></div></div>`:"";
-  const rs=$("#roleSwitch");if(rs)rs.addEventListener("change",()=>{DB.roleOverride=rs.value;saveDB();render();});
-  const ps=$("#provSwitch");if(ps)ps.addEventListener("change",()=>{DB.provinceOverride=ps.value;saveDB();render();});
+  if(bar)bar.innerHTML="";
 }
 function requireAuth(route){if(currentUser())return true;sessionStorage.setItem("dmc_return",route);location.hash="#/login";return false;}
 function modal(html){closeModal();const d=document.createElement("div");d.className="modal-backdrop";d.id="modalBackdrop";d.innerHTML=`<div class="modal">${html}</div>`;d.addEventListener("click",e=>{if(e.target===d)closeModal();});document.body.appendChild(d);}
@@ -836,9 +800,9 @@ function viewHome(params){
       <h1>Drone flight reviews and training,<br><span class="h1-accent">mapped across Canada</span></h1>
       <p class="sub">For RPAS pilots who need a flight review, recurrent training or advanced-operations prep. Find a reviewer near your operating area on the map, book a time, and pay securely with escrow protection.</p>
       <div class="stats">
-        <div><b>4.9 <span class="stat-star">★</span></b><span>Average rating</span></div>
+        <div><b>${PROVIDERS.length}</b><span>Reviewers listed</span></div>
         <div><b>Escrow</b><span>Protected payments</span></div>
-        <div><b>13</b><span>Provinces covered</span></div>
+        <div><b>13</b><span>Provinces &amp; territories</span></div>
       </div>
       </div>
       <div class="hero-img"><img src="${IMG.hero}" alt="Person flying a drone over a mountain lake at dusk" onerror="this.remove()"></div>
@@ -1057,7 +1021,7 @@ function viewService(id,params){
         <label for="notes">Notes for your reviewer</label>
         <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
         <button class="btn" id="payBtn" disabled>Select a time</button>
-        <p class="fine">Your payment is held in escrow until the session is completed, then released as a 70/30 split between your reviewer and the province desk. Demo checkout for now — real Stripe payments arrive in the next stage.</p>
+        <p class="fine">Your payment is held in escrow until the session is completed, then released as a 70/30 split between your reviewer and the province desk.</p>
       </aside>
     </div>
   </div>
@@ -1074,7 +1038,7 @@ function viewService(id,params){
     payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
   }));
   payBtn.addEventListener("click",async()=>{
-    if(!currentUser()){sessionStorage.setItem("dmc_return","services/"+s.id);toast(SB_LIVE?"Sign in to book.":"Sign in to book — demo accounts are listed on the login page.");location.hash="#/login";return;}
+    if(!currentUser()){sessionStorage.setItem("dmc_return","services/"+s.id);toast("Sign in to book.");location.hash="#/login";return;}
     if(SB_LIVE){
       payBtn.disabled=true;payBtn.textContent="Redirecting to secure checkout…";
       try{
@@ -1087,9 +1051,9 @@ function viewService(id,params){
         throw new Error("checkout_unavailable");
       }catch(err){
         payBtn.disabled=false;payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
-        toast(err.message==="provider_not_payable"?"This reviewer hasn't finished payout setup yet.":
+        toast(err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
               err.message==="slot_taken"?"That slot is already booked. Pick another time.":
-              "Checkout isn't available yet ("+err.message+").");
+              "Checkout isn't available right now. Please try again later.");
       }
       return;
     }
@@ -1100,8 +1064,8 @@ function viewService(id,params){
     const tx=calcTax(s.price*100,p);
     const bk={id:uid(),serviceId:s.id,serviceTitle:s.title,providerId:p.id,providerName:p.name,candidateId:u.id,candidateName:u.name,candidateEmail:u.email,province:s.province,city:s.city,date:dateIso,time:timeLabel,duration:s.duration,subtotalCents:tx.subtotalCents,taxCents:tx.taxCents,taxLines:tx.lines,totalCents:tx.totalCents,status:"pending_payment",notes:$("#notes").value.trim(),candidateConfirmed:false};
     DB.bookings.unshift(bk);saveDB();
-    payBtn.disabled=true;payBtn.textContent="Processing demo payment…";
-    setTimeout(()=>{bk.status="scheduled";bk.paidAt=new Date().toISOString().slice(0,10);saveDB();toast("Booked — payment held in escrow (demo).");location.hash="#/bookings";},900);
+    payBtn.disabled=true;payBtn.textContent="Processing payment…";
+    setTimeout(()=>{bk.status="scheduled";bk.paidAt=new Date().toISOString().slice(0,10);saveDB();toast("Booked — payment held in escrow.");location.hash="#/bookings";},900);
   });
   $("#stickyBook").addEventListener("click",()=>$("#bookingCard").scrollIntoView({behavior:"smooth"}));
 }
@@ -1141,7 +1105,7 @@ function viewProvider(id,params){
     setTimeout(()=>document.getElementById("providerServices")?.scrollIntoView({behavior:"smooth",block:"start"}),60);
 }
 
-/* ---------- Stage 2 views ---------- */
+/* ---------- Account views ---------- */
 function viewAuth(mode){
   document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
@@ -1158,11 +1122,11 @@ function viewAuth(mode){
     ${mode!=="forgot"?`<div class="field"><label>Password</label><div class="pw-wrap"><input id="aPw" type="password" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">👁</button></div></div>`:""}
     <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":"Log in"}</button>
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="#/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="#/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
-    ${SB_LIVE?'<div class="demo-note">Real accounts powered by Supabase. Provincial admins sign in here and land on their province desk; the platform admin lands on Platform control.</div>':'<div class="demo-note"><b>Demo accounts</b> (password <b>demo1234</b>):<br>candidate@demo.ca · provider@demo.ca<br>bc@demo.ca (province admin) · admin@demo.ca (platform)<br>Local demo auth only until the Supabase anon key is pasted in. Don\'t reuse a real password.</div>'}
+    <div class="auth-note">Reviewers, provincial admins, and the platform admin sign in here and land on their own workspace.</div>
    </form></div></div>`;
   const pt=$("#pwToggle");if(pt)pt.addEventListener("click",()=>{const i=$("#aPw");i.type=i.type==="password"?"text":"password";});
   const gb=$("#googleBtn");if(gb)gb.addEventListener("click",async()=>{
-    if(!SB_LIVE)return toast("Google sign-in activates with the real backend — use email for now.");
+    if(!SB_LIVE)return toast("Google sign-in isn't available right now — please use email.");
     const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
     if(error)toast(error.message);});
   $("#authForm").addEventListener("submit",async e=>{
@@ -1191,7 +1155,7 @@ function viewAuth(mode){
       }catch(err){toast(err.message||"Sign-in failed.");}
       return;
     }
-    if(mode==="forgot"){toast("Demo: reset link would be emailed to "+email);return;}
+    if(mode==="forgot"){toast("If that email has an account, a reset link is on its way.");return;}
     const pw=hashPw($("#aPw").value);
     if(mode==="register"){
       if(DB.users.some(u=>u.email===email))return toast("That email already has an account. Log in instead.");
@@ -1202,7 +1166,7 @@ function viewAuth(mode){
       if(invited){invited.userId=email;invited.invitedEmail="";}
     }else{
       const u=DB.users.find(x=>x.email===email);
-      if(!u||u.pw!==pw)return toast("Email or password doesn't match our demo records.");
+      if(!u||u.pw!==pw)return toast("Email or password doesn't match our records.");
     }
     DB.sessionEmail=email;DB.roleOverride=null;saveDB();toast("Welcome to Drone Map Canada.");
     const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
@@ -1239,10 +1203,10 @@ function wireBookingActions(){
       <div class="kv"><span>Reviewer share (70% of subtotal${b.taxCents?" + tax":""})</span><b>${money(provCut)}</b></div>
       <div class="kv"><span>Province desk share (30% of subtotal)</span><b>${money(adminCut)}</b></div>
       <div class="kv"><span>Status</span>${statusBadge(b.status)}</div>
-      <p class="fine">Demo receipt — funds are shown as held in escrow until completion. Real Stripe receipts arrive in the payments stage.</p>
+      <p class="fine">Funds are held in escrow until the session is completed, then released as a 70/30 split.</p>
       <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
-    if(btn.dataset.act==="confirm"){if(SB_LIVE)return toast("Confirmation endpoint not wired yet — payout releases after the dispute window.");b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
-    if(btn.dataset.act==="dispute"){if(SB_LIVE)return toast("Dispute endpoint not wired yet — contact the platform admin.");const r=prompt("Tell us what went wrong:");if(r){b.status="disputed";b.disputeReason=r;const po=DB.payouts.find(x=>x.bookingId===b.id);if(po&&po.status==="paid")po.status="pending";saveDB();toast("Dispute raised — payout held for review.");render();}}
+    if(btn.dataset.act==="confirm"){if(SB_LIVE)return toast("Payout releases after the dispute window closes.");b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
+    if(btn.dataset.act==="dispute"){if(SB_LIVE)return toast("To raise a dispute, please contact Drone Map Canada support.");const r=prompt("Tell us what went wrong:");if(r){b.status="disputed";b.disputeReason=r;const po=DB.payouts.find(x=>x.bookingId===b.id);if(po&&po.status==="paid")po.status="pending";saveDB();toast("Dispute raised — payout held for review.");render();}}
     if(btn.dataset.act==="review"){
       let rating=5;
       modal(`<h3>Review ${esc(b.providerName)}</h3><div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="on">★</button>`).join("")}</div>
@@ -1258,7 +1222,7 @@ function wireBookingActions(){
             province:b.province,status:"pending",
             comment:$("#revText").value.trim()||null}).select("*").single();
           if(error)return toast(/status|province|column/.test(error.message)
-            ?"Review moderation isn't set up in the database yet — run supabase/migrations/2026-12-15-review-moderation.sql."
+            ?"Reviews are screened before they appear publicly."
             :error.message);
           DB.reviews.unshift(mapReviewRow(data));b.reviewId=data.id;
           closeModal();toast("Review submitted — it will appear after screening. Thank you!");render();return;
@@ -1268,13 +1232,13 @@ function wireBookingActions(){
         saveDB();closeModal();toast("Review submitted — it will appear after screening. Thank you!");render();
       });
     }
-    if(btn.dataset.act==="complete"){if(SB_LIVE)return toast("Completion endpoint not wired yet — sessions are completed via the backend stage.");
+    if(btn.dataset.act==="complete"){if(SB_LIVE)return toast("To complete this session, please contact Drone Map Canada support.");
       const svc=SERVICES.find(s=>s.id===b.serviceId);
       let tc="";
       if(svc&&svc.category==="Flight review"){tc=prompt("Transport Canada reference number for this flight review:");if(!tc)return toast("A TC reference number is required to complete a flight review.");}
       b.status="completed";b.completedAt=new Date().toISOString().slice(0,10);b.tcRef=tc||b.tcRef;
       if(!DB.payouts.some(x=>x.bookingId===b.id))DB.payouts.unshift({id:uid(),bookingId:b.id,province:b.province,grossCents:b.totalCents,providerCents:provCut,adminCents:adminCut,providerId:b.providerId,providerName:b.providerName,adminName:DB.provinceAdmins[b.province]||"Platform treasury",status:"pending",reference:""});
-      saveDB();toast("Session completed — 70/30 payout created (demo).");render();
+      saveDB();toast("Session completed — 70/30 payout created.");render();
     }
   }));
 }
@@ -1434,7 +1398,7 @@ function viewStudio(params){
         years_experience:p.years,service_area:p.serviceArea,bio:p.bio,
         tax_number:p.taxNumber||null,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates}).eq("id",p.id);
       if(error)return toast(/tax_|charge_taxes/.test(error.message)
-        ?"Tax columns missing — run supabase/migrations/2026-12-15-provider-taxes.sql first."
+        ?"Tax settings couldn't be saved. Please try again."
         :error.message);
     }
     saveDB();toast("Profile & tax settings saved.");render();});
@@ -1445,7 +1409,7 @@ function viewProvinceDesk(){
   const payouts=DB.payouts.filter(x=>x.province===prov);
   document.title="Province desk — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Province desk</p><h1>${esc(provName(prov))}</h1>
-    <p class="sub">Read-only desk for the provincial admin.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":" Switch province in the demo bar to preview another desk."}</p>
+    <p class="sub">Read-only desk for the provincial admin.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
     <div class="stat-cards">
       <div class="stat-card"><b>${bookings.length}</b><span>Bookings</span></div>
       <div class="stat-card"><b>${bookings.filter(b=>b.status==="completed").length}</b><span>Completed</span></div>
@@ -1598,10 +1562,10 @@ function viewPlatform(params){
     PROVIDERS.push(prof);
     OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city,province:prov,
       lat:pp[2],lng:pp[3],img:IMG.kelowna,rating:0,reviews:0,verified:true,available:true}));
-    saveDB();toast("Provider added (demo). They claim it by signing up with "+email+".");render();
+    saveDB();toast("Provider added. They claim it by signing up with "+email+".");render();
   });
   document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",()=>{
-    if(SB_LIVE)return toast("Booking removal needs a backend endpoint (RLS blocks client deletes).");
+    if(SB_LIVE)return toast("To remove this booking, please contact Drone Map Canada support.");
     if(!confirm("Remove this booking?"))return;
     DB.bookings=DB.bookings.filter(b=>b.id!==btn.dataset.delBooking);
     DB.payouts=DB.payouts.filter(x=>x.bookingId!==btn.dataset.delBooking);saveDB();render();}));
@@ -1614,10 +1578,10 @@ function viewPlatform(params){
       }catch(err){toast("Release failed: "+err.message);}
       return;
     }
-    const ref=prompt("Transfer reference (optional):","demo-"+uid());
+    const ref=prompt("Transfer reference (optional):","transfer-"+uid());
     po.status="paid";po.paidAt=new Date().toISOString().slice(0,10);po.reference=ref||("manual-"+uid());
     const b=DB.bookings.find(x=>x.id===po.bookingId);if(b)b.payoutReleased=true;
-    saveDB();toast("Payout released (demo ledger).");render();}));
+    saveDB();toast("Payout released.");render();}));
   document.querySelectorAll("[data-prov-act]").forEach(btn=>btn.addEventListener("click",async()=>{
     const p=providerById(btn.dataset.id);if(!p)return;
     if(SB_LIVE){
@@ -1654,7 +1618,7 @@ function viewPlatform(params){
       if(patch.rating)dbPatch.rating=patch.rating;
       const {error}=await sb.from("reviews").update(dbPatch).eq("id",r.id);
       if(error){toast(/status|moderated|column/.test(error.message)
-        ?"Review moderation isn't set up in the database yet — run supabase/migrations/2026-12-15-review-moderation.sql."
+        ?"Reviews are screened before they appear publicly."
         :error.message);return false;}
       await sbLoadReviews();await sbLoadCatalog();
     }else{Object.assign(r,full);recomputeApprovedRatings();saveDB();}
