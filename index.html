@@ -3133,9 +3133,10 @@ function viewPlatform(params){
       <div class="row-actions"><button class="btn" type="submit">Add provider &amp; get invite link</button></div>
       <div id="apResult">${lastProviderInvite?inviteLinkBoxHTML(lastProviderInvite.email,lastProviderInvite.name):""}</div>
     </form><div class="field" style="max-width:360px;margin-bottom:12px"><label for="provSearch">Search providers</label><input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
-    <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px")}
+    <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
       <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services<br><span data-cert-for="${p.id}">Pilot certificate: loading…</span>${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
+      <span data-cert-btn-for="${p.id}" style="display:contents"></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
       ${p.invitedEmail&&!p.userId?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(p.invitedEmail,p.name))}">Copy invite link</button>`:""}${!p.userId?`<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">Link account</button>`:""}
@@ -3240,8 +3241,9 @@ function viewPlatform(params){
       document.querySelectorAll("[data-cert-for]").forEach(el=>{
         const c=byId[el.dataset.certFor];
         el.innerHTML="Pilot certificate: "+(c&&c.certificate_number?"<b>"+esc(c.certificate_number)+"</b>":"<span class=\"meta\">number not entered</span>")
-          +(c&&c.has_certificate?' · <button type="button" class="btn btn-ghost btn-sm" data-cert-view="'+esc(c.provider_id)+'">View certificate PDF</button>'
-                                  :' · <span class="meta">no PDF uploaded</span>');
+          +(c&&c.has_certificate?"":' · <span class="meta">no PDF uploaded</span>');
+        const slot=document.querySelector('[data-cert-btn-for="'+el.dataset.certFor+'"]');
+        if(slot&&c&&c.has_certificate)slot.innerHTML='<button type="button" class="btn btn-ghost btn-sm" data-cert-view="'+esc(c.provider_id)+'">View certificate PDF</button>';
       });
       document.querySelectorAll("[data-cert-view]").forEach(btn=>btn.addEventListener("click",async()=>{
         const w=window.open("","_blank");
