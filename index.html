@@ -635,6 +635,28 @@ th{letter-spacing:.02em}
 input,select,textarea{font-size:16px}
 .search-card input,.search-card select{font-size:15px}
 </style>
+<style>
+/* Trust / booking clarity / reviews polish */
+.lang-toggle{flex:0 0 auto;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 13px;font-weight:800;font-size:13px}
+.lang-toggle:hover{border-color:var(--teal-text)}
+.trust-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+.trust-item{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 15px}
+.trust-item svg{width:21px;height:21px;flex:0 0 auto;color:var(--teal2);margin-top:1px}
+.trust-item b{display:block;font-size:14px;line-height:1.3}
+.trust-item span{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:3px}
+.booking-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 4px}
+.booking-steps span{background:var(--secondary);color:var(--teal-text);border-radius:12px;padding:9px 8px;text-align:center;font-size:12.5px;font-weight:800;line-height:1.3}
+.booking-summary{background:#f3f6ea;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-top:16px;font-size:14px;line-height:1.55}
+.booking-summary b{display:block;font-size:15px}
+.guest-optional{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+.guest-optional summary{cursor:pointer;font-weight:700;font-size:14px}
+.review-summary{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:14px}
+.review-summary .big{font-family:"Bricolage Grotesque",sans-serif;font-size:30px;font-weight:800}
+.review-summary p{color:var(--muted);line-height:1.55;flex:1;min-width:220px}
+.home-reviews .grid{margin-top:18px}
+@media(max-width:900px){.trust-strip{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.trust-strip{grid-template-columns:1fr}.booking-steps{grid-template-columns:1fr}.lang-toggle{padding:7px 10px}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -646,6 +668,7 @@ input,select,textarea{font-size:16px}
       <a href="#/onboarding">Become a reviewer</a>
       <a class="btn btn-ghost auth-link" href="#/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="#/register" style="color:#fff;padding:9px 20px">Create account</a>
     </nav>
+    <button type="button" class="lang-toggle" id="langToggle" aria-label="Passer au français">FR</button>
   </div>
 </header>
 <div id="accountBar"></div>
@@ -741,10 +764,15 @@ function recomputeApprovedRatings(){
 }
 const starRow=n=>`<span class="stars" aria-label="${n} out of 5 stars">${"★".repeat(n)}${"☆".repeat(5-n)}</span>`;
 function publicReviewsHTML(list,emptyMsg){
-  if(!list.length)return `<p class="body">${esc(emptyMsg)}</p>`;
+  if(!list.length)return emptyMsg?`<p class="body">${esc(emptyMsg)}</p>`:"";
   return list.map(r=>`<div class="review-card"><div class="review-head"><b>${esc(r.candidateName||"Verified candidate")}</b>${starRow(r.rating)}</div>
     ${r.comment?`<p>${esc(r.comment)}</p>`:""}
     <span class="meta">${esc(r.serviceTitle||"Session")}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}</span></div>`).join("");
+}
+function reviewSummaryHTML(list){
+  if(!list.length)return `<div class="review-summary"><p><b>No published reviews yet.</b> Reviews can only be left after a completed booking and are screened before they appear — so an empty list means none have been published, not that any were hidden from the rating.</p></div>`;
+  const avg=list.reduce((a,r)=>a+r.rating,0)/list.length;
+  return `<div class="review-summary"><span class="big">${avg.toFixed(1)}</span><div>${starRow(Math.round(avg))}<p>${list.length} published review${list.length===1?"":"s"} from completed bookings, screened before appearing.</p></div></div>`;
 }
 function moderationReviewCard(r,opts={}){
   return `<div class="review-card rev-row" data-search="${esc([r.candidateName,r.candidateEmail,r.providerName,r.serviceTitle,r.province,r.comment,r.status].join(" ").toLowerCase())}">
@@ -1203,6 +1231,74 @@ function avatarHTML(p,cls="avatar",style=""){const name=(p&&p.name)||"Reviewer";
 let toastTimer;
 function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms||4200);}
 function stars(s){return s.reviews?`<span class="star" aria-hidden="true">★</span> ${s.rating.toFixed(1)} (${s.reviews} review${s.reviews===1?"":"s"})`:"No reviews yet";}
+
+/* ---------- Language (EN / FR public pages) ---------- */
+let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){}
+const FR={
+"Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","My bookings":"Mes réservations","Account":"Compte","Studio":"Studio","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","Provider studio":"Studio du fournisseur",
+"Verified Canadian drone flight reviewers":"Évaluateurs de vol de drone canadiens vérifiés","Drone flight reviews and training,":"Évaluations de vol et formation en drone,","mapped across Canada":"partout au Canada","Find a verified reviewer near you, pick a time, and pay once. No account needed — book as a guest.":"Trouvez un évaluateur vérifié près de chez vous, choisissez un moment et payez une seule fois. Aucun compte requis — réservez comme invité.","Verified reviewers":"Évaluateurs vérifiés","Escrow":"Fiducie","Protected payments":"Paiements protégés","Provinces with reviewers":"Provinces avec évaluateurs","Province":"Province","All provinces":"Toutes les provinces","City or aerodrome":"Ville ou aérodrome","Service":"Service","All services":"Tous les services","Search":"Rechercher",
+"Credentials checked":"Titres vérifiés","“Verified” means we checked the reviewer’s credentials. It is not a Transport Canada endorsement.":"« Vérifié » signifie que nous avons vérifié les titres de l’évaluateur. Ce n’est pas une approbation de Transports Canada.","Secure checkout":"Paiement sécurisé","Card payment is handled by Stripe. We never see or store your card number.":"Le paiement par carte est traité par Stripe. Nous ne voyons ni ne conservons jamais votre numéro de carte.","Paid after your session":"Payé après votre séance","Your payment is held until the reviewer confirms the session is complete.":"Votre paiement est conservé jusqu’à ce que l’évaluateur confirme que la séance est terminée.","Real, screened reviews":"Avis réels et vérifiés","Only completed bookings can be reviewed, and every review is screened before it appears.":"Seules les réservations terminées peuvent être évaluées, et chaque avis est vérifié avant sa publication.",
+"Drone reviewers across Canada":"Évaluateurs de drone partout au Canada","Reviewers & training providers":"Évaluateurs et fournisseurs de formation","Filters":"Filtres","All provinces & territories":"Toutes les provinces et tous les territoires","All Canada":"Tout le Canada","No reviewers here yet":"Aucun évaluateur ici pour l’instant","No reviewers match your search. Try another province or clear the filters to see every reviewer.":"Aucun évaluateur ne correspond à votre recherche. Essayez une autre province ou effacez les filtres.","Clear filters":"Effacer les filtres","Verified":"Vérifié","No reviews yet":"Aucun avis pour l’instant","View profile & services":"Voir le profil et les services","From":"À partir de",
+"Built for RPAS pilots":"Conçu pour les pilotes de SATP","How Drone Map Canada works":"Comment fonctionne Drone Map Canada","Find a reviewer on the map":"Trouvez un évaluateur sur la carte","Zoom into your province, compare services and prices, and open the reviewer nearest your operating area.":"Zoomez sur votre province, comparez les services et les prix, et ouvrez l’évaluateur le plus près de votre zone d’opération.","Pick a time and pay once":"Choisissez un moment et payez une seule fois","Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.":"Choisissez une date et une heure et payez le montant complet. Nous conservons votre paiement en sécurité — l’évaluateur n’est payé qu’après votre séance.","Do your session":"Faites votre séance","Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.":"Rencontrez votre évaluateur, terminez votre séance, et c’est fait. Le paiement lui est versé automatiquement.",
+"Pilot reviews":"Avis des pilotes","What pilots say":"Ce que disent les pilotes","No published reviews yet.":"Aucun avis publié pour l’instant.","We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.":"Nous préférons ne rien afficher plutôt que d’inventer des notes. Après une réservation terminée, les pilotes peuvent laisser un avis ici — vérifié avant publication.",
+"Questions":"Questions","Flight review booking FAQ":"FAQ sur la réservation d’une évaluation de vol","Do I need an account to book?":"Ai-je besoin d’un compte pour réserver?","No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.":"Non — la réservation comme invité est possible avec votre nom et votre courriel. Créer un compte est facultatif; utilisez le même courriel plus tard et votre réservation apparaîtra dans Mes réservations.","Are reviewers aligned with Transport Canada?":"Les évaluateurs sont-ils alignés avec Transports Canada?","Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.":"Les évaluateurs de vol doivent détenir le certificat requis de Transports Canada avec la qualification d’évaluateur pour l’évaluation offerte et être affiliés à un fournisseur de formation autodéclaré auprès de Transports Canada. Drone Map Canada est une plateforme privée, pas Transports Canada.","When does the reviewer get paid?":"Quand l’évaluateur est-il payé?","After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.":"Après votre séance. Vous payez à la réservation, nous conservons l’argent en sécurité, et l’évaluateur est payé une fois la séance confirmée terminée.",
+"Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","(reviewer's local time)":"(heure locale de l’évaluateur)","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for the booking and receipt.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
+"← Back to training":"← Retour à la formation","Years of experience":"Années d’expérience","Services offered":"Services offerts","About":"À propos","Services by this reviewer":"Services de cet évaluateur","Leave a review":"Laisser un avis",
+"Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance."
+};
+const FR_PATTERNS=[
+ [/^(\d+) reviewers? on the map · (\d+) services?$/,"$1 évaluateur(s) sur la carte · $2 service(s)"],
+ [/^(\d+) reviewers? · (\d+) services? — choose a reviewer to see their profile and services$/,"$1 évaluateur(s) · $2 service(s) — choisissez un évaluateur pour voir son profil et ses services"],
+ [/^(\d+) yrs? reviewing$/,"$1 an(s) d’évaluation"],
+ [/^(\d+) services?$/,"$1 service(s)"],
+ [/^Pay (.+) & book$/,"Payer $1 et réserver"],
+ [/^Available (.+) on this day\. Times are in the reviewer's local time \((.+)\)\.$/,"Disponible $1 ce jour-là. Heures locales de l’évaluateur ($2)."],
+ [/^Secure checkout by Stripe\. We hold your payment safely until your session is completed\. See$/,"Paiement sécurisé par Stripe. Nous conservons votre paiement en sécurité jusqu’à la fin de votre séance. Voir"],
+ [/for cancellations and refunds\./,"pour les annulations et remboursements."],
+ [/^© 2026 Drone Map Canada · Private marketplace — not affiliated with Transport Canada\. Payments held in escrow until completion\.$/,"© 2026 Drone Map Canada · Plateforme privée — non affiliée à Transports Canada. Paiements conservés jusqu’à la fin de la séance."]
+];
+const _origText=new WeakMap(),_origAttr=new WeakMap();
+function translateString(v){
+  const t=v.trim();if(!t)return v;
+  let out=FR[t];
+  if(!out){for(const [re,repl] of FR_PATTERNS){if(re.test(t)){out=t.replace(re,repl);break;}}}
+  return out?v.replace(t,out):v;
+}
+let _applyingLang=false;
+function applyLanguage(){
+  if(_applyingLang)return;_applyingLang=true;
+  try{
+    document.documentElement.lang=LANG==="fr"?"fr-CA":"en-CA";
+    const btn=$("#langToggle");
+    if(btn){btn.textContent=LANG==="fr"?"EN":"FR";btn.setAttribute("aria-label",LANG==="fr"?"Switch to English":"Passer au français");}
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+    nodes.forEach(n=>{
+      const tag=n.parentElement&&n.parentElement.tagName;
+      if(tag==="SCRIPT"||tag==="STYLE")return;
+      if(!_origText.has(n))_origText.set(n,n.nodeValue);
+      n.nodeValue=LANG==="fr"?translateString(_origText.get(n)):_origText.get(n);
+    });
+    document.querySelectorAll("[placeholder],[aria-label],[title]").forEach(el=>{
+      if(el.id==="langToggle")return;
+      ["placeholder","aria-label","title"].forEach(a=>{
+        if(!el.hasAttribute(a))return;
+        let m=_origAttr.get(el);if(!m){m={};_origAttr.set(el,m);}
+        if(!(a in m))m[a]=el.getAttribute(a);
+        el.setAttribute(a,LANG==="fr"?translateString(m[a]):m[a]);
+      });
+    });
+  }finally{_applyingLang=false;}
+}
+let _langTimer=null;
+new MutationObserver(()=>{if(LANG==="fr"&&!_applyingLang){clearTimeout(_langTimer);_langTimer=setTimeout(applyLanguage,30);}})
+  .observe(document.body,{childList:true,subtree:true});
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#langToggle"))return;
+  LANG=LANG==="fr"?"en":"fr";
+  try{localStorage.setItem("dmc_lang",LANG);}catch(err){}
+  render();applyLanguage();
+});
 /* ---------- Router ---------- */
 function parseRoute(){
   const h=location.hash.replace(/^#/,"")||"/";
@@ -1291,7 +1387,7 @@ function providerCardHTML(group){
     <div class="card-body">
       <div class="provider-list-head">${avatarHTML(p,"avatar provider-list-avatar")}
         <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
-        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${p.years?` · ${p.years} yr${p.years===1?"":"s"} reviewing`:""}${p.reviews?` · ${stars(p)}`:""}</div></div>
+        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${p.years?` · ${p.years} yr${p.years===1?"":"s"} reviewing`:""} · ${stars(p)}</div></div>
       </div>
       <ul class="provider-list-services">${services.map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s)}</b></li>`).join("")}${OFFERINGS.filter(o=>!services.some(s=>s.offeringKey===o.key||s.title===o.title)).map(o=>`<li class="not-offered"><span>${esc(o.title)}</span><b>—</b></li>`).join("")}</ul>
       <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
@@ -1331,6 +1427,12 @@ function viewHome(params){
           <select id="fService"><option value="">All services</option>${serviceOptions.map(t=>`<option value="${esc(t)}" ${t===service?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
         <button class="btn search-btn" type="submit">Search</button>
       </form>
+      <div class="trust-strip" aria-label="How booking is protected">
+        <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><div><b>Credentials checked</b><span>“Verified” means we checked the reviewer’s credentials. It is not a Transport Canada endorsement.</span></div></div>
+        <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><div><b>Secure checkout</b><span>Card payment is handled by Stripe. We never see or store your card number.</span></div></div>
+        <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>Paid after your session</b><span>Your payment is held until the reviewer confirms the session is complete.</span></div></div>
+        <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg><div><b>Real, screened reviews</b><span>Only completed bookings can be reviewed, and every review is screened before it appears.</span></div></div>
+      </div>
     </div>
       <div class="hero-map">
         <div class="hero-map-head">
@@ -1365,6 +1467,12 @@ function viewHome(params){
         <div class="step"><span class="num">02</span><h3>Pick a time and pay once</h3><p>Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.</p></div>
         <div class="step"><span class="num">03</span><h3>Do your session</h3><p>Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.</p></div>
       </div>
+    </section>
+    <section class="how home-reviews" aria-label="Pilot reviews">
+      <p class="eyebrow">Pilot reviews</p>
+      <h2>What pilots say</h2>
+      ${approvedReviews().length?`<div class="grid">${approvedReviews().slice(0,6).map(r=>`<div class="review-card" style="margin-top:0"><div class="review-head"><b>${esc(r.candidateName||"Verified candidate")}</b>${starRow(r.rating)}</div>${r.comment?`<p>${esc(r.comment)}</p>`:""}<span class="meta">${esc(r.serviceTitle||"Session")}${r.providerName?" with "+esc(r.providerName):""}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}</span></div>`).join("")}</div>`
+      :`<div class="review-summary"><p><b>No published reviews yet.</b> We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.</p></div>`}
     </section>
     <section class="how faq-section" aria-label="Frequently asked questions">
       <p class="eyebrow">Questions</p>
@@ -1644,7 +1752,8 @@ function viewService(id,params){
         <h2>What's included</h2>
         <ul class="includes">${s.includes.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
         <h2>Reviews</h2>
-        ${publicReviewsHTML(approvedReviews().filter(r=>r.serviceId===s.id),"No approved reviews yet — be the first to book with "+p.name+".")}
+        ${reviewSummaryHTML(approvedReviews().filter(r=>r.serviceId===s.id))}
+        ${publicReviewsHTML(approvedReviews().filter(r=>r.serviceId===s.id),"")}
         <p class="fine">Reviews are screened before they appear publicly.</p>
       </div>
       <aside class="booking" id="bookingCard">
@@ -1652,6 +1761,7 @@ function viewService(id,params){
         <div class="tax-breakdown" style="margin:10px 0">${taxBreakdownHTML(calcTax(s.price*100,p))}</div>
         <div class="meta">${esc(s.duration)}</div>
         <div class="escrow">Pay now — reviewer paid after your session</div>
+        <div class="booking-steps" aria-label="Booking steps"><span>1 · Choose a date</span><span>2 · Choose a time</span><span>3 · Pay securely</span></div>
         <label>Choose a date</label>
         <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
           <button class="date-btn ${i===selDay?"active":""}" data-i="${i}" aria-pressed="${i===selDay}" aria-label="${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}" ${dayAvail(d)?"":'disabled title="Reviewer not available this day"'}><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
@@ -1664,14 +1774,16 @@ function viewService(id,params){
           <p class="fine" style="margin:6px 0 10px">No account needed. We only need your name and email for the booking and receipt.</p>
           <div class="field"><label for="guestName">Your name</label><input id="guestName" type="text" autocomplete="name" placeholder="Your name"></div>
           <div class="field"><label for="guestEmail">Email</label><input id="guestEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
-          <label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input id="guestCreateAccount" type="checkbox" style="width:auto;margin-top:3px"> Create an account with this email (optional)</label>
-          <div class="field" id="guestPasswordWrap" hidden><label for="guestPassword">Choose a password</label><input id="guestPassword" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+          <details class="guest-optional"><summary>Create an account too (optional)</summary>
+          <label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input id="guestCreateAccount" type="checkbox" style="width:auto;margin-top:3px"> Create an account with this email</label>
+          <div class="field" id="guestPasswordWrap" hidden><label for="guestPassword">Choose a password</label><input id="guestPassword" type="password" autocomplete="new-password" placeholder="••••••••"></div></details>
           <p class="fine">Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Sign in</a>. If you created your account with Google, use Continue with Google — a password won't work unless you reset/set one.</p>
         </div>`}
-        <label for="notes">Notes for your reviewer</label>
+        <label for="notes">Notes for your reviewer <span class="fine">(optional)</span></label>
         <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
+        <div class="booking-summary" id="bookingSummary" aria-live="polite"><b>Your booking</b><span>Choose a date and time to see your total.</span></div>
         <button class="btn" id="payBtn" disabled>Select a time</button>
-        <p class="fine">We hold your payment safely until your session is completed.</p>
+        <p class="fine">Secure checkout by Stripe. We hold your payment safely until your session is completed. See <a href="/terms.html" style="font-weight:700;text-decoration:underline">Terms</a> for cancellations and refunds.</p>
       </aside>
     </div>
   </div>
@@ -1679,8 +1791,15 @@ function viewService(id,params){
   const payBtn=$("#payBtn");
   const guestCreate=$("#guestCreateAccount");
   if(guestCreate)guestCreate.addEventListener("change",()=>{$("#guestPasswordWrap").hidden=!guestCreate.checked;});
+  const updateSummary=()=>{
+    const el=$("#bookingSummary");if(!el)return;
+    const d=selDay>=0?days[selDay]:null;
+    const when=d?d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"}):"";
+    el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} (reviewer's local time) · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(calcTax(s.price*100,p).totalCents)}</b> — held until your session is complete.</span>`
+      :`<b>Your booking</b><span>${d?esc(when)+" — now choose a start time.":"Choose a date and time to see your total."}</span>`;
+  };
   const renderTimes=()=>{
-    selTime=null;payBtn.disabled=true;payBtn.textContent="Select a time";
+    selTime=null;payBtn.disabled=true;payBtn.textContent="Select a time";updateSummary();
     const grid=$("#timeGrid"),note=$("#availNote");
     const a=selDay>=0?dayAvail(days[selDay]):null;
     if(!a){grid.innerHTML="";note.textContent=Object.keys(availByDay).length
@@ -1698,7 +1817,7 @@ function viewService(id,params){
     grid.querySelectorAll(".time-btn:not(:disabled)").forEach(b=>b.addEventListener("click",()=>{
       selTime=b.dataset.t;
       grid.querySelectorAll(".time-btn").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",x===b);});
-      payBtn.disabled=false;
+      payBtn.disabled=false;updateSummary();
       payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
     }));
   };
@@ -1810,7 +1929,7 @@ function viewProvider(id,params){
       <b>${priceLabel(s)}</b><span>→</span></a>`).join("")}
     <h2>Reviews</h2>
     ${reviewCTA}
-    ${publicReviewsHTML(approvedReviews().filter(r=>r.providerId===p.id||(r.providerName&&r.providerName.toLowerCase()===p.name.toLowerCase()&&provCode(r.province)===p.province)),"No approved reviews yet.")}
+    ${(()=>{const list=approvedReviews().filter(r=>r.providerId===p.id||(r.providerName&&r.providerName.toLowerCase()===p.name.toLowerCase()&&provCode(r.province)===p.province));return reviewSummaryHTML(list)+publicReviewsHTML(list,"");})()}
     <p class="fine">Reviews are screened before they appear publicly.</p>
   </div>`;
   wireBookingActions();
@@ -3075,7 +3194,7 @@ function viewPlatform(params){
     }
   }));
 }
-render();
+render();applyLanguage();
 sbInit();
 </script>
 </body>
