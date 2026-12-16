@@ -71,7 +71,7 @@ export function welcomeProviderEmail({ name, city, province }) {
     <ol style="line-height:1.7">
       <li>Review your services and prices in your studio.</li>
       <li>Set your weekly availability.</li>
-      <li>Complete Stripe payout setup so we can pay you (70% of each booking; taxes you charge are paid to you in full).</li>
+      <li>Complete Stripe payout setup so we can pay you (70% of each booking total, including 70% of any tax collected).</li>
       <li>Add your tax number in Studio → Profile → Taxes if you charge GST/HST/PST.</li>
     </ol>
     ${btn("Open your studio", "/#/provider")}
@@ -137,7 +137,7 @@ export function payoutReleasedEmail({ payout, booking, share }) {
     ${rows([
       ["Service", booking?.service_title || "—"],
       ["Province", payout.province || booking?.province || "—"],
-      ["Booking total (pre-tax)", money(payout.gross_cents)],
+      ["Booking total (incl. tax)", money(payout.gross_cents)],
       ["Your share", money(amount)],
     ])}
     ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/#/provider" : "/#/admin")}`);
@@ -177,7 +177,7 @@ export function providerInviteEmail({ name, city, province }) {
     <p><strong>To claim it:</strong> create your account with this email address,
     and your profile, services, and studio link to you automatically. Then
     we'll email you a secure link to connect your bank account so your 70%
-    payout share (plus any taxes you charge) can be paid to you.</p>
+    payout share (including its share of any tax collected) can be paid to you.</p>
     ${btn("Create my account", "/#/register")}`);
   const text = `Claim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/#/register — then we'll send a secure link to connect your bank account for payouts.`;
   return { subject, html, text };
@@ -194,7 +194,7 @@ export function inviteEmail({ name, role, province, url, existing }) {
   const next = role === "province_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, your province desk${province ? ` for ${esc(province)}` : ""} is assigned to you automatically. You'll then get a secure link to connect your bank account so your 30% provincial share can be paid to you.</p>`
     : role === "provider"
-    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll be guided through setting up your reviewer profile, services, and prices. Pilots can then find you on the map, book, and pay securely into escrow — you receive 70% of each booking (plus any taxes you charge) after completion.</p>`
+    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll be guided through setting up your reviewer profile, services, and prices. Pilots can then find you on the map, book, and pay securely into escrow — you receive 70% of each booking total (including 70% of any tax collected) after completion.</p>`
     : `<p>${existing ? "Sign in" : "Create your account"} with this email address to find a verified Canadian drone flight reviewer near you, book a time, and pay securely — your payment is held in escrow until your session is completed.</p>`;
   const html = layout(`You're invited${name ? `, ${name}` : ""}`, `
     <p>You've been invited to join <strong>Drone Map Canada</strong> as a <strong>${esc(what)}</strong>.</p>

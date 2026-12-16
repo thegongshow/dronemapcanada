@@ -717,8 +717,8 @@ recomputeApprovedRatings();
 /* ---------- Provider taxes ----------
    Providers with a tax number can charge taxes. Rates default by province
    (GST/HST/PST/QST) and are editable per provider in Studio -> Profile.
-   The 70/30 split applies to the pre-tax subtotal; tax collected is
-   remitted by the provider, so it goes to them in full at payout. */
+   The 70/30 split applies to the total collected, including tax, so
+   each share carries its proportional part of the tax. */
 const TAX_DEFAULTS={BC:[["GST",5],["PST",7]],AB:[["GST",5]],SK:[["GST",5],["PST",6]],
  MB:[["GST",5],["PST",7]],ON:[["HST",13]],QC:[["GST",5],["QST",9.975]],
  NB:[["HST",15]],NS:[["HST",15]],PE:[["HST",15]],NL:[["HST",15]],
@@ -741,7 +741,7 @@ function taxBreakdownHTML(t){
 }
 const bookingTax=b=>({subtotalCents:b.subtotalCents??(b.totalCents-(b.taxCents||0)),
   taxCents:b.taxCents||0,totalCents:b.totalCents,lines:b.taxLines||[]});
-const splitOf=b=>{const t=bookingTax(b),adminCut=Math.round(t.subtotalCents*0.3);
+const splitOf=b=>{const adminCut=Math.round(b.totalCents*0.3);
   return {provCut:b.totalCents-adminCut,adminCut};};
 
 /* Account & data integration */
@@ -800,17 +800,18 @@ function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
   const prov=PROVIDERS.find(x=>x.id===(r.provider_id||(b&&b.providerId))||(x.userId&&x.userId===r.provider_user_id));
   /* Legacy payouts rows: amount/amount_cents + provider_id + status
      'held', no province/gross/provider/admin columns. Normalize from
-     the booking (70/30 of pre-tax subtotal, tax to provider). */
+     the booking (70/30 of the total, including tax). */
   const num=v=>v==null||v===""||!Number.isFinite(+v)?null:Math.round(+v);
   const legacyCents=num(r.amount_cents)??(num(r.amount)!=null?Math.round(+r.amount*100):null);
   const gross=num(r.gross_cents)??num(r.total_cents)??(b?num(b.totalCents):null)??legacyCents??0;
   const subtotal=b?(num(b.subtotalCents)??gross):gross;
   let admin=num(r.admin_cents)??num(r.province_cents)??num(r.province_admin_cents);
   let provider=num(r.provider_cents)??num(r.reviewer_cents);
-  if(admin==null&&provider==null){admin=Math.round(subtotal*0.3);provider=gross-admin;}
+  if(admin==null&&provider==null){admin=Math.round(gross*0.3);provider=gross-admin;}
   else if(admin==null)admin=Math.max(0,gross-provider);
   else if(provider==null)provider=Math.max(0,gross-admin);
   const status=(r.status==="held"||!r.status)?"pending":r.status;
+  if(status==="pending"&&gross>0){admin=Math.round(gross*0.3);provider=gross-admin;}
   return {id:r.id,bookingId:r.booking_id,
   province:r.province||r.province_code||(b&&b.province)||(prov&&prov.province)||"—",
   grossCents:gross,providerCents:provider,adminCents:admin,
@@ -1855,8 +1856,8 @@ function wireBookingActions(){
       <div class="kv"><span>Date</span><b>${esc(b.date)} ${esc(b.time)}</b></div>
       <div class="kv"><span>Reviewer</span><b>${esc(b.providerName)}</b></div>
       ${taxBreakdownHTML(bookingTax(b))}
-      ${btn.dataset.providerView?`<div class="kv"><span>Reviewer share (70% of subtotal${b.taxCents?" + tax":""})</span><b>${money(provCut)}</b></div>
-      <div class="kv"><span>Province desk share (30% of subtotal)</span><b>${money(adminCut)}</b></div>`:""}
+      ${btn.dataset.providerView?`<div class="kv"><span>Reviewer share (70% incl. tax)</span><b>${money(provCut)}</b></div>
+      <div class="kv"><span>Province desk share (30% incl. tax)</span><b>${money(adminCut)}</b></div>`:""}
       <div class="kv"><span>Status</span>${statusBadge(b.status)}</div>
       <p class="fine">Funds are held securely in escrow until the session is completed.</p>
       <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
@@ -2265,7 +2266,7 @@ function payoutTable(list,actions){
   </tbody></table></div>`;
 }
 function payoutSetupPanel(role){
-  const share=role==="province_admin"?"30% provincial share":"70% reviewer share (plus any taxes you charge)";
+  const share=role==="province_admin"?"30% provincial share (including its share of any tax)":"70% reviewer share (including its share of any tax)";
   return `<div class="panel payout-setup" data-payout-panel><div><h3 style="margin-bottom:4px">Payout setup</h3>
     <p class="fine" data-payout-status>Checking payout status…</p>
     <p class="fine">Link your financial institution through Stripe so your ${share} can be paid to your bank automatically. We never see your bank details.</p></div>
@@ -2380,7 +2381,7 @@ function viewStudio(params){
       <div class="field full"><label>Bio</label><textarea id="pfBio">${esc(p.bio)}</textarea></div>
     </div>
     <h3 style="margin:22px 0 6px">Taxes</h3>
-    <p class="fine" style="margin-bottom:12px">If you have a GST/HST (or PST/QST) number and must collect tax, turn this on. Rates default for ${esc(provName(p.province))} — edit them if yours differ. Tax shows in checkout and receipts, and is paid to you in full to remit; the 70/30 split applies to the pre-tax amount.</p>
+    <p class="fine" style="margin-bottom:12px">If you have a GST/HST (or PST/QST) number and must collect tax, turn this on. Rates default for ${esc(provName(p.province))} — edit them if yours differ. Tax shows in checkout and receipts. The 70/30 split applies to the total including tax, so your 70% share includes 70% of the tax collected and the provincial admin's 30% share includes the other 30% of the tax; each of you is responsible for remitting the tax in your share.</p>
     <div class="form-grid">
       <div class="field"><label><input type="checkbox" id="pfChargeTax" style="width:auto" ${p.chargeTaxes?"checked":""}> Charge taxes on my services</label></div>
       <div class="field"><label>Tax number (GST/HST)</label><input id="pfTaxNumber" type="text" value="${esc(p.taxNumber||"")}" placeholder="e.g. 123456789RT0001"></div>
@@ -2766,7 +2767,7 @@ function viewPlatform(params){
         const r0=(res.results&&res.results[0])||null;
         if(!r0)msg="Not released — payout not found or already processed. Refresh to check its status.";
         else if(r0.error)msg="Release failed: "+String(r0.detail||r0.error).replace(/_/g," ");
-        else if(r0.skipped)msg="Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped.replace(/_/g," "))+".";
+        else if(r0.skipped)msg="Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped==="dispute_window_open"?"the candidate hasn't confirmed completion yet. Payout releases when they confirm, or automatically after the 7-day dispute window from completion if there's no dispute":r0.skipped.replace(/_/g," "))+".";
         else msg="Payout released.";
         try{await sbLoadUserData();}catch(e){console.warn("Reload after release failed",e);}
       }else{

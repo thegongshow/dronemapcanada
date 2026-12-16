@@ -88,12 +88,16 @@ async function ensurePayout(booking, providerUserId) {
   if (existing) {
     // Legacy row (amount/amount_cents, status 'held', no split columns):
     // backfill normalized values best-effort, return normalized shape.
-    const sub0 = booking.subtotal_cents ?? booking.total_cents;
-    const adm0 = Math.round(sub0 * 0.3);
+    // Split the total including tax 70/30. Still-pending rows created
+    // under the old rule (all tax to provider) are corrected here.
+    const adm0 = Math.round(booking.total_cents * 0.3);
+    const stillPending = !existing.status || existing.status === "held" ||
+      existing.status === "pending";
     const norm = { ...existing, province: existing.province || booking.province,
       gross_cents: existing.gross_cents ?? booking.total_cents,
-      admin_cents: existing.admin_cents ?? adm0,
-      provider_cents: existing.provider_cents ?? (booking.total_cents - adm0),
+      admin_cents: stillPending ? adm0 : (existing.admin_cents ?? adm0),
+      provider_cents: stillPending ? (booking.total_cents - adm0)
+        : (existing.provider_cents ?? (booking.total_cents - adm0)),
       provider_user_id: existing.provider_user_id || providerUserId || booking.provider_user_id || null,
       provider_name: existing.provider_name || booking.provider_name,
       status: existing.status === "held" || !existing.status ? "pending" : existing.status };
@@ -112,8 +116,7 @@ async function ensurePayout(booking, providerUserId) {
     }
     return norm;
   }
-  const subtotal = booking.subtotal_cents ?? booking.total_cents;
-  const adminCents = Math.round(subtotal * 0.3);
+  const adminCents = Math.round(booking.total_cents * 0.3);
   let prov = null;
   try {
     [prov] = await db(
@@ -212,7 +215,7 @@ async function complete(req, res, user, body) {
     },
   });
 
-  // Create the pending 70/30 payout (tax goes to provider in full).
+  // Create the pending 70/30 payout (split incl. tax).
   const payout = await ensurePayout(booking, providerUserId);
 
   // Auto-create the provider's service record (also enforced by the
@@ -221,7 +224,7 @@ async function complete(req, res, user, body) {
   let recordId = null;
   try {
     const subtotal = booking.subtotal_cents ?? booking.total_cents;
-    const adminCents = Math.round(subtotal * 0.3);
+    const adminCents = Math.round(booking.total_cents * 0.3);
     const inserted = await db(
       "service_records?on_conflict=booking_id", {
         method: "POST",

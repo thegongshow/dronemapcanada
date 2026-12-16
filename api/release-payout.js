@@ -60,10 +60,15 @@ async function releaseOne(payout, releasedBy) {
   if (booking) {
     const gross = payout.gross_cents ?? booking.total_cents ?? payout.amount_cents ??
       (payout.amount != null ? Math.round(payout.amount * 100) : null);
-    const subtotal = booking.subtotal_cents ?? gross;
     payout.gross_cents = gross;
-    payout.admin_cents = payout.admin_cents ?? Math.round(subtotal * 0.3);
-    payout.provider_cents = payout.provider_cents ?? (gross - payout.admin_cents);
+    // Split incl. tax; correct still-pending rows from the old rule.
+    if (!payout.status || payout.status === "held" || payout.status === "pending") {
+      payout.admin_cents = Math.round(gross * 0.3);
+      payout.provider_cents = gross - payout.admin_cents;
+    } else {
+      payout.admin_cents = payout.admin_cents ?? Math.round(gross * 0.3);
+      payout.provider_cents = payout.provider_cents ?? (gross - payout.admin_cents);
+    }
     payout.province = payout.province || booking.province;
     payout.provider_user_id = payout.provider_user_id || booking.provider_user_id || null;
     if (!payout.provider_user_id && (payout.provider_id || booking.provider_id)) {
