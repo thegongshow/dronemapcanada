@@ -60,7 +60,11 @@ async function adminStripeStatus(req, res, user) {
       safe("provider_profiles?select=id,user_id,display_name,city,province,invited_email,suspended,verified&order=created_at"),
       safe("provinces?select=code,admin_user_id,admin_name,admin_email"),
       safe("profiles?select=id,email,display_name,role,province_admin_code"),
-      safe("provider_payout_accounts?select=user_id,stripe_account_id,stripe_onboarding_complete,created_at,updated_at"),
+      // NOTE: provider_payout_accounts has no created_at column —
+      // selecting it makes PostgREST reject the whole query, which
+      // safe() turned into "nobody is linked" in Admin (the desk,
+      // using select=*, showed linked correctly).
+      safe("provider_payout_accounts?select=user_id,stripe_account_id,stripe_onboarding_complete,updated_at"),
       safe("bookings?select=id,service_title,provider_id,provider_user_id,provider_name,candidate_name,candidate_email,province,city,scheduled_date,scheduled_time,total_cents,status,dispute_reason,paid_at,completed_at,created_at&order=created_at.desc&limit=1000"),
       safe("payouts?select=*&order=created_at.desc&limit=1000"),
     ]);
@@ -85,7 +89,7 @@ async function adminStripeStatus(req, res, user) {
       capability_status: capability,
       account_tail: acct.stripe_account_id
         ? "…" + acct.stripe_account_id.slice(-8) : null,
-      linked_at: acct.created_at || null,
+      linked_at: acct.created_at || acct.updated_at || null,
       updated_at: acct.updated_at || null,
     });
   }));
@@ -128,9 +132,15 @@ async function adminStripeStatus(req, res, user) {
     };
   });
   const provinceRows = (provinces || []).map((r) => {
-    const prof = (r.admin_user_id && profileById.get(r.admin_user_id)) ||
-      (profiles || []).find((x) => x.province_admin_code === r.code) ||
-      (r.admin_email && profileByEmail.get(r.admin_email.toLowerCase())) || null;
+    // The displayed admin_email is the assignment of record: resolve
+    // that account first so a stale admin_user_id (e.g. left from a
+    // previous desk holder) can't report someone else's Stripe state.
+    const prof = (r.admin_email &&
+        profileByEmail.get(r.admin_email.toLowerCase())) ||
+      (profiles || []).find((x) => x.province_admin_code === r.code &&
+        (!r.admin_email || (x.email || "").toLowerCase() ===
+          r.admin_email.toLowerCase())) ||
+      (r.admin_user_id && profileById.get(r.admin_user_id)) || null;
     const userId = prof?.id || r.admin_user_id || null;
     return {
       code: r.code, admin_name: prof?.display_name || r.admin_name || null,
