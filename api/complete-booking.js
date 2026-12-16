@@ -212,25 +212,22 @@ async function complete(req, res, user, body) {
     return bad(res, "completion_before_scheduled_date");
 
   // Flight reviews are submitted under a Transport Canada self-declared
-  // school. School info is private (platform admin only): only a
-  // platform admin may explicitly choose one — in any province, since
-  // a review in one province can be submitted under a school in
-  // another. Providers never see or pick a school; their admin-assigned
-  // affiliation is applied silently. Required once any active school
-  // exists, so the platform admin can track submissions (TC does not
-  // report results back to the school). Never blocks completion before
-  // the schools migration/list exists.
+  // school. A provider may have multiple admin-assigned schools; the
+  // completion must choose among those assigned schools only (no
+  // moonlighting) — provider and admin-on-behalf alike. School info
+  // stays private: never shown to candidates/provincial admins/public,
+  // and the chosen school's company + platform admin get the private
+  // notice below. Cross-province submission is allowed. Never blocks
+  // completion before the schools migration/list exists.
   const requiresTc = await bookingRequiresTc(booking);
-  const explicitSchoolId = profile.role === "platform_admin"
-    ? value.schoolId : "";
   const { school, schools, error: schoolError, message: schoolMessage } =
-    await resolveCompletionSchool({ booking, schoolId: explicitSchoolId });
+    requiresTc
+      ? await resolveCompletionSchool({ booking, schoolId: value.schoolId })
+      : { school: null, schools: [] };
   if (schoolError) return bad(res, schoolError, { tc_school_id: schoolMessage });
   if (requiresTc && !school && (schools || []).length)
     return bad(res, "school_required", { tc_school_id:
-      profile.role === "platform_admin"
-        ? "Pick the flight school this review was submitted under."
-        : "This reviewer has no flight school assigned yet — please contact Drone Map Canada support before completing." });
+      "This reviewer has no flight school assigned yet — please contact Drone Map Canada support before completing." });
   value.schoolId = school ? school.id : "";
   value.schoolName = school ? school.name : "";
 

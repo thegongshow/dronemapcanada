@@ -17,7 +17,7 @@ import { myBookings, adminClearBookings, adminReassignBooking } from "./_booking
 import { deleteAccount } from "./_account.js";
 import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
 import { listSchools, adminSchoolSave, adminSchoolDelete,
-  providerSchoolUpdate } from "./_schools.js";
+  providerSchoolUpdate, mySchools } from "./_schools.js";
 
 // Seeded owner profile: claimable by the platform admin account(s).
 const OWNER_EMAILS = ["therealrobinbloch@gmail.com", "admin@dronemapcanada.ca"];
@@ -430,7 +430,7 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "stripe_status_failed" }); }
   }
   if (["list_schools","admin_school_save","admin_school_delete",
-       "provider_school_update"].includes(req.body?.action)) {
+       "provider_school_update","my_schools"].includes(req.body?.action)) {
     try {
       if (req.body.action === "list_schools")
         return await listSchools(req, res, user);
@@ -438,6 +438,8 @@ export default async function handler(req, res) {
         return await adminSchoolSave(req, res, user);
       if (req.body.action === "admin_school_delete")
         return await adminSchoolDelete(req, res, user);
+      if (req.body.action === "my_schools")
+        return await mySchools(req, res, user);
       return await providerSchoolUpdate(req, res, user);
     } catch (e) {
       console.error("schools action failed", e);

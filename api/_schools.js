@@ -2,9 +2,14 @@
 // /api/claim-provider — Vercel Hobby caps functions at 12).
 // PRIVATE: school names, locations, managers, notes and affiliations
 // are platform-admin only. They are never sent to candidates,
-// providers, provincial admins, or the public catalogue. Providers do
-// not pick a school: completion silently uses the affiliation the
-// platform admin assigned. A review in one province may be submitted
+// provincial admins, or the public catalogue. A provider may be
+// assigned MULTIPLE schools (provider_schools join table; legacy
+// provider_profiles.tc_school_id kept as the first/primary for
+// fallback before the multi-school migration). At flight-review
+// completion the provider (or admin on their behalf) must choose
+// among that provider's assigned schools only — no moonlighting
+// under a school they were not assigned. A review in one province
+// may be submitted
 // under a school in another province (cross-province is allowed).
 // Actions (auth: Supabase JWT):
 //  { action:"list_schools" }            platform admin only
@@ -13,8 +18,10 @@
 //  { action:"admin_school_delete", id }  platform admin only; schools
 //                                        with history are deactivated
 //                                        instead of deleted
-//  { action:"provider_school_update", provider_id, tc_school_id }
-//                                        platform admin only
+//  { action:"provider_school_update", provider_id, tc_school_ids[] }
+//                                        platform admin only (multiple)
+//  { action:"my_schools" }  signed-in provider: own assigned schools
+//                                        only (id/name/province)
 // Everything degrades gracefully before the tc_schools migration runs:
 // list returns [] with migration_pending, writes explain the migration.
 import { db } from "./_lib.js";
@@ -55,6 +62,25 @@ export function schoolNotifyEmail(school) {
 }
 const MIGRATION_MSG =
   "The flight-schools table isn't set up yet — run the tc_schools migration in Supabase, then try again.";
+const MULTI_MIGRATION_MSG =
+  "Multiple flight schools per provider needs the 2026-12-16-provider-schools.sql migration in Supabase — run it, then try again.";
+const isMissingTable = (e) =>
+  /provider_schools|does not exist|schema cache|relation/i.test(e?.message || "");
+// Assigned school ids for a provider: join table when migrated,
+// merged with the legacy single tc_school_id (fallback / primary).
+export async function assignedSchoolIds(provider) {
+  const ids = [];
+  if (provider?.id) {
+    try {
+      const rows = await db(
+        `provider_schools?provider_id=eq.${provider.id}&select=tc_school_id`);
+      for (const r of rows || []) if (r.tc_school_id) ids.push(r.tc_school_id);
+    } catch (e) { if (!isMissingTable(e)) console.warn("provider_schools lookup skipped:", e.message); }
+  }
+  if (provider?.tc_school_id && !ids.includes(provider.tc_school_id))
+    ids.unshift(provider.tc_school_id);
+  return [...new Set(ids)];
+}
 
 // Seeded schools Robin provided 2026-12-16. Location/people live in
 // the private notes field (platform-admin only). Manager defaults to
@@ -123,6 +149,11 @@ export async function ensureSeedSchools() {
           method: "PATCH",
           body: { tc_school_id: school.id, tc_school_name: school.name },
         }).catch(() => {});
+      if (provider)
+        await db("provider_schools", { method: "POST",
+          prefer: "resolution=ignore-duplicates",
+          body: { provider_id: provider.id, tc_school_id: school.id } })
+          .catch(() => {});
     }
   }
 }
@@ -153,8 +184,18 @@ export async function listSchools(req, res, user) {
     const providers = await db(
       "provider_profiles?select=id,display_name,city,province,tc_school_id")
       .catch(() => []);
+    const joins = await db(
+      "provider_schools?select=provider_id,tc_school_id").catch(() => []);
+    const assigned = new Map();
+    for (const p of providers || [])
+      if (p.tc_school_id) assigned.set(p.id, new Set([p.tc_school_id]));
+    for (const j of joins || []) {
+      if (!assigned.has(j.provider_id)) assigned.set(j.provider_id, new Set());
+      assigned.get(j.provider_id).add(j.tc_school_id);
+    }
     for (const s of schools) {
-      const mine = (providers || []).filter((p) => p.tc_school_id === s.id);
+      const mine = (providers || []).filter(
+        (p) => assigned.get(p.id)?.has(s.id));
       s.provider_count = mine.length;
       s.providers = mine.map((p) => ({
         id: p.id, name: p.display_name, city: p.city, province: p.province }));
@@ -258,6 +299,9 @@ export async function adminSchoolDelete(req, res, user) {
     // deactivate instead of deleting so past records keep their school.
     const affiliated = await db(
       `provider_profiles?tc_school_id=eq.${id}&select=id&limit=1`).catch(() => []);
+    const joined = await db(
+      `provider_schools?tc_school_id=eq.${id}&select=provider_id&limit=1`).catch(() => []);
+    if ((joined || []).length) affiliated.push(...joined);
     const recorded = await db(
       `bookings?completion_school_id=eq.${id}&select=id&limit=1`).catch(() => []);
     if ((affiliated || []).length || (recorded || []).length) {
@@ -286,33 +330,53 @@ export async function providerSchoolUpdate(req, res, user) {
   let prov;
   try {
     [prov] = pid
-      ? await db(`provider_profiles?id=eq.${pid}&select=id,user_id,province`)
-      : await db(`provider_profiles?user_id=eq.${user.id}&select=id,user_id,province`);
+      ? await db(`provider_profiles?id=eq.${pid}&select=id,user_id,province,tc_school_id`)
+      : await db(`provider_profiles?user_id=eq.${user.id}&select=id,user_id,province,tc_school_id`);
   } catch (e) {
     return res.status(503).json({ error: "schools_migration_pending",
       message: MIGRATION_MSG });
   }
   if (!prov) return res.status(404).json({ error: "provider_not_found" });
-  const schoolId = req.body?.tc_school_id || null;
-  let school = null;
-  if (schoolId) {
-    if (!UUID.test(schoolId))
-      return res.status(400).json({ error: "school_invalid" });
-    try {
-      [school] = await fetchSchools(`id=eq.${schoolId}&`);
-    } catch (e) {
+  // Accept tc_school_ids[] (multiple) or legacy single tc_school_id.
+  const rawIds = Array.isArray(req.body?.tc_school_ids)
+    ? req.body.tc_school_ids
+    : (req.body?.tc_school_id ? [req.body.tc_school_id] : []);
+  const ids = [...new Set(rawIds.filter(Boolean))];
+  if (ids.some((id) => !UUID.test(id)))
+    return res.status(400).json({ error: "school_invalid" });
+  let schools = [];
+  if (ids.length) {
+    try { schools = await fetchSchools("order=province,name&"); }
+    catch (e) {
       return res.status(503).json({ error: "schools_migration_pending",
         message: MIGRATION_MSG });
     }
-    if (!school || school.active === false)
+    schools = ids.map((id) =>
+      (schools || []).find((s) => s.id === id && s.active !== false));
+    if (schools.some((s) => !s))
       return res.status(400).json({ error: "school_not_found",
-        message: "That flight school isn't available — pick another one." });
+        message: "One of those flight schools isn't available — pick again." });
     // Cross-province affiliation is allowed: no province check here.
+  }
+  // Join table first when assigning multiple; before its migration a
+  // single assignment still works via the legacy column (fallback).
+  let joinSaved = false;
+  try {
+    await db(`provider_schools?provider_id=eq.${prov.id}`, { method: "DELETE" });
+    if (schools.length)
+      await db("provider_schools", { method: "POST",
+        body: schools.map((s) => ({ provider_id: prov.id, tc_school_id: s.id })) });
+    joinSaved = true;
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+    if (schools.length > 1)
+      return res.status(503).json({ error: "provider_schools_migration_pending",
+        message: MULTI_MIGRATION_MSG });
   }
   try {
     await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
-      body: { tc_school_id: school ? school.id : null,
-        tc_school_name: school ? school.name : null } });
+      body: { tc_school_id: schools[0]?.id || null,
+        tc_school_name: schools[0]?.name || null } });
   } catch (e) {
     if (/tc_school|column|schema cache/i.test(e.message || ""))
       return res.status(503).json({ error: "schools_migration_pending",
@@ -320,17 +384,42 @@ export async function providerSchoolUpdate(req, res, user) {
     throw e;
   }
   return res.status(200).json({ ok: true, provider_id: prov.id,
-    tc_school_id: school ? school.id : null,
-    tc_school_name: school ? school.name : null });
+    tc_school_ids: schools.map((s) => s.id),
+    tc_school_names: schools.map((s) => s.name),
+    tc_school_id: schools[0]?.id || null,
+    tc_school_name: schools[0]?.name || null,
+    multi_saved: joinSaved });
 }
 
-// Resolve the school a completion is submitted under. Only a platform
-// admin may make an explicit choice (complete-booking enforces that);
-// otherwise the provider's admin-assigned affiliation is used silently.
-// Cross-province is allowed: the school's province need not match the
-// booking's province. Returns {school} or {error} — an explicit
-// inactive/unknown school is an error, a missing schools table
-// (migration pending) is not.
+// A signed-in provider's own assigned schools (id/name/province only),
+// so completion can offer a choice among assigned schools and nothing
+// else. No manager/notify/notes ever leave the server here.
+export async function mySchools(req, res, user) {
+  let prov;
+  try {
+    [prov] = await db(
+      `provider_profiles?user_id=eq.${user.id}&select=id,tc_school_id`);
+  } catch (e) { return res.status(200).json({ schools: [] }); }
+  if (!prov) return res.status(200).json({ schools: [] });
+  const ids = await assignedSchoolIds(prov);
+  if (!ids.length) return res.status(200).json({ schools: [] });
+  let schools = [];
+  try {
+    await ensureSeedSchools().catch(() => {});
+    schools = await fetchSchools("order=province,name&");
+  } catch (e) { return res.status(200).json({ schools: [] }); }
+  return res.status(200).json({ schools: (schools || [])
+    .filter((s) => s.active !== false && ids.includes(s.id))
+    .map((s) => ({ id: s.id, name: s.name, province: s.province })) });
+}
+
+// Resolve the school a flight-review completion is submitted under.
+// The chosen school must be one of the provider's admin-assigned
+// schools (no moonlighting) — for the provider and for an admin
+// submitting on their behalf alike. With exactly one assigned school
+// it is used automatically; with several, an explicit choice is
+// required. Cross-province is allowed. A missing schools table
+// (migration pending) never blocks completion.
 export async function resolveCompletionSchool({ booking, schoolId }) {
   let schools = null;
   try {
@@ -341,21 +430,24 @@ export async function resolveCompletionSchool({ booking, schoolId }) {
     return { school: null, migrationPending: true };
   }
   schools = (schools || []).filter((s) => s.active !== false);
-  if (schoolId) {
-    const school = schools.find((s) => s.id === schoolId);
-    if (!school) return { error: "school_not_found",
-      message: "That flight school isn't available." };
-    return { school, schools };
-  }
-  // Default: the provider's affiliated school.
+  let assigned = [];
   if (booking.provider_id) {
     try {
       const [pp] = await db(
-        `provider_profiles?id=eq.${booking.provider_id}&select=tc_school_id`);
-      const affiliated = pp?.tc_school_id &&
-        schools.find((s) => s.id === pp.tc_school_id);
-      if (affiliated) return { school: affiliated, schools };
+        `provider_profiles?id=eq.${booking.provider_id}&select=id,tc_school_id`);
+      const ids = pp ? await assignedSchoolIds(pp) : [];
+      assigned = schools.filter((s) => ids.includes(s.id));
     } catch (e) { console.warn("provider school lookup skipped:", e.message); }
   }
-  return { school: null, schools };
+  if (schoolId) {
+    const school = assigned.find((s) => s.id === schoolId);
+    if (!school) return { error: "school_not_assigned", schools, assigned,
+      message: "Pick one of the flight schools assigned to this reviewer." };
+    return { school, schools, assigned };
+  }
+  if (assigned.length === 1) return { school: assigned[0], schools, assigned };
+  if (assigned.length > 1) return { error: "school_choice_required",
+    schools, assigned,
+    message: "Pick the flight school this review was submitted under." };
+  return { school: null, schools, assigned };
 }
