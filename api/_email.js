@@ -1,4 +1,6 @@
 // Transactional email for Drone Map Canada via Resend.
+// Every email is fully bilingual: English first, then Canadian French,
+// since no language preference is stored for recipients.
 // Env: RESEND_API_KEY, EMAIL_FROM (default below), SITE_URL.
 // Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
 import crypto from "node:crypto";
@@ -16,21 +18,30 @@ export const money = (cents) =>
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-function layout(title, bodyHtml) {
-  return `<!doctype html><html><body style="margin:0;background:${BG};font-family:'Public Sans',Arial,sans-serif;color:${INK}">
+function layout(title, bodyHtml, titleFr, bodyHtmlFr) {
+  return `<!doctype html><html lang="en-CA"><body style="margin:0;background:${BG};font-family:'Public Sans',Arial,sans-serif;color:${INK}">
 <div style="max-width:600px;margin:0 auto;padding:32px 20px">
   <div style="background:${TEAL};border-radius:20px 20px 0 0;padding:28px 32px">
     <img src="${siteUrl()}/logo.svg" alt="" width="40" height="40" style="display:inline-block;vertical-align:middle;border-radius:10px">
     <span style="color:#fff;font-weight:800;font-size:22px;margin-left:10px">Drone Map Canada</span>
-    <div style="color:#bae6fd;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training</div>
+    <div style="color:#bae6fd;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training / Revues de vol de drone et formation sur les SATP</div>
   </div>
   <div style="background:#fff;border:1px solid ${BORDER};border-top:none;border-radius:0 0 20px 20px;padding:32px">
+    <div lang="en-CA">
     <h1 style="margin:0 0 16px;font-size:24px;line-height:1.2">${esc(title)}</h1>
     ${bodyHtml}
+    </div>
+    ${bodyHtmlFr ? `<hr style="border:none;border-top:2px solid ${BORDER};margin:36px 0 24px">
+    <div lang="fr-CA">
+    <p style="color:${MUTED};font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin:0 0 8px">Français</p>
+    <h2 style="margin:0 0 16px;font-size:24px;line-height:1.2">${esc(titleFr)}</h2>
+    ${bodyHtmlFr}
+    </div>` : ""}
   </div>
   <p style="color:${MUTED};font-size:12px;text-align:center;margin:20px 0 0">
     Drone Map Canada · <a href="${siteUrl()}" style="color:${TEAL}">dronemapcanada.ca</a><br>
-    Payments are held in escrow until your review is completed.
+    <span lang="en-CA">Payments are held in escrow until your review is completed.</span><br>
+    <span lang="fr-CA">Les paiements sont conservés en fiducie jusqu'à la fin de votre revue.</span>
   </p>
 </div></body></html>`;
 }
@@ -66,7 +77,7 @@ export async function sendEmail({ to, subject, html, text, attachments }) {
 }
 
 export function welcomeProviderEmail({ name, city, province }) {
-  const subject = "Welcome to Drone Map Canada — your reviewer studio is ready";
+  const subject = "Welcome to Drone Map Canada — your reviewer studio is ready / Bienvenue à Drone Map Canada — votre studio d'examinateur est prêt";
   const html = layout("Welcome aboard" + (name ? `, ${name}` : ""), `
     <p>Your reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""} is set up on Drone Map Canada.
     Pilots across Canada can now find you on the map, book a time, and pay securely — funds are held in escrow and released to you after the session is completed.</p>
@@ -78,8 +89,20 @@ export function welcomeProviderEmail({ name, city, province }) {
       <li>Add your tax number in Studio → Profile → Taxes if you charge GST/HST/PST.</li>
     </ol>
     ${btn("Open your studio", "/provider")}
-    <p style="color:${MUTED}">Questions? Just reply to this email.</p>`);
-  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/provider — review services/prices, set availability, and complete Stripe payout setup.`;
+    <p style="color:${MUTED}">Questions? Just reply to this email.</p>`,
+  "Bienvenue à bord" + (name ? `, ${name}` : ""), `
+    <p>Votre profil d'examinateur${city ? ` à ${esc(city)}, ${esc(province || "")}` : ""} est configuré sur Drone Map Canada.
+    Les pilotes de partout au Canada peuvent maintenant vous trouver sur la carte, réserver un moment et payer en toute sécurité — les fonds sont conservés en fiducie et vous sont versés une fois la séance terminée.</p>
+    <p><strong>Prochaines étapes :</strong></p>
+    <ol style="line-height:1.7">
+      <li>Passez en revue vos services et vos prix dans votre studio.</li>
+      <li>Définissez vos disponibilités hebdomadaires.</li>
+      <li>Configurez vos versements Stripe afin que nous puissions vous payer (70 % du total de chaque réservation, y compris 70 % de toute taxe perçue).</li>
+      <li>Ajoutez votre numéro de taxe dans Studio → Profil → Taxes si vous facturez la TPS, la TVH ou la TVP.</li>
+    </ol>
+    ${btn("Ouvrir votre studio", "/provider")}
+    <p style="color:${MUTED}">Des questions? Répondez simplement à ce courriel.</p>`);
+  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/provider — review services/prices, set availability, and complete Stripe payout setup.\n\n--- Français ---\nBienvenue à Drone Map Canada${name ? `, ${name}` : ""}. Votre studio d'examinateur est prêt : ${siteUrl()}/provider — passez en revue vos services et vos prix, définissez vos disponibilités et configurez vos versements Stripe.`;
   return { subject, html, text };
 }
 
@@ -91,16 +114,17 @@ function taxRows(booking) {
 
 function receiptPdf(b){
   const clean=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e]/g,"-").replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+  // PDF labels are bilingual; clean() strips accents for the Type1 font.
   const lines=[
-    ["Service",b.service_title||"-"],["Reviewer",b.provider_name||"-"],
-    ["Location",[b.city,b.province].filter(Boolean).join(", ")||"-"],
-    ["Date",b.scheduled_date||"-"],["Start time",String(b.scheduled_time||"").slice(0,5)],
-    ["Subtotal",money(b.subtotal_cents ?? (splitBaseCents(b)-(b.tax_cents||0)))],
+    ["Service / Service",b.service_title||"-"],["Reviewer / Examinateur",b.provider_name||"-"],
+    ["Location / Lieu",[b.city,b.province].filter(Boolean).join(", ")||"-"],
+    ["Date / Date",b.scheduled_date||"-"],["Start time / Heure de debut",String(b.scheduled_time||"").slice(0,5)],
+    ["Subtotal / Sous-total",money(b.subtotal_cents ?? (splitBaseCents(b)-(b.tax_cents||0)))],
     ...taxRows(b),
-    ...(platformFeeOf(b)>0?[["Platform booking fee",money(platformFeeOf(b))]]:[]),
-    ["Total paid",money(b.total_cents)]];
-  let y=690; let content=`0.043 0.106 0.180 rg 0 742 612 50 re f\n0.008 0.518 0.780 rg 48 756 34 24 re f\n1 1 1 rg BT /F2 11 Tf 58 764 Td (D) Tj ET\nBT /F2 20 Tf 96 762 Td (Drone Map Canada) Tj ET\n0.063 0.137 0.227 rg BT /F2 22 Tf 48 712 Td (Booking receipt) Tj ET\n0.322 0.420 0.502 rg BT /F1 11 Tf 48 ${y} Td (Payment held in escrow until your session is completed.) Tj ET\n`;
-  y-=28;
+    ...(platformFeeOf(b)>0?[["Platform booking fee / Frais de plateforme",money(platformFeeOf(b))]]:[]),
+    ["Total paid / Total paye",money(b.total_cents)]];
+  let y=690; let content=`0.043 0.106 0.180 rg 0 742 612 50 re f\n0.008 0.518 0.780 rg 48 756 34 24 re f\n1 1 1 rg BT /F2 11 Tf 58 764 Td (D) Tj ET\nBT /F2 20 Tf 96 762 Td (Drone Map Canada) Tj ET\n0.063 0.137 0.227 rg BT /F2 22 Tf 48 712 Td (Booking receipt / Recu de reservation) Tj ET\n0.322 0.420 0.502 rg BT /F1 11 Tf 48 ${y} Td (Payment held in escrow until your session is completed.) Tj ET\nBT /F1 11 Tf 48 ${y-18} Td (Paiement conserve en fiducie jusqu'a la fin de votre seance.) Tj ET\n`;
+  y-=46;
   for(const [k,v] of lines){content+=`0.835 0.886 0.937 RG 48 ${y-8} m 564 ${y-8} l S\n0.322 0.420 0.502 rg BT /F1 11 Tf 48 ${y} Td (${clean(k)}) Tj ET\n0.063 0.137 0.227 rg BT /F2 11 Tf 390 ${y} Td (${clean(v).slice(0,42)}) Tj ET\n`;y-=30;}
   content+=`0.322 0.420 0.502 rg BT /F1 10 Tf 48 ${y-10} Td (Drone Map Canada - dronemapcanada.ca - hello@dronemapcanada.ca) Tj ET\n`;
   const objs=[
@@ -119,7 +143,7 @@ function receiptPdf(b){
 
 export function bookingReceiptEmail({ booking }) {
   const b = booking;
-  const subject = `Receipt: ${b.service_title || "Drone Map Canada booking"}`;
+  const subject = `Receipt / Reçu: ${b.service_title || "Drone Map Canada booking / réservation Drone Map Canada"}`;
   const html = layout("Booking confirmed — receipt", `
     <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed. A branded PDF receipt is attached.</p>
     ${rows([
@@ -137,14 +161,32 @@ export function bookingReceiptEmail({ booking }) {
     <p style="color:${MUTED}">Escrow: your payment is released only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
     ${b.candidate_id ? btn("View my bookings", "/bookings")
       : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
-    ${btn("Create an account (optional)", "/register")}`}`);
-  const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings`;
+    ${btn("Create an account (optional)", "/register")}`}`,
+  "Réservation confirmée — reçu", `
+    <p>Merci${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Votre paiement a été reçu et est conservé en fiducie jusqu'à la fin de votre revue. Un reçu PDF aux couleurs de Drone Map Canada est joint à ce courriel.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Examinateur", b.provider_name || "—"],
+      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Date", b.scheduled_date],
+      ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
+      ["Sous-total", money(b.subtotal_cents ?? (splitBaseCents(b) - (b.tax_cents || 0)))],
+      ...taxRows(b),
+      ...(platformFeeOf(b) > 0
+        ? [["Frais de réservation de la plateforme", money(platformFeeOf(b))]] : []),
+      ["Total payé", money(b.total_cents)],
+    ])}
+    <p style="color:${MUTED}">Fiducie : votre paiement n'est libéré qu'une fois la séance marquée comme terminée. Si quelque chose tourne mal, vous pouvez soulever un litige à partir de Mes réservations.</p>
+    ${b.candidate_id ? btn("Voir mes réservations", "/bookings")
+      : `<p style="color:${MUTED}">Vous avez réservé à titre d'invité — aucun compte n'est requis. Si vous souhaitez suivre cette réservation ou laisser un avis plus tard, vous pouvez, si vous le voulez, créer un compte avec cette même adresse courriel et la réservation apparaîtra dans Mes réservations.</p>
+    ${btn("Créer un compte (facultatif)", "/register")}`}`);
+  const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings\n\n--- Français ---\nReçu — ${b.service_title} avec ${b.provider_name}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}. Total payé : ${money(b.total_cents)} (conservé en fiducie jusqu'à la fin de la séance). ${siteUrl()}/bookings`;
   return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)}] };
 }
 
 export function providerBookingEmail({ booking }) {
   const b = booking;
-  const subject = `New booking: ${b.service_title || "session"} on ${b.scheduled_date}`;
+  const subject = `New booking: ${b.service_title || "session"} on ${b.scheduled_date} / Nouvelle réservation : ${b.service_title || "séance"} le ${b.scheduled_date}`;
   const html = layout("You have a new booking", `
     <p>${esc(b.candidate_name || "A pilot")} booked and paid for a session with you. Payment is held in escrow and released after you mark the session completed.</p>
     ${rows([
@@ -160,15 +202,31 @@ export function providerBookingEmail({ booking }) {
            ["Amount split 70/30 (service + tax)", money(splitBaseCents(b))]] : []),
     ])}
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
-    ${btn("Open your studio", "/provider")}`);
-  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/provider`;
+    ${btn("Open your studio", "/provider")}`,
+  "Vous avez une nouvelle réservation", `
+    <p>${esc(b.candidate_name || "Un pilote")} a réservé et payé une séance avec vous. Le paiement est conservé en fiducie et libéré une fois que vous aurez marqué la séance comme terminée.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Candidat", b.candidate_name || b.candidate_email || "—"],
+      ["Date", b.scheduled_date],
+      ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
+      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...(b.aircraft ? [["Aéronef", b.aircraft]] : []),
+      ["Total payé par le candidat", money(b.total_cents)],
+      ...(platformFeeOf(b) > 0
+        ? [["Frais de réservation de la plateforme (conservés par la plateforme)", money(platformFeeOf(b))],
+           ["Montant réparti 70/30 (service + taxes)", money(splitBaseCents(b))]] : []),
+    ])}
+    ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
+    ${btn("Ouvrir votre studio", "/provider")}`);
+  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/provider\n\n--- Français ---\nNouvelle réservation : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, candidat : ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/provider`;
   return { subject, html, text };
 }
 
 export function payoutReleasedEmail({ payout, booking, share }) {
   const isProvider = share !== "admin";
   const amount = isProvider ? payout.provider_cents : payout.admin_cents;
-  const subject = `Payout released: ${money(amount)}`;
+  const subject = `Payout released / Versement libéré: ${money(amount)}`;
   const html = layout("Your payout is on its way", `
     <p>Your ${isProvider ? "70% reviewer" : "30% provincial admin"} share for a completed booking has been released via Stripe. It typically arrives in your bank account within a few business days, depending on your bank.</p>
     ${rows([
@@ -180,15 +238,28 @@ export function payoutReleasedEmail({ payout, booking, share }) {
            ["Total paid by candidate", money(booking.total_cents)]] : []),
       ["Your share", money(amount)],
     ])}
-    ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/provider" : "/admin")}`);
-  const text = `Payout released: ${money(amount)} for ${booking?.service_title || "a completed booking"}. ${siteUrl()}${isProvider ? "/provider" : "/admin"}`;
+    ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/provider" : "/admin")}`,
+  "Votre versement est en route", `
+    <p>Votre ${isProvider ? "part d'examinateur de 70 %" : "part d'administrateur provincial de 30 %"} pour une réservation terminée a été libérée par l'entremise de Stripe. Elle arrive habituellement dans votre compte bancaire dans un délai de quelques jours ouvrables, selon votre institution financière.</p>
+    ${rows([
+      ["Service", booking?.service_title || "—"],
+      ["Province", payout.province || booking?.province || "—"],
+      ["Montant de la réservation réparti 70/30 (service + taxes, hors frais de plateforme)", money(payout.gross_cents)],
+      ...(booking && platformFeeOf(booking) > 0
+        ? [["Frais de réservation de la plateforme (conservés par la plateforme)", money(platformFeeOf(booking))],
+           ["Total payé par le candidat", money(booking.total_cents)]] : []),
+      ["Votre part", money(amount)],
+    ])}
+    ${btn(isProvider ? "Ouvrir votre studio" : "Ouvrir le bureau provincial", isProvider ? "/provider" : "/admin")}`);
+  const text = `Payout released: ${money(amount)} for ${booking?.service_title || "a completed booking"}. ${siteUrl()}${isProvider ? "/provider" : "/admin"}\n\n--- Français ---\nVersement libéré : ${money(amount)} pour ${booking?.service_title || "une réservation terminée"}. ${siteUrl()}${isProvider ? "/provider" : "/admin"}`;
   return { subject, html, text };
 }
 
 export function payoutSetupEmail({ name, role, province, url }) {
   const isAdmin = role === "province_admin";
   const share = isAdmin ? "30% provincial admin share" : "70% reviewer share";
-  const subject = "Set up payouts: link your bank account to Drone Map Canada";
+  const shareFr = isAdmin ? "part d'administrateur provincial de 30 %" : "part d'examinateur de 70 %";
+  const subject = "Set up payouts: link your bank account to Drone Map Canada / Configurez vos versements : liez votre compte bancaire à Drone Map Canada";
   const html = layout("Link your financial institution to get paid", `
     <p>Hi${name ? ` ${esc(name)}` : ""} — you're set up as a
     ${isAdmin ? `provincial admin${province ? ` for ${esc(province)}` : ""}` : "reviewer"}
@@ -202,13 +273,27 @@ export function payoutSetupEmail({ name, role, province, url }) {
     ${isAdmin ? "province desk" : "reviewer studio"} — Stripe's secure setup opens from there.</p>`
     : btn("Set up payouts", isAdmin ? "/admin" : "/provider")}
     <p style="color:${MUTED}">Payouts are released as soon as a session is
-    marked completed, then sent to your bank automatically.</p>`);
-  const text = `Link your bank account to get paid your ${share} on Drone Map Canada: sign in at ${url || siteUrl() + (isAdmin ? "/admin" : "/provider")} and use the Set up payouts button (secure Stripe setup).`;
+    marked completed, then sent to your bank automatically.</p>`,
+  "Liez votre institution financière pour être payé", `
+    <p>Bonjour${name ? ` ${esc(name)}` : ""} — vous êtes configuré comme
+    ${isAdmin ? `administrateur provincial${province ? ` pour ${esc(province)}` : ""}` : "examinateur"}
+    sur Drone Map Canada. Il ne reste qu'une étape avant que nous puissions vous verser votre ${shareFr} :
+    liez votre compte bancaire par l'entremise de Stripe, notre partenaire de paiement sécurisé.</p>
+    <p>Stripe vous demandera vos renseignements d'identité ainsi que les
+    renseignements sur votre institution financière / votre compte bancaire. Drone Map Canada ne voit ni ne
+    conserve jamais vos coordonnées bancaires.</p>
+    ${url ? `<p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Lier mon compte bancaire en toute sécurité</a></p>
+    <p style="color:${MUTED}">Connectez-vous, puis utilisez le bouton « Configurer les versements » dans votre
+    ${isAdmin ? "bureau provincial" : "studio d'examinateur"} — la configuration sécurisée de Stripe s'ouvrira à partir de là.</p>`
+    : btn("Configurer les versements", isAdmin ? "/admin" : "/provider")}
+    <p style="color:${MUTED}">Les versements sont libérés dès qu'une séance est
+    marquée comme terminée, puis envoyés automatiquement à votre institution financière.</p>`);
+  const text = `Link your bank account to get paid your ${share} on Drone Map Canada: sign in at ${url || siteUrl() + (isAdmin ? "/admin" : "/provider")} and use the Set up payouts button (secure Stripe setup).\n\n--- Français ---\nLiez votre compte bancaire pour recevoir votre ${shareFr} sur Drone Map Canada : connectez-vous à ${url || siteUrl() + (isAdmin ? "/admin" : "/provider")} et utilisez le bouton « Configurer les versements » (configuration sécurisée de Stripe).`;
   return { subject, html, text };
 }
 
 export function providerInviteEmail({ name, city, province }) {
-  const subject = "You're invited to Drone Map Canada — claim your reviewer profile";
+  const subject = "You're invited to Drone Map Canada — claim your reviewer profile / Vous êtes invité à Drone Map Canada — réclamez votre profil d'examinateur";
   const html = layout("Your reviewer profile is ready to claim", `
     <p>Hi${name ? ` ${esc(name)}` : ""} — a reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""}
     has been created for you on Drone Map Canada. Pilots can find you on the
@@ -217,8 +302,17 @@ export function providerInviteEmail({ name, city, province }) {
     and your profile, services, and studio link to you automatically. Then
     we'll email you a secure link to connect your bank account so your 70%
     payout share (including its share of any tax collected) can be paid to you.</p>
-    ${btn("Create my account", "/register")}`);
-  const text = `Claim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/register — then we'll send a secure link to connect your bank account for payouts.`;
+    ${btn("Create my account", "/register")}`,
+  "Votre profil d'examinateur est prêt à être réclamé", `
+    <p>Bonjour${name ? ` ${esc(name)}` : ""} — un profil d'examinateur${city ? ` à ${esc(city)}, ${esc(province || "")}` : ""}
+    a été créé pour vous sur Drone Map Canada. Les pilotes peuvent vous trouver sur la
+    carte, réserver une séance et payer en toute sécurité, les fonds étant conservés en fiducie.</p>
+    <p><strong>Pour le réclamer :</strong> créez votre compte avec cette adresse courriel,
+    et votre profil, vos services et votre studio seront automatiquement liés à votre compte. Nous
+    vous enverrons ensuite par courriel un lien sécurisé pour lier votre compte bancaire afin que votre part de versement de 70 %
+    (y compris sa part de toute taxe perçue) puisse vous être payée.</p>
+    ${btn("Créer mon compte", "/register")}`);
+  const text = `Claim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/register — then we'll send a secure link to connect your bank account for payouts.\n\n--- Français ---\nRéclamez votre profil d'examinateur Drone Map Canada en vous inscrivant avec cette adresse courriel : ${siteUrl()}/register — nous vous enverrons ensuite un lien sécurisé pour lier votre compte bancaire aux fins des versements.`;
   return { subject, html, text };
 }
 
@@ -227,7 +321,11 @@ export function inviteEmail({ name, role, province, url, existing }) {
     ? `provincial admin${province ? ` for ${province}` : ""}`
     : role === "platform_admin" ? "platform admin"
     : role === "provider" ? "reviewer" : "pilot";
-  const subject = `You're invited to join Drone Map Canada as a ${what}`;
+  const whatFr = role === "province_admin"
+    ? `administrateur provincial${province ? ` pour ${province}` : ""}`
+    : role === "platform_admin" ? "administrateur de la plateforme"
+    : role === "provider" ? "examinateur" : "pilote";
+  const subject = `You're invited to join Drone Map Canada as a ${what} / Vous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}`;
   const next = role === "platform_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
     : role === "province_admin"
@@ -235,12 +333,24 @@ export function inviteEmail({ name, role, province, url, existing }) {
     : role === "provider"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll be guided through setting up your reviewer profile, services, and prices. Pilots can then find you on the map, book, and pay securely into escrow — you receive 70% of each booking total (including 70% of any tax collected) after completion.</p>`
     : `<p>${existing ? "Sign in" : "Create your account"} with this email address to find a verified Canadian drone flight reviewer near you, book a time, and pay securely — your payment is held in escrow until your session is completed.</p>`;
+  const nextFr = role === "platform_admin"
+    ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous aurez un accès complet d'administrateur de la plateforme à Drone Map Canada.</p>`
+    : role === "province_admin"
+    ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, votre bureau provincial${province ? ` pour ${esc(province)}` : ""} vous sera attribué automatiquement. Vous recevrez ensuite un lien sécurisé pour lier votre compte bancaire afin que votre part provinciale de 30 % puisse vous être payée.</p>`
+    : role === "provider"
+    ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous serez guidé dans la configuration de votre profil d'examinateur, de vos services et de vos prix. Les pilotes pourront ensuite vous trouver sur la carte, réserver et payer en toute sécurité, les fonds étant conservés en fiducie — vous recevez 70 % du total de chaque réservation (y compris 70 % de toute taxe perçue) une fois la séance terminée.</p>`
+    : `<p>${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel pour trouver un examinateur canadien vérifié en revue de vol de drone près de chez vous, réserver un moment et payer en toute sécurité — votre paiement est conservé en fiducie jusqu'à la fin de votre séance.</p>`;
   const html = layout(`You're invited${name ? `, ${name}` : ""}`, `
     <p>You've been invited to join <strong>Drone Map Canada</strong> as a <strong>${esc(what)}</strong>.</p>
     ${next}
     <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Sign in to Drone Map Canada" : "Accept invite & create account"}</a></p>
-    <p style="color:${MUTED}">Use this email address when you sign up so your invite is applied automatically. If you weren't expecting this invitation, you can ignore this email.</p>`);
-  const text = `You're invited to join Drone Map Canada as a ${what}. ${existing ? "Sign in" : "Create your account"} with this email address: ${url}`;
+    <p style="color:${MUTED}">Use this email address when you sign up so your invite is applied automatically. If you weren't expecting this invitation, you can ignore this email.</p>`,
+  `Vous êtes invité${name ? `, ${name}` : ""}`, `
+    <p>Vous avez été invité à vous joindre à <strong>Drone Map Canada</strong> — rôle : <strong>${esc(whatFr)}</strong>.</p>
+    ${nextFr}
+    <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Se connecter à Drone Map Canada" : "Accepter l'invitation et créer un compte"}</a></p>
+    <p style="color:${MUTED}">Utilisez cette adresse courriel lorsque vous vous inscrirez afin que votre invitation soit appliquée automatiquement. Si vous ne vous attendiez pas à cette invitation, vous pouvez ignorer ce courriel.</p>`);
+  const text = `You're invited to join Drone Map Canada as a ${what}. ${existing ? "Sign in" : "Create your account"} with this email address: ${url}\n\n--- Français ---\nVous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}. ${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel : ${url}`;
   return { subject, html, text };
 }
 
@@ -272,7 +382,7 @@ export const adminEmail = () =>
 
 export function disputeAlertEmail({ booking, reason, source, payoutStatus }) {
   const b = booking;
-  const subject = `Dispute raised: ${b.service_title || "booking"} — admin action needed`;
+  const subject = `Dispute raised: ${b.service_title || "booking"} — admin action needed / Litige soulevé : ${b.service_title || "réservation"} — action de l'administrateur requise`;
   const html = layout("A dispute needs your attention", `
     <p>A dispute was raised (${esc(source || "candidate")}). Payout release is
     held while the booking is disputed${payoutStatus === "paid"
@@ -288,27 +398,50 @@ export function disputeAlertEmail({ booking, reason, source, payoutStatus }) {
       ["Reason", reason || "—"],
     ])}
     ${btn("Open admin panel", "/platform?tab=transactions")}
-    <p style="color:${MUTED}">Review the booking and completion record, contact the candidate and reviewer, then refund, reassign, or release as appropriate. Reply to this email to reach Drone Map Canada support.</p>`);
-  const text = `Dispute raised: ${b.service_title} (${b.candidate_email || ""} / ${b.provider_name || ""}). Reason: ${reason || ""}. Admin: ${siteUrl()}/platform?tab=transactions`;
+    <p style="color:${MUTED}">Review the booking and completion record, contact the candidate and reviewer, then refund, reassign, or release as appropriate. Reply to this email to reach Drone Map Canada support.</p>`,
+  "Un litige requiert votre attention", `
+    <p>Un litige a été soulevé (${esc(source || "candidate")}). La libération du versement est
+    suspendue pendant que la réservation fait l'objet d'un litige${payoutStatus === "paid"
+      ? " — notez que ce versement avait déjà été libéré, de sorte qu'une annulation ou un remboursement pourrait devoir être traité manuellement dans Stripe" : ""}.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Candidat", b.candidate_name || b.candidate_email || "—"],
+      ["Courriel du candidat", b.candidate_email || "—"],
+      ["Examinateur", b.provider_name || "—"],
+      ["Province", b.province || "—"],
+      ["Prévu le", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
+      ["Total payé", money(b.total_cents)],
+      ["Raison", reason || "—"],
+    ])}
+    ${btn("Ouvrir le panneau d'administration", "/platform?tab=transactions")}
+    <p style="color:${MUTED}">Examinez la réservation et le dossier de fin de séance, communiquez avec le candidat et l'examinateur, puis remboursez, réassignez ou libérez les fonds, selon le cas. Répondez à ce courriel pour joindre le soutien de Drone Map Canada.</p>`);
+  const text = `Dispute raised: ${b.service_title} (${b.candidate_email || ""} / ${b.provider_name || ""}). Reason: ${reason || ""}. Admin: ${siteUrl()}/platform?tab=transactions\n\n--- Français ---\nLitige soulevé : ${b.service_title} (${b.candidate_email || ""} / ${b.provider_name || ""}). Raison : ${reason || ""}. Administration : ${siteUrl()}/platform?tab=transactions`;
   return { subject, html, text };
 }
 export function disputeCandidateEmail({ booking, reason }) {
   const b = booking;
-  const subject = `We received your dispute: ${b.service_title || "your booking"}`;
+  const subject = `We received your dispute: ${b.service_title || "your booking"} / Nous avons reçu votre litige : ${b.service_title || "votre réservation"}`;
   const html = layout("Your dispute is with our team", `
     <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. We received your dispute and the platform admin has been brought in. Payout release is held while we review the booking and completion record.</p>
     ${rows([["Service", b.service_title || "—"],["Reviewer", b.provider_name || "—"],
       ["Scheduled", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
       ["Total paid", money(b.total_cents)],["Your reason", reason || "—"]])}
     <p style="color:${MUTED}">We'll email you once we've reviewed it. If you have anything else to add, just reply to this email.</p>
-    ${btn("View my bookings", "/bookings")}`);
-  const text = `We received your dispute for ${b.service_title}. The platform admin is reviewing it; payout is held. ${siteUrl()}/bookings`;
+    ${btn("View my bookings", "/bookings")}`,
+  "Votre litige est entre les mains de notre équipe", `
+    <p>Merci${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Nous avons reçu votre litige et l'administrateur de la plateforme a été mis au courant. La libération du versement est suspendue pendant que nous examinons la réservation et le dossier de fin de séance.</p>
+    ${rows([["Service", b.service_title || "—"],["Examinateur", b.provider_name || "—"],
+      ["Prévu le", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
+      ["Total payé", money(b.total_cents)],["Votre raison", reason || "—"]])}
+    <p style="color:${MUTED}">Nous vous enverrons un courriel une fois l'examen terminé. Si vous avez quoi que ce soit à ajouter, répondez simplement à ce courriel.</p>
+    ${btn("Voir mes réservations", "/bookings")}`);
+  const text = `We received your dispute for ${b.service_title}. The platform admin is reviewing it; payout is held. ${siteUrl()}/bookings\n\n--- Français ---\nNous avons reçu votre litige pour ${b.service_title}. L'administrateur de la plateforme l'examine; le versement est suspendu. ${siteUrl()}/bookings`;
   return { subject, html, text };
 }
 
 export function completionEmail({ booking, value }) {
   const b = booking;
-  const subject = `Session completed: ${b.service_title || "your flight review"} `;
+  const subject = `Session completed: ${b.service_title || "your flight review"} / Séance terminée : ${b.service_title || "votre revue de vol"}`;
   const html = layout("Your reviewer submitted the completion details", `
     <p>${esc(b.provider_name || "Your reviewer")} marked your session completed
     and the payment has been released from escrow. Please review the details
@@ -326,8 +459,26 @@ export function completionEmail({ booking, value }) {
     ])}
     ${reviewLinkFor(b) ? `<p>How was your session? Leave a review using your personal link below — no account needed. Reviews are screened by our team before they appear publicly.</p>${btn("Leave a review", reviewLinkFor(b))}` : ""}
     ${b.candidate_id ? btn("View in My bookings", "/bookings")
-      : `<p style="color:${MUTED}">You booked as a guest — no account needed. If anything is wrong, reply to this email and our team (including the platform admin) will help.</p>`}`);
-  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Details: ${siteUrl()}/bookings`;
+      : `<p style="color:${MUTED}">You booked as a guest — no account needed. If anything is wrong, reply to this email and our team (including the platform admin) will help.</p>`}`,
+  "Votre examinateur a soumis les détails de fin de séance", `
+    <p>${esc(b.provider_name || "Votre examinateur")} a marqué votre séance comme terminée
+    et le paiement a été libéré de la fiducie. Veuillez examiner les détails
+    ci-dessous. Si quoi que ce soit est incorrect, communiquez avec nous ou soulevez un litige dans Mes réservations.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Examinateur", b.provider_name || "—"],
+      ["Date de la séance", value.date],
+      ["Heure", `${value.start} – ${value.end}`],
+      ["Résultat", value.result === "pass" ? "Réussite" : "Échec"],
+      ...(value.tc ? [["Référence de la revue de vol de Transports Canada (TC)", value.tc]] : []),
+      ...(value.pilotCert ? [["Nº de certificat de pilote du candidat", value.pilotCert]] : []),
+      ...(value.tcAccount ? [["Nº de compte TC du candidat", value.tcAccount]] : []),
+      ...(value.notes ? [["Notes de l'examinateur", value.notes]] : []),
+    ])}
+    ${reviewLinkFor(b) ? `<p>Comment s'est déroulée votre séance? Laissez un avis à l'aide de votre lien personnel ci-dessous — aucun compte n'est requis. Les avis sont examinés par notre équipe avant d'être publiés.</p>${btn("Laisser un avis", reviewLinkFor(b))}` : ""}
+    ${b.candidate_id ? btn("Voir dans Mes réservations", "/bookings")
+      : `<p style="color:${MUTED}">Vous avez réservé à titre d'invité — aucun compte n'est requis. Si quoi que ce soit est incorrect, répondez à ce courriel et notre équipe (y compris l'administrateur de la plateforme) vous aidera.</p>`}`);
+  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Details: ${siteUrl()}/bookings\n\n--- Français ---\nSéance terminée : ${b.service_title}, le ${value.date}, de ${value.start} à ${value.end}, résultat : ${value.result === "pass" ? "réussite" : "échec"}${value.tc ? `, référence TC ${value.tc}` : ""}. Détails : ${siteUrl()}/bookings`;
   return { subject, html, text };
 }
 
@@ -335,15 +486,23 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
   const b = booking;
   const when = `${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}`;
   const subject = audience === "candidate"
-    ? `Your reviewer has changed: ${b.service_title || "your session"} on ${b.scheduled_date}`
+    ? `Your reviewer has changed: ${b.service_title || "your session"} on ${b.scheduled_date} / Votre examinateur a changé : ${b.service_title || "votre séance"} le ${b.scheduled_date}`
     : audience === "new_provider"
-    ? `Booking assigned to you: ${b.service_title || "session"} on ${b.scheduled_date}`
-    : `Booking reassigned: ${b.service_title || "session"} on ${b.scheduled_date}`;
+    ? `Booking assigned to you: ${b.service_title || "session"} on ${b.scheduled_date} / Réservation qui vous est assignée : ${b.service_title || "séance"} le ${b.scheduled_date}`
+    : `Booking reassigned: ${b.service_title || "session"} on ${b.scheduled_date} / Réservation réassignée : ${b.service_title || "séance"} le ${b.scheduled_date}`;
+  const titleFr = audience === "candidate" ? "Votre examinateur a changé"
+    : audience === "new_provider" ? "Réservation qui vous est assignée"
+    : "Réservation réassignée";
   const intro = audience === "candidate"
     ? `<p>Your session has been reassigned from <strong>${esc(oldProviderName || "your previous reviewer")}</strong> to <strong>${esc(newProviderName)}</strong>. Your date, time, and payment stay the same — payment remains held in escrow until the session is completed, and the new reviewer will provide the exact meeting location.</p>`
     : audience === "new_provider"
     ? `<p>A paid booking has been assigned to you${oldProviderName ? ` (previously with ${esc(oldProviderName)})` : ""}. Payment is held in escrow and your 70% share is released after you mark the session completed. Please contact the candidate to confirm the exact meeting location.</p>`
     : `<p>This booking has been reassigned to <strong>${esc(newProviderName)}</strong> and removed from your studio. Its payment follows the new reviewer, so no payout will be released to you for this booking.</p>`;
+  const introFr = audience === "candidate"
+    ? `<p>Votre séance a été réassignée de <strong>${esc(oldProviderName || "votre examinateur précédent")}</strong> à <strong>${esc(newProviderName)}</strong>. Votre date, votre heure et votre paiement demeurent les mêmes — le paiement reste conservé en fiducie jusqu'à la fin de la séance, et le nouvel examinateur vous indiquera le lieu de rencontre exact.</p>`
+    : audience === "new_provider"
+    ? `<p>Une réservation payée vous a été assignée${oldProviderName ? ` (auparavant avec ${esc(oldProviderName)})` : ""}. Le paiement est conservé en fiducie et votre part de 70 % sera libérée une fois que vous aurez marqué la séance comme terminée. Veuillez communiquer avec le candidat pour confirmer le lieu de rencontre exact.</p>`
+    : `<p>Cette réservation a été réassignée à <strong>${esc(newProviderName)}</strong> et retirée de votre studio. Son paiement suit le nouvel examinateur, de sorte qu'aucun versement ne vous sera libéré pour cette réservation.</p>`;
   const html = layout(subject.split(":")[0], `
     ${intro}
     ${rows([
@@ -358,7 +517,22 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
     ])}
     ${btn(audience === "candidate" ? "View my bookings" : "Open your studio",
           audience === "candidate" ? "/bookings" : "/provider")}
-    <p style="color:${MUTED}">Questions? Just reply to this email.</p>`);
-  const text = `${subject}. ${b.service_title || "Session"} with ${newProviderName}, ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total paid unchanged: ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}`;
+    <p style="color:${MUTED}">Questions? Just reply to this email.</p>`,
+  titleFr, `
+    ${introFr}
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Candidat", b.candidate_name || b.candidate_email || "—"],
+      ["Examinateur", newProviderName || "—"],
+      ["Date", b.scheduled_date],
+      ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
+      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Total payé (inchangé)", money(b.total_cents)],
+      ...(reason ? [["Raison", reason]] : []),
+    ])}
+    ${btn(audience === "candidate" ? "Voir mes réservations" : "Ouvrir votre studio",
+          audience === "candidate" ? "/bookings" : "/provider")}
+    <p style="color:${MUTED}">Des questions? Répondez simplement à ce courriel.</p>`);
+  const text = `${subject}. ${b.service_title || "Session"} with ${newProviderName}, ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total paid unchanged: ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}\n\n--- Français ---\n${titleFr} : ${b.service_title || "Séance"} avec ${newProviderName}, le ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total payé inchangé : ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}`;
   return { subject, html, text };
 }
