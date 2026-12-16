@@ -225,7 +225,9 @@ export default async function handler(req, res) {
       mode: "payment",
       submit_type: "book",
       locale: fr ? "fr-CA" : "en",
-      payment_method_types: ["card"],
+      // Current Stripe API versions reject payment_method_types on
+      // Checkout Sessions; allowed_payment_method_types keeps card-only.
+      allowed_payment_method_types: ["card"],
       // Themed to match the site: dark navy + sky, light rounded card.
       branding_settings: {
         display_name: "Drone Map Canada",
@@ -289,13 +291,16 @@ export default async function handler(req, res) {
       session = await stripe("checkout/sessions", sessionParams,
         { idempotencyKey: `checkout_booking_${booking.id}` });
     } catch (e1) {
-      /* Branding/custom text are newer Checkout params; if the account
-         API version rejects them, never block payment on cosmetics —
-         retry once plain (different idempotency key: params changed). */
-      if (!/branding|custom_text|font|icon|unknown parameter/i.test(e1.message)) throw e1;
-      console.warn("checkout branding rejected, retrying plain:", e1.message);
+      /* Branding/custom text and the payment-method allowlist are
+         version-sensitive Checkout params; if the account API version
+         rejects them, never block payment — retry once plain, letting
+         Stripe use Dashboard payment methods (different idempotency
+         key: params changed). */
+      if (!/branding|custom_text|font|icon|payment_method|unknown parameter|no longer supported/i.test(e1.message)) throw e1;
+      console.warn("checkout params rejected, retrying plain:", e1.message);
       delete sessionParams.branding_settings;
       delete sessionParams.custom_text;
+      delete sessionParams.allowed_payment_method_types;
       session = await stripe("checkout/sessions", sessionParams,
         { idempotencyKey: `checkout_booking_${booking.id}_plain` });
     }
