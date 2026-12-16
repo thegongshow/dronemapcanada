@@ -9,6 +9,7 @@
 import { db, stripe, stripeGet, bookingRequiresTc } from "./_lib.js";
 import { sendEmail, payoutReleasedEmail } from "./_email.js";
 import { refreshOnboardingStatus } from "./_connect.js";
+import { splitBaseCents } from "./_fees.js";
 
 // Link transfers to the original charge (separate charges & transfers):
 // source_transaction lets Stripe pay out against that charge even before
@@ -47,7 +48,11 @@ export async function releaseOne(payout, releasedBy) {
   // stripe_transfer_id, status 'held' (= pending, releasable), and no
   // province/gross/provider/admin columns. Derive 70/30 from booking.
   if (booking) {
-    const gross = payout.gross_cents ?? booking.total_cents ?? payout.amount_cents ??
+    // Split base excludes the platform booking fee (retained by the
+    // platform); pending rows are corrected to it even if an older
+    // gross included the fee.
+    const gross = splitBaseCents(booking) || payout.gross_cents ||
+      payout.amount_cents ||
       (payout.amount != null ? Math.round(payout.amount * 100) : null);
     payout.gross_cents = gross;
     // Split incl. tax; correct still-pending rows from the old rule.

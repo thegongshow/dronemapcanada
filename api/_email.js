@@ -2,6 +2,7 @@
 // Env: RESEND_API_KEY, EMAIL_FROM (default below), SITE_URL.
 // Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
 import { env, siteUrl } from "./_lib.js";
+import { splitBaseCents, platformFeeOf } from "./_fees.js";
 
 const TEAL = "#12355b", SIGNAL = "#0284c7", BG = "#0b1b2e",
   INK = "#10233a", MUTED = "#526a80", BORDER = "#d5e2ee";
@@ -97,8 +98,10 @@ export function bookingReceiptEmail({ booking }) {
       ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
-      ["Subtotal", money(b.subtotal_cents ?? b.total_cents)],
+      ["Subtotal", money(b.subtotal_cents ?? (splitBaseCents(b) - (b.tax_cents || 0)))],
       ...taxRows(b),
+      ...(platformFeeOf(b) > 0
+        ? [["Platform booking fee", money(platformFeeOf(b))]] : []),
       ["Total paid", money(b.total_cents)],
     ])}
     <p style="color:${MUTED}">Escrow: your payment is released only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
@@ -122,6 +125,9 @@ export function providerBookingEmail({ booking }) {
       ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
       ...(b.aircraft ? [["Aircraft", b.aircraft]] : []),
       ["Total paid by candidate", money(b.total_cents)],
+      ...(platformFeeOf(b) > 0
+        ? [["Platform booking fee (retained by platform)", money(platformFeeOf(b))],
+           ["Amount split 70/30 (service + tax)", money(splitBaseCents(b))]] : []),
     ])}
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Open your studio", "/#/provider")}`);
@@ -138,7 +144,10 @@ export function payoutReleasedEmail({ payout, booking, share }) {
     ${rows([
       ["Service", booking?.service_title || "—"],
       ["Province", payout.province || booking?.province || "—"],
-      ["Booking total (incl. tax)", money(payout.gross_cents)],
+      ["Booking amount split 70/30 (service + tax, excl. platform fee)", money(payout.gross_cents)],
+      ...(booking && platformFeeOf(booking) > 0
+        ? [["Platform booking fee (retained by platform)", money(platformFeeOf(booking))],
+           ["Total paid by candidate", money(booking.total_cents)]] : []),
       ["Your share", money(amount)],
     ])}
     ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/#/provider" : "/#/admin")}`);

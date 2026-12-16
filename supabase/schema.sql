@@ -198,7 +198,8 @@ create table if not exists public.bookings (
   subtotal_cents int not null check (subtotal_cents >= 0),
   tax_cents int not null default 0 check (tax_cents >= 0),
   tax_breakdown jsonb not null default '[]'::jsonb, -- [{"label":"GST","rate":5,"cents":1250}]
-  total_cents int not null check (total_cents >= 0), -- subtotal + tax
+  platform_fee_cents int not null default 0 check (platform_fee_cents >= 0), -- retained by platform, not split
+  total_cents int not null check (total_cents >= 0), -- subtotal + tax + platform fee
   status text not null default 'pending_payment'
     check (status in ('pending_payment','scheduled','completed','disputed','cancelled')),
   notes text,
@@ -238,7 +239,7 @@ create table if not exists public.payouts (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null unique references public.bookings (id) on delete restrict,
   province text not null references public.provinces (code),
-  gross_cents int not null,
+  gross_cents int not null, -- split base: subtotal + tax, excl. platform fee
   provider_cents int not null, -- 70%
   admin_cents int not null,    -- 30%
   provider_user_id uuid references public.profiles (id) on delete set null,

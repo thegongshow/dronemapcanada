@@ -16,6 +16,7 @@
 //  { action:"dispute", booking_id, reason } candidate raises a dispute.
 import { configured, notConfigured, db, requireUser, bookingRequiresTc } from "./_lib.js";
 import { releaseOne } from "./_release.js";
+import { splitBaseCents, platformFeeOf } from "./_fees.js";
 import { sendEmail, completionEmail } from "./_email.js";
 
 const bad = (res, error, fields) =>
@@ -76,14 +77,15 @@ async function ensurePayout(booking, providerUserId) {
     // backfill normalized values best-effort, return normalized shape.
     // Split the total including tax 70/30. Still-pending rows created
     // under the old rule (all tax to provider) are corrected here.
-    const adm0 = Math.round(booking.total_cents * 0.3);
+    const splitBase = splitBaseCents(booking);
+    const adm0 = Math.round(splitBase * 0.3);
     const stillPending = !existing.status || existing.status === "held" ||
       existing.status === "pending";
     const norm = { ...existing, province: existing.province || booking.province,
-      gross_cents: existing.gross_cents ?? booking.total_cents,
+      gross_cents: stillPending ? splitBase : (existing.gross_cents ?? splitBase),
       admin_cents: stillPending ? adm0 : (existing.admin_cents ?? adm0),
-      provider_cents: stillPending ? (booking.total_cents - adm0)
-        : (existing.provider_cents ?? (booking.total_cents - adm0)),
+      provider_cents: stillPending ? (splitBase - adm0)
+        : (existing.provider_cents ?? (splitBase - adm0)),
       provider_user_id: existing.provider_user_id || providerUserId || booking.provider_user_id || null,
       provider_name: existing.provider_name || booking.provider_name,
       status: existing.status === "held" || !existing.status ? "pending" : existing.status };
@@ -102,7 +104,8 @@ async function ensurePayout(booking, providerUserId) {
     }
     return norm;
   }
-  const adminCents = Math.round(booking.total_cents * 0.3);
+  const splitBase = splitBaseCents(booking);
+  const adminCents = Math.round(splitBase * 0.3);
   let prov = null;
   try {
     [prov] = await db(
@@ -111,8 +114,8 @@ async function ensurePayout(booking, providerUserId) {
   const full = {
     booking_id: booking.id,
     province: booking.province,
-    gross_cents: booking.total_cents,
-    provider_cents: booking.total_cents - adminCents,
+    gross_cents: splitBase,
+    provider_cents: splitBase - adminCents,
     admin_cents: adminCents,
     provider_user_id: providerUserId || booking.provider_user_id || null,
     provider_name: booking.provider_name,
@@ -231,13 +234,10 @@ async function complete(req, res, user, body) {
   // missing table can never block completion/payout.
   let recordId = null;
   try {
-    const subtotal = booking.subtotal_cents ?? booking.total_cents;
-    const adminCents = Math.round(booking.total_cents * 0.3);
-    const inserted = await db(
-      "service_records?on_conflict=booking_id", {
-        method: "POST",
-        prefer: "resolution=merge-duplicates,return=representation",
-        body: {
+    const splitBase = splitBaseCents(booking);
+    const subtotal = booking.subtotal_cents ?? splitBase;
+    const adminCents = Math.round(splitBase * 0.3);
+    const recordBody = {
           booking_id: booking.id,
           provider_id: booking.provider_id,
           provider_user_id: providerUserId,
@@ -257,12 +257,26 @@ async function complete(req, res, user, body) {
           notes: value.notes || null,
           subtotal_cents: subtotal,
           tax_cents: booking.tax_cents || 0,
+          platform_fee_cents: platformFeeOf(booking),
           total_cents: booking.total_cents,
-          provider_cents: booking.total_cents - adminCents,
+          provider_cents: splitBase - adminCents,
           province_cents: adminCents,
           booking_status: "completed",
-        },
-      });
+        };
+    // Retry without platform_fee_cents before that migration runs.
+    const { platform_fee_cents: _pf, ...recordNoFee } = recordBody;
+    let inserted = null, recordErr = null;
+    for (const body of [recordBody, recordNoFee]) {
+      try {
+        inserted = await db("service_records?on_conflict=booking_id", {
+          method: "POST",
+          prefer: "resolution=merge-duplicates,return=representation",
+          body,
+        });
+        recordErr = null; break;
+      } catch (e) { recordErr = e; }
+    }
+    if (recordErr) throw recordErr;
     recordId = (Array.isArray(inserted) ? inserted[0] : inserted)?.id || null;
   } catch (e) { console.warn("service record insert skipped:", e.message); }
 
