@@ -15,7 +15,7 @@ import { sendEmail, welcomeProviderEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
 import { myBookings, adminClearBookings, adminReassignBooking } from "./_bookings.js";
 import { deleteAccount } from "./_account.js";
-import { submitReview, listReviews, deleteReview } from "./_reviews.js";
+import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
 
 // Seeded owner profile: claimable by the platform admin account(s).
 const OWNER_EMAILS = ["therealrobinbloch@gmail.com", "admin@dronemapcanada.ca"];
@@ -50,10 +50,16 @@ export default async function handler(req, res) {
   // public columns only via service role; never tax/invited email.
   if (req.body?.action === "public_catalog") {
     try {
-      const [providers, services] = await Promise.all([
-        db("provider_profiles?select=id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at&order=created_at"),
-        db("services?select=*&order=created_at"),
-      ]);
+      const baseCols = "id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at";
+      // industry/reviewer start years: fall back gracefully until the
+      // migration adding those columns has been run.
+      let providers;
+      try {
+        providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year&order=created_at`);
+      } catch {
+        providers = await db(`provider_profiles?select=${baseCols}&order=created_at`);
+      }
+      const services = await db("services?select=*&order=created_at");
       return res.status(200).json({ providers, services });
     } catch (e) {
       console.error("public catalog failed", e);
@@ -61,6 +67,12 @@ export default async function handler(req, res) {
     }
   }
 
+  if (req.body?.action === "submit_review_link") {
+    try { return await submitReviewByLink(req, res); }
+    catch (e) { console.error("review link submit failed", e);
+      return res.status(500).json({ error: "review_failed",
+        message: "Your review could not be submitted — please try again." }); }
+  }
   if (req.body?.action === "list_reviews") {
     try { return await listReviews(req, res, await requireUser(req)); }
     catch (e) { console.error("list reviews failed", e);

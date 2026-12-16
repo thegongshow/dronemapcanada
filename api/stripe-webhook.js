@@ -11,6 +11,7 @@ import crypto from "node:crypto";
 import { configured, env, db } from "./_lib.js";
 import { confirmPaidBooking } from "./_confirm.js";
 import { fetchConnectStatus } from "./_connect.js";
+import { sendEmail, disputeAlertEmail, adminEmail } from "./_email.js";
 
 // Vercel: need the raw body for signature verification.
 export const config = { api: { bodyParser: false } };
@@ -121,13 +122,18 @@ export default async function handler(req, res) {
         break;
       }
       case "charge.dispute.created": {
-        // Flag for platform admin; respond in Stripe dashboard.
+        // Flag + alert platform admin; respond in Stripe dashboard.
         console.warn("chargeback opened", obj.id, obj.payment_intent);
-        if (obj.payment_intent)
-          await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(scheduled,completed)`, {
-            method: "PATCH",
+        if (obj.payment_intent) {
+          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(scheduled,completed)`, {
+            method: "PATCH", prefer: "return=representation",
             body: { status: "disputed", dispute_reason: "stripe_chargeback" },
           });
+          for (const booking of rows || [])
+            await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+              booking, reason: `Stripe chargeback opened (${obj.reason || "no reason given"}). Respond with evidence in Stripe before the deadline.`,
+              source: "Stripe" }) });
+        }
         break;
       }
       case "charge.refunded": {
@@ -138,9 +144,13 @@ export default async function handler(req, res) {
         if (obj.payment_intent) {
           await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(pending_payment,pending,scheduled)`, {
             method: "PATCH", body: { status: "cancelled" } });
-          await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=eq.completed`, {
-            method: "PATCH",
+          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=eq.completed`, {
+            method: "PATCH", prefer: "return=representation",
             body: { status: "disputed", dispute_reason: "stripe_refund_after_completion" } });
+          for (const booking of rows || [])
+            await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+              booking, reason: "Stripe refund after completion — payout may already have released; check for a manual reversal.",
+              source: "Stripe" }) });
         }
         break;
       }

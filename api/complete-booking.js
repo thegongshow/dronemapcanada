@@ -17,7 +17,8 @@
 import { configured, notConfigured, db, requireUser, bookingRequiresTc } from "./_lib.js";
 import { releaseOne } from "./_release.js";
 import { splitBaseCents, platformFeeOf } from "./_fees.js";
-import { sendEmail, completionEmail } from "./_email.js";
+import { sendEmail, completionEmail, disputeAlertEmail,
+  disputeCandidateEmail, adminEmail } from "./_email.js";
 
 const bad = (res, error, fields) =>
   res.status(400).json({ error, ...(fields ? { fields } : {}) });
@@ -193,6 +194,11 @@ async function complete(req, res, user, body) {
   }
   if (booking.status !== "scheduled")
     return bad(res, "booking_not_scheduled");
+  // Release safeguard: whoever marks it complete must attest the
+  // session actually took place with this candidate.
+  if (body.attested !== true)
+    return bad(res, "attestation_required", { attested:
+      "Confirm the session actually took place before payment is released." });
   // No self-completion for payout, and a provider cannot complete a
   // session before its scheduled date (admin on-behalf test/correction
   // path excepted).
@@ -294,8 +300,10 @@ async function complete(req, res, user, body) {
 async function confirmOrDispute(req, res, user, body) {
   const [booking] = await db(`bookings?id=eq.${body.booking_id}&select=*`);
   if (!booking) return res.status(404).json({ error: "booking_not_found" });
-  if (booking.candidate_id !== user.id)
-    return res.status(403).json({ error: "candidate_only" });
+  const mine = booking.candidate_id === user.id ||
+    (!booking.candidate_id && booking.candidate_email &&
+      booking.candidate_email.toLowerCase() === (user.email || "").toLowerCase());
+  if (!mine) return res.status(403).json({ error: "candidate_only" });
   if (body.action === "confirm") {
     if (booking.status !== "completed" || !booking.completion_result ||
         ((await bookingRequiresTc(booking)) && !booking.tc_reference_number))
@@ -313,13 +321,29 @@ async function confirmOrDispute(req, res, user, body) {
   if (!["scheduled", "completed"].includes(booking.status))
     return bad(res, "booking_not_disputable");
   const [payout] = await db(`payouts?booking_id=eq.${booking.id}&select=status`);
-  if (payout?.status === "paid") return bad(res, "payout_already_released");
+  // Disputes stay open even if payout already released: flagging it
+  // brings the platform admin in for a manual reversal/refund rather
+  // than leaving the client with no path.
   const disputed = await db(
     `bookings?id=eq.${booking.id}&status=in.(scheduled,completed)`, {
     method: "PATCH", prefer: "return=representation",
     body: { status: "disputed", dispute_reason: reason } });
   if (!disputed?.length) return bad(res, "booking_not_disputable");
-  return res.status(200).json({ ok: true });
+  // Alert platform admin + confirm to candidate + notify reviewer.
+  await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+    booking, reason, source: "candidate", payoutStatus: payout?.status }) });
+  if (booking.candidate_email)
+    await sendEmail({ to: booking.candidate_email,
+      ...disputeCandidateEmail({ booking, reason }) });
+  try {
+    if (booking.provider_user_id) {
+      const [pp] = await db(`profiles?id=eq.${booking.provider_user_id}&select=email`);
+      if (pp?.email) await sendEmail({ to: pp.email,
+        ...disputeAlertEmail({ booking, reason, source: "candidate",
+          payoutStatus: payout?.status }) });
+    }
+  } catch (e) { console.warn("dispute provider alert skipped:", e.message); }
+  return res.status(200).json({ ok: true, admin_alerted: true });
 }
 
 export default async function handler(req, res) {

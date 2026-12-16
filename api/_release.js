@@ -81,6 +81,19 @@ export async function releaseOne(payout, releasedBy) {
   }
   if (!booking || booking.status !== "completed")
     return { payout_id: payout.id, skipped: "booking_not_completed" };
+  // Release safeguards: real paid booking, provider actually marked
+  // it complete (completion details below), no self-dealing payout.
+  if (!booking.total_cents || booking.total_cents <= 0 ||
+      !(booking.stripe_payment_intent_id || booking.stripe_checkout_session_id ||
+        booking.stripe_charge_id || booking.paid_at))
+    return { payout_id: payout.id, skipped: "booking_not_paid" };
+  if (booking.candidate_id && payout.provider_user_id &&
+      booking.candidate_id === payout.provider_user_id)
+    return { payout_id: payout.id, skipped: "self_booking_no_payout" };
+  if (booking.completion_date && booking.scheduled_date &&
+      booking.completion_date < booking.scheduled_date &&
+      booking.completion_submitted_by === payout.provider_user_id)
+    return { payout_id: payout.id, skipped: "completion_before_scheduled" };
   // No completion details (date/times/result, plus TC ref for flight
   // reviews only — ROC-A/training have none) -> no payout.
   if (!booking.completion_date || !booking.completion_start_time ||
@@ -145,7 +158,7 @@ export async function releaseOne(payout, releasedBy) {
           destination: provAcct.stripe_account_id,
           transfer_group: transferGroup,
           ...(sourceTransaction ? { source_transaction: sourceTransaction } : {}),
-          metadata: { payout_id: payout.id, share: "provider_70" },
+          metadata: { payout_id: payout.id, booking_id: booking.id, share: "provider_70" },
         },
         { idempotencyKey: `payout_${payout.id}_provider_${provAcct.stripe_account_id.slice(-8)}` }
       );
@@ -178,7 +191,7 @@ export async function releaseOne(payout, releasedBy) {
             destination: adminAcct.stripe_account_id,
             transfer_group: transferGroup,
             ...(sourceTransaction ? { source_transaction: sourceTransaction } : {}),
-            metadata: { payout_id: payout.id, share: "province_30" },
+            metadata: { payout_id: payout.id, booking_id: booking.id, share: "province_30" },
           },
           { idempotencyKey: `payout_${payout.id}_admin_${adminAcct.stripe_account_id.slice(-8)}` }
         );

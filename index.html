@@ -937,8 +937,8 @@ input,select,textarea{font-size:16px!important}
 /* ---------- Reviewer catalogue ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
 let PROVIDERS=[
- {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))},
- {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}
+ {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,industrySince:2015,reviewerSince:2020,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))},
+ {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,reviewerSince:2024,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}
 ];
 const OFFERINGS=[
  {key:"roc-a",title:"ROC-A Exam",category:"Exam",price:45,unit:"flat",durationMin:40,duration:"40 min",desc:"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",includes:["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]},
@@ -1081,8 +1081,18 @@ function normalizeAvailability(a){if(!Array.isArray(a))return [];
   return a.map(x=>({day:+x.day,start:"07:00",end:"19:00"}))
     .filter(x=>Number.isInteger(x.day)&&x.day>=0&&x.day<=6&&/^\d{2}:\d{2}$/.test(x.start)&&/^\d{2}:\d{2}$/.test(x.end)&&x.end>x.start)
     .sort((x,y)=>x.day-y.day);}
+/* Experience auto-updates yearly from start years. Legacy rows only
+   have years_experience (= reviewing years when last saved). */
+const yearsSince=y=>{const n=+y;return n>=1950&&n<=new Date().getFullYear()?new Date().getFullYear()-n:null;};
+const reviewerYears=p=>yearsSince(p.reviewerSince)??(p.years||0);
+const industryYears=p=>yearsSince(p.industrySince);
+const experienceLabel=p=>{const i=industryYears(p),r=reviewerYears(p);
+  return [i!=null?i+" yr"+(i===1?"":"s")+" in industry":null,
+          r?r+" yr"+(r===1?"":"s")+" reviewing/training":null].filter(Boolean).join(" · ");};
 function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
   city:r.city,province:provCode(r.province),lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
+  industrySince:r.industry_since_year||null,
+  reviewerSince:r.reviewer_since_year||(r.years_experience?new Date().getFullYear()-r.years_experience:null),
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
   avatarUrl:r.avatar_url||"",credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
   availability:normalizeAvailability(r.availability),pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
@@ -1530,7 +1540,7 @@ const FR={
 "Pilot reviews":"Avis des pilotes","What pilots say":"Ce que disent les pilotes","No published reviews yet.":"Aucun avis publié pour l’instant.","We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.":"Nous préférons ne rien afficher plutôt que d’inventer des notes. Après une réservation terminée, les pilotes peuvent laisser un avis ici — vérifié avant publication.",
 "Questions":"Questions","Flight review booking FAQ":"FAQ sur la réservation d’une évaluation de vol","Do I need an account to book?":"Ai-je besoin d’un compte pour réserver?","No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.":"Non — la réservation comme invité est possible avec votre nom et votre courriel. Créer un compte est facultatif; utilisez le même courriel plus tard et votre réservation apparaîtra dans Mes réservations.","Are reviewers aligned with Transport Canada?":"Les évaluateurs sont-ils alignés avec Transports Canada?","Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.":"Les évaluateurs de vol doivent détenir le certificat requis de Transports Canada avec la qualification d’évaluateur pour l’évaluation offerte et être affiliés à un fournisseur de formation autodéclaré auprès de Transports Canada. Drone Map Canada est une plateforme privée, pas Transports Canada.","When does the reviewer get paid?":"Quand l’évaluateur est-il payé?","After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.":"Après votre séance. Vous payez à la réservation, nous conservons l’argent en sécurité, et l’évaluateur est payé une fois la séance confirmée terminée.",
 "Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Requirements":"Exigences","Location":"Lieu","What to bring":"Quoi apporter","Not included":"Non inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for your booking record.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
-"← Back to training":"← Retour à la formation","Years of experience":"Années d’expérience","Services offered":"Services offerts","About":"À propos","Services by this reviewer":"Services de cet évaluateur","Leave a review":"Laisser un avis",
+"← Back to training":"← Retour à la formation","Years of experience":"Années d’expérience","Years in industry":"Années dans l’industrie","Years reviewing / training":"Années d’évaluation / formation","Leave a review":"Laisser un avis","Services offered":"Services offerts","About":"À propos","Services by this reviewer":"Services de cet évaluateur","Leave a review":"Laisser un avis",
 "Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance.","Main": "Principal", "Mobile": "Mobile", "Loading…": "Chargement…", "Restoring your session.": "Restauration de votre session.", "Signing you in…": "Connexion en cours…", "One moment while we finish your Google sign-in.": "Un instant, nous terminons votre connexion Google.", "Logged out.": "Session fermée.", "Cancel": "Annuler", "Close": "Fermer", "Yes, make this change": "Oui, apporter ce changement", "Nothing will change unless you confirm.": "Rien ne changera à moins que vous confirmiez.", "Cancel — keep as is": "Annuler — tout garder tel quel", "404 — Page not found": "404 — Page introuvable", "Go home": "Retour à l’accueil", "British Columbia": "Colombie-Britannique", "Quebec": "Québec", "New Brunswick": "Nouveau-Brunswick", "Prince Edward Island": "Île-du-Prince-Édouard", "Newfoundland and Labrador": "Terre-Neuve-et-Labrador", "Northwest Territories": "Territoires du Nord-Ouest", "Satellite": "Satellite", "Street": "Rues", "Loading map…": "Chargement de la carte…", "Find my location": "Trouver ma position", "Filter reviewers": "Filtrer les évaluateurs", "Clear all": "Tout effacer", "Show reviewers": "Afficher les évaluateurs", "Available this month": "Disponible ce mois-ci", "Has open days set": "A des journées libres définies", "Provider rating": "Note du fournisseur", "Any": "Peu importe", "All": "Toutes", "Welcome back": "Bon retour", "Create your account": "Créez votre compte", "Reset password": "Réinitialiser le mot de passe", "Set a new password": "Définir un nouveau mot de passe", "New password": "Nouveau mot de passe", "Set new password": "Définir le nouveau mot de passe", "Choose a new password for your account": "Choisissez un nouveau mot de passe pour votre compte", "Password updated — you are signed in.": "Mot de passe mis à jour — vous êtes connecté.", "Choose a password of at least 6 characters.": "Choisissez un mot de passe d’au moins 6 caractères.", "Sign up to get started": "Inscrivez-vous pour commencer", "Enter your email to receive a reset link": "Entrez votre courriel pour recevoir un lien de réinitialisation", "Log in to your account": "Connectez-vous à votre compte", "Continue with Google": "Continuer avec Google", "Full name": "Nom complet", "Password": "Mot de passe", "Show password": "Afficher le mot de passe", "Hide password": "Masquer le mot de passe", "Send reset link": "Envoyer le lien de réinitialisation", "Log in": "Se connecter", "Already have an account?": "Vous avez déjà un compte?", "Don't have an account?": "Vous n’avez pas de compte?", "Create one": "Créez-en un", "Forgot password?": "Mot de passe oublié?", "Remembered it?": "Vous vous en souvenez?", "Your name": "Votre nom", "Become a reviewer on Drone Map Canada": "Devenez évaluateur sur Drone Map Canada", "Create your reviewer profile, set your own prices, and get paid securely after each completed review.": "Créez votre profil d’évaluateur, fixez vos propres prix et soyez payé en toute sécurité après chaque évaluation terminée.", "Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.": "Trouvez un évaluateur vérifié près de votre zone d’opération, réservez un moment et payez en toute sécurité avec protection en fiducie.", "Your account": "Votre compte", "Name": "Nom", "Account type": "Type de compte", "Pilot / candidate": "Pilote / candidat", "Reviewer / provider": "Évaluateur / fournisseur", "Provincial admin": "Administrateur provincial", "Delete account": "Supprimer le compte", "Delete my account": "Supprimer mon compte", "Type your account email to confirm": "Tapez le courriel de votre compte pour confirmer", "Reviewer bookings": "Réservations de l’évaluateur", "Candidate workspace": "Espace du candidat", "Bookings assigned to you as a reviewer.": "Réservations qui vous sont assignées comme évaluateur.", "Sessions you booked as a pilot.": "Séances que vous avez réservées comme pilote.", "Assigned upcoming": "À venir assignées", "Held in escrow": "Conservé en fiducie", "Total bookings": "Total des réservations", "Upcoming": "À venir", "Completed": "Terminées", "Guest booking": "Réservation comme invité", "Booking received": "Réservation reçue", "Create an account (optional)": "Créer un compte (facultatif)", "Browse training": "Explorer les formations", "Reviewer onboarding": "Inscription de l’évaluateur", "Display name": "Nom affiché", "Pilot certificate": "Certificat de pilote", "Advanced Operations": "Opérations avancées", "Level 1 Complex": "Niveau 1 complexe", "City / aerodrome": "Ville / aérodrome", "Years reviewing": "Années d’évaluation", "Service area": "Zone de service", "Bio": "Présentation", "Create reviewer profile": "Créer le profil d’évaluateur", "Overview": "Aperçu", "Services": "Services", "Availability": "Disponibilités", "Profile": "Profil", "Payouts": "Versements", "Records": "Dossiers", "Bookings": "Réservations", "Weekly availability": "Disponibilités hebdomadaires", "Sunday": "Dimanche", "Monday": "Lundi", "Tuesday": "Mardi", "Wednesday": "Mercredi", "Thursday": "Jeudi", "Friday": "Vendredi", "Saturday": "Samedi", "Save availability": "Enregistrer les disponibilités", "Profile photo": "Photo de profil", "Change photo": "Changer la photo", "Choose photo": "Choisir une photo", "Taxes": "Taxes", "Charge taxes on my services": "Facturer des taxes sur mes services", "Save profile & tax settings": "Enregistrer le profil et les paramètres de taxes", "View public profile": "Voir le profil public", "Verification pending": "Vérification en attente", "Payout setup": "Configuration des versements", "Set up payouts": "Configurer les versements", "Email me the setup link": "M’envoyer le lien de configuration par courriel", "Continue payout setup": "Poursuivre la configuration des versements", "Unlink Stripe account": "Dissocier le compte Stripe", "Receipt": "Reçu", "Raise dispute": "Signaler un différend", "Submit completion details": "Soumettre les détails d’achèvement", "Date": "Date", "Reviewer": "Évaluateur", "Status": "Statut", "Total": "Total", "Subtotal": "Sous-total", "Platform booking fee": "Frais de réservation de la plateforme", "Total paid": "Total payé", "Amount split 70/30": "Montant partagé 70/30", "No taxes charged by this reviewer.": "Aucune taxe facturée par cet évaluateur.", "Your review": "Votre avis", "How was your session?": "Comment s’est déroulée votre séance?", "Add a photo (optional)": "Ajouter une photo (facultatif)", "Remove photo": "Retirer la photo", "Submit for screening": "Soumettre pour vérification", "Submitting…": "Soumission…", "Review submitted — it will appear after screening. Thank you!": "Avis soumis — il apparaîtra après vérification. Merci!", "Flight review completion": "Achèvement de l’évaluation de vol", "Service completion": "Achèvement du service", "Date conducted": "Date de la séance", "End time": "Heure de fin", "Result": "Résultat", "Pass": "Réussite", "Fail": "Échec", "Notes": "Notes", "Submit & release payout": "Soumettre et libérer le versement", "Service not found": "Service introuvable", "Service not available": "Service non disponible", "Reviewer not found": "Évaluateur introuvable", "Candidate": "Candidat", "No written comment.": "Aucun commentaire écrit.", "Verified candidate": "Candidat vérifié", "scheduled": "prévue", "completed": "terminée", "paid": "payé", "pending payment": "paiement en attente", "pending": "en attente", "approved": "approuvé", "rejected": "rejeté", "disputed": "contesté", "cancelled": "annulé", "failed": "échoué", "Add service": "Ajouter le service", "Active": "Actif", "Paused": "En pause", "Pause": "Mettre en pause", "Activate": "Activer", "Delete": "Supprimer", "Edit price": "Modifier le prix", "Save price": "Enregistrer le prix", "Service added.": "Service ajouté.", "Price updated.": "Prix mis à jour.", "Provincial bookings": "Réservations provinciales", "Search bookings": "Rechercher des réservations", "When": "Date et heure"
 };
 const FR_PATTERNS=[
@@ -1636,7 +1646,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest('a[href^="/"]');
   if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
   const href=a.getAttribute("href");
-  if(!/^\/(?:$|\?|services\/|providers\/|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|bookings(?:\?|$)|account$|onboarding$|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
+  if(!/^\/(?:$|\?|services\/|providers\/|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|onboarding$|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
   e.preventDefault();navigateTo(href);
 });
 window.addEventListener("popstate",render);
@@ -1668,6 +1678,7 @@ function renderRoute(){
   if(parts[0]==="forgot-password")return viewAuth("forgot");
   if(parts[0]==="reset-password")return viewAuth("reset",params);
   if(parts[0]==="booking-confirmed")return viewBookingConfirmed(params);
+  if(parts[0]==="review")return viewReviewLink(params);
   if(["bookings","onboarding","provider","admin","platform","account"].includes(parts[0])){
     if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
     if(!requireAuth(parts.join("/")+(params.toString()?"?"+params:"")))return;
@@ -1732,7 +1743,7 @@ function providerCardHTML(group){
     <div class="card-body">
       <div class="provider-list-head">${avatarHTML(p,"avatar provider-list-avatar")}
         <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
-        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${p.years?` · ${p.years} yr${p.years===1?"":"s"} reviewing`:""} · ${stars(p)}</div></div>
+        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${experienceLabel(p)?" · "+experienceLabel(p):""} · ${stars(p)}</div></div>
       </div>
       <ul class="provider-list-services">${services.map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s)}</b></li>`).join("")}${OFFERINGS.filter(o=>!services.some(s=>s.offeringKey===o.key||s.title===o.title)).map(o=>`<li class="not-offered"><span>${esc(o.title)}</span><b>—</b></li>`).join("")}</ul>
       <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
@@ -2214,7 +2225,7 @@ function viewService(id,params){
         <div class="meta">${esc(s.city)}, ${esc(provName(s.province))} · ${stars(s)}${s.verified?' · <span class="verified">Verified reviewer</span>':""}</div>
         <a class="mini-card" href="${providerUrl(p)}">
           ${avatarHTML(p)}
-          <span class="grow"><b>${esc(p.name)}</b><br><span class="meta">${esc(p.city)}, ${esc(provName(p.province))} · ${p.years} years reviewing</span></span>
+          <span class="grow"><b>${esc(p.name)}</b><br><span class="meta">${esc(p.city)}, ${esc(provName(p.province))}${experienceLabel(p)?" · "+experienceLabel(p):""}</span></span>
           <b>View profile →</b>
         </a>
         <h2>About this service</h2>
@@ -2252,8 +2263,8 @@ function viewService(id,params){
         <p class="fine" id="availNote"></p>
         ${currentUser()?"":`<div id="guestFields" style="margin:14px 0">
           <b>Book as a guest</b>
-          <div class="field"><label for="guestName">Your name</label><input id="guestName" type="text" autocomplete="name" placeholder="Your name"></div>
-          <div class="field"><label for="guestEmail">Email</label><input id="guestEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+          <div class="field"><label for="guestName">Your name</label><input id="guestName" type="text" autocomplete="off" placeholder="Your name"></div>
+          <div class="field"><label for="guestEmail">Email</label><input id="guestEmail" type="email" autocomplete="off" placeholder="you@example.com"></div>
           <details class="guest-optional"><summary>Create an account too (optional)</summary>
           <label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input id="guestCreateAccount" type="checkbox" style="width:auto;margin-top:3px"> Create an account with this email</label>
           <div class="field" id="guestPasswordWrap" hidden><label for="guestPassword">Choose a password</label><input id="guestPassword" type="password" autocomplete="new-password" placeholder="••••••••"></div></details>
@@ -2394,7 +2405,8 @@ function viewProvider(id,params){
       </div>
     </div>
     <div class="stat-row">
-      <div><b style="font-size:22px">${p.years}</b><br><span class="meta">Years of experience</span></div>
+      ${industryYears(p)!=null?`<div><b style="font-size:22px">${industryYears(p)}</b><br><span class="meta">Years in industry (since ${p.industrySince})</span></div>`:""}
+      <div><b style="font-size:22px">${reviewerYears(p)}</b><br><span class="meta">Years reviewing / training${p.reviewerSince?" (since "+p.reviewerSince+")":""}</span></div>
       <div><b style="font-size:22px">${services.length}</b><br><span class="meta">Services offered</span></div>
       <div><b style="font-size:22px">${p.province}</b><br><span class="meta">Province</span></div>
     </div>
@@ -2438,8 +2450,8 @@ function viewAuth(mode,params){
     ${mode!=="forgot"&&mode!=="reset"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
     <p class="fine" style="text-align:center;margin:8px 0 0">Created your account with Google? Use <b>Continue with Google</b> — email/password sign-in won't work for a Google account unless you first use Forgot password to set a password.</p>
     <div class="or-divider"><span>OR</span></div>`:""}
-    ${mode==="register"?`<div class="field"><label for="aName">Full name</label><input id="aName" type="text" autocomplete="name" required placeholder="Your name" value="${esc(params&&params.get("name")||"")}"></div>`:""}
-    <div class="field" ${mode==="reset"?"hidden":""}><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" ${mode==="reset"?"":"required"} placeholder="you@example.com" value="${esc(params&&params.get("email")||"")}"></div>
+    ${mode==="register"?`<div class="field"><label for="aName">Full name</label><input id="aName" type="text" autocomplete="off" required placeholder="Your name" value="${esc(inviteRole&&params?params.get("name")||"":"")}"></div>`:""}
+    <div class="field" ${mode==="reset"?"hidden":""}><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="off" ${mode==="reset"?"":"required"} placeholder="you@example.com" value="${esc(inviteRole&&params?params.get("email")||"":"")}"></div>
     ${mode!=="forgot"?`<div class="field"><label for="aPw">${mode==="reset"?"New password":"Password"}</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'?'new-password':'current-password'}" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
     <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:mode==="forgot"?`Remembered it? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
@@ -2548,7 +2560,7 @@ function wireBookingActions(){
       b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
     if(btn.dataset.act==="dispute"){
       modal(`<h3>Raise a dispute</h3>
-      <p class="fine" style="margin:8px 0 14px">Tell us what went wrong with <b>${esc(b.serviceTitle)}</b>. The platform team will review the booking and completion record.</p>
+      <p class="fine" style="margin:8px 0 14px">Tell us what went wrong with <b>${esc(b.serviceTitle)}</b>. The platform admin will be brought in right away and will review the booking and completion record. Payout release is held while the dispute is open.</p>
       <div class="field"><label for="disputeReason">What happened?</label>
       <textarea id="disputeReason" maxlength="1000" placeholder="Describe the issue…"></textarea></div>
       <div class="row-actions"><button type="button" class="btn btn-danger" id="disputeSubmit">Raise dispute</button>
@@ -2561,7 +2573,7 @@ function wireBookingActions(){
           if(SB_LIVE){await sbApi("/api/complete-booking",{action:"dispute",booking_id:b.id,reason:r});
             await sbLoadUserData();}
           else{b.status="disputed";b.disputeReason=r;saveDB();}
-          closeModal();toast("Dispute raised — payout held for review.");render();
+          closeModal();toast("Dispute raised — the platform admin has been alerted and payout is held for review.",6000);render();
         }catch(e){db.disabled=false;db.textContent="Raise dispute";toast(e.message);}
       });}
     if(btn.dataset.act==="review"){
@@ -2648,6 +2660,7 @@ function wireBookingActions(){
           <div class="field"><label for="cfPilotCert">Candidate pilot certificate # <span class="req">*</span></label><input type="text" id="cfPilotCert" required maxlength="64" placeholder="Pilot certificate number"></div>
           <div class="field"><label for="cfTcAccount">Candidate TC account # <span class="req">*</span></label><input type="text" id="cfTcAccount" required maxlength="64" placeholder="TC account number"></div>
         </div>`:""}
+        <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px"><input type="checkbox" id="cfAttest" style="width:auto;margin-top:3px"> I confirm this session actually took place with this candidate on the date above, and the details are correct. Payment is released based on this confirmation.</label></div>
         <div class="field"><label for="cfNotes">Notes <span class="opt">(optional)</span></label><textarea id="cfNotes" maxlength="2000" placeholder="Anything the candidate or platform should know…"></textarea></div>
         <div class="row-actions"><button class="btn" type="submit" id="cfSubmit">Submit &amp; release payout</button>
         <button class="btn btn-ghost" type="button" onclick="closeModal()">Cancel</button></div>
@@ -2660,7 +2673,7 @@ function wireBookingActions(){
           tc_reference_number:needsTc?$("#cfTcRef").value.trim():"",
           candidate_pilot_certificate_number:needsTc?$("#cfPilotCert").value.trim():"",
           candidate_tc_account_number:needsTc?$("#cfTcAccount").value.trim():"",
-          notes:$("#cfNotes").value.trim()};
+          notes:$("#cfNotes").value.trim(),attested:!!($("#cfAttest")&&$("#cfAttest").checked)};
         const errs=[];
         if(!v.completion_date)errs.push("date conducted");
         if(v.completion_date&&v.completion_date>today)errs.push("a date conducted that is not in the future");
@@ -2668,6 +2681,7 @@ function wireBookingActions(){
         if(!v.end_time)errs.push("end time");
         if(v.start_time&&v.end_time&&v.end_time<=v.start_time)errs.push("end time after start time");
         if(!v.result)errs.push("Pass / Fail result");
+        if(!v.attested)errs.push("confirmation that the session took place");
         if(needsTc&&v.tc_reference_number.length<3)errs.push("TC Flight Review Reference number");
         if(needsTc&&v.candidate_pilot_certificate_number.length<3)errs.push("candidate pilot certificate number");
         if(needsTc&&v.candidate_tc_account_number.length<3)errs.push("candidate TC account number");
@@ -2707,6 +2721,35 @@ function wireBookingActions(){
   }));
 }
 
+function viewReviewLink(params){
+  const bookingId=params.get("booking")||"",exp=params.get("exp")||"",token=params.get("token")||"";
+  document.title="Leave a review — Drone Map Canada";
+  let rating=5;
+  $("#app").innerHTML=`<div class="wrap page"><div class="panel" style="max-width:560px;margin:40px auto">
+    <h1 style="margin:0 0 8px">How was your session?</h1>
+    <p class="fine">Your review is screened by the Drone Map Canada team before it appears publicly or counts toward ratings. It shows your first name and last initial only.</p>
+    <div class="star-pick" id="rlStars" role="group" aria-label="Star rating" style="margin:16px 0">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="on" aria-label="${n} star${n===1?"":"s"}" aria-pressed="true">★</button>`).join("")}</div>
+    <div class="field"><label for="rlText">Your review</label><textarea id="rlText" maxlength="2000" placeholder="How was your session?"></textarea></div>
+    <div class="row-actions"><button class="btn" id="rlSubmit">Submit for screening</button><a class="btn btn-ghost" href="/">Browse training</a></div>
+    <p class="fine" id="rlMsg" style="margin-top:12px"></p></div></div>`;
+  document.querySelectorAll("#rlStars button").forEach(b=>b.addEventListener("click",()=>{
+    rating=+b.dataset.n;document.querySelectorAll("#rlStars button").forEach(x=>{
+      const on=+x.dataset.n<=rating;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on);});}));
+  $("#rlSubmit").addEventListener("click",async()=>{
+    const btn=$("#rlSubmit");btn.disabled=true;btn.textContent="Submitting…";
+    try{
+      const r=await fetch("/api/claim-provider",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"submit_review_link",booking_id:bookingId,
+          exp,token,rating,comment:$("#rlText").value.trim()})});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(data.message||"Your review could not be submitted — please try again.");
+      $("#rlMsg").textContent="Thank you! Your review was received and will appear after screening.";
+      btn.textContent="Review received ✓";
+    }catch(e){btn.disabled=false;btn.textContent="Submit for screening";
+      $("#rlMsg").textContent=e.message;}
+  });
+}
 function viewBookingConfirmed(params){
   const email=params.get("email")||"",name=params.get("name")||"";
   const sessionId=params.get("session_id")||"";
@@ -2715,7 +2758,7 @@ function viewBookingConfirmed(params){
     <h1 style="margin:8px 0">Booking received</h1>
     <p class="body" id="guestConfirmStatus">Thanks${name?", "+esc(name):""}. Your booking and receipt have been sent to ${email?"<b>"+esc(email)+"</b>":"your email address"}.</p>
     <div class="row-actions" style="justify-content:center">
-      <a class="btn btn-ghost" href="/login?email=${encodeURIComponent(email)}">Sign in</a>
+      <a class="btn btn-ghost" href="/login">Sign in</a>
       <a class="btn btn-ghost" href="/">Browse training</a>
     </div>
   </div></div>`;
@@ -2828,7 +2871,8 @@ function viewOnboarding(){
     <div class="field"><label for="oCert">Pilot certificate</label><select id="oCert"><option>Advanced Operations</option><option>Level 1 Complex</option></select></div>
     <div class="field"><label for="oProv">Province</label><select id="oProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
     <div class="field"><label for="oCity">City / aerodrome</label><input id="oCity" type="text" required placeholder="e.g. Kelowna"></div>
-    <div class="field"><label for="oYears">Years reviewing</label><input id="oYears" type="number" min="0" value="1"></div>
+    <div class="field"><label for="oIndustrySince">In the industry since (year)</label><input id="oIndustrySince" type="number" min="1950" max="2100" placeholder="e.g. 2015"></div>
+    <div class="field"><label for="oReviewerSince">Reviewing / training since (year)</label><input id="oReviewerSince" type="number" min="1950" max="2100" placeholder="e.g. 2020"></div>
     <div class="field"><label for="oArea">Service area</label><input id="oArea" type="text" placeholder="e.g. Okanagan Valley"></div>
     <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> I am an authorized ROC-A examiner</label></div>
     <div class="field full"><label for="oBio">Bio</label><textarea id="oBio" placeholder="Tell pilots about your experience…"></textarea></div>
@@ -2839,15 +2883,24 @@ function viewOnboarding(){
       try{
         const prov=$("#oProv").value,pp=PROVINCES.find(x=>x[0]===prov);
         const cert=$("#oCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
-        const {data:prof,error}=await sb.from("provider_profiles").insert({
+        let {data:prof,error}=await sb.from("provider_profiles").insert({
           user_id:currentUser().id,display_name:$("#oName").value.trim(),province:prov,
           city:$("#oCity").value.trim(),lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||null,
-          years_experience:+$("#oYears").value||0,service_area:$("#oArea").value.trim()||null,
+          years_experience:yearsSince(+$("#oReviewerSince").value)||0,industry_since_year:+$("#oIndustrySince").value||null,reviewer_since_year:+$("#oReviewerSince").value||null,service_area:$("#oArea").value.trim()||null,
           pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
           credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
           availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))})
           .select("*").single();
-        if(error)throw error;
+        if(error&&/industry_since_year|reviewer_since_year/.test(error.message||"")){
+          const retry=await sb.from("provider_profiles").insert({
+            user_id:currentUser().id,display_name:$("#oName").value.trim(),province:prov,
+            city:$("#oCity").value.trim(),lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||null,
+            years_experience:yearsSince(+$("#oReviewerSince").value)||0,service_area:$("#oArea").value.trim()||null,
+            pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
+            credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
+            availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}).select("*").single();
+          if(retry.error)throw retry.error;prof=retry.data;
+        }else if(error)throw error;
         const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
         const qualified=OFFERINGS.filter(o=>
           (o.key==="roc-a"&&$("#oRoca").checked)||
@@ -2868,7 +2921,7 @@ function viewOnboarding(){
       return;
     }
     const prov=$("#oProv").value,pp=PROVINCES.find(p=>p[0]===prov);
-    const prof={id:uid(),name:$("#oName").value.trim(),city:$("#oCity").value.trim(),province:prov,lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:+$("#oYears").value||0,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
+    const prof={id:uid(),name:$("#oName").value.trim(),city:$("#oCity").value.trim(),province:prov,lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:yearsSince(+$("#oReviewerSince").value)||0,industrySince:+$("#oIndustrySince").value||null,reviewerSince:+$("#oReviewerSince").value||null,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
     PROVIDERS.push(prof);u.providerId=prof.id;u.role="provider";DB.roleOverride=null;
     OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city:prof.city,province:prov,lat:prof.lat,lng:prof.lng,img:IMG.kelowna,rating:0,reviews:0,verified:false,available:true}));
     saveDB();toast("Reviewer profile created — welcome to your studio.");navigateTo("/provider");
@@ -3125,7 +3178,9 @@ function viewStudio(params){
     <form class="panel" id="profileForm"><div class="form-grid">
       <div class="field"><label for="pfName">Display name</label><input id="pfName" type="text" value="${esc(p.name)}"></div>
       <div class="field"><label for="pfCity">City</label><input id="pfCity" type="text" value="${esc(p.city)}"></div>
-      <div class="field"><label for="pfYears">Years reviewing</label><input id="pfYears" type="number" min="0" value="${p.years}"></div>
+      <div class="field"><label for="pfIndustrySince">In the industry since (year)</label><input id="pfIndustrySince" type="number" min="1950" max="2100" value="${p.industrySince||""}" placeholder="e.g. 2015"></div>
+      <div class="field"><label for="pfReviewerSince">Reviewing / training since (year)</label><input id="pfReviewerSince" type="number" min="1950" max="2100" value="${p.reviewerSince||""}" placeholder="e.g. 2020"></div>
+      <p class="fine">Experience years update automatically every year from these start years.</p>
       <div class="field"><label for="pfArea">Service area</label><input id="pfArea" type="text" value="${esc(p.serviceArea||"")}"></div>
       <div class="field full"><label for="pfBio">Bio</label><textarea id="pfBio">${esc(p.bio)}</textarea></div>
     </div>
@@ -3313,14 +3368,18 @@ function viewStudio(params){
       }catch(err){toast(err.message||"Certificate couldn't be removed.");}});
   }
   const pf=$("#profileForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();
-    p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.years=+$("#pfYears").value||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();
+    p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.industrySince=+$("#pfIndustrySince").value||null;p.reviewerSince=+$("#pfReviewerSince").value||null;p.years=yearsSince(p.reviewerSince)||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();
     p.chargeTaxes=$("#pfChargeTax").checked;p.taxNumber=$("#pfTaxNumber").value.trim();
     p.taxRates=[...document.querySelectorAll(".pfTaxRate")].map(i=>({label:i.dataset.label,rate:+i.value||0}));
     if(p.chargeTaxes&&!p.taxNumber)return toast("Enter your tax number to charge taxes.");
     SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.city=p.city);
     if(SB_LIVE){
-      const {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,
-        years_experience:p.years,service_area:p.serviceArea,bio:p.bio}).eq("id",p.id);
+      let {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,
+        years_experience:p.years,industry_since_year:p.industrySince,
+        reviewer_since_year:p.reviewerSince,service_area:p.serviceArea,bio:p.bio}).eq("id",p.id);
+      if(error&&/industry_since_year|reviewer_since_year/.test(error.message||""))
+        ({error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,
+          years_experience:p.years,service_area:p.serviceArea,bio:p.bio}).eq("id",p.id));
       if(error)return toast(error.message);
       try{await sbApi("/api/claim-provider",{action:"provider_tax_update",provider_id:p.id,
         tax_number:p.taxNumber,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates});}
@@ -3472,7 +3531,8 @@ function viewPlatform(params){
         <div class="field"><label for="apProv">Province</label><select id="apProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
         <div class="field"><label for="apCity">City / aerodrome</label><input id="apCity" type="text" required placeholder="e.g. Kelowna"></div>
         <div class="field"><label for="apCert">Pilot certificate</label><select id="apCert"><option>Advanced Operations</option><option>Level 1 Complex</option></select></div>
-        <div class="field"><label for="apYears">Years reviewing</label><input id="apYears" type="number" min="0" value="1"></div>
+        <div class="field"><label for="apIndustrySince">In industry since (year)</label><input id="apIndustrySince" type="number" min="1950" max="2100" placeholder="e.g. 2015"></div>
+        <div class="field"><label for="apReviewerSince">Reviewing / training since (year)</label><input id="apReviewerSince" type="number" min="1950" max="2100" placeholder="e.g. 2020"></div>
         <div class="field"><label for="apTaxNumber">Tax number (optional)</label><input id="apTaxNumber" type="text" placeholder="GST/HST number"></div>
         <div class="field"><label><input type="checkbox" id="apChargeTax" style="width:auto"> Charges taxes</label></div>
         <div class="field full"><label><input type="checkbox" id="apRoca" style="width:auto"> Authorized ROC-A examiner</label></div>
@@ -3507,7 +3567,7 @@ function viewPlatform(params){
   const adminGroups=[
     {label:"Overview",note:"Where your reviewers and trainers are.",tabs:[["map","Map"]]},
     {label:"People",note:"Invite people, assign provincial admins, and manage reviewer profiles.",tabs:[["invite","Invite"],["provinces","Provinces"],["providers","Providers"]]},
-    {label:"Bookings & money",note:"Bookings, completion records, and the 70/30 payouts.",tabs:[["transactions","Transactions"],["records","Records"],["payouts","Payouts"]]},
+    {label:"Bookings & money",note:"Bookings, completion records, and the 70/30 payouts.",badge:DB.bookings.filter(b=>b.status==="disputed").length,tabs:[["transactions","Transactions"+(DB.bookings.some(b=>b.status==="disputed")?" ("+DB.bookings.filter(b=>b.status==="disputed").length+" disputed)":"")],["records","Records"],["payouts","Payouts"]]},
     {label:"Quality",note:"Screen reviews before they go public.",badge:pendingReviews,tabs:[["reviews","Reviews"+(pendingReviews?" ("+pendingReviews+" pending)":"")]]}];
   const activeGroup=adminGroups.find(g=>g.tabs.some(t=>t[0]===tab))||adminGroups[0];
   $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1><p class="sub">Pick a group, then a tab. Everything is still here — just sorted.</p>
@@ -3519,6 +3579,7 @@ function viewPlatform(params){
     <nav class="admin-groups" aria-label="Admin groups">${adminGroups.map(g=>`<a href="/platform?tab=${g.tabs[0][0]}" class="${g===activeGroup?"active":""}" ${g===activeGroup?'aria-current="true"':""}>${g.label}${g.badge?`<span class="grp-badge">${g.badge}</span>`:""}</a>`).join("")}</nav>
     ${activeGroup.tabs.length>1?`<nav class="admin-subtabs" aria-label="${activeGroup.label} tabs">${activeGroup.tabs.map(t=>`<a href="/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>`:""}
     <p class="fine admin-group-note">${activeGroup.note}</p>
+    ${DB.bookings.some(b=>b.status==="disputed")?`<div class="auth-note" style="margin:0 0 16px;border-color:#fca5a5;background:#fef2f2;color:#7f1d1d"><b>${DB.bookings.filter(b=>b.status==="disputed").length} disputed booking(s) need your attention.</b> Payout release is held while disputed. <a href="/platform?tab=transactions" style="font-weight:700;text-decoration:underline">Review in Transactions</a></div>`:""}
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true});
   if(tab==="map"){initMap(adminMapPins(),"",{admin:true});wireFindMe();}
@@ -3619,7 +3680,7 @@ function viewPlatform(params){
         const {data:prof,error}=await sb.from("provider_profiles").insert({
           user_id:null,invited_email:email,display_name:name,province:prov,city,
           lat:pp[2],lng:pp[3],bio:$("#apBio").value.trim()||null,
-          years_experience:+$("#apYears").value||0,pilot_certificate:cert,
+          years_experience:yearsSince(+$("#apReviewerSince").value)||0,industry_since_year:+$("#apIndustrySince").value||null,reviewer_since_year:+$("#apReviewerSince").value||null,pilot_certificate:cert,
           roc_a_examiner:$("#apRoca").checked,verified:true,
           tax_number:$("#apTaxNumber").value.trim()||null,charge_taxes:$("#apChargeTax").checked,
           tax_rates:defaultTaxRates(prov),

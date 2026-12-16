@@ -1,6 +1,7 @@
 // Transactional email for Drone Map Canada via Resend.
 // Env: RESEND_API_KEY, EMAIL_FROM (default below), SITE_URL.
 // Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
+import crypto from "node:crypto";
 import { env, siteUrl } from "./_lib.js";
 import { splitBaseCents, platformFeeOf } from "./_fees.js";
 
@@ -136,7 +137,7 @@ export function bookingReceiptEmail({ booking }) {
     <p style="color:${MUTED}">Escrow: your payment is released only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
     ${b.candidate_id ? btn("View my bookings", "/bookings")
       : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
-    ${btn("Create an account (optional)", `/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
+    ${btn("Create an account (optional)", "/register")}`}`);
   const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings`;
   return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)}] };
 }
@@ -243,6 +244,68 @@ export function inviteEmail({ name, role, province, url, existing }) {
   return { subject, html, text };
 }
 
+// Signed, expiring review link emailed after completion: candidate
+// (incl. guests) can review without an account; review stays pending
+// until platform admin screens it. Token = HMAC over booking+email+exp.
+export function reviewLinkFor(booking) {
+  const secret = env("REVIEW_LINK_SECRET") || env("CRON_SECRET") ||
+    env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!secret || !booking?.id || !booking?.candidate_email) return null;
+  const exp = Math.floor(Date.now() / 1000) + 90 * 24 * 3600;
+  const payload = `${booking.id}.${String(booking.candidate_email).toLowerCase()}.${exp}`;
+  const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  return `/review?booking=${encodeURIComponent(booking.id)}&exp=${exp}&token=${sig}`;
+}
+export function verifyReviewToken(booking, exp, token) {
+  const secret = env("REVIEW_LINK_SECRET") || env("CRON_SECRET") ||
+    env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!secret || !booking?.candidate_email || !exp || !token) return false;
+  if (Number(exp) < Math.floor(Date.now() / 1000)) return false;
+  const payload = `${booking.id}.${String(booking.candidate_email).toLowerCase()}.${exp}`;
+  const expected = Buffer.from(
+    crypto.createHmac("sha256", secret).update(payload).digest("hex"));
+  const got = Buffer.from(String(token));
+  return got.length === expected.length && crypto.timingSafeEqual(expected, got);
+}
+export const adminEmail = () =>
+  env("ADMIN_EMAIL") || env("EMAIL_REPLY_TO") || "admin@dronemapcanada.ca";
+
+export function disputeAlertEmail({ booking, reason, source, payoutStatus }) {
+  const b = booking;
+  const subject = `Dispute raised: ${b.service_title || "booking"} — admin action needed`;
+  const html = layout("A dispute needs your attention", `
+    <p>A dispute was raised (${esc(source || "candidate")}). Payout release is
+    held while the booking is disputed${payoutStatus === "paid"
+      ? " — note this payout had already been released, so a reversal/refund may need to be handled manually in Stripe" : ""}.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Candidate", b.candidate_name || b.candidate_email || "—"],
+      ["Candidate email", b.candidate_email || "—"],
+      ["Reviewer", b.provider_name || "—"],
+      ["Province", b.province || "—"],
+      ["Scheduled", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
+      ["Total paid", money(b.total_cents)],
+      ["Reason", reason || "—"],
+    ])}
+    ${btn("Open admin panel", "/platform?tab=transactions")}
+    <p style="color:${MUTED}">Review the booking and completion record, contact the candidate and reviewer, then refund, reassign, or release as appropriate. Reply to this email to reach Drone Map Canada support.</p>`);
+  const text = `Dispute raised: ${b.service_title} (${b.candidate_email || ""} / ${b.provider_name || ""}). Reason: ${reason || ""}. Admin: ${siteUrl()}/platform?tab=transactions`;
+  return { subject, html, text };
+}
+export function disputeCandidateEmail({ booking, reason }) {
+  const b = booking;
+  const subject = `We received your dispute: ${b.service_title || "your booking"}`;
+  const html = layout("Your dispute is with our team", `
+    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. We received your dispute and the platform admin has been brought in. Payout release is held while we review the booking and completion record.</p>
+    ${rows([["Service", b.service_title || "—"],["Reviewer", b.provider_name || "—"],
+      ["Scheduled", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
+      ["Total paid", money(b.total_cents)],["Your reason", reason || "—"]])}
+    <p style="color:${MUTED}">We'll email you once we've reviewed it. If you have anything else to add, just reply to this email.</p>
+    ${btn("View my bookings", "/bookings")}`);
+  const text = `We received your dispute for ${b.service_title}. The platform admin is reviewing it; payout is held. ${siteUrl()}/bookings`;
+  return { subject, html, text };
+}
+
 export function completionEmail({ booking, value }) {
   const b = booking;
   const subject = `Session completed: ${b.service_title || "your flight review"} `;
@@ -261,9 +324,9 @@ export function completionEmail({ booking, value }) {
       ...(value.tcAccount ? [["Candidate TC account #", value.tcAccount]] : []),
       ...(value.notes ? [["Reviewer notes", value.notes]] : []),
     ])}
+    ${reviewLinkFor(b) ? `<p>How was your session? Leave a review using your personal link below — no account needed. Reviews are screened by our team before they appear publicly.</p>${btn("Leave a review", reviewLinkFor(b))}` : ""}
     ${b.candidate_id ? btn("View in My bookings", "/bookings")
-      : `<p style="color:${MUTED}">You booked as a guest. To dispute or leave a review, optionally create an account using this same email address — this booking will be linked to it automatically.</p>
-    ${btn("Create an account (optional)", `/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
+      : `<p style="color:${MUTED}">You booked as a guest — no account needed. If anything is wrong, reply to this email and our team (including the platform admin) will help.</p>`}`);
   const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Details: ${siteUrl()}/bookings`;
   return { subject, html, text };
 }

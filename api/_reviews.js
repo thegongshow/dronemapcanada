@@ -3,6 +3,7 @@
 // was masked as "screened", so nothing reached Admin. Server-side
 // also tolerates live schema drift (body vs comment, candidate_name).
 import { db, env } from "./_lib.js";
+import { verifyReviewToken } from "./_email.js";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const PHOTO_BUCKET = "review-photos";
@@ -131,6 +132,38 @@ export async function submitReview(req, res, user) {
   }
   review.candidate_name = shortName(review.candidate_name);
   return res.status(200).json({ ok: true, review });
+}
+
+// Review via signed email link (guests included, no account needed).
+// Same screening: always inserted as pending for admin approval.
+export async function submitReviewByLink(req, res) {
+  const bookingId = req.body?.booking_id || "";
+  const rating = Math.round(Number(req.body?.rating));
+  const comment = String(req.body?.comment || "").trim().slice(0, 2000);
+  if (!UUID.test(bookingId) || !(rating >= 1 && rating <= 5))
+    return res.status(400).json({ error: "invalid_review",
+      message: "Pick a star rating and try again." });
+  const [booking] = await db(`bookings?id=eq.${bookingId}&select=*`);
+  if (!booking || !verifyReviewToken(booking, req.body?.exp, req.body?.token))
+    return res.status(403).json({ error: "invalid_link",
+      message: "This review link is invalid or has expired. Please contact Drone Map Canada support." });
+  if (booking.status !== "completed")
+    return res.status(400).json({ error: "not_completed",
+      message: "Reviews open after the session is completed." });
+  const existing = await db(`reviews?booking_id=eq.${bookingId}&select=id,status`);
+  if (existing?.length) return res.status(409).json({ error: "already_reviewed",
+    message: "You have already reviewed this session. Thank you!" });
+  const review = await insertReview({
+    booking_id: booking.id, service_id: booking.service_id || null,
+    provider_id: booking.provider_id || null,
+    provider_user_id: booking.provider_user_id || null,
+    candidate_id: booking.candidate_id || null,
+    candidate_name: booking.candidate_name || "",
+    rating, province: booking.province || null,
+    status: "pending", comment: comment || null, photo_url: null,
+  });
+  return res.status(200).json({ ok: true,
+    review: { id: review.id, status: "pending" } });
 }
 
 export async function listReviews(req, res, user) {
