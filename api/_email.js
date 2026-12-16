@@ -3,8 +3,8 @@
 // Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
 import { env, siteUrl } from "./_lib.js";
 
-const TEAL = "#1e4634", SIGNAL = "#b45309", BG = "#f6f3ec",
-  INK = "#1c2a22", MUTED = "#5f6f63", BORDER = "#ddd6c4";
+const TEAL = "#12355b", SIGNAL = "#0284c7", BG = "#0b1b2e",
+  INK = "#10233a", MUTED = "#526a80", BORDER = "#d5e2ee";
 
 export const emailConfigured = () => Boolean(env("RESEND_API_KEY"));
 const from = () => env("EMAIL_FROM") || "Drone Map Canada <hello@dronemapcanada.ca>";
@@ -20,7 +20,7 @@ function layout(title, bodyHtml) {
   <div style="background:${TEAL};border-radius:20px 20px 0 0;padding:28px 32px">
     <img src="${siteUrl()}/logo.svg" alt="" width="40" height="40" style="display:inline-block;vertical-align:middle;border-radius:10px">
     <span style="color:#fff;font-weight:800;font-size:22px;margin-left:10px">Drone Map Canada</span>
-    <div style="color:#d8e4d8;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training</div>
+    <div style="color:#bae6fd;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training</div>
   </div>
   <div style="background:#fff;border:1px solid ${BORDER};border-top:none;border-radius:0 0 20px 20px;padding:32px">
     <h1 style="margin:0 0 16px;font-size:24px;line-height:1.2">${esc(title)}</h1>
