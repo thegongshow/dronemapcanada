@@ -76,9 +76,9 @@ export function welcomeProviderEmail({ name, city, province }) {
       <li>Complete Stripe payout setup so we can pay you (70% of each booking total, including 70% of any tax collected).</li>
       <li>Add your tax number in Studio → Profile → Taxes if you charge GST/HST/PST.</li>
     </ol>
-    ${btn("Open your studio", "/#/provider")}
+    ${btn("Open your studio", "/provider")}
     <p style="color:${MUTED}">Questions? Just reply to this email.</p>`);
-  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/#/provider — review services/prices, set availability, and complete Stripe payout setup.`;
+  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/provider — review services/prices, set availability, and complete Stripe payout setup.`;
   return { subject, html, text };
 }
 
@@ -134,10 +134,10 @@ export function bookingReceiptEmail({ booking }) {
       ["Total paid", money(b.total_cents)],
     ])}
     <p style="color:${MUTED}">Escrow: your payment is released only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
-    ${b.candidate_id ? btn("View my bookings", "/#/bookings")
+    ${b.candidate_id ? btn("View my bookings", "/bookings")
       : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
-    ${btn("Create an account (optional)", `/#/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
-  const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/#/bookings`;
+    ${btn("Create an account (optional)", `/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
+  const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings`;
   return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)}] };
 }
 
@@ -159,8 +159,8 @@ export function providerBookingEmail({ booking }) {
            ["Amount split 70/30 (service + tax)", money(splitBaseCents(b))]] : []),
     ])}
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
-    ${btn("Open your studio", "/#/provider")}`);
-  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/#/provider`;
+    ${btn("Open your studio", "/provider")}`);
+  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/provider`;
   return { subject, html, text };
 }
 
@@ -179,8 +179,8 @@ export function payoutReleasedEmail({ payout, booking, share }) {
            ["Total paid by candidate", money(booking.total_cents)]] : []),
       ["Your share", money(amount)],
     ])}
-    ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/#/provider" : "/#/admin")}`);
-  const text = `Payout released: ${money(amount)} for ${booking?.service_title || "a completed booking"}. ${siteUrl()}${isProvider ? "/#/provider" : "/#/admin"}`;
+    ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/provider" : "/admin")}`);
+  const text = `Payout released: ${money(amount)} for ${booking?.service_title || "a completed booking"}. ${siteUrl()}${isProvider ? "/provider" : "/admin"}`;
   return { subject, html, text };
 }
 
@@ -199,10 +199,10 @@ export function payoutSetupEmail({ name, role, province, url }) {
     ${url ? `<p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Link my bank account securely</a></p>
     <p style="color:${MUTED}">Sign in, then use the “Set up payouts” button in your
     ${isAdmin ? "province desk" : "reviewer studio"} — Stripe's secure setup opens from there.</p>`
-    : btn("Set up payouts", isAdmin ? "/#/admin" : "/#/provider")}
+    : btn("Set up payouts", isAdmin ? "/admin" : "/provider")}
     <p style="color:${MUTED}">Payouts are released as soon as a session is
     marked completed, then sent to your bank automatically.</p>`);
-  const text = `Link your bank account to get paid your ${share} on Drone Map Canada: sign in at ${url || siteUrl() + (isAdmin ? "/#/admin" : "/#/provider")} and use the Set up payouts button (secure Stripe setup).`;
+  const text = `Link your bank account to get paid your ${share} on Drone Map Canada: sign in at ${url || siteUrl() + (isAdmin ? "/admin" : "/provider")} and use the Set up payouts button (secure Stripe setup).`;
   return { subject, html, text };
 }
 
@@ -216,8 +216,8 @@ export function providerInviteEmail({ name, city, province }) {
     and your profile, services, and studio link to you automatically. Then
     we'll email you a secure link to connect your bank account so your 70%
     payout share (including its share of any tax collected) can be paid to you.</p>
-    ${btn("Create my account", "/#/register")}`);
-  const text = `Claim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/#/register — then we'll send a secure link to connect your bank account for payouts.`;
+    ${btn("Create my account", "/register")}`);
+  const text = `Claim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/register — then we'll send a secure link to connect your bank account for payouts.`;
   return { subject, html, text };
 }
 
@@ -261,9 +261,9 @@ export function completionEmail({ booking, value }) {
       ...(value.tcAccount ? [["Candidate TC account #", value.tcAccount]] : []),
       ...(value.notes ? [["Reviewer notes", value.notes]] : []),
     ])}
-    ${b.candidate_id ? btn("View in My bookings", "/#/bookings")
+    ${b.candidate_id ? btn("View in My bookings", "/bookings")
       : `<p style="color:${MUTED}">You booked as a guest. To dispute or leave a review, optionally create an account using this same email address — this booking will be linked to it automatically.</p>
-    ${btn("Create an account (optional)", `/#/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
-  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Details: ${siteUrl()}/#/bookings`;
+    ${btn("Create an account (optional)", `/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
+  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Details: ${siteUrl()}/bookings`;
   return { subject, html, text };
 }

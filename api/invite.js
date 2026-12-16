@@ -218,7 +218,7 @@ export default async function handler(req, res) {
       }
     }
 
-    const invite_url = `${siteUrl()}/#/register?invite=${role}` +
+    const invite_url = `${siteUrl()}/register?invite=${role}` +
       (role === "province_admin" && province ? `&province=${province}` : "") +
       `&email=${encodeURIComponent(email)}` +
       (name ? `&name=${encodeURIComponent(name)}` : "");

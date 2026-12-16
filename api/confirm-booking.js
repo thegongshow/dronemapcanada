@@ -1,7 +1,7 @@
 // POST /api/confirm-booking
 // Return-from-checkout fallback: if the Stripe webhook was delayed,
 // misconfigured, or failed signature verification, the candidate's
-// browser calls this on landing back at #/bookings?paid=1 (and on any
+// browser calls this on landing back at /bookings?paid=1 (and on any
 // later bookings view while a booking is still pending_payment). The
 // server re-verifies payment directly with Stripe (never trusts the
 // client), checks the booking belongs to the signed-in candidate (or

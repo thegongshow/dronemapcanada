@@ -63,7 +63,7 @@ export default async function handler(req, res) {
     if (acct.stripe_onboarding_complete)
       return res.status(200).json({ url: null, complete: true });
     const url = await connectOnboardingLink(acct.stripe_account_id,
-      role === "province_admin" ? "/#/admin" : "/#/provider");
+      role === "province_admin" ? "/admin" : "/provider");
     let emailed = null;
     if (req.body?.email_link)
       emailed = await emailPayoutSetup({ userId: user.id, email: user.email,

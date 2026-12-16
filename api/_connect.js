@@ -121,7 +121,7 @@ export async function ensureConnectAccount(userId, email, name) {
 }
 
 export async function connectOnboardingLink(accountId, returnPath) {
-  const path = returnPath || "/#/provider";
+  const path = returnPath || "/provider";
   const link = (refresh_url, return_url) => stripeV2("core/account_links", {
     account: accountId,
     use_case: {
@@ -153,7 +153,7 @@ export async function emailPayoutSetup({ userId, email, name, role, province }) 
     const acct = await ensureConnectAccount(userId, email, name);
     if (acct.stripe_onboarding_complete)
       return { sent: false, skipped: "already_complete" };
-    const returnPath = role === "province_admin" ? "/#/admin" : "/#/provider";
+    const returnPath = role === "province_admin" ? "/admin" : "/provider";
     return await sendEmail({ to: email,
       ...payoutSetupEmail({ name, role, province,
                             url: `${siteUrl()}${returnPath}` }) });

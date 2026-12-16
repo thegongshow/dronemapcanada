@@ -285,8 +285,8 @@ export default async function handler(req, res) {
         service_title: service.title, provider_name: service.provider_name || "",
         scheduled_date, scheduled_time, guest: user ? "false" : "true" },
       success_url: user
-        ? `${siteUrl()}/#/bookings?paid=1&session_id={CHECKOUT_SESSION_ID}`
-        : `${siteUrl()}/#/booking-confirmed?session_id={CHECKOUT_SESSION_ID}` +
+        ? `${siteUrl()}/bookings?paid=1&session_id={CHECKOUT_SESSION_ID}`
+        : `${siteUrl()}/booking-confirmed?session_id={CHECKOUT_SESSION_ID}` +
           `&email=${encodeURIComponent(candidateEmail)}&name=${encodeURIComponent(candidateName)}`,
       cancel_url: `${siteUrl()}/services/${serviceSlug(service)}?cancelled=1`,
     };
