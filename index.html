@@ -926,7 +926,7 @@ const OFFERINGS=[
  {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={hero:"/hero-curtis.svg",reviewer:"/reviewer.svg"};
+const IMG={hero:"/hero-curtis.svg",login:"/login-curtis.svg",reviewer:"/reviewer.svg"};
 let SERVICES=[];
 PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
   const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
@@ -1692,7 +1692,7 @@ function viewHome(params){
         <div><b>${new Set(PROVIDERS.filter(isPublicProvider).map(p=>p.province)).size}</b><span>Provinces with reviewers</span></div>
       </div>
       </div>
-      <div class="hero-img"><img src="${IMG.hero}" alt="Drone flight reviewer with a clipboard in Vancouver, Canada" onerror="this.remove()"></div>
+      <div class="hero-img"><img src="${IMG.hero}" alt="Drone flight reviewer with a clipboard in front of a map of Canada" onerror="this.remove()"></div>
      </div>
       <form class="search-card" id="searchForm">
         <div class="field"><label for="fProvince">Province</label>
@@ -2278,7 +2278,7 @@ function viewAuth(mode,params){
    <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
     <h2>${reviewerIntent?"Become a reviewer on Drone Map Canada":"Drone flight reviews and training, mapped across Canada"}</h2>
     <p>${reviewerIntent?"Create your reviewer profile, set your own prices, and get paid securely after each completed review.":"Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection."}</p>
-    <img src="${reviewerIntent?IMG.reviewer:IMG.hero}" alt="${reviewerIntent?"Flight reviewer assessing a pilot flying a drone in Canada":""}" onerror="this.remove()"></div>
+    <img src="${reviewerIntent?IMG.reviewer:IMG.login}" alt="${reviewerIntent?"Flight reviewer assessing a pilot flying a drone in Canada":"Flight reviewer flying a DJI Mini 5 Pro drone in Canada"}" onerror="this.remove()"></div>
    <form class="auth-card" id="authForm">
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
