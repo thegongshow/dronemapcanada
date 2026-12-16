@@ -1526,7 +1526,14 @@ function parseRoute(){
 }
 let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
 function destroyMap(){if(map){map.remove();map=null;}_userMarker=null;}
+if("scrollRestoration" in history)history.scrollRestoration="manual";
 function render(){
+  const preserve=_preserveScrollY!=null||_scrollToTraining;
+  const r=renderRoute();
+  if(!preserve){window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));setTimeout(()=>window.scrollTo(0,0),50);}
+  return r;
+}
+function renderRoute(){
   destroyMap();updateChrome();
   if(isAuthCallback()){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Signing you in…</h3><p>One moment while we finish your Google sign-in.</p></div></div>';return;}
   const {parts,params}=parseRoute();
