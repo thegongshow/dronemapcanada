@@ -1082,7 +1082,11 @@ function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
   providerId:(b&&b.providerId)||r.provider_id||(prov?prov.id:null),
   providerUserId:r.provider_user_id||(b&&b.providerUserId)||null,
   providerName:r.provider_name||(b&&b.providerName)||(prov&&prov.name)||"",
-  adminName:r.admin_name||"Platform treasury",
+  adminName:r.admin_name||"Platform treasury",adminUserId:r.admin_user_id||null,
+  subtotalCents:subtotal,taxCents:b?(num(b.taxCents)??Math.max(0,gross-subtotal)):Math.max(0,gross-subtotal),
+  createdAt:r.created_at?String(r.created_at).slice(0,10):null,
+  providerTransferId:r.provider_transfer_id||r.stripe_transfer_id||"",
+  adminTransferId:r.admin_transfer_id||"",
   status,paidAt:(r.paid_at||r.released_at)?String(r.paid_at||r.released_at).slice(0,10):null,
   reference:r.provider_transfer_id||r.stripe_transfer_id||r.admin_transfer_id||r.notes||""};}
 
@@ -2720,8 +2724,19 @@ function wireRecords(bookings,opts={}){
       ${b.status==="disputed"&&b.disputeReason?`<p class="fine" style="color:#b91c1c;margin-top:8px"><b>Dispute:</b> ${esc(b.disputeReason)}</p>`:""}
       <div class="row-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);}));
 }
-function payoutTable(list,actions){
+function payoutTable(list,actions,detailed){
   if(!list.length)return `<div class="empty"><h3>No payouts yet</h3><p>Completed bookings create 70/30 payout records here.</p></div>`;
+  if(detailed)return `<div class="panel table-wrap"><table><thead><tr><th>Booking</th><th>Province</th><th>Total</th><th>Reviewer 70%</th><th>Province 30%</th><th>Status / transfers</th><th></th></tr></thead><tbody>
+  ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);
+    const provAdmin=DB.provinceAdmins[po.province];
+    return `<tr data-payout-row><td><b>${esc(b?b.serviceTitle:"Booking")}</b><br><span class="meta">Candidate: ${esc(b?b.candidateName:"—")}${b&&b.candidateEmail?" ("+esc(b.candidateEmail)+")":""}<br>Reviewer: ${esc(po.providerName||(b?b.providerName:"—"))}<br>${b?esc(b.city)+", "+esc(b.province)+" · "+esc(b.date)+" "+esc(b.time):""}${po.createdAt?"<br>Payout created "+esc(po.createdAt):""}</span></td>
+    <td><b>${esc(po.province||"—")}</b><br><span class="meta">${esc(provName(po.province))}<br>Provincial admin: ${provAdmin?esc(provAdmin):"Unassigned"}</span></td>
+    <td>${money(po.grossCents)}<br><span class="meta">Subtotal ${money(po.subtotalCents??po.grossCents)}<br>Tax ${money(po.taxCents||0)}</span></td>
+    <td>${money(po.providerCents)}<br><span class="meta">${po.providerTransferId?"Sent ✓<br>"+esc(po.providerTransferId):"Not sent yet"}</span></td>
+    <td>${money(po.adminCents)}<br><span class="meta">${po.adminTransferId?"Sent ✓<br>"+esc(po.adminTransferId):(provAdmin?"Not sent yet":"Held — no provincial admin assigned")}</span></td>
+    <td>${statusBadge(po.status)}${po.paidAt?`<br><span class="meta">Paid ${esc(po.paidAt)}</span>`:""}</td>
+    <td>${actions?actions(po):""}</td></tr>`;}).join("")}
+  </tbody></table></div>`;
   return `<div class="panel table-wrap"><table><thead><tr><th>Booking</th><th>Province</th><th>Gross</th><th>Reviewer 70%</th><th>Province 30%</th><th>Status</th><th></th></tr></thead><tbody>
   ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);return `<tr><td>${esc(b?b.serviceTitle:po.bookingId)}<br><span class="meta">${esc(po.providerName)}</span></td><td>${esc(po.province||"—")}</td><td>${money(po.grossCents)}</td><td>${money(po.providerCents)}</td><td>${money(po.adminCents)}</td><td>${statusBadge(po.status)}${po.reference?`<br><span class="meta">${esc(po.reference)}</span>`:""}</td><td>${actions?actions(po):""}</td></tr>`;}).join("")}
   </tbody></table></div>`;
@@ -3116,7 +3131,7 @@ function adminMapPins(){
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
   if(!["map","invite","provinces","providers","transactions","records","payouts","reviews"].includes(tab))tab="map";
-  if(tab==="provinces"||tab==="providers")sbLoadProvinceAdmins();
+  if(tab==="provinces"||tab==="providers"||tab==="payouts")sbLoadProvinceAdmins();
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";
@@ -3162,7 +3177,28 @@ function viewPlatform(params){
     <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
     :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`);
   if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true});
-  if(tab==="payouts")body=payoutTable(DB.payouts,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"");
+  if(tab==="payouts"){
+    const payProv=(params.get("payProv")||"ALL").toUpperCase();
+    const payStatus=params.get("payStatus")||"all";
+    const filtered=DB.payouts.filter(po=>(payProv==="ALL"||po.province===payProv)&&(payStatus==="all"||po.status===payStatus));
+    const byProv=PROVINCES.map(pr=>{
+      const rows=DB.payouts.filter(po=>po.province===pr[0]);
+      const pendRows=rows.filter(po=>po.status==="pending"),paidRows=rows.filter(po=>po.status==="paid");
+      return {code:pr[0],name:pr[1],admin:DB.provinceAdmins[pr[0]],count:rows.length,
+        gross:rows.reduce((a,x)=>a+x.grossCents,0),
+        pendProv:pendRows.reduce((a,x)=>a+x.providerCents,0),pendAdmin:pendRows.reduce((a,x)=>a+x.adminCents,0),
+        paidProv:paidRows.reduce((a,x)=>a+x.providerCents,0),paidAdmin:paidRows.reduce((a,x)=>a+x.adminCents,0)};
+    }).filter(r=>r.count||r.admin);
+    body=`<p class="sub">Every payout in every province and territory. Filter by province or status, or search by candidate, reviewer, service, or transfer reference.</p>
+    <div class="tabs" style="margin-top:6px;flex-wrap:wrap">${[["ALL","All provinces"],...PROVINCES.map(pr=>[pr[0],pr[0]])].map(t=>`<a href="#/platform?tab=payouts&payProv=${t[0]}&payStatus=${payStatus}" class="${payProv===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs" style="margin-top:8px">${[["all","All statuses"],["pending","Pending"],["paid","Paid"]].map(t=>`<a href="#/platform?tab=payouts&payProv=${payProv}&payStatus=${t[0]}" class="${payStatus===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="field" style="max-width:420px;margin:14px 0"><label for="paySearch">Search payouts</label><input id="paySearch" type="search" placeholder="Candidate, reviewer, service, province, transfer…"></div>
+    ${byProv.length?`<h2 style="margin:18px 0 10px">Payouts by province</h2><div class="panel table-wrap"><table><thead><tr><th>Province</th><th>Provincial admin</th><th>Payouts</th><th>Gross</th><th>Pending (reviewer / province)</th><th>Paid (reviewer / province)</th></tr></thead><tbody>
+      ${byProv.map(r=>`<tr><td><a href="#/platform?tab=payouts&payProv=${r.code}"><b>${r.code}</b> ${esc(r.name)}</a></td><td>${r.admin?esc(r.admin):'<span class="prov-unassigned">Unassigned</span>'}</td><td>${r.count}</td><td>${money(r.gross)}</td><td>${money(r.pendProv)} / ${money(r.pendAdmin)}</td><td>${money(r.paidProv)} / ${money(r.paidAdmin)}</td></tr>`).join("")}
+      </tbody></table></div>`:""}
+    <h2 style="margin:22px 0 10px">${payProv==="ALL"?"All payouts":esc(provName(payProv))+" payouts"} (${filtered.length})</h2>
+    <div id="payList">${payoutTable(filtered,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"",true)}</div>`;
+  }
   if(tab==="providers")body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add a provider manually</h3>
       <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with the five preset services. <b>No email is sent</b> — you'll get a sign-up link to copy and send to them yourself. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
@@ -3246,6 +3282,10 @@ function viewPlatform(params){
     btn.disabled=false;btn.textContent="Send invitation";
   });
   if(tab==="transactions")wireBookingActions();
+  const paySearch=$("#paySearch");if(paySearch)paySearch.addEventListener("input",()=>{
+    const q=paySearch.value.toLowerCase();
+    document.querySelectorAll("[data-payout-row]").forEach(tr=>{
+      tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
   document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.pa,email=$("#pa-"+code).value.trim().toLowerCase();
     if(!email)return toast("Enter an email to assign.");
