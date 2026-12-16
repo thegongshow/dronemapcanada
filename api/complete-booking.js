@@ -17,6 +17,7 @@
 import { configured, notConfigured, db, requireUser, bookingRequiresTc } from "./_lib.js";
 import { releaseOne } from "./_release.js";
 import { splitBaseCents, platformFeeOf } from "./_fees.js";
+import { resolveCompletionSchool } from "./_schools.js";
 import { sendEmail, completionEmail, disputeAlertEmail,
   disputeCandidateEmail, adminEmail } from "./_email.js";
 
@@ -57,7 +58,10 @@ export function validateCompletion(b, { requiresTc = true } = {}) {
   }
   if (notes.length > 2000)
     fields.notes = "Notes must be 2000 characters or fewer.";
-  return { fields, value: { date, start, end, result, tc, notes, pilotCert, tcAccount } };
+  const schoolId = String(b.tc_school_id || "").trim();
+  if (schoolId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId))
+    fields.tc_school_id = "Pick the flight school this review was submitted under.";
+  return { fields, value: { date, start, end, result, tc, notes, pilotCert, tcAccount, schoolId } };
 }
 
 async function profileOf(userId) {
@@ -207,11 +211,26 @@ async function complete(req, res, user, body) {
   if (!onBehalf && booking.scheduled_date && value.date < booking.scheduled_date)
     return bad(res, "completion_before_scheduled_date");
 
+  // Flight reviews are submitted under a Transport Canada self-declared
+  // school: explicit choice wins, else the provider's affiliation.
+  // Required once schools exist for the booking's province, so the
+  // province admin and platform admin can track submissions (TC does
+  // not report results back to the school). Never blocks completion
+  // before the schools migration/list exists.
+  const requiresTc = await bookingRequiresTc(booking);
+  const { school, schools, error: schoolError, message: schoolMessage } =
+    await resolveCompletionSchool({ booking, schoolId: value.schoolId });
+  if (schoolError) return bad(res, schoolError, { tc_school_id: schoolMessage });
+  if (requiresTc && !school && (schools || []).some(
+        (x) => x.province === String(booking.province || "").toUpperCase()))
+    return bad(res, "school_required", { tc_school_id:
+      "Pick the flight school this review was submitted under." });
+  value.schoolId = school ? school.id : "";
+  value.schoolName = school ? school.name : "";
+
   const now = new Date();
   // Conditional transition: a dispute landing first wins the race.
-  const transitioned = await db(`bookings?id=eq.${booking.id}&status=eq.scheduled`, {
-    method: "PATCH", prefer: "return=representation",
-    body: {
+  const transitionBody = {
       status: "completed",
       completed_at: now.toISOString(),
       completion_date: value.date,
@@ -228,8 +247,22 @@ async function complete(req, res, user, body) {
         ? { provider_user_id: providerUserId } : {}),
       // Immediate release: no dispute-window wait.
       dispute_window_ends: now.toISOString(),
-    },
-  });
+      completion_school_id: school ? school.id : null,
+      completion_school_name: school ? school.name : null,
+  };
+  let transitioned;
+  try {
+    transitioned = await db(`bookings?id=eq.${booking.id}&status=eq.scheduled`, {
+      method: "PATCH", prefer: "return=representation", body: transitionBody });
+  } catch (e) {
+    // Schools migration not run yet: complete without the snapshot
+    // columns rather than stranding the payout.
+    if (!/completion_school|column|schema cache/i.test(e.message || "")) throw e;
+    const { completion_school_id: _sid, completion_school_name: _sname,
+      ...noSchool } = transitionBody;
+    transitioned = await db(`bookings?id=eq.${booking.id}&status=eq.scheduled`, {
+      method: "PATCH", prefer: "return=representation", body: noSchool });
+  }
   if (!transitioned?.length) return bad(res, "booking_not_scheduled");
 
   // Create the pending 70/30 payout (split incl. tax).
@@ -260,6 +293,8 @@ async function complete(req, res, user, body) {
           tc_reference_number: value.tc || null,
           candidate_pilot_certificate_number: value.pilotCert || null,
           candidate_tc_account_number: value.tcAccount || null,
+          completion_school_id: school ? school.id : null,
+          completion_school_name: school ? school.name : null,
           notes: value.notes || null,
           subtotal_cents: subtotal,
           tax_cents: booking.tax_cents || 0,
@@ -269,10 +304,14 @@ async function complete(req, res, user, body) {
           province_cents: adminCents,
           booking_status: "completed",
         };
-    // Retry without platform_fee_cents before that migration runs.
+    // Retry without newer columns before those migrations run.
     const { platform_fee_cents: _pf, ...recordNoFee } = recordBody;
+    const { completion_school_id: _rsid, completion_school_name: _rsname,
+      ...recordNoSchool } = recordBody;
+    const { completion_school_id: _rsid2, completion_school_name: _rsname2,
+      ...recordCore } = recordNoFee;
     let inserted = null, recordErr = null;
-    for (const body of [recordBody, recordNoFee]) {
+    for (const body of [recordBody, recordNoFee, recordNoSchool, recordCore]) {
       try {
         inserted = await db("service_records?on_conflict=booking_id", {
           method: "POST",

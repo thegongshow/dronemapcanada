@@ -16,6 +16,8 @@ import { emailPayoutSetup, refreshOnboardingStatus, fetchConnectStatus } from ".
 import { myBookings, adminClearBookings, adminReassignBooking } from "./_bookings.js";
 import { deleteAccount } from "./_account.js";
 import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
+import { listSchools, adminSchoolSave, adminSchoolDelete,
+  providerSchoolUpdate } from "./_schools.js";
 
 // Seeded owner profile: claimable by the platform admin account(s).
 const OWNER_EMAILS = ["therealrobinbloch@gmail.com", "admin@dronemapcanada.ca"];
@@ -180,9 +182,13 @@ export default async function handler(req, res) {
       // migration adding those columns has been run.
       let providers;
       try {
-        providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year&order=created_at`);
+        providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year,tc_school_id,tc_school_name&order=created_at`);
       } catch {
-        providers = await db(`provider_profiles?select=${baseCols}&order=created_at`);
+        try {
+          providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year&order=created_at`);
+        } catch {
+          providers = await db(`provider_profiles?select=${baseCols}&order=created_at`);
+        }
       }
       const services = await db("services?select=*&order=created_at");
       return res.status(200).json({ providers, services });
@@ -260,6 +266,21 @@ export default async function handler(req, res) {
     try { return await adminStripeStatus(req, res, user); }
     catch (e) { console.error("admin stripe status failed", e);
       return res.status(500).json({ error: "stripe_status_failed" }); }
+  }
+  if (["list_schools","admin_school_save","admin_school_delete",
+       "provider_school_update"].includes(req.body?.action)) {
+    try {
+      if (req.body.action === "list_schools")
+        return await listSchools(req, res, user);
+      if (req.body.action === "admin_school_save")
+        return await adminSchoolSave(req, res, user);
+      if (req.body.action === "admin_school_delete")
+        return await adminSchoolDelete(req, res, user);
+      return await providerSchoolUpdate(req, res, user);
+    } catch (e) {
+      console.error("schools action failed", e);
+      return res.status(500).json({ error: "schools_failed" });
+    }
   }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
   if (req.body?.action === "admin_reassign_booking") return adminReassignBooking(req, res);

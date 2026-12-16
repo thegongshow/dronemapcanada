@@ -1,0 +1,97 @@
+-- Transport Canada self-declared flight schools.
+-- Admin-editable list: each school sits in a province and is managed by
+-- that province's admin (manager_email / manager_user_id). Providers are
+-- affiliated with a school; flight-review completions record which
+-- school the review was submitted under, plus the TC reference number,
+-- because Transport Canada does not send submission results back to the
+-- school through the Drone Management Portal. Idempotent: safe to re-run.
+create table if not exists public.tc_schools (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  province text not null,
+  manager_email text,
+  manager_user_id uuid,
+  active boolean not null default true,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists tc_schools_province_idx
+  on public.tc_schools (province, active, name);
+create unique index if not exists tc_schools_name_province_idx
+  on public.tc_schools (lower(name), province);
+
+-- Provider affiliation (id + denormalized name so records stay readable
+-- even if a school is later renamed or removed).
+alter table public.provider_profiles
+  add column if not exists tc_school_id uuid references public.tc_schools(id) on delete set null,
+  add column if not exists tc_school_name text;
+
+-- Completion snapshot: school the flight review was submitted under.
+alter table public.bookings
+  add column if not exists completion_school_id uuid references public.tc_schools(id) on delete set null,
+  add column if not exists completion_school_name text;
+
+alter table public.service_records
+  add column if not exists completion_school_id uuid,
+  add column if not exists completion_school_name text;
+
+-- Keep the service-record trigger carrying the school snapshot.
+create or replace function public.sync_service_record() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare admin_cents integer;
+begin
+  if new.completion_result is null
+     or new.status not in ('completed','disputed') then
+    return new;
+  end if;
+  admin_cents := round(coalesce(new.subtotal_cents, new.total_cents, 0) * 0.3);
+  insert into public.service_records (
+    booking_id, provider_id, provider_user_id, provider_name,
+    candidate_id, candidate_name, candidate_email, service_title,
+    city, province, completion_date, completion_start_time,
+    completion_end_time, result, tc_reference_number,
+    candidate_pilot_certificate_number, candidate_tc_account_number,
+    completion_school_id, completion_school_name,
+    notes, subtotal_cents, tax_cents, total_cents, provider_cents,
+    province_cents, candidate_confirmed, booking_status, updated_at)
+  values (
+    new.id, new.provider_id, new.provider_user_id, new.provider_name,
+    new.candidate_id, new.candidate_name, new.candidate_email,
+    new.service_title, new.city, new.province, new.completion_date,
+    new.completion_start_time, new.completion_end_time,
+    new.completion_result, new.tc_reference_number,
+    new.candidate_pilot_certificate_number,
+    new.candidate_tc_account_number,
+    new.completion_school_id, new.completion_school_name,
+    new.completion_notes,
+    coalesce(new.subtotal_cents, new.total_cents),
+    coalesce(new.tax_cents, 0), new.total_cents,
+    coalesce(new.total_cents,0) - admin_cents, admin_cents,
+    coalesce(new.candidate_confirmed, false), new.status, now())
+  on conflict (booking_id) do update set
+    result = excluded.result,
+    tc_reference_number = excluded.tc_reference_number,
+    candidate_pilot_certificate_number =
+      excluded.candidate_pilot_certificate_number,
+    candidate_tc_account_number = excluded.candidate_tc_account_number,
+    completion_school_id = excluded.completion_school_id,
+    completion_school_name = excluded.completion_school_name,
+    notes = excluded.notes,
+    candidate_confirmed = excluded.candidate_confirmed,
+    booking_status = excluded.booking_status,
+    updated_at = now();
+  return new;
+end $$;
+
+-- Schools are managed server-side (service role). Authenticated users
+-- may read the list (names/provinces are not private); writes go
+-- through the platform-admin API action only.
+alter table public.tc_schools enable row level security;
+grant select on public.tc_schools to authenticated;
+grant all on public.tc_schools to service_role;
+drop policy if exists tc_schools_read on public.tc_schools;
+create policy tc_schools_read on public.tc_schools
+  for select to authenticated using (true);
+
+notify pgrst, 'reload schema';
