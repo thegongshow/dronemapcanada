@@ -1876,21 +1876,29 @@ function initMap(results,province,opts={}){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[54,-96.5],zoom:4,zoomSnap:0,worldCopyJump:true});
-  /* detectRetina loads the next zoom level's tiles on HiDPI screens
-     (including Windows display scaling), so the map stays sharp
-     instead of stretching standard tiles — especially at the
-     fractional zoom used to frame Canada. maxNativeZoom stops
-     requests past the imagery's real detail level. */
-  const tileOpts={detectRetina:true,maxZoom:19,maxNativeZoom:18,updateWhenZooming:false,keepBuffer:3};
+  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[54,-96.5],zoom:4,
+    minZoom:3,maxZoom:19,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:80,
+    bounceAtZoomLimits:false,worldCopyJump:true});
+  /* Resolution: quarter-level zoom snapping avoids the heavy tile
+     stretching that made labels/imagery look soft at arbitrary
+     fractional zooms, while still framing Canada neatly.
+     detectRetina loads the next zoom level's tiles on HiDPI screens
+     (including Windows display scaling). Each layer is capped at
+     the deepest level where Esri actually publishes detail for it
+     (imagery/topo 19, roads 18, place labels 16); past that Leaflet
+     scales the deepest real tile instead of requesting blank or
+     pre-upscaled tiles. keepBuffer/updateWhenIdle preload a wider
+     ring so panning does not flash low-detail placeholders. */
+  const tileOpts={detectRetina:true,maxZoom:19,updateWhenZooming:false,
+    updateWhenIdle:false,keepBuffer:4};
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
+    {...tileOpts,maxNativeZoom:19,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+    {...tileOpts,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
   const satRoads=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,pane:"overlayPane",opacity:.85});
+    {...tileOpts,maxNativeZoom:18,pane:"overlayPane",opacity:.85});
   const satLabels=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,pane:"overlayPane"});
+    {...tileOpts,maxNativeZoom:16,pane:"overlayPane"});
   satellite.addTo(map);satRoads.addTo(map);satLabels.addTo(map);
   const toggle=L.control({position:"topright"});
   toggle.onAdd=()=>{
