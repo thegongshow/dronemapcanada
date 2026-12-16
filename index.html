@@ -885,6 +885,157 @@ input,select,textarea{font-size:16px!important}
 .switch input:checked+i{background:#0369a1!important;box-shadow:inset 0 0 0 2px #38bdf8}
 .tabs a.active:focus-visible,.admin-groups a.active:focus-visible,.admin-subtabs a.active:focus-visible,.chip.active:focus-visible,.date-btn.active:focus-visible,.time-btn.active:focus-visible,.map-toggle button.active:focus-visible{outline:2px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 5px #0284c7}
 </style>
+
+<style>
+/* ===== Tidy symmetrical interfaces: customer / province desk / admin =====
+   Layout-only pass. No features, links, fields, or actions removed.
+   One spacing rhythm, equal columns, aligned controls everywhere. */
+:root{--tidy-gap:16px;--tidy-pad:20px;--tidy-radius:18px;--tidy-control:48px}
+/* Shared page frame + headings */
+.wrap{width:100%}
+.page,.platform-page,.onboard-page{padding-top:32px}
+.page>.eyebrow,.platform-page>.eyebrow,.onboard-page>.eyebrow{margin:0 0 8px}
+.page h1,.platform-page h1,.onboard-page h1{margin:0 0 10px;line-height:1.08}
+.page>.sub,.platform-page>.sub,.onboard-page>.sub{margin:0;max-width:72ch}
+section{padding-top:52px}
+.list-head,.hero-map-head{align-items:center;gap:var(--tidy-gap)}
+.list-head>div,.hero-map-head>div{min-width:0}
+.count-line{margin-top:6px;line-height:1.5}
+/* Header / footer / bottom nav: even, centred controls */
+.hbar{gap:16px}
+.hbar nav{gap:6px;align-items:center}
+.hbar nav a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;text-align:center}
+.lang-toggle{min-height:42px;display:inline-flex;align-items:center;justify-content:center}
+.foot-grid{align-items:start}
+.bottom-nav{align-items:stretch}
+.bottom-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px}
+/* Equal cards and panels */
+.panel,.booking,.booking-card,.stat-card,.review-card,.mini-card,.svc-row,.trust-item,.prep-card,.faq-section .step,.empty,.review-summary,.filter-bar,.search-card,.auth-card,.modal,.sheet{border-radius:var(--tidy-radius)}
+.panel,.booking-card,.review-card,.booking{padding:var(--tidy-pad)}
+.panel{margin-top:var(--tidy-gap)}
+.panel>h2,.panel>h3,.booking-card>h3,.review-card>h3{margin-top:0}
+.grid,.steps,.prep-grid,.trust-strip,.stat-cards{align-items:stretch}
+.grid>* ,.steps>* ,.prep-grid>* ,.trust-strip>* ,.stat-cards>*{min-width:0;height:100%}
+.stat-cards{gap:var(--tidy-gap);margin-top:var(--tidy-gap)}
+.stat-card{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:18px;text-align:left}
+.stat-card b{line-height:1.05}
+.trust-strip{gap:12px}
+.trust-item{height:100%}
+.steps,.prep-grid{gap:var(--tidy-gap)}
+.faq-section .step,.prep-card{height:100%}
+.card-body{padding:18px}
+.provider-list-head{align-items:center}
+.provider-list-services li{align-items:center}
+.provider-list-summary,.card-foot{align-items:center}
+/* Tabs / groups / subtabs: equal-width, symmetrical rows (same items, no scroll cut-off) */
+.tabs,.admin-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;align-items:stretch;margin-top:var(--tidy-gap)}
+.tabs a,.admin-groups a{width:100%;min-height:44px;height:auto;padding:10px 14px;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.25}
+.admin-subtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;width:100%;padding:6px;border-radius:var(--tidy-radius);margin-top:10px}
+.admin-subtabs a{width:100%;min-height:42px;height:auto;padding:9px 12px;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.25}
+.admin-group-note{margin-top:12px;line-height:1.55}
+/* Forms: two equal columns, aligned labels and controls */
+.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--tidy-gap);align-items:start}
+.form-grid>.field,.field{min-width:0}
+.field label{margin-bottom:7px;line-height:1.35}
+.field input,.field select,.field textarea,.records-tools select,.filter-bar select,.booking textarea,.complete-form input,.complete-form select,.complete-form textarea{min-height:var(--tidy-control);border-radius:12px}
+.field textarea{min-height:96px}
+.search-card{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(150px,auto)}
+.search-card .field{display:flex;flex-direction:column;justify-content:center}
+.search-btn{display:inline-flex;align-items:center;justify-content:center}
+.filter-bar{align-items:end;gap:12px;padding:16px}
+.filter-bar .field{flex:1 1 0}
+.filter-bar .clear-filters,.filters-btn{min-height:var(--tidy-control);display:inline-flex;align-items:center;justify-content:center}
+.records-tools{align-items:end;gap:12px;margin-top:var(--tidy-gap)}
+.records-tools .grow{flex:1 1 260px;min-width:0}
+.records-tools select{width:100%}
+.chip-row,.chips{align-items:center}
+.chip{min-height:42px;height:auto;padding:9px 15px;justify-content:center;text-align:center}
+.chips span{min-height:32px;height:auto;padding:6px 12px;justify-content:center}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-height:28px;line-height:1.25;text-align:center;vertical-align:middle}
+/* Buttons and action rows: same height, balanced wrap */
+.btn{min-height:46px;justify-content:center;text-align:center}
+.btn-sm{min-height:40px;height:auto;padding:9px 15px}
+.row-actions,.photo-actions,.sheet-foot{align-items:center;gap:10px}
+.row-actions .btn,.photo-actions .btn{flex:0 1 auto}
+.svc-row,.mini-card,.payout-setup,.switch-row,.review-head{align-items:center;gap:14px}
+.svc-row .grow,.mini-card .grow{min-width:0}
+.kv{align-items:center;gap:16px}
+.kv>*{min-width:0}
+.kv>*:last-child{text-align:right;overflow-wrap:anywhere}
+/* Tables: even rows, aligned actions */
+.table-wrap{border-radius:14px}
+th,td{padding:12px;vertical-align:middle}
+th{line-height:1.35}
+td .btn,td .btn-sm{vertical-align:middle}
+.prov-panel{padding:10px 20px 14px}
+.prov-table td{padding:8px 12px}
+.prov-table input{min-height:42px;width:100%}
+.avail-row{align-items:center;gap:12px}
+/* Customer detail / booking: balanced columns and equal pickers */
+.detail-grid{grid-template-columns:minmax(0,1fr) 380px;gap:28px}
+.booking-steps{gap:8px}
+.booking-steps span{display:flex;align-items:center;justify-content:center;min-height:44px}
+.date-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));overflow:visible}
+.date-btn{width:100%;min-height:60px}
+.time-grid{gap:8px}
+.time-btn{min-height:46px;display:inline-flex;align-items:center;justify-content:center}
+.includes{gap:12px}
+.profile-head,.photo-panel{align-items:center}
+.stat-row{gap:24px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.empty p{max-width:56ch}
+/* Auth / modal / sheet symmetry */
+.auth-split{margin-left:auto;margin-right:auto}
+.auth-panel,.auth-split .auth-card{padding:32px}
+.modal{padding:26px}
+.sheet{padding:24px;border-radius:22px 22px 0 0}
+.field input[type=checkbox],.field input[type=radio],.field input[type=file],.field input[type=range],.switch input{min-height:0;width:auto}
+/* Tablet */
+@media(max-width:1023px){
+ .detail-grid{grid-template-columns:minmax(0,1fr) 340px;gap:22px}
+ .search-card{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .search-btn{grid-column:1/-1;min-height:52px}
+ .trust-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Phone: symmetrical two-column tabs/stats, single-column forms */
+@media(max-width:860px){
+ .page,.platform-page{padding-top:24px}
+ .tabs,.admin-groups{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;padding-bottom:0}
+ .admin-subtabs{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ .detail-grid{grid-template-columns:minmax(0,1fr)}
+ .panel,.booking,.booking-card{padding:18px}
+ .auth-panel{padding:0}
+ .auth-split .auth-card{padding:24px 20px}
+}
+@media(max-width:640px){
+ :root{--tidy-gap:14px;--tidy-pad:16px}
+ section{padding-top:42px}
+ .search-card{grid-template-columns:minmax(0,1fr)}
+ .form-grid{grid-template-columns:minmax(0,1fr)}
+ .stat-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .stat-card{padding:16px;text-align:center;align-items:center}
+ .trust-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .filter-bar .field{flex:1 1 100%}
+ .filter-bar .clear-filters{width:100%}
+ .records-tools select,.records-tools .btn{width:100%}
+ .row-actions .btn{flex:1 1 calc(50% - 5px)}
+ .svc-row .btn,.svc-row a.btn{width:100%}
+ .date-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .time-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .prov-panel{padding:8px 14px 12px}
+ th,td{padding:10px 9px}
+ .modal{padding:22px 18px}
+ .sheet{padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+ .foot-grid{gap:24px 18px}
+}
+@media(max-width:380px){
+ .tabs,.admin-groups,.admin-subtabs{grid-template-columns:minmax(0,1fr)}
+ .stat-cards,.trust-strip{grid-template-columns:minmax(0,1fr)}
+ .date-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .time-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .row-actions .btn{flex-basis:100%}
+}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
