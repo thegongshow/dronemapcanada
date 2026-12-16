@@ -13,12 +13,18 @@ create table if not exists public.tc_schools (
   name text not null,
   province text not null,
   manager_email text,
+  notify_email text,
   manager_user_id uuid,
   active boolean not null default true,
   notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Company notification email (private): where the completion notice
+-- (school submitted under + TC reference) is sent for this school.
+alter table public.tc_schools
+  add column if not exists notify_email text;
+
 create index if not exists tc_schools_province_idx
   on public.tc_schools (province, active, name);
 create unique index if not exists tc_schools_name_province_idx
@@ -91,14 +97,17 @@ end $$;
 -- location/people). Idempotent; fills blanks without overwriting
 -- later admin edits. Cross-province submission is allowed: a review
 -- in one province may be submitted under a school in another.
-insert into public.tc_schools (name, province, manager_email, notes, active)
+insert into public.tc_schools (name, province, manager_email, notify_email, notes, active)
 values
   ('Precision RPAS Thermal Ltd', 'BC', 'bc@dronemapcanada.ca',
+   'robin.bloch@precisionrpas.ca',
    'Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO', true),
   ('Stren Aviation Services', 'ON', 'on@dronemapcanada.ca',
+   'strenaviationservices@gmail.com',
    'Vaughan, Ontario — Scott Stren, Chief Pilot', true)
 on conflict (lower(name), province) do update set
   manager_email = coalesce(public.tc_schools.manager_email, excluded.manager_email),
+  notify_email = coalesce(public.tc_schools.notify_email, excluded.notify_email),
   notes = coalesce(public.tc_schools.notes, excluded.notes);
 
 -- Assign the known reviewers (only when unassigned, so later admin

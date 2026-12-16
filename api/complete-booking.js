@@ -17,9 +17,9 @@
 import { configured, notConfigured, db, requireUser, bookingRequiresTc } from "./_lib.js";
 import { releaseOne } from "./_release.js";
 import { splitBaseCents, platformFeeOf } from "./_fees.js";
-import { resolveCompletionSchool } from "./_schools.js";
-import { sendEmail, completionEmail, disputeAlertEmail,
-  disputeCandidateEmail, adminEmail } from "./_email.js";
+import { resolveCompletionSchool, schoolNotifyEmail } from "./_schools.js";
+import { sendEmail, completionEmail, schoolCompletionEmail,
+  disputeAlertEmail, disputeCandidateEmail, adminEmail } from "./_email.js";
 
 const bad = (res, error, fields) =>
   res.status(400).json({ error, ...(fields ? { fields } : {}) });
@@ -334,6 +334,19 @@ async function complete(req, res, user, body) {
   if (booking.candidate_email)
     await sendEmail({ to: booking.candidate_email,
       ...completionEmail({ booking, value }) });
+  // Private school/company + platform-admin notice: which school the
+  // flight review was submitted under, with the TC reference number.
+  // TC does not report results back to the school, so the company
+  // (e.g. Precision RPAS Thermal Ltd, Stren Aviation Services) and the
+  // admin each get this record. Never sent to the candidate/provider.
+  if (school && value.tc) {
+    const notice = schoolCompletionEmail({ booking, value, school });
+    const recipients = [...new Set(
+      [schoolNotifyEmail(school), adminEmail()]
+        .filter(Boolean).map((e) => String(e).toLowerCase()))];
+    for (const to of recipients)
+      await sendEmail({ to, ...notice });
+  }
   // Provider completion releases the payout immediately.
   const release = await releaseNow(payout, user.id);
   return res.status(200).json({ ok: true, on_behalf: onBehalf,

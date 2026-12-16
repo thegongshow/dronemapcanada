@@ -9,7 +9,7 @@
 // Actions (auth: Supabase JWT):
 //  { action:"list_schools" }            platform admin only
 //  { action:"admin_school_save", id?, name, province, manager_email?,
-//    active?, notes? }                   platform admin only
+//    notify_email?, active?, notes? }                   platform admin only
 //  { action:"admin_school_delete", id }  platform admin only; schools
 //                                        with history are deactivated
 //                                        instead of deleted
@@ -21,7 +21,28 @@ import { db } from "./_lib.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
-const COLS = "id,name,province,manager_email,manager_user_id,active,notes,created_at,updated_at";
+const COLS = "id,name,province,manager_email,notify_email,manager_user_id,active,notes,created_at,updated_at";
+const LEGACY_COLS = "id,name,province,manager_email,manager_user_id,active,notes,created_at,updated_at";
+// Fetch schools, tolerating a tc_schools table created before the
+// notify_email column existed (migration not yet re-run).
+async function fetchSchools(query = "") {
+  try { return await db(`tc_schools?${query}select=${COLS}`); }
+  catch (e) {
+    if (!/notify_email|column|schema cache/i.test(e.message || "")) throw e;
+    return db(`tc_schools?${query}select=${LEGACY_COLS}`);
+  }
+}
+// Company notification email for a school: the admin-set notify_email,
+// falling back to the seeded company address for the two known schools
+// so completion notices work even before the column/migration lands.
+export function schoolNotifyEmail(school) {
+  if (!school) return null;
+  if (school.notify_email) return school.notify_email;
+  const seed = SEED_SCHOOLS.find((x) =>
+    x.name.toLowerCase() === String(school.name || "").toLowerCase() &&
+    x.province === school.province);
+  return seed?.notify_email || null;
+}
 const MIGRATION_MSG =
   "The flight-schools table isn't set up yet — run the tc_schools migration in Supabase, then try again.";
 
@@ -32,10 +53,12 @@ const MIGRATION_MSG =
 const SEED_SCHOOLS = [
   { name: "Precision RPAS Thermal Ltd", province: "BC",
     manager_email: "bc@dronemapcanada.ca",
+    notify_email: "robin.bloch@precisionrpas.ca",
     notes: "Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO",
     provider_name: "Robin Bloch" },
   { name: "Stren Aviation Services", province: "ON",
     manager_email: "on@dronemapcanada.ca",
+    notify_email: "strenaviationservices@gmail.com",
     notes: "Vaughan, Ontario — Scott Stren, Chief Pilot",
     provider_name: "Scott Stren" },
 ];
@@ -44,16 +67,23 @@ export async function ensureSeedSchools() {
   if (Date.now() - seedCheckedAt < 5 * 60 * 1000) return;
   seedCheckedAt = Date.now();
   for (const seed of SEED_SCHOOLS) {
-    const existing = await db(
-      `tc_schools?province=eq.${seed.province}&select=${COLS}`);
+    const existing = await fetchSchools(`province=eq.${seed.province}&`);
     let school = (existing || []).find((s) =>
       String(s.name || "").toLowerCase() === seed.name.toLowerCase());
     if (!school) {
-      const saved = await db("tc_schools", { method: "POST",
-        prefer: "return=representation",
-        body: { name: seed.name, province: seed.province,
-          manager_email: seed.manager_email, notes: seed.notes,
-          active: true } });
+      const seedRow = { name: seed.name, province: seed.province,
+        manager_email: seed.manager_email, notify_email: seed.notify_email,
+        notes: seed.notes, active: true };
+      let saved;
+      try {
+        saved = await db("tc_schools", { method: "POST",
+          prefer: "return=representation", body: seedRow });
+      } catch (e) {
+        if (!/notify_email|column|schema cache/i.test(e.message || "")) throw e;
+        const { notify_email: _n, ...legacyRow } = seedRow;
+        saved = await db("tc_schools", { method: "POST",
+          prefer: "return=representation", body: legacyRow });
+      }
       school = Array.isArray(saved) ? saved[0] : saved;
     } else {
       const fill = {};
@@ -95,7 +125,7 @@ export async function listSchools(req, res, user) {
   try { await ensureSeedSchools(); }
   catch (e) { console.warn("tc_schools seed skipped:", e.message); }
   try {
-    schools = await db(`tc_schools?select=${COLS}&order=province,name`);
+    schools = await fetchSchools("order=province,name&");
   } catch (e) {
     console.warn("tc_schools list skipped:", e.message);
     return res.status(200).json({ schools: [], migration_pending: true });
@@ -124,6 +154,7 @@ export async function adminSchoolSave(req, res, user) {
   const name = String(b.name || "").trim().slice(0, 160);
   const province = String(b.province || "").trim().toUpperCase();
   const managerEmail = String(b.manager_email || "").trim().toLowerCase().slice(0, 200);
+  const notifyEmail = String(b.notify_email || "").trim().toLowerCase().slice(0, 200);
   if (name.length < 2)
     return res.status(400).json({ error: "school_name_required",
       message: "Enter the flight school's name." });
@@ -133,6 +164,9 @@ export async function adminSchoolSave(req, res, user) {
   if (managerEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(managerEmail))
     return res.status(400).json({ error: "manager_email_invalid",
       message: "Enter a valid manager email, or leave it blank." });
+  if (notifyEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(notifyEmail))
+    return res.status(400).json({ error: "notify_email_invalid",
+      message: "Enter a valid company notification email, or leave it blank." });
   // Manager = that province's admin by default: resolve the account
   // behind the email (or the province assignment) when one exists.
   let managerUserId = null;
@@ -151,6 +185,7 @@ export async function adminSchoolSave(req, res, user) {
   const row = {
     name, province,
     manager_email: managerEmail || null,
+    notify_email: notifyEmail || null,
     manager_user_id: managerUserId,
     active: b.active !== false,
     notes: String(b.notes || "").trim().slice(0, 500) || null,
@@ -158,17 +193,24 @@ export async function adminSchoolSave(req, res, user) {
   };
   try {
     let saved;
+    const write = async (body) => (b.id && UUID.test(b.id))
+      ? db(`tc_schools?id=eq.${b.id}`, {
+          method: "PATCH", prefer: "return=representation", body })
+      : db("tc_schools", {
+          method: "POST", prefer: "return=representation", body });
+    try { saved = await write(row); }
+    catch (e) {
+      // notify_email column not migrated yet: save the rest.
+      if (!/notify_email|column|schema cache/i.test(e.message || "")) throw e;
+      const { notify_email: _n, ...legacyRow } = row;
+      saved = await write(legacyRow);
+    }
     if (b.id && UUID.test(b.id)) {
-      saved = await db(`tc_schools?id=eq.${b.id}`, {
-        method: "PATCH", prefer: "return=representation", body: row });
       if (!saved?.length)
         return res.status(404).json({ error: "school_not_found" });
       // Keep denormalized affiliation names in step with a rename.
       await db(`provider_profiles?tc_school_id=eq.${b.id}`, {
         method: "PATCH", body: { tc_school_name: name } }).catch(() => {});
-    } else {
-      saved = await db("tc_schools", {
-        method: "POST", prefer: "return=representation", body: row });
     }
     return res.status(200).json({ ok: true,
       school: Array.isArray(saved) ? saved[0] : saved });
@@ -192,7 +234,7 @@ export async function adminSchoolDelete(req, res, user) {
   if (!id || !UUID.test(id))
     return res.status(400).json({ error: "school_id_required" });
   try {
-    const [school] = await db(`tc_schools?id=eq.${id}&select=${COLS}`);
+    const [school] = await fetchSchools(`id=eq.${id}&`);
     if (!school) return res.status(404).json({ error: "school_not_found" });
     // History (affiliated providers or completed records) must survive:
     // deactivate instead of deleting so past records keep their school.
@@ -239,7 +281,7 @@ export async function providerSchoolUpdate(req, res, user) {
     if (!UUID.test(schoolId))
       return res.status(400).json({ error: "school_invalid" });
     try {
-      [school] = await db(`tc_schools?id=eq.${schoolId}&select=${COLS}`);
+      [school] = await fetchSchools(`id=eq.${schoolId}&`);
     } catch (e) {
       return res.status(503).json({ error: "schools_migration_pending",
         message: MIGRATION_MSG });
@@ -275,7 +317,7 @@ export async function resolveCompletionSchool({ booking, schoolId }) {
   let schools = null;
   try {
     await ensureSeedSchools().catch(() => {});
-    schools = await db(`tc_schools?select=${COLS}&order=province,name`);
+    schools = await fetchSchools("order=province,name&");
   } catch (e) {
     console.warn("tc_schools lookup skipped:", e.message);
     return { school: null, migrationPending: true };

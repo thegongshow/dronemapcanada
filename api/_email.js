@@ -527,6 +527,56 @@ export function completionEmail({ booking, value }) {
   return { subject, html, text };
 }
 
+// Private notice to the flight school company (and platform admin) when
+// a flight review is completed/submitted under that school. School
+// details never go to the candidate. Bilingual like every other email.
+export function schoolCompletionEmail({ booking, value, school }) {
+  const b = booking;
+  const subject = `Flight review submitted under ${school.name}: TC ref ${value.tc || "—"} / Revue de vol soumise sous ${school.name} : référence TC ${value.tc || "—"}`;
+  const html = layout("Flight review submitted under your school", `
+    <p>A flight review booked through Drone Map Canada was completed and
+    submitted under <b>${esc(school.name)}</b>. Transport Canada does not
+    send submission results back to the school, so this notice is your
+    record of the submission.</p>
+    ${rows([
+      ["Flight school (submitted under)", school.name],
+      ["TC Flight Review Reference", value.tc || "—"],
+      ["Service", b.service_title || "—"],
+      ["Candidate", b.candidate_name || b.candidate_email || "—"],
+      ...(b.candidate_email ? [["Candidate email", b.candidate_email]] : []),
+      ["Reviewer", b.provider_name || "—"],
+      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Date conducted", value.date],
+      ["Time", `${value.start} – ${value.end}`],
+      ["Result", value.result === "pass" ? "Pass" : "Fail"],
+      ...(value.pilotCert ? [["Candidate pilot certificate #", value.pilotCert]] : []),
+      ...(value.tcAccount ? [["Candidate TC account #", value.tcAccount]] : []),
+    ])}
+    <p style="color:${MUTED}">Private notice for the school company and the Drone Map Canada platform admin only. Reply to this email to reach Drone Map Canada support.</p>`,
+  "Revue de vol soumise sous votre école", `
+    <p>Une revue de vol réservée par l'entremise de Drone Map Canada a été
+    terminée et soumise sous <b>${esc(school.name)}</b>. Transports Canada
+    ne renvoie pas les résultats de soumission à l'école; cet avis est donc
+    votre dossier de la soumission.</p>
+    ${rows([
+      ["École de pilotage (soumise sous)", school.name],
+      ["Référence de la revue de vol de Transports Canada (TC)", value.tc || "—"],
+      ["Service", b.service_title || "—"],
+      ["Candidat", b.candidate_name || b.candidate_email || "—"],
+      ...(b.candidate_email ? [["Courriel du candidat", b.candidate_email]] : []),
+      ["Examinateur", b.provider_name || "—"],
+      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Date de la séance", value.date],
+      ["Heure", `${value.start} – ${value.end}`],
+      ["Résultat", value.result === "pass" ? "Réussite" : "Échec"],
+      ...(value.pilotCert ? [["Nº de certificat de pilote du candidat", value.pilotCert]] : []),
+      ...(value.tcAccount ? [["Nº de compte TC du candidat", value.tcAccount]] : []),
+    ])}
+    <p style="color:${MUTED}">Avis privé destiné uniquement à l'entreprise de l'école et à l'administrateur de la plateforme Drone Map Canada. Répondez à ce courriel pour joindre le soutien de Drone Map Canada.</p>`);
+  const text = `Flight review submitted under ${school.name}: ${b.service_title} for ${b.candidate_name || b.candidate_email || "candidate"} with ${b.provider_name || "reviewer"} on ${value.date} ${value.start}-${value.end}, result ${value.result}, TC Flight Review Reference ${value.tc || "—"}. Private notice for the school company and platform admin.\n\n--- Français ---\nRevue de vol soumise sous ${school.name} : ${b.service_title} pour ${b.candidate_name || b.candidate_email || "le candidat"} avec ${b.provider_name || "l'examinateur"}, le ${value.date}, de ${value.start} à ${value.end}, résultat : ${value.result === "pass" ? "réussite" : "échec"}, référence de la revue de vol TC ${value.tc || "—"}. Avis privé pour l'entreprise de l'école et l'administrateur de la plateforme.`;
+  return { subject, html, text };
+}
+
 export function bookingReassignedEmail({ booking, oldProviderName, newProviderName, audience, reason }) {
   const b = booking;
   const when = `${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}`;
