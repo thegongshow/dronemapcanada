@@ -1067,7 +1067,7 @@ const splitOf=b=>{const base=splitBaseOf(b);const adminCut=Math.round(base*0.3);
   return {provCut:base-adminCut,adminCut};};
 
 /* Account & data integration */
-const GOOGLE_CLIENT_ID = ""; /* Set to existing Google Web client ID; GIS then hides Supabase domain. Empty = OAuth fallback. */
+const GOOGLE_CLIENT_ID = "280371571361-9glue9smodq11f53m4nk48e720j2qhp5.apps.googleusercontent.com"; /* Google Web client ID; GIS hides Supabase domain. */
 const SUPABASE_URL = "https://rybrfcktxcvocigvdnui.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5YnJmY2t0eGN2b2NpZ3ZkbnVpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzkwNjAsImV4cCI6MjExMjg1NTA2MH0.ui-_GaTADaCc-NxrJetwgv0uNnKHHs6pr6KTBfP67uo";
 const SB_LIVE = Boolean(SUPABASE_ANON_KEY && window.supabase);const SB_FAILED=!window.supabase;if(SB_FAILED){PROVIDERS=[];SERVICES=[];}
