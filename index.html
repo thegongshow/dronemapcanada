@@ -657,6 +657,164 @@ input,select,textarea{font-size:16px}
 @media(max-width:900px){.trust-strip{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.trust-strip{grid-template-columns:1fr}.booking-steps{grid-template-columns:1fr}.lang-toggle{padding:7px 10px}}
 </style>
+
+<style>
+/* Mobile / tablet polish (2026-12-15) */
+html,body{overflow-x:clip}
+body{padding-bottom:0;-webkit-text-size-adjust:100%}
+img,svg,video{max-width:100%}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+td,th{overflow-wrap:break-word}
+input,select,textarea{font-size:16px!important}
+.btn,.chip,.tabs a,.filters-btn{min-height:44px}
+.bottom-nav a{min-width:0}
+.bottom-nav a .ic{margin-left:auto;margin-right:auto}
+
+/* Tablet */
+@media(max-width:1023px){
+ .hero{min-height:0;padding-bottom:8px}
+ .hero-img{aspect-ratio:16/10}
+ .search-card{grid-template-columns:1fr 1fr}
+ .search-card .field+.field{border-top:0}
+ .search-card .field:nth-child(3){border-top:1px solid var(--line)}
+ .search-card .field:nth-child(2){border-left:1px solid var(--line)}
+ .search-btn{grid-column:1/-1;min-height:54px}
+ .detail-grid{grid-template-columns:minmax(0,1fr) 330px;gap:24px}
+ .foot-grid{grid-template-columns:1.4fr 1fr 1fr}
+ .trust-strip{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:860px){
+ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ body:has(.sticky-book){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+ .detail-grid{grid-template-columns:minmax(0,1fr)}
+ .booking{position:static}
+ .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;scrollbar-width:none}
+ .tabs::-webkit-scrollbar{display:none}
+ .tabs a{flex:0 0 auto;display:inline-flex;align-items:center}
+ .panel{padding:18px}
+ .stat-cards{grid-template-columns:repeat(2,1fr);gap:12px}
+ .form-grid{grid-template-columns:1fr 1fr}
+ .records-tools .grow{min-width:0;flex:1 1 200px}
+ .auth-split{margin:18px auto}
+ .onboard-layout .hero-img{height:170px}
+ footer ul a{display:inline-block;padding:4px 0}
+ .toast{bottom:calc(88px + env(safe-area-inset-bottom));width:max-content}
+}
+
+/* Phone */
+@media(max-width:640px){
+ .wrap{padding:0 16px}
+ .hbar{height:auto;min-height:60px;flex-wrap:wrap;padding:8px 0;row-gap:8px;column-gap:8px}
+ .logo{font-size:16px;gap:8px;margin-right:auto}
+ .logo-tile{width:34px;height:34px;border-radius:10px;font-size:18px}
+ .hbar nav{order:3;flex:1 1 100%;margin-left:0;gap:8px}
+ .hbar nav a.auth-link,.hbar nav #logoutBtn{flex:1;justify-content:center;padding:10px 8px!important;font-size:14px;min-height:44px}
+ .lang-toggle{padding:9px 12px;min-height:44px}
+ .hero{padding-top:20px}
+ h1{font-size:34px;line-height:1.08}
+ .sub{font-size:15.5px}
+ .stats>div{padding:10px 10px}
+ .stats b{font-size:18px}
+ .stats span{font-size:10px;letter-spacing:.05em}
+ .hero-img{aspect-ratio:16/10;border-radius:20px}
+ .search-card{grid-template-columns:1fr;margin-top:20px}
+ .search-card .field{padding:11px 16px}
+ .search-card .field+.field{border-left:0;border-top:1px solid var(--line)}
+ .search-btn{min-height:54px;font-size:16px}
+ .trust-strip{grid-template-columns:1fr 1fr;gap:10px}
+ .trust-item{padding:12px;gap:8px}
+ .trust-item b{font-size:13px}.trust-item span{font-size:12px}
+ .hero-map{margin-top:40px}
+ .hero-map #map,#map{height:340px}
+ .map-shell{border-radius:20px}
+ .filter-bar{padding:12px;gap:10px}
+ .filter-bar .field{flex:1 1 100%}
+ .filter-bar select{min-height:48px}
+ .filter-bar .clear-filters{width:100%;min-height:46px}
+ section{padding-top:44px}
+ .list-head{gap:10px}
+ .grid{gap:14px}
+ .provider-list-avatar{width:50px;height:50px}
+ .provider-list-name{font-size:18px;white-space:normal}
+ .provider-list-services li{font-size:13px}
+ .steps{gap:22px}
+ .how{padding:52px 16px}
+ .faq-section{padding-top:44px!important}
+ .detail-hero{aspect-ratio:16/10;border-radius:20px}
+ .detail h1{font-size:29px}
+ .booking{padding:18px;border-radius:20px}
+ .booking-steps{grid-template-columns:repeat(3,1fr)}
+ .booking-steps span{font-size:11.5px;padding:8px 4px}
+ .time-grid{grid-template-columns:repeat(3,1fr)}
+ .time-btn{min-height:46px}
+ .date-btn{width:54px;min-height:58px}
+ .sticky-book{padding:10px 14px;gap:12px}
+ .sticky-book .btn{min-height:50px}
+ .profile-head{gap:16px}
+ .profile-head .avatar{width:84px;height:84px;font-size:30px;border-radius:22px}
+ .stat-row{gap:20px}
+ .svc-row{padding:15px;gap:10px}
+ .svc-row .btn,.svc-row a.btn{width:100%}
+ .page{padding-top:24px}
+ .panel{padding:16px;border-radius:16px}
+ .form-grid{grid-template-columns:1fr}
+ .stat-cards{grid-template-columns:1fr 1fr}
+ .stat-card{padding:15px}.stat-card b{font-size:22px}
+ table{font-size:13px}
+ th,td{padding:9px 8px}
+ .prov-panel{padding:4px 14px 10px}
+ .prov-table input{max-width:170px;min-height:42px}
+ .row-actions .btn{flex:1 1 auto;min-height:46px}
+ .records-tools{gap:10px}
+ .records-tools select,.records-tools .btn{width:100%;min-height:48px}
+ .booking-card{padding:16px}
+ .modal-backdrop{padding:10px;align-items:end}
+ .modal{padding:20px 18px;border-radius:22px 22px 16px 16px;max-height:92dvh}
+ .kv{gap:14px}.kv>*:last-child{text-align:right;overflow-wrap:anywhere}
+ .sheet{padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:92dvh}
+ .chip{min-height:44px;padding:9px 15px}
+ .auth-split{margin:14px auto;border-radius:20px}
+ .auth-split .auth-card{padding:22px 18px}
+ .auth-card{padding:24px 18px}
+ .onboard-page h1{font-size:28px}
+ .onboard-layout{gap:14px}
+ .onboard-layout .hero-img{height:150px}
+ .onboard-layout .form-grid{grid-template-columns:1fr}
+ .onboard-layout .panel{padding:16px}
+ .avail-row{grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 0}
+ .avail-row>*:first-child{grid-column:1/-1}
+ .avail-row input[type=time]{width:100%;min-height:46px}
+ .photo-panel{gap:14px}
+ .photo-panel .avatar{width:76px;height:76px}
+ .photo-actions .btn{flex:1 1 auto}
+ .payout-setup{align-items:stretch}
+ .payout-setup .btn{width:100%}
+ .seg label{min-height:50px}
+ .bottom-nav{padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .bottom-nav a{flex:1 1 0;font-size:10.5px;line-height:1.15;padding:4px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .bottom-nav a .ic{width:44px;height:30px}
+ .foot-grid{grid-template-columns:1fr 1fr;gap:26px 20px}
+ .foot-grid>div:first-child{grid-column:1/-1}
+ footer{margin-top:56px;padding-top:44px}
+ .empty{padding:38px 16px}
+ .review-summary{padding:14px}
+ .review-summary p{min-width:0}
+}
+@media(max-width:380px){
+ .trust-strip{grid-template-columns:1fr}
+ .stat-cards{grid-template-columns:1fr}
+ .foot-grid{grid-template-columns:1fr}
+ .time-grid{grid-template-columns:repeat(2,1fr)}
+ h1{font-size:31px}
+ .stats{gap:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .hero{min-height:0}
+ .auth-split{height:auto}
+ .bottom-nav a .ic{display:none}
+ body{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
