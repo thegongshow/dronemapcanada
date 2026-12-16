@@ -1,6 +1,8 @@
 // POST /api/create-checkout
 // Body: { service_id, scheduled_date, scheduled_time, notes?, aircraft?,
-//         candidate_name?, guest_name?, guest_email? }
+//         candidate_name?, candidate_phone, guest_name?, guest_email? }
+// Candidate email + phone are required; contact details and notes are
+// private to the assigned reviewer and platform admin (see _bookings).
 // Auth: Supabase JWT, or guest checkout with guest_name + guest_email
 // (account creation is optional; the booking is claimed by email if the
 // guest later creates/signs into an account with the same address).
@@ -23,7 +25,7 @@ export default async function handler(req, res) {
 
   const user = await requireUser(req);
   const { service_id, scheduled_date, scheduled_time, notes, aircraft, candidate_name,
-          guest_name, guest_email, lang } = req.body || {};
+          candidate_phone, guest_name, guest_email, lang } = req.body || {};
   if (!service_id || !scheduled_date || !scheduled_time)
     return res.status(400).json({ error: "missing_fields" });
   const guestName = String(guest_name || candidate_name || "").trim().slice(0, 120);
@@ -33,6 +35,15 @@ export default async function handler(req, res) {
   if (!user && (!guestName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)))
     return res.status(400).json({ error: "guest_details_required",
       message: "Enter your name and a valid email to book as a guest." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidateEmail))
+    return res.status(400).json({ error: "candidate_email_required",
+      message: "A valid email address is required to book." });
+  const candidatePhone = String(candidate_phone || "").trim().slice(0, 32);
+  const phoneDigits = candidatePhone.replace(/\D/g, "");
+  if (!/^\+?[0-9\s().-]+$/.test(candidatePhone) ||
+      phoneDigits.length < 10 || phoneDigits.length > 15)
+    return res.status(400).json({ error: "candidate_phone_required",
+      message: "Enter a valid phone number so your reviewer can reach you." });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduled_date) ||
       isNaN(Date.parse(scheduled_date + "T12:00:00Z")) ||
       !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(scheduled_time))
@@ -185,6 +196,7 @@ export default async function handler(req, res) {
         aircraft: aircraft ? String(aircraft).slice(0, 200) : null,
         candidate_name: candidateName || null,
         candidate_email: candidateEmail,
+        candidate_phone: candidatePhone,
     };
     let booking = null;
     const attempts = [bookingBody];
@@ -203,7 +215,14 @@ export default async function handler(req, res) {
     attempts.push(noFk);
     const { status: _st, ...noStatus } = noFk;
     attempts.push(noStatus);
-    for (const body of attempts) {
+    // Before the candidate_phone migration runs, retry each shape
+    // without it so checkout never breaks (contact then lives only in
+    // the provider/admin notification path once the column exists).
+    const allAttempts = attempts.flatMap((body) => {
+      const { candidate_phone: _cp, ...noPhone } = body;
+      return [body, noPhone];
+    });
+    for (const body of allAttempts) {
       try {
         [booking] = await db("bookings", { method: "POST", prefer: "return=representation", body });
         if (booking) break;

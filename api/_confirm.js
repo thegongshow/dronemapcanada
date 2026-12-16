@@ -3,7 +3,7 @@
 // a pending_payment booking transitions to scheduled, exactly once, so
 // whichever path fires first wins and the other is a no-op.
 import { db } from "./_lib.js";
-import { sendEmail, bookingReceiptEmail, providerBookingEmail } from "./_email.js";
+import { sendEmail, bookingReceiptEmail, providerBookingEmail, adminBookingEmail } from "./_email.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -76,11 +76,19 @@ export async function confirmPaidBooking({ bookingId, sessionId, paymentIntent,
   try {
     if (booking.candidate_email)
       await sendEmail({ to: booking.candidate_email, ...bookingReceiptEmail({ booking }) });
+    let providerEmail = null;
     if (booking.provider_user_id) {
       const [pp] = await db(`profiles?id=eq.${booking.provider_user_id}&select=email`);
-      if (pp?.email)
-        await sendEmail({ to: pp.email, ...providerBookingEmail({ booking }) });
+      providerEmail = pp?.email || null;
+      if (providerEmail)
+        await sendEmail({ to: providerEmail, ...providerBookingEmail({ booking }) });
     }
+    // Admin copy with private candidate contact + notes (skip if the
+    // reviewer already received it at the same address).
+    const adminEmail = process.env.ADMIN_EMAIL || process.env.EMAIL_REPLY_TO ||
+      "admin@dronemapcanada.ca";
+    if (adminEmail && adminEmail.toLowerCase() !== String(providerEmail || "").toLowerCase())
+      await sendEmail({ to: adminEmail, ...adminBookingEmail({ booking }) });
   } catch (e) { console.warn("booking emails failed", e.message); }
 
   return booking;

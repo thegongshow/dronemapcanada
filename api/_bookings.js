@@ -72,6 +72,19 @@ export async function myBookings(req, res) {
     }
     bookings = bookings || [];
 
+    // Candidate contact details + notes are private: only the platform
+    // admin, the assigned reviewer, and the candidate themselves may
+    // see them. Province-desk-only viewers get bookings without them.
+    bookings = bookings.map((b) => {
+      const assignedReviewer = b.provider_user_id === user.id ||
+        providerIds.includes(b.provider_id);
+      const ownBooking = b.candidate_id === user.id ||
+        (email && String(b.candidate_email || "").toLowerCase() === email);
+      if (isPlatform || assignedReviewer || ownBooking) return b;
+      const { candidate_email: _e, candidate_phone: _p, notes: _n, ...safe } = b;
+      return safe;
+    });
+
     // Self-heal: bookings for my provider profile that predate the claim
     // still carry provider_user_id null. Stamp them (best-effort) so RLS
     // reads, completion and payouts resolve from now on.

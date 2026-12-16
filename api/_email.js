@@ -191,7 +191,9 @@ export function providerBookingEmail({ booking }) {
     <p>${esc(b.candidate_name || "A pilot")} booked and paid for a session with you. Payment is held in escrow and released after you mark the session completed.</p>
     ${rows([
       ["Service", b.service_title || "—"],
-      ["Candidate", b.candidate_name || b.candidate_email || "—"],
+      ["Candidate", b.candidate_name || "—"],
+      ["Candidate email", b.candidate_email || "—"],
+      ["Candidate phone", b.candidate_phone || "—"],
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
       ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
@@ -207,7 +209,9 @@ export function providerBookingEmail({ booking }) {
     <p>${esc(b.candidate_name || "Un pilote")} a réservé et payé une séance avec vous. Le paiement est conservé en fiducie et libéré une fois que vous aurez marqué la séance comme terminée.</p>
     ${rows([
       ["Service", b.service_title || "—"],
-      ["Candidat", b.candidate_name || b.candidate_email || "—"],
+      ["Candidat", b.candidate_name || "—"],
+      ["Courriel du candidat", b.candidate_email || "—"],
+      ["Téléphone du candidat", b.candidate_phone || "—"],
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
       ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
@@ -219,7 +223,44 @@ export function providerBookingEmail({ booking }) {
     ])}
     ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Ouvrir votre studio", "/provider")}`);
-  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/provider\n\n--- Français ---\nNouvelle réservation : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, candidat : ${b.candidate_name || b.candidate_email || ""}. ${siteUrl()}/provider`;
+  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""} ${siteUrl()}/provider\n\n--- Français ---\nNouvelle réservation : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""} ${siteUrl()}/provider`;
+  return { subject, html, text };
+}
+
+export function adminBookingEmail({ booking }) {
+  const b = booking;
+  const subject = `New booking (admin): ${b.service_title || "session"} on ${b.scheduled_date} / Nouvelle réservation (admin) : ${b.service_title || "séance"} le ${b.scheduled_date}`;
+  const html = layout("New booking — admin copy", `
+    <p>A candidate booked and paid. Payment is held in escrow until the session is marked completed. Candidate contact details below are private — for the assigned reviewer and platform admin only.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Reviewer", b.provider_name || "—"],
+      ["Candidate", b.candidate_name || "—"],
+      ["Candidate email", b.candidate_email || "—"],
+      ["Candidate phone", b.candidate_phone || "—"],
+      ["Date", b.scheduled_date],
+      ["Start time", String(b.scheduled_time || "").slice(0, 5)],
+      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Total paid by candidate", money(b.total_cents)],
+    ])}
+    ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
+    ${btn("Open admin panel", "/platform?tab=transactions")}`,
+  "Nouvelle réservation — copie admin", `
+    <p>Un candidat a réservé et payé. Le paiement est conservé en fiducie jusqu'à la fin de la séance. Les coordonnées du candidat ci-dessous sont privées — pour l'examinateur assigné et l'administrateur de la plateforme seulement.</p>
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Examinateur", b.provider_name || "—"],
+      ["Candidat", b.candidate_name || "—"],
+      ["Courriel du candidat", b.candidate_email || "—"],
+      ["Téléphone du candidat", b.candidate_phone || "—"],
+      ["Date", b.scheduled_date],
+      ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
+      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Total payé par le candidat", money(b.total_cents)],
+    ])}
+    ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
+    ${btn("Ouvrir le panneau d'administration", "/platform?tab=transactions")}`);
+  const text = `New booking (admin): ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, reviewer ${b.provider_name || ""}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""} ${siteUrl()}/platform?tab=transactions\n\n--- Français ---\nNouvelle réservation (admin) : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, examinateur : ${b.provider_name || ""}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""} ${siteUrl()}/platform?tab=transactions`;
   return { subject, html, text };
 }
 
@@ -391,6 +432,8 @@ export function disputeAlertEmail({ booking, reason, source, payoutStatus }) {
       ["Service", b.service_title || "—"],
       ["Candidate", b.candidate_name || b.candidate_email || "—"],
       ["Candidate email", b.candidate_email || "—"],
+      ["Candidate phone", b.candidate_phone || "—"],
+      ...(b.notes ? [["Candidate notes", b.notes]] : []),
       ["Reviewer", b.provider_name || "—"],
       ["Province", b.province || "—"],
       ["Scheduled", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
@@ -407,6 +450,8 @@ export function disputeAlertEmail({ booking, reason, source, payoutStatus }) {
       ["Service", b.service_title || "—"],
       ["Candidat", b.candidate_name || b.candidate_email || "—"],
       ["Courriel du candidat", b.candidate_email || "—"],
+      ["Téléphone du candidat", b.candidate_phone || "—"],
+      ...(b.notes ? [["Notes du candidat", b.notes]] : []),
       ["Examinateur", b.provider_name || "—"],
       ["Province", b.province || "—"],
       ["Prévu le", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
@@ -507,7 +552,12 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
     ${intro}
     ${rows([
       ["Service", b.service_title || "—"],
-      ["Candidate", b.candidate_name || b.candidate_email || "—"],
+      ["Candidate", b.candidate_name || "—"],
+      ...(audience === "new_provider" ? [
+        ["Candidate email", b.candidate_email || "—"],
+        ["Candidate phone", b.candidate_phone || "—"],
+        ...(b.notes ? [["Candidate notes", b.notes]] : []),
+      ] : []),
       ["Reviewer", newProviderName || "—"],
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
@@ -522,7 +572,12 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
     ${introFr}
     ${rows([
       ["Service", b.service_title || "—"],
-      ["Candidat", b.candidate_name || b.candidate_email || "—"],
+      ["Candidat", b.candidate_name || "—"],
+      ...(audience === "new_provider" ? [
+        ["Courriel du candidat", b.candidate_email || "—"],
+        ["Téléphone du candidat", b.candidate_phone || "—"],
+        ...(b.notes ? [["Notes du candidat", b.notes]] : []),
+      ] : []),
       ["Examinateur", newProviderName || "—"],
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],

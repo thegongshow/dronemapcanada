@@ -74,7 +74,15 @@ export async function deleteAccount(req, res, user) {
     await db(`bookings?candidate_id=eq.${user.id}`, {
       method: "PATCH",
       body: { candidate_id: null, candidate_name: "Deleted candidate",
-              candidate_email: null },
+              candidate_email: null, candidate_phone: null, notes: null },
+    }).catch(async () => {
+      // candidate_phone column may not exist pre-migration; retry
+      // without it so deletion still proceeds.
+      await db(`bookings?candidate_id=eq.${user.id}`, {
+        method: "PATCH",
+        body: { candidate_id: null, candidate_name: "Deleted candidate",
+                candidate_email: null },
+      });
     });
     await db(`reviews?candidate_id=eq.${user.id}`, {
       method: "PATCH",
