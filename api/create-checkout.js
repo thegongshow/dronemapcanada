@@ -225,9 +225,11 @@ export default async function handler(req, res) {
       mode: "payment",
       submit_type: "book",
       locale: fr ? "fr-CA" : "en",
-      // Current Stripe API versions reject payment_method_types on
-      // Checkout Sessions; allowed_payment_method_types keeps card-only.
-      allowed_payment_method_types: ["card"],
+      // No payment-method allowlist: Stripe Checkout uses the Dashboard
+      // payment-method settings, so card plus Apple Pay / Google Pay
+      // wallets show automatically on supported devices/browsers.
+      // (Current API versions reject payment_method_types, and a
+      // card-only allowed_payment_method_types would hide wallets.)
       // Themed to match the site: dark navy + sky, light rounded card.
       branding_settings: {
         display_name: "Drone Map Canada",
@@ -300,7 +302,6 @@ export default async function handler(req, res) {
       console.warn("checkout params rejected, retrying plain:", e1.message);
       delete sessionParams.branding_settings;
       delete sessionParams.custom_text;
-      delete sessionParams.allowed_payment_method_types;
       session = await stripe("checkout/sessions", sessionParams,
         { idempotencyKey: `checkout_booking_${booking.id}_plain` });
     }
