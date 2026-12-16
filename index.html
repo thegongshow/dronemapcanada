@@ -363,7 +363,7 @@ h1{font-size:48px;font-weight:700;line-height:1.02;letter-spacing:-.03em;margin:
 .hero-map #map{height:460px}
 .leaflet-top.leaflet-left{margin-top:64px}
 section{padding:64px 0 0}
-.filters-btn{border:1px solid var(--line);background:transparent;padding:8px 16px;font-size:14px;font-weight:500}
+.filters-btn{border:1px solid #b9d2e8;background:#f8fbff;color:#10233a;padding:8px 16px;font-size:14px;font-weight:600}
 .filters-btn .badge{background:var(--teal)}
 /* Compact service cards: denser grid, shorter artwork, less scrolling */
 .grid{gap:16px;margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
@@ -575,7 +575,7 @@ footer ul a:hover{color:#ffffff}
 .leaflet-control-zoom a:hover{background:rgba(2,132,199,.08)!important}
 .leaflet-control-zoom-in{border-bottom:1px solid rgba(15,34,36,.1)!important;border-radius:14px 14px 0 0!important}
 .leaflet-control-zoom-out{border-radius:0 0 14px 14px!important}
-.find-me{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:14px;background:var(--surface);border:1px solid rgba(15,34,36,.08);color:var(--teal-text);box-shadow:0 12px 32px -12px rgba(15,34,36,.4);backdrop-filter:blur(10px);cursor:pointer;transition:background .15s,color .15s}
+.find-me{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:14px;background:var(--surface);border:1px solid rgba(15,34,36,.08);color:#075985;box-shadow:0 12px 32px -12px rgba(15,34,36,.4);backdrop-filter:blur(10px);cursor:pointer;transition:background .15s,color .15s}
 .find-me:hover{background:var(--surface);color:var(--accent)}
 .find-me svg{width:21px;height:21px}
 .find-me.locating{cursor:wait;color:var(--accent,#0284c7)}
@@ -841,6 +841,8 @@ input,select,textarea{font-size:16px!important}
 .toast{border:1px solid #38bdf8}
 .card,.panel,.search-card,.trust-item{box-shadow:0 14px 34px -14px rgba(0,0,0,.55)}
 </style>
+
+<style>/* final-check fixes */ .btn{background:#0369a1}.btn:hover{background:#075985}#listings,#providerServices,#bookingCard{scroll-margin-top:110px}@media(max-width:1100px){#mainNav{flex-wrap:wrap;justify-content:flex-end}}</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -922,7 +924,7 @@ PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
 const DB_KEY="dmc_v2";
 const uid=()=>"id-"+Math.random().toString(36).slice(2,10);
 const hashPw=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return "h-"+x.toString(16);};
-const money=c=>"$"+((Number.isFinite(+c)?+c:0)/100).toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" CAD";
+const money=c=>{let fr=false;try{fr=localStorage.getItem("dmc_lang")==="fr";}catch(e){}const v=(Number.isFinite(+c)?+c:0)/100;return fr?v.toLocaleString("fr-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" $ CA":"$"+v.toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" CAD";};
 function initialDB(){
   return {users:[],sessionEmail:null,roleOverride:null,provinceOverride:null,providers:JSON.parse(JSON.stringify(PROVIDERS)),services:JSON.parse(JSON.stringify(SERVICES)),bookings:[],payouts:[],reviews:[],provinceAdmins:{}};
 }
@@ -930,7 +932,8 @@ let DB;
 try{DB=JSON.parse(localStorage.getItem(DB_KEY))||initialDB();}catch(e){DB=initialDB();}
 PROVIDERS=DB.providers;SERVICES=DB.services;
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;
-  try{const copy=SB_LIVE?{...DB,users:[],sessionEmail:null,bookings:[],payouts:[],reviews:[]}:DB;
+  try{const cleanProviders=PROVIDERS.map(({taxNumber,invitedEmail,pilotCertificate,...rest})=>rest);
+    const copy=SB_LIVE?{...DB,providers:cleanProviders,users:[],sessionEmail:null,bookings:[],payouts:[],reviews:[]}:DB;
     localStorage.setItem(DB_KEY,JSON.stringify(copy));}catch(e){}}
 saveDB();
 DB.reviews=DB.reviews||[];
@@ -1011,12 +1014,14 @@ const splitOf=b=>{const adminCut=Math.round(b.totalCents*0.3);
 /* Account & data integration */
 const SUPABASE_URL = "https://rybrfcktxcvocigvdnui.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5YnJmY2t0eGN2b2NpZ3ZkbnVpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzkwNjAsImV4cCI6MjExMjg1NTA2MH0.ui-_GaTADaCc-NxrJetwgv0uNnKHHs6pr6KTBfP67uo";
-const SB_LIVE = Boolean(SUPABASE_ANON_KEY && window.supabase);
+const SB_LIVE = Boolean(SUPABASE_ANON_KEY && window.supabase);const SB_FAILED=!window.supabase;if(SB_FAILED){PROVIDERS=[];SERVICES=[];}
 let sb = null, sbUser = null, sbProfile = null, SB_READY = !SB_LIVE;
 if (SB_LIVE) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const fmtDuration = m => m >= 60 ? ((m/60) % 1 ? (m/60).toFixed(1).replace(/\.0$/,"") : m/60) + " hr" : m + " min";
 const fmtTime = t => { if(!t) return ""; const [h,mi] = String(t).split(":").map(Number);
+  let fr=false;try{fr=localStorage.getItem("dmc_lang")==="fr";}catch(e){}
+  if(fr)return `${h} h ${String(mi||0).padStart(2,"0")}`;
   return `${h>12?h-12:(h||12)}:${String(mi||0).padStart(2,"0")} ${h>=12?"PM":"AM"}`; };
 const CAT_LABEL = {prep_session:"Prep training",flight_review:"Flight review",roc_a_exam:"Exam",training:"Training"};
 /* TC reference / pilot cert / TC account numbers are flight-review-only:
@@ -1280,11 +1285,14 @@ async function sbSyncProfile(){
 }
 async function sbInit(){
   if(!SB_LIVE) return;
+  try{
+  const recovery=/type=recovery/.test(location.hash)||/type=recovery/.test(location.search);
   await sbLoadCatalog();
   const {data} = await sb.auth.getSession();
   sbUser = data && data.session ? data.session.user : null;
   if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
   SB_READY = true;
+  if(recovery){history.replaceState(null,"",location.pathname+"#/reset-password");render();return;}
   if(isAuthCallback()){
     const err=new URLSearchParams(location.hash.replace(/^#/,"")).get("error_description");
     history.replaceState(null,"",location.pathname);
@@ -1296,7 +1304,7 @@ async function sbInit(){
       location.hash="#/"+(ret||homeRouteForRole());
     } else location.hash="#/login";
   }
-  sb.auth.onAuthStateChange(async (event,session)=>{
+  sb.auth.onAuthStateChange(async (event,session)=>{if(event==="PASSWORD_RECOVERY"){sbUser=session?session.user:null;location.hash="#/reset-password";render();return;}
     sbUser = session ? session.user : null;
     if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
     else { sbProfile=null; DB.sessionEmail=null; }
@@ -1308,6 +1316,7 @@ async function sbInit(){
     render();
   });
   render();
+  }catch(e){console.warn("Init failed",e);SB_READY=true;render();}
 }
 const currentUser=()=>DB.users.find(u=>u.email===DB.sessionEmail)||null;
 const effectiveRole=()=>{const u=currentUser();if(!u)return null;return SB_LIVE?(sbProfile?sbProfile.role:u.role):(DB.roleOverride||u.role);};
@@ -1322,7 +1331,7 @@ function myProvider(){const u=currentUser();if(u&&u.providerId)return providerBy
       const match=PROVIDERS.filter(x=>!x.userId&&(x.name.toLowerCase()===n||x.name.toLowerCase().split(" ")[0]===first));
       if(match.length===1)return match[0];}}
   return SB_LIVE?null:PROVIDERS[0];}
-function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",approved:"good",rejected:"bad",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(s.replace(/_/g," "))}</span>`;}
+function statusBadge(s){const cls={scheduled:"good",completed:"good",paid:"good",pending_payment:"warn",pending:"warn",approved:"good",rejected:"bad",disputed:"bad",cancelled:"bad",failed:"bad"}[s]||"";return `<span class="badge ${cls}">${esc(String(s||"pending").replace(/_/g," "))}</span>`;}
 function navAccess(){
   const u=currentUser(),role=u?effectiveRole():null;
   const isProvider=!!u&&(role==="provider"||!!u.providerId);
@@ -1361,12 +1370,16 @@ function requireAuth(route){if(currentUser())return true;sessionStorage.setItem(
 let _modalOnClose=null,_modalReturnFocus=null;
 function modal(html,onClose){closeModal(true);_modalOnClose=onClose||null;_modalReturnFocus=document.activeElement;
   const d=document.createElement("div");d.className="modal-backdrop";d.id="modalBackdrop";
-  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
+  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Dialog">${html}</div>`;document.body.style.overflow="hidden";
   d.addEventListener("click",e=>{if(e.target===d)closeModal();});
-  d.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();closeModal();}});
+  d.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();closeModal();}
+    if(e.key==="Tab"){const f=[...d.querySelectorAll("button,input,textarea,select,a[href]")].filter(x=>!x.disabled&&x.offsetParent!==null);
+      if(f.length){const first=f[0],last=f[f.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}});
   document.body.appendChild(d);
   const first=d.querySelector("input,textarea,select,button");if(first)first.focus();}
-function closeModal(silent){const m=$("#modalBackdrop");if(m)m.remove();
+function closeModal(silent){const m=$("#modalBackdrop");if(m)m.remove();document.body.style.overflow="";
   const cb=_modalOnClose;_modalOnClose=null;
   if(!silent&&cb)cb();
   if(_modalReturnFocus&&document.contains(_modalReturnFocus))_modalReturnFocus.focus();
@@ -1439,13 +1452,14 @@ const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
 const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
 /* Provider photo with initials fallback (cards, profile, service, map, studio). */
 function avatarHTML(p,cls="avatar",style=""){const name=(p&&p.name)||"Reviewer";const ini=esc(initials(name));
-  return p&&p.avatarUrl?`<span class="${cls}"${style?` style="${style}"`:""}><img src="${esc(p.avatarUrl)}" alt="${esc(name)}" loading="lazy" onerror="this.parentNode.textContent='${ini}'"></span>`
+  const url=p&&/^(https:\/\/|data:image\/)/.test(p.avatarUrl||"")?p.avatarUrl:"";
+  return url?`<span class="${cls}"${style?` style="${style}"`:""} data-ini="${ini}"><img src="${esc(url)}" alt="${esc(name)}" loading="lazy" onerror="this.parentNode.textContent=this.parentNode.dataset.ini"></span>`
     :`<span class="${cls}"${style?` style="${style}"`:""} aria-hidden="true">${ini}</span>`;}
 let toastTimer;
 function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms||4200);}
-function stars(s){return s.reviews?`<span class="star" aria-hidden="true">★</span> ${s.rating.toFixed(1)} (${s.reviews} review${s.reviews===1?"":"s"})`:"No reviews yet";}
+function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" aria-hidden="true">★</span> ${(Number(s.rating)||0).toFixed(1)} (${n} review${n===1?"":"s"})`:"No reviews yet";}
 
-/* ---------- Language (EN / FR public pages) ---------- */
+/* ---------- Language (EN / FR, all pages except Admin panel) ---------- */
 let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){}
 const FR={
 "Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","My bookings":"Mes réservations","Account":"Compte","Studio":"Studio","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","Provider studio":"Studio du fournisseur",
@@ -1455,9 +1469,9 @@ const FR={
 "Built for RPAS pilots":"Conçu pour les pilotes de SATP","How Drone Map Canada works":"Comment fonctionne Drone Map Canada","Find a reviewer on the map":"Trouvez un évaluateur sur la carte","Zoom into your province, compare services and prices, and open the reviewer nearest your operating area.":"Zoomez sur votre province, comparez les services et les prix, et ouvrez l’évaluateur le plus près de votre zone d’opération.","Pick a time and pay once":"Choisissez un moment et payez une seule fois","Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.":"Choisissez une date et une heure et payez le montant complet. Nous conservons votre paiement en sécurité — l’évaluateur n’est payé qu’après votre séance.","Do your session":"Faites votre séance","Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.":"Rencontrez votre évaluateur, terminez votre séance, et c’est fait. Le paiement lui est versé automatiquement.",
 "Pilot reviews":"Avis des pilotes","What pilots say":"Ce que disent les pilotes","No published reviews yet.":"Aucun avis publié pour l’instant.","We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.":"Nous préférons ne rien afficher plutôt que d’inventer des notes. Après une réservation terminée, les pilotes peuvent laisser un avis ici — vérifié avant publication.",
 "Questions":"Questions","Flight review booking FAQ":"FAQ sur la réservation d’une évaluation de vol","Do I need an account to book?":"Ai-je besoin d’un compte pour réserver?","No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.":"Non — la réservation comme invité est possible avec votre nom et votre courriel. Créer un compte est facultatif; utilisez le même courriel plus tard et votre réservation apparaîtra dans Mes réservations.","Are reviewers aligned with Transport Canada?":"Les évaluateurs sont-ils alignés avec Transports Canada?","Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.":"Les évaluateurs de vol doivent détenir le certificat requis de Transports Canada avec la qualification d’évaluateur pour l’évaluation offerte et être affiliés à un fournisseur de formation autodéclaré auprès de Transports Canada. Drone Map Canada est une plateforme privée, pas Transports Canada.","When does the reviewer get paid?":"Quand l’évaluateur est-il payé?","After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.":"Après votre séance. Vous payez à la réservation, nous conservons l’argent en sécurité, et l’évaluateur est payé une fois la séance confirmée terminée.",
-"Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for the booking and receipt.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
+"Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for your booking record.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
 "← Back to training":"← Retour à la formation","Years of experience":"Années d’expérience","Services offered":"Services offerts","About":"À propos","Services by this reviewer":"Services de cet évaluateur","Leave a review":"Laisser un avis",
-"Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance."
+"Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance.","Main": "Principal", "Mobile": "Mobile", "Loading…": "Chargement…", "Restoring your session.": "Restauration de votre session.", "Signing you in…": "Connexion en cours…", "One moment while we finish your Google sign-in.": "Un instant, nous terminons votre connexion Google.", "Logged out.": "Session fermée.", "Cancel": "Annuler", "Close": "Fermer", "Yes, make this change": "Oui, apporter ce changement", "Nothing will change unless you confirm.": "Rien ne changera à moins que vous confirmiez.", "Cancel — keep as is": "Annuler — tout garder tel quel", "404 — Page not found": "404 — Page introuvable", "Go home": "Retour à l’accueil", "British Columbia": "Colombie-Britannique", "Quebec": "Québec", "New Brunswick": "Nouveau-Brunswick", "Prince Edward Island": "Île-du-Prince-Édouard", "Newfoundland and Labrador": "Terre-Neuve-et-Labrador", "Northwest Territories": "Territoires du Nord-Ouest", "Satellite": "Satellite", "Street": "Rues", "Loading map…": "Chargement de la carte…", "Find my location": "Trouver ma position", "Filter reviewers": "Filtrer les évaluateurs", "Clear all": "Tout effacer", "Show reviewers": "Afficher les évaluateurs", "Available this month": "Disponible ce mois-ci", "Has open days set": "A des journées libres définies", "Provider rating": "Note du fournisseur", "Any": "Peu importe", "All": "Toutes", "Welcome back": "Bon retour", "Create your account": "Créez votre compte", "Reset password": "Réinitialiser le mot de passe", "Set a new password": "Définir un nouveau mot de passe", "New password": "Nouveau mot de passe", "Set new password": "Définir le nouveau mot de passe", "Choose a new password for your account": "Choisissez un nouveau mot de passe pour votre compte", "Password updated — you are signed in.": "Mot de passe mis à jour — vous êtes connecté.", "Choose a password of at least 6 characters.": "Choisissez un mot de passe d’au moins 6 caractères.", "Sign up to get started": "Inscrivez-vous pour commencer", "Enter your email to receive a reset link": "Entrez votre courriel pour recevoir un lien de réinitialisation", "Log in to your account": "Connectez-vous à votre compte", "Continue with Google": "Continuer avec Google", "Full name": "Nom complet", "Password": "Mot de passe", "Show password": "Afficher le mot de passe", "Hide password": "Masquer le mot de passe", "Send reset link": "Envoyer le lien de réinitialisation", "Log in": "Se connecter", "Already have an account?": "Vous avez déjà un compte?", "Don't have an account?": "Vous n’avez pas de compte?", "Create one": "Créez-en un", "Forgot password?": "Mot de passe oublié?", "Remembered it?": "Vous vous en souvenez?", "Your name": "Votre nom", "Become a reviewer on Drone Map Canada": "Devenez évaluateur sur Drone Map Canada", "Create your reviewer profile, set your own prices, and get paid securely after each completed review.": "Créez votre profil d’évaluateur, fixez vos propres prix et soyez payé en toute sécurité après chaque évaluation terminée.", "Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.": "Trouvez un évaluateur vérifié près de votre zone d’opération, réservez un moment et payez en toute sécurité avec protection en fiducie.", "Your account": "Votre compte", "Name": "Nom", "Account type": "Type de compte", "Pilot / candidate": "Pilote / candidat", "Reviewer / provider": "Évaluateur / fournisseur", "Provincial admin": "Administrateur provincial", "Delete account": "Supprimer le compte", "Delete my account": "Supprimer mon compte", "Type your account email to confirm": "Tapez le courriel de votre compte pour confirmer", "Reviewer bookings": "Réservations de l’évaluateur", "Candidate workspace": "Espace du candidat", "Bookings assigned to you as a reviewer.": "Réservations qui vous sont assignées comme évaluateur.", "Sessions you booked as a pilot.": "Séances que vous avez réservées comme pilote.", "Assigned upcoming": "À venir assignées", "Held in escrow": "Conservé en fiducie", "Total bookings": "Total des réservations", "Upcoming": "À venir", "Completed": "Terminées", "Guest booking": "Réservation comme invité", "Booking received": "Réservation reçue", "Create an account (optional)": "Créer un compte (facultatif)", "Browse training": "Explorer les formations", "Reviewer onboarding": "Inscription de l’évaluateur", "Display name": "Nom affiché", "Pilot certificate": "Certificat de pilote", "Advanced Operations": "Opérations avancées", "Level 1 Complex": "Niveau 1 complexe", "City / aerodrome": "Ville / aérodrome", "Years reviewing": "Années d’évaluation", "Service area": "Zone de service", "Bio": "Présentation", "Create reviewer profile": "Créer le profil d’évaluateur", "Overview": "Aperçu", "Services": "Services", "Availability": "Disponibilités", "Profile": "Profil", "Payouts": "Versements", "Records": "Dossiers", "Bookings": "Réservations", "Weekly availability": "Disponibilités hebdomadaires", "Sunday": "Dimanche", "Monday": "Lundi", "Tuesday": "Mardi", "Wednesday": "Mercredi", "Thursday": "Jeudi", "Friday": "Vendredi", "Saturday": "Samedi", "Save availability": "Enregistrer les disponibilités", "Profile photo": "Photo de profil", "Change photo": "Changer la photo", "Choose photo": "Choisir une photo", "Taxes": "Taxes", "Charge taxes on my services": "Facturer des taxes sur mes services", "Save profile & tax settings": "Enregistrer le profil et les paramètres de taxes", "View public profile": "Voir le profil public", "Verification pending": "Vérification en attente", "Payout setup": "Configuration des versements", "Set up payouts": "Configurer les versements", "Email me the setup link": "M’envoyer le lien de configuration par courriel", "Continue payout setup": "Poursuivre la configuration des versements", "Unlink Stripe account": "Dissocier le compte Stripe", "Receipt": "Reçu", "Raise dispute": "Signaler un différend", "Submit completion details": "Soumettre les détails d’achèvement", "Date": "Date", "Reviewer": "Évaluateur", "Status": "Statut", "Total": "Total", "Subtotal": "Sous-total", "No taxes charged by this reviewer.": "Aucune taxe facturée par cet évaluateur.", "Your review": "Votre avis", "How was your session?": "Comment s’est déroulée votre séance?", "Add a photo (optional)": "Ajouter une photo (facultatif)", "Remove photo": "Retirer la photo", "Submit for screening": "Soumettre pour vérification", "Submitting…": "Soumission…", "Review submitted — it will appear after screening. Thank you!": "Avis soumis — il apparaîtra après vérification. Merci!", "Flight review completion": "Achèvement de l’évaluation de vol", "Service completion": "Achèvement du service", "Date conducted": "Date de la séance", "End time": "Heure de fin", "Result": "Résultat", "Pass": "Réussite", "Fail": "Échec", "Notes": "Notes", "Submit & release payout": "Soumettre et libérer le versement", "Service not found": "Service introuvable", "Service not available": "Service non disponible", "Reviewer not found": "Évaluateur introuvable", "Candidate": "Candidat", "No written comment.": "Aucun commentaire écrit.", "Verified candidate": "Candidat vérifié", "scheduled": "prévue", "completed": "terminée", "paid": "payé", "pending payment": "paiement en attente", "pending": "en attente", "approved": "approuvé", "rejected": "rejeté", "disputed": "contesté", "cancelled": "annulé", "failed": "échoué", "Add service": "Ajouter le service", "Active": "Actif", "Paused": "En pause", "Pause": "Mettre en pause", "Activate": "Activer", "Delete": "Supprimer", "Edit price": "Modifier le prix", "Save price": "Enregistrer le prix", "Service added.": "Service ajouté.", "Price updated.": "Prix mis à jour.", "Provincial bookings": "Réservations provinciales", "Search bookings": "Rechercher des réservations", "When": "Date et heure"
 };
 const FR_PATTERNS=[
  [/^(\d+) reviewers? on the map · (\d+) services?$/,"$1 évaluateur(s) sur la carte · $2 service(s)"],
@@ -1468,6 +1482,17 @@ const FR_PATTERNS=[
  [/^Available (.+) on this day\.$/,"Disponible $1 ce jour-là."],
  [/^Secure checkout by Stripe\. We hold your payment safely until your session is completed\. See$/,"Paiement sécurisé par Stripe. Nous conservons votre paiement en sécurité jusqu’à la fin de votre séance. Voir"],
  [/for cancellations and refunds\./,"pour les annulations et remboursements."],
+ [/^(.+) · Log out$/,"$1 · Se déconnecter"],
+ [/^★ ([\d.]+) \((\d+) reviews?\)$/,"★ $1 ($2 avis)"],
+ [/^(\d+) out of 5 stars$/,"$1 étoiles sur 5"],
+ [/^Show (\d+) reviewers?$/,"Afficher $1 évaluateur(s)"],
+ [/^\$([\d.,]+) CAD \/hr$/,"$1 $ CA/h"],[/^\$([\d.,]+) CAD$/,"$1 $ CA"],
+ [/^([\d.]+) hr$/,"$1 h"],
+ [/^Leave a review for (.+)$/,"Laisser un avis pour $1"],
+ [/^Receipt — (.+)$/,"Reçu — $1"],
+ [/^(\d+) completed sessions? ready to review$/,"$1 séance(s) terminée(s) prête(s) à évaluer"],
+ [/^Completed \((\d+) to review\)$/,"Terminées ($1 à évaluer)"],
+ [/^Reset link sent to (.+)$/,"Lien de réinitialisation envoyé à $1"],
  [/^© 2026 Drone Map Canada · Private marketplace — not affiliated with Transport Canada\. Payments held in escrow until completion\.$/,"© 2026 Drone Map Canada · Plateforme privée — non affiliée à Transports Canada. Paiements conservés jusqu’à la fin de la séance."]
 ];
 const _origText=new WeakMap(),_origAttr=new WeakMap();
@@ -1482,23 +1507,30 @@ function applyLanguage(){
   if(_applyingLang)return;_applyingLang=true;
   try{
     document.documentElement.lang=LANG==="fr"?"fr-CA":"en-CA";
+    if(!window._origTitle||window._origTitleFor!==document.title&&LANG!=="fr")window._origTitle=document.title;
+    if(LANG==="fr"&&window._origTitle){let t=window._origTitle;Object.keys(FR).sort((a,b)=>b.length-a.length).forEach(k=>{t=t.split(k).join(FR[k]);});document.title=t;}
+    else if(window._origTitle)document.title=window._origTitle;
     const btn=$("#langToggle");
     if(btn){btn.textContent=LANG==="fr"?"EN":"FR";btn.setAttribute("aria-label",LANG==="fr"?"Switch to English":"Passer au français");}
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
     const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+    const adminPage=/^#\/platform(\?|$)/.test(location.hash);
+    const appEl=document.getElementById("app");
     nodes.forEach(n=>{
       const tag=n.parentElement&&n.parentElement.tagName;
       if(tag==="SCRIPT"||tag==="STYLE")return;
       if(!_origText.has(n))_origText.set(n,n.nodeValue);
-      n.nodeValue=LANG==="fr"?translateString(_origText.get(n)):_origText.get(n);
+      const inAdmin=adminPage&&appEl&&appEl.contains(n);
+      n.nodeValue=(LANG==="fr"&&!inAdmin)?translateString(_origText.get(n)):_origText.get(n);
     });
     document.querySelectorAll("[placeholder],[aria-label],[title]").forEach(el=>{
       if(el.id==="langToggle")return;
+      const inAdmin=adminPage&&appEl&&appEl.contains(el);
       ["placeholder","aria-label","title"].forEach(a=>{
         if(!el.hasAttribute(a))return;
         let m=_origAttr.get(el);if(!m){m={};_origAttr.set(el,m);}
         if(!(a in m))m[a]=el.getAttribute(a);
-        el.setAttribute(a,LANG==="fr"?translateString(m[a]):m[a]);
+        el.setAttribute(a,(LANG==="fr"&&!inAdmin)?translateString(m[a]):m[a]);
       });
     });
   }finally{_applyingLang=false;}
@@ -1506,7 +1538,7 @@ function applyLanguage(){
 let _langTimer=null;
 new MutationObserver(()=>{if(LANG==="fr"&&!_applyingLang){clearTimeout(_langTimer);_langTimer=setTimeout(applyLanguage,30);}})
   .observe(document.body,{childList:true,subtree:true});
-document.addEventListener("click",e=>{
+document.addEventListener("click",e=>{const sk=e.target.closest(".skip-link");if(sk){e.preventDefault();const app=document.getElementById("app");if(app)app.focus();return;}
   if(!e.target.closest("#langToggle"))return;
   LANG=LANG==="fr"?"en":"fr";
   try{localStorage.setItem("dmc_lang",LANG);}catch(err){}
@@ -1517,7 +1549,7 @@ function isAuthCallback(){
   const h=location.hash.replace(/^#/,"");
   return /(^|&)(access_token|refresh_token|provider_token|error|error_code|error_description|type)=(recovery|signup|magiclink|invite|email_change)?/.test(h)
     && /(access_token|refresh_token|error)=/.test(h)
-    || new URLSearchParams(location.search).has("code");
+    || (new URLSearchParams(location.search).get("code")||"").length>10;
 }
 function parseRoute(){
   const h=location.hash.replace(/^#/,"")||"/";
@@ -1535,6 +1567,7 @@ function render(){
 }
 function renderRoute(){
   destroyMap();updateChrome();
+  if(typeof SB_FAILED!=="undefined"&&SB_FAILED){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Couldn’t load Drone Map Canada</h3><p>Please check your connection and refresh. Booking is unavailable until the site loads fully.</p><button class="btn" onclick="location.reload()">Refresh</button></div></div>';return;}
   if(isAuthCallback()){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Signing you in…</h3><p>One moment while we finish your Google sign-in.</p></div></div>';return;}
   const {parts,params}=parseRoute();
   const keepY=_preserveScrollY;_preserveScrollY=null;
@@ -1549,6 +1582,7 @@ function renderRoute(){
   if(parts[0]==="login")return viewAuth("login",params);
   if(parts[0]==="register")return viewAuth("register",params);
   if(parts[0]==="forgot-password")return viewAuth("forgot");
+  if(parts[0]==="reset-password")return viewAuth("reset",params);
   if(parts[0]==="booking-confirmed")return viewBookingConfirmed(params);
   if(["bookings","onboarding","provider","admin","platform","account"].includes(parts[0])){
     if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
@@ -1805,7 +1839,7 @@ function providerPopupHTML(p,visibleList,admin=false){
       ${admin&&p.suspended?'<span class="badge bad">Suspended</span>':""}
       ${admin&&!p.verified&&!p.suspended?'<span class="badge warn">Unverified</span>':""}
       ${admin&&p.invitedEmail&&!p.userId?'<span class="badge warn">Invited — not claimed yet</span>':""}
-      <span class="provider-card-rating">${stars(p)} review${p.reviews===1?"":"s"}</span>
+      <span class="provider-card-rating">${stars(p)}</span>
     </div>
     <div class="provider-card-meta">
       <span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span>
@@ -1999,14 +2033,14 @@ function viewService(id,params){
         <div class="booking-steps" aria-label="Booking steps"><span>1 · Choose a date</span><span>2 · Choose a time</span><span>3 · Pay securely</span></div>
         <label>Choose a date</label>
         <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
-          <button class="date-btn ${i===selDay?"active":""}" data-i="${i}" aria-pressed="${i===selDay}" aria-label="${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}" ${dayAvail(d)?"":'disabled title="Reviewer not available this day"'}><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
+          <button class="date-btn ${i===selDay?"active":""}" data-i="${i}" aria-pressed="${i===selDay}" aria-label="${d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"long",month:"long",day:"numeric"})}" ${dayAvail(d)?"":'disabled title="Reviewer not available this day"'}><small>${d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
         </div>
         <label>Start time</label>
         <div class="time-grid" id="timeGrid"></div>
         <p class="fine" id="availNote"></p>
         ${currentUser()?"":`<div id="guestFields" style="border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0">
           <b>Book as a guest</b>
-          <p class="fine" style="margin:6px 0 10px">No account needed. We only need your name and email for the booking and receipt.</p>
+          <p class="fine" style="margin:6px 0 10px">No account needed. We only need your name and email for your booking record.</p>
           <div class="field"><label for="guestName">Your name</label><input id="guestName" type="text" autocomplete="name" placeholder="Your name"></div>
           <div class="field"><label for="guestEmail">Email</label><input id="guestEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
           <details class="guest-optional"><summary>Create an account too (optional)</summary>
@@ -2029,7 +2063,7 @@ function viewService(id,params){
   const updateSummary=()=>{
     const el=$("#bookingSummary");if(!el)return;
     const d=selDay>=0?days[selDay]:null;
-    const when=d?d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"}):"";
+    const when=d?d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"long",month:"long",day:"numeric"}):"";
     el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(calcTax(s.price*100,p).totalCents)}</b> — held until your session is complete.</span>`
       :`<b>Your booking</b><span>${d?esc(when)+" — now choose a start time.":"Choose a date and time to see your total."}</span>`;
   };
@@ -2092,7 +2126,7 @@ function viewService(id,params){
           notes:$("#notes").value.trim(),
           candidate_name:me?me.name:guestName,
           guest_name:me?undefined:guestName,
-          guest_email:me?undefined:guestEmail});
+          guest_email:me?undefined:guestEmail,lang:LANG});
         if(res.url){location.href=res.url;return;}
         throw new Error("checkout_unavailable");
       }catch(err){
@@ -2123,8 +2157,7 @@ function viewProvider(id,params){
     history.replaceState(null,"","#/providers/"+providerSlug(p)+q);
   }
   if(!p){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Reviewer not found</h3><p>This profile may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
-  const services=orderedServices(SERVICES.filter(s=>s.providerId===p.id));
-  const me=currentUser();
+  const me=currentUser();const isOwner=!!me&&(me.providerId===p.id||(p.userId&&me.id===p.userId));const services=orderedServices(SERVICES.filter(s=>s.providerId===p.id&&(s.available||isOwner)));
   const completedWithProvider=me?DB.bookings.filter(b=>b.status==="completed"&&
     (b.candidateId===me.id||(b.candidateEmail&&me.email&&b.candidateEmail.toLowerCase()===me.email.toLowerCase()))&&
     (b.providerId===p.id||(p.userId&&b.providerUserId===p.userId)||
@@ -2175,30 +2208,30 @@ function viewProvider(id,params){
 /* ---------- Account views ---------- */
 function viewAuth(mode,params){
   const inviteRole=params&&["candidate","provider","province_admin"].includes(params.get("invite"))?params.get("invite"):null;
-  const inviteProv=params&&params.get("province")||"";
+  const inviteProvRaw=params&&params.get("province")||"";const inviteProv=PROVINCES.some(pr=>pr[0]===inviteProvRaw.toUpperCase())?inviteProvRaw.toUpperCase():"";
   if(inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:inviteRole,province:inviteProv}));}catch(e){}
   const inviteWhat=inviteRole==="province_admin"?("provincial admin"+(inviteProv?" for "+inviteProv:"")):inviteRole==="provider"?"reviewer":"pilot";
   /* Arriving via "Become a reviewer" (signed out -> sign-in first) or a
      reviewer invite: show the distinct reviewer image, not the home hero. */
   let returnRoute="";try{returnRoute=sessionStorage.getItem("dmc_return")||"";}catch(e){}
   const reviewerIntent=inviteRole==="provider"||returnRoute.startsWith("onboarding");
-  document.title=(mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Sign in")+" — Drone Map Canada";
+  document.title=(mode==="register"?"Create your account":mode==="forgot"||mode==="reset"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
    <div class="auth-panel"><a class="logo" href="#/" style="color:#f6f9f7"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
     <h2>${reviewerIntent?"Become a reviewer on Drone Map Canada":"Drone flight reviews and training, mapped across Canada"}</h2>
     <p>${reviewerIntent?"Create your reviewer profile, set your own prices, and get paid securely after each completed review.":"Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection."}</p>
     <img src="${reviewerIntent?IMG.reviewer:IMG.hero}" alt="${reviewerIntent?"Flight reviewer assessing a pilot flying a drone in Canada":""}" onerror="this.remove()"></div>
    <form class="auth-card" id="authForm">
-    <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":"Welcome back"}</h2>
-    <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":"Log in to your account"}</p>
-    ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${inviteWhat}</b>. Use the email address the invite was sent to so it's applied automatically.</div>`:""}
-    ${mode!=="forgot"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
+    <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
+    <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
+    ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>. Use the email address this invite was issued for so it's applied automatically.</div>`:""}
+    ${mode!=="forgot"&&mode!=="reset"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
     <p class="fine" style="text-align:center;margin:8px 0 0">Created your account with Google? Use <b>Continue with Google</b> — email/password sign-in won't work for a Google account unless you first use Forgot password to set a password.</p>
     <div class="or-divider"><span>OR</span></div>`:""}
     ${mode==="register"?`<div class="field"><label for="aName">Full name</label><input id="aName" type="text" autocomplete="name" required placeholder="Your name" value="${esc(params&&params.get("name")||"")}"></div>`:""}
-    <div class="field"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required placeholder="you@example.com" value="${esc(params&&params.get("email")||"")}"></div>
-    ${mode!=="forgot"?`<div class="field"><label for="aPw">Password</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'?'new-password':'current-password'}" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
-    <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":"Log in"}</button>
+    <div class="field" ${mode==="reset"?"hidden":""}><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" ${mode==="reset"?"":"required"} placeholder="you@example.com" value="${esc(params&&params.get("email")||"")}"></div>
+    ${mode!=="forgot"?`<div class="field"><label for="aPw">${mode==="reset"?"New password":"Password"}</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'?'new-password':'current-password'}" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
+    <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Log in</a>`:mode==="forgot"?`Remembered it? <a href="#/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="#/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="#/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
     <div class="auth-note">Reviewers, provincial admins, and the platform admin sign in here and land on their own workspace.</div>
    </form></div></div>`;
@@ -2212,8 +2245,14 @@ function viewAuth(mode,params){
     e.preventDefault();const email=$("#aEmail").value.trim().toLowerCase();
     if(SB_LIVE){
       try{
+        if(mode==="reset"){
+          const pw=$("#aPw").value;if(!pw||pw.length<6)return toast("Choose a password of at least 6 characters.");
+          const {error}=await sb.auth.updateUser({password:pw});
+          if(error)throw error;toast("Password updated — you are signed in.");
+          await sbSyncProfile();await sbLoadUserData();location.hash="#/"+homeRouteForRole();render();return;
+        }
         if(mode==="forgot"){
-          const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+"#/login"});
+          const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+"#/reset-password"});
           if(error)throw error; toast("Reset link sent to "+email); return;
         }
         if(mode==="register"){
@@ -2465,7 +2504,7 @@ function viewBookingConfirmed(params){
   $("#app").innerHTML=`<div class="wrap page"><div class="empty" style="max-width:680px;margin:40px auto;text-align:left">
     <p class="eyebrow">Guest booking</p>
     <h1 style="margin:8px 0">Booking received</h1>
-    <p class="body" id="guestConfirmStatus">Thanks${name?", "+esc(name):""}. Your payment is being confirmed and will be held in escrow until your session is completed.${email?" Keep your booking email handy: <b>"+esc(email)+"</b>.":""}</p>
+    <p class="body" id="guestConfirmStatus">Thanks${name?", "+esc(name):""}. Your payment is being confirmed and will be held in escrow until your session is completed.${email?" Keep your booking details handy: <b>"+esc(email)+"</b>.":""}</p>
     <p class="body">No account is needed. If you'd like to track this booking, raise a dispute, or leave a review later, you can optionally create an account using the same email address — this booking will appear in My bookings automatically.</p>
     <div class="row-actions">
       <a class="btn" href="#/register?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}">Create an account (optional)</a>
@@ -2477,7 +2516,7 @@ function viewBookingConfirmed(params){
   if(SB_LIVE&&sessionId){
     sbApi("/api/confirm-booking",{session_id:sessionId}).then(r=>{
       const el=$("#guestConfirmStatus");if(!el)return;
-      if(r&&r.confirmed)el.innerHTML="Payment confirmed — your booking is scheduled and held in escrow until your session is completed."+(email?" Keep your booking email handy: <b>"+esc(email)+"</b>.":"");
+      if(r&&r.confirmed)el.innerHTML="Payment confirmed — your booking is scheduled and held in escrow until your session is completed."+(email?" Keep your booking details handy: <b>"+esc(email)+"</b>.":"");
     }).catch(()=>{});
   }
 }
@@ -2601,7 +2640,7 @@ function viewOnboarding(){
           pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
           credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
           availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))})
-          .select("id,display_name,city").single();
+          .select("*").single();
         if(error)throw error;
         const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
         const qualified=OFFERINGS.filter(o=>
@@ -3193,8 +3232,8 @@ function viewPlatform(params){
     :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`);
   if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true});
   if(tab==="payouts"){
-    const payProv=(params.get("payProv")||"ALL").toUpperCase();
-    const payStatus=params.get("payStatus")||"all";
+    const payProvRaw=(params.get("payProv")||"ALL").toUpperCase();const payProv=(payProvRaw==="ALL"||PROVINCES.some(pr=>pr[0]===payProvRaw))?payProvRaw:"ALL";
+    const payStatus=["all","pending","paid"].includes(params.get("payStatus"))?params.get("payStatus"):"all";
     const filtered=DB.payouts.filter(po=>(payProv==="ALL"||po.province===payProv)&&(payStatus==="all"||po.status===payStatus));
     const byProv=PROVINCES.map(pr=>{
       const rows=DB.payouts.filter(po=>po.province===pr[0]);
@@ -3243,7 +3282,7 @@ function viewPlatform(params){
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
   if(tab==="reviews"){
-    const rf=params.get("revStatus")||"pending";
+    const rf=["pending","approved","rejected","all"].includes(params.get("revStatus"))?params.get("revStatus"):"pending";
     const counts={pending:0,approved:0,rejected:0,all:DB.reviews.length};
     DB.reviews.forEach(r=>{if(counts[r.status]!==undefined)counts[r.status]++;});
     const list=DB.reviews.filter(r=>rf==="all"||r.status===rf);

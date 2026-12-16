@@ -1,5 +1,8 @@
 {
   "crons": [
     { "path": "/api/release-payout", "schedule": "0 14 * * *" }
+  ],
+  "rewrites": [
+    { "source": "/logo.png", "destination": "/api/create-checkout?logo=1" }
   ]
 }
