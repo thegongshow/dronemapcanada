@@ -2,18 +2,18 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://dronemapcanada.ca/</loc>
-    <xhtml:link rel="alternate" hreflang="en-CA" href="https://dronemapcanada.ca/"/>
+    <loc>https://www.dronemapcanada.ca/</loc>
+    <xhtml:link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/"/>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://dronemapcanada.ca/privacy.html</loc>
+    <loc>https://www.dronemapcanada.ca/privacy.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://dronemapcanada.ca/terms.html</loc>
+    <loc>https://www.dronemapcanada.ca/terms.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
