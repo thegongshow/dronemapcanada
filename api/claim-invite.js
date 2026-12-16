@@ -4,7 +4,8 @@
 // user to province_admin for that province and link the province row.
 // Idempotent; never demotes a platform admin. Called on every sign-in
 // sync, so an invited provincial admin lands on their desk automatically.
-import { configured, notConfigured, db, requireUser } from "./_lib.js";
+import { configured, notConfigured, db, requireUser,
+  isPlatformAdminEmail, enforcePlatformAdminAllowlist } from "./_lib.js";
 import { emailPayoutSetup } from "./_connect.js";
 
 export default async function handler(req, res) {
@@ -18,13 +19,18 @@ export default async function handler(req, res) {
 
   try {
     const email = user.email.toLowerCase();
+    // Non-allowlisted platform admins are demoted on every sign-in
+    // sync (provider + desk view preserved); stale reservations can
+    // never regrant full access.
+    if (!isPlatformAdminEmail(email))
+      await enforcePlatformAdminAllowlist(user.id, email).catch(() => {});
     // Platform-admin reservation (admin-granted, matched by the
     // signed-in account's email — never by a link parameter).
     try {
       const [grant] = await db(
         `role_invites?email=eq.${encodeURIComponent(email)}` +
         `&role=eq.platform_admin&claimed_at=is.null&select=id`);
-      if (grant) {
+      if (grant && isPlatformAdminEmail(email)) {
         await db(`profiles?id=eq.${user.id}`, { method: "PATCH",
           body: { role: "platform_admin" } });
         await db(`role_invites?id=eq.${grant.id}`, { method: "PATCH",
@@ -46,7 +52,9 @@ export default async function handler(req, res) {
       profile?.province_admin_code === code;
     if (already) return res.status(200).json({ claimed: true, already: true, province: code });
 
-    const patch = profile?.role === "platform_admin"
+    const [ownProvider] = await db(
+      `provider_profiles?user_id=eq.${user.id}&select=id`).catch(() => []);
+    const patch = (profile?.role === "platform_admin" || ownProvider)
       ? { province_admin_code: code }
       : { role: "province_admin", province_admin_code: code };
     await db(`profiles?id=eq.${user.id}`, { method: "PATCH", body: patch });

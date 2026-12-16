@@ -11,7 +11,8 @@
 // Returns { sent, skipped?, invite_url, existing_account, assigned? } —
 // invite_url is always returned so the admin can copy/share it manually
 // while transactional email (Resend) is not yet configured.
-import { configured, notConfigured, db, requireUser, siteUrl } from "./_lib.js";
+import { configured, notConfigured, db, requireUser, siteUrl,
+  isPlatformAdminEmail, enforcePlatformAdminAllowlist } from "./_lib.js";
 import { sendEmail, inviteEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
 
@@ -128,8 +129,13 @@ export default async function handler(req, res) {
           message: `${email} is already the provincial admin for ${target.province_admin_code}.` });
       await db(`profiles?id=eq.${existing.id}`, { method: "PATCH",
         body: { province_admin_code: province } });
+      // A desk viewer must never keep stray full access: demote a
+      // non-allowlisted platform_admin to provider/candidate, code kept.
+      const demoted = await enforcePlatformAdminAllowlist(existing.id, email)
+        .catch(() => false);
       return res.status(200).json({ granted: true, province, email,
-        desk_email: deskEmail, role: target?.role || existing.role });
+        desk_email: deskEmail, demoted_platform_admin: demoted,
+        role: demoted ? "provider" : (target?.role || existing.role) });
     }
 
     // Server-side province-admin removal (client RLS updates proved
@@ -157,6 +163,9 @@ export default async function handler(req, res) {
     // new account is reserved by email in role_invites and promoted
     // by /api/claim-invite on sign-in — never by the link alone.
     if (role === "platform_admin") {
+      if (!isPlatformAdminEmail(email))
+        return res.status(403).json({ error: "platform_admin_allowlist",
+          message: "Full Admin panel access is limited to admin@dronemapcanada.ca and the backup dronemapcanada@gmail.com. Province admins get Province desk only." });
       if (existing) {
         await db(`profiles?id=eq.${existing.id}`, { method: "PATCH",
           body: { role: "platform_admin" } });
@@ -235,7 +244,9 @@ export default async function handler(req, res) {
       } catch (e) { console.warn("previous admin demote skipped", e.message); }
       if (existing) {
         // Already signed up: assign right away (never demote platform admin).
-        const patch = existing.role === "platform_admin"
+        const [ownProvider] = await db(
+          `provider_profiles?user_id=eq.${existing.id}&select=id`).catch(() => []);
+        const patch = (existing.role === "platform_admin" || ownProvider)
           ? { province_admin_code: province }
           : { role: "province_admin", province_admin_code: province };
         await db(`profiles?id=eq.${existing.id}`, { method: "PATCH", body: patch });

@@ -146,3 +146,34 @@ export async function bookingRequiresTc(booking) {
   const title = booking.service_title || "";
   return /flight review/i.test(title) && !/prep/i.test(title);
 }
+
+// Only Robin may hold full platform-admin access: the desk identity
+// plus the backup Google account. Everyone else (province admins,
+// desk viewers, providers) must never be (re)granted platform_admin
+// by an invite, a stale role_invites row, or an old manual grant.
+export const PLATFORM_ADMIN_EMAILS = new Set([
+  "admin@dronemapcanada.ca",
+  "dronemapcanada@gmail.com",
+]);
+export const isPlatformAdminEmail = (email) =>
+  PLATFORM_ADMIN_EMAILS.has(String(email || "").trim().toLowerCase());
+
+// Demote a non-allowlisted platform_admin back to provider (when they
+// have a reviewer profile) or candidate, preserving province_admin_code
+// so a desk viewer (e.g. Scott: provider + ON desk view) keeps exactly
+// Studio + Province desk. Also clears any pending platform-admin
+// reservation so claim-invite cannot regrant it. Returns true if demoted.
+export async function enforcePlatformAdminAllowlist(userId, email) {
+  if (!userId || isPlatformAdminEmail(email)) return false;
+  await db(`role_invites?email=eq.${encodeURIComponent(String(email).toLowerCase())}&role=eq.platform_admin`,
+    { method: "DELETE" }).catch(() => {});
+  const [profile] = await db(`profiles?id=eq.${userId}&select=role,province_admin_code`)
+    .catch(() => []);
+  if (profile?.role !== "platform_admin") return false;
+  const [provider] = await db(
+    `provider_profiles?user_id=eq.${userId}&select=id`).catch(() => []);
+  await db(`profiles?id=eq.${userId}`, { method: "PATCH", body: {
+    role: provider ? "provider" : "candidate",
+    province_admin_code: profile.province_admin_code || null } });
+  return true;
+}
