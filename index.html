@@ -901,8 +901,8 @@ input,select,textarea{font-size:16px!important}
 /* ---------- Reviewer catalogue ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
 let PROVIDERS=[
- {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))},
- {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))}
+ {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))},
+ {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Advanced Operations","Level 1 Complex","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}
 ];
 const OFFERINGS=[
  {key:"roc-a",title:"ROC-A Exam",category:"Exam",price:45,unit:"flat",durationMin:40,duration:"40 min",desc:"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",includes:["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]},
@@ -1028,7 +1028,7 @@ function isFlightReviewBooking(b){const sv=SERVICES.find(x=>x.id===b.serviceId);
    Only checked days are stored, so an unchecked day = not available
    that day. Empty array = no days available. */
 function normalizeAvailability(a){if(!Array.isArray(a))return [];
-  return a.map(x=>({day:+x.day,start:String(x.start||"09:00").slice(0,5),end:String(x.end||"17:00").slice(0,5)}))
+  return a.map(x=>({day:+x.day,start:"07:00",end:"19:00"}))
     .filter(x=>Number.isInteger(x.day)&&x.day>=0&&x.day<=6&&/^\d{2}:\d{2}$/.test(x.start)&&/^\d{2}:\d{2}$/.test(x.end)&&x.end>x.start)
     .sort((x,y)=>x.day-y.day);}
 function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
@@ -1455,7 +1455,7 @@ const FR={
 "Built for RPAS pilots":"Conçu pour les pilotes de SATP","How Drone Map Canada works":"Comment fonctionne Drone Map Canada","Find a reviewer on the map":"Trouvez un évaluateur sur la carte","Zoom into your province, compare services and prices, and open the reviewer nearest your operating area.":"Zoomez sur votre province, comparez les services et les prix, et ouvrez l’évaluateur le plus près de votre zone d’opération.","Pick a time and pay once":"Choisissez un moment et payez une seule fois","Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.":"Choisissez une date et une heure et payez le montant complet. Nous conservons votre paiement en sécurité — l’évaluateur n’est payé qu’après votre séance.","Do your session":"Faites votre séance","Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.":"Rencontrez votre évaluateur, terminez votre séance, et c’est fait. Le paiement lui est versé automatiquement.",
 "Pilot reviews":"Avis des pilotes","What pilots say":"Ce que disent les pilotes","No published reviews yet.":"Aucun avis publié pour l’instant.","We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.":"Nous préférons ne rien afficher plutôt que d’inventer des notes. Après une réservation terminée, les pilotes peuvent laisser un avis ici — vérifié avant publication.",
 "Questions":"Questions","Flight review booking FAQ":"FAQ sur la réservation d’une évaluation de vol","Do I need an account to book?":"Ai-je besoin d’un compte pour réserver?","No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.":"Non — la réservation comme invité est possible avec votre nom et votre courriel. Créer un compte est facultatif; utilisez le même courriel plus tard et votre réservation apparaîtra dans Mes réservations.","Are reviewers aligned with Transport Canada?":"Les évaluateurs sont-ils alignés avec Transports Canada?","Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.":"Les évaluateurs de vol doivent détenir le certificat requis de Transports Canada avec la qualification d’évaluateur pour l’évaluation offerte et être affiliés à un fournisseur de formation autodéclaré auprès de Transports Canada. Drone Map Canada est une plateforme privée, pas Transports Canada.","When does the reviewer get paid?":"Quand l’évaluateur est-il payé?","After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.":"Après votre séance. Vous payez à la réservation, nous conservons l’argent en sécurité, et l’évaluateur est payé une fois la séance confirmée terminée.",
-"Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","(reviewer's local time)":"(heure locale de l’évaluateur)","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for the booking and receipt.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
+"Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for the booking and receipt.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
 "← Back to training":"← Retour à la formation","Years of experience":"Années d’expérience","Services offered":"Services offerts","About":"À propos","Services by this reviewer":"Services de cet évaluateur","Leave a review":"Laisser un avis",
 "Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance."
 };
@@ -1465,7 +1465,7 @@ const FR_PATTERNS=[
  [/^(\d+) yrs? reviewing$/,"$1 an(s) d’évaluation"],
  [/^(\d+) services?$/,"$1 service(s)"],
  [/^Pay (.+) & book$/,"Payer $1 et réserver"],
- [/^Available (.+) on this day\. Times are in the reviewer's local time \((.+)\)\.$/,"Disponible $1 ce jour-là. Heures locales de l’évaluateur ($2)."],
+ [/^Available (.+) on this day\.$/,"Disponible $1 ce jour-là."],
  [/^Secure checkout by Stripe\. We hold your payment safely until your session is completed\. See$/,"Paiement sécurisé par Stripe. Nous conservons votre paiement en sécurité jusqu’à la fin de votre séance. Voir"],
  [/for cancellations and refunds\./,"pour les annulations et remboursements."],
  [/^© 2026 Drone Map Canada · Private marketplace — not affiliated with Transport Canada\. Payments held in escrow until completion\.$/,"© 2026 Drone Map Canada · Plateforme privée — non affiliée à Transports Canada. Paiements conservés jusqu’à la fin de la séance."]
@@ -2001,7 +2001,7 @@ function viewService(id,params){
         <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
           <button class="date-btn ${i===selDay?"active":""}" data-i="${i}" aria-pressed="${i===selDay}" aria-label="${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}" ${dayAvail(d)?"":'disabled title="Reviewer not available this day"'}><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
         </div>
-        <label>Start time <span class="fine">(reviewer's local time)</span></label>
+        <label>Start time</label>
         <div class="time-grid" id="timeGrid"></div>
         <p class="fine" id="availNote"></p>
         ${currentUser()?"":`<div id="guestFields" style="border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0">
@@ -2030,7 +2030,7 @@ function viewService(id,params){
     const el=$("#bookingSummary");if(!el)return;
     const d=selDay>=0?days[selDay]:null;
     const when=d?d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"}):"";
-    el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} (reviewer's local time) · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(calcTax(s.price*100,p).totalCents)}</b> — held until your session is complete.</span>`
+    el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(calcTax(s.price*100,p).totalCents)}</b> — held until your session is complete.</span>`
       :`<b>Your booking</b><span>${d?esc(when)+" — now choose a start time.":"Choose a date and time to see your total."}</span>`;
   };
   const renderTimes=()=>{
@@ -2048,7 +2048,7 @@ function viewService(id,params){
       const t=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
       slots.push({t,past:isToday&&m<=now.getHours()*60+now.getMinutes()});}
     grid.innerHTML=slots.map(x=>`<button type="button" class="time-btn" data-t="${x.t}" aria-pressed="false" ${x.past?'disabled title="That time has passed"':""}>${fmtTime(x.t)}</button>`).join("");
-    note.textContent="Available "+fmtTime(a.start)+" – "+fmtTime(a.end)+" on this day. Times are in the reviewer's local time ("+p.city+").";
+    note.textContent="Available "+fmtTime(a.start)+" – "+fmtTime(a.end)+" on this day.";
     grid.querySelectorAll(".time-btn:not(:disabled)").forEach(b=>b.addEventListener("click",()=>{
       selTime=b.dataset.t;
       grid.querySelectorAll(".time-btn").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",x===b);});
@@ -2600,7 +2600,7 @@ function viewOnboarding(){
           years_experience:+$("#oYears").value||0,service_area:$("#oArea").value.trim()||null,
           pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
           credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
-          availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))})
+          availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))})
           .select("id,display_name,city").single();
         if(error)throw error;
         const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
@@ -2623,7 +2623,7 @@ function viewOnboarding(){
       return;
     }
     const prov=$("#oProv").value,pp=PROVINCES.find(p=>p[0]===prov);
-    const prof={id:uid(),name:$("#oName").value.trim(),city:$("#oCity").value.trim(),province:prov,lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:+$("#oYears").value||0,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))};
+    const prof={id:uid(),name:$("#oName").value.trim(),city:$("#oCity").value.trim(),province:prov,lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:+$("#oYears").value||0,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
     PROVIDERS.push(prof);u.providerId=prof.id;u.role="provider";DB.roleOverride=null;
     OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city:prof.city,province:prov,lat:prof.lat,lng:prof.lng,img:IMG.kelowna,rating:0,reviews:0,verified:false,available:true}));
     saveDB();toast("Reviewer profile created — welcome to your studio.");location.hash="#/provider";
@@ -2854,10 +2854,10 @@ function viewStudio(params){
       <button class="btn btn-danger btn-sm" data-svc="delete" data-id="${s.id}">Delete</button></div>`).join("")}`;
   if(tab==="availability"){
     const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-    const avail=p.availability==null?[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"})):normalizeAvailability(p.availability);
-    body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3><p class="fine" style="margin-bottom:12px">Tick the days you are available and set your hours for each. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.</p>
+    const avail=p.availability==null?[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"})):normalizeAvailability(p.availability);
+    body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3><p class="fine" style="margin-bottom:12px">Tick the days you are available. Booking hours are 7:00 a.m. – 7:00 p.m. on ticked days. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.</p>
     ${days.map((d,i)=>{const a=avail.find(x=>x.day===i);return `<div class="avail-row"><label><input type="checkbox" id="avOn${i}" ${a?"checked":""}> ${d}</label>
-      <input type="time" id="avStart${i}" value="${a?a.start:"09:00"}" ${a?"":"disabled"}><input type="time" id="avEnd${i}" value="${a?a.end:"17:00"}" ${a?"":"disabled"}><span></span></div>`;}).join("")}
+      <input type="time" id="avStart${i}" value="07:00" min="07:00" max="19:00" readonly aria-label="Booking start time"><input type="time" id="avEnd${i}" value="19:00" min="07:00" max="19:00" readonly aria-label="Booking end time"><span></span></div>`;}).join("")}
     <div class="row-actions"><button class="btn" type="submit">Save availability</button></div></form>`;
   }
   if(tab==="profile")body=`<div class="panel photo-panel">${avatarHTML(p)}
@@ -2972,7 +2972,7 @@ function viewStudio(params){
         if(error)return toast("Service couldn't be deleted: "+error.message);}
       SERVICES=SERVICES.filter(x=>x.id!==s.id);saveDB();toast("Service deleted.");render();}}));
   [0,1,2,3,4,5,6].forEach(i=>{const cb=$("#avOn"+i);if(cb)cb.addEventListener("change",()=>{
-    $("#avStart"+i).disabled=!cb.checked;$("#avEnd"+i).disabled=!cb.checked;});});
+    });});
   const af=$("#availForm");if(af)af.addEventListener("submit",async e=>{e.preventDefault();
     const chosen=[0,1,2,3,4,5,6].filter(i=>$("#avOn"+i).checked)
       .map(i=>({day:i,start:$("#avStart"+i).value,end:$("#avEnd"+i).value}));
@@ -3375,7 +3375,7 @@ function viewPlatform(params){
           tax_number:$("#apTaxNumber").value.trim()||null,charge_taxes:$("#apChargeTax").checked,
           tax_rates:defaultTaxRates(prov),
           credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
-          availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))})
+          availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))})
           .select("id,display_name,city").single();
         if(error)throw error;
         const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
@@ -3398,7 +3398,7 @@ function viewPlatform(params){
       years:+$("#apYears").value||0,verified:true,rating:0,reviews:0,invitedEmail:email,userId:null,
       taxNumber:$("#apTaxNumber").value.trim(),chargeTaxes:$("#apChargeTax").checked,taxRates:defaultTaxRates(prov),
       credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
-      languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))};
+      languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
     PROVIDERS.push(prof);
     OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city,province:prov,
       lat:pp[2],lng:pp[3],img:IMG.kelowna,rating:0,reviews:0,verified:true,available:true}));

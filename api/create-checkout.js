@@ -89,6 +89,14 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "self_booking",
         message: "You can't book your own service." });
 
+    // Booking hours are 7:00 a.m.-7:00 p.m. for every reviewer.
+    {
+      const [bh, bm] = scheduled_time.slice(0, 5).split(":").map(Number);
+      const bStart = bh * 60 + bm;
+      if (bStart < 7 * 60 || bStart + (service.duration_min || 60) > 19 * 60)
+        return res.status(409).json({ error: "provider_unavailable",
+          message: "Bookings are available between 7:00 a.m. and 7:00 p.m." });
+    }
     // Slot conflict: overlapping pending (last 30 min) or scheduled booking.
     const toMin = (t) => { const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + m; };
     const startMin = toMin(scheduled_time);
@@ -116,17 +124,16 @@ export default async function handler(req, res) {
       );
     } catch { /* tax migration not run yet: charge no tax */ }
     // Availability is a hard rule: only days the reviewer ticked in
-    // Studio (with start/end hours) are bookable. An unticked day, a
-    // time outside their hours, or no days set = not available.
+    // Studio are bookable, and booking hours are 7:00 a.m.-7:00 p.m.
+    // An unticked day, a session outside 7-7, or no days set = not
+    // available. Stored legacy hours are ignored.
     if (prov && (prov.suspended || prov.verified === false))
       return res.status(409).json({ error: "provider_unavailable",
         message: "This reviewer is not accepting bookings right now." });
     if (prov && Array.isArray(prov.availability)) {
       const weekday = new Date(scheduled_date + "T12:00:00Z").getUTCDay();
       const slot = prov.availability.find((a) => Number(a.day) === weekday);
-      const t = scheduled_time.slice(0, 5);
-      if (!slot || t < String(slot.start).slice(0, 5) ||
-          endMin > toMin(slot.end))
+      if (!slot || startMin < 7 * 60 || endMin > 19 * 60)
         return res.status(409).json({ error: "provider_unavailable",
           message: "This reviewer is not available at that day/time." });
     }
