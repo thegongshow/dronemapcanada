@@ -1067,6 +1067,7 @@ const splitOf=b=>{const base=splitBaseOf(b);const adminCut=Math.round(base*0.3);
   return {provCut:base-adminCut,adminCut};};
 
 /* Account & data integration */
+const GOOGLE_CLIENT_ID = ""; /* Set to existing Google Web client ID; GIS then hides Supabase domain. Empty = OAuth fallback. */
 const SUPABASE_URL = "https://rybrfcktxcvocigvdnui.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5YnJmY2t0eGN2b2NpZ3ZkbnVpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzkwNjAsImV4cCI6MjExMjg1NTA2MH0.ui-_GaTADaCc-NxrJetwgv0uNnKHHs6pr6KTBfP67uo";
 const SB_LIVE = Boolean(SUPABASE_ANON_KEY && window.supabase);const SB_FAILED=!window.supabase;if(SB_FAILED){PROVIDERS=[];SERVICES=[];}
@@ -2613,7 +2614,7 @@ function viewAuth(mode,params){
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
     ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>. Use the email address this invite was issued for so it's applied automatically.</div>`:""}
-    ${mode!=="forgot"&&mode!=="reset"?`<button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
+    ${mode!=="forgot"&&mode!=="reset"?`<div id="gisBtn" style="display:flex;justify-content:center"></div><button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
     <p class="fine" style="text-align:center;margin:8px 0 0">Created your account with Google? Use <b>Continue with Google</b> — email/password sign-in won't work for a Google account unless you first use Forgot password to set a password.</p>
     <div class="or-divider"><span>OR</span></div>`:""}
     ${mode==="register"?`<div class="field"><label for="aName">Full name</label><input id="aName" type="text" autocomplete="off" required placeholder="Your name" value="${esc(inviteRole&&params?params.get("name")||"":"")}"></div>`:""}
@@ -2624,11 +2625,24 @@ function viewAuth(mode,params){
     <div class="auth-note">Reviewers, provincial admins, and the platform admin sign in here and land on their own workspace.</div>
    </form></div></div>`;
   const pt=$("#pwToggle");if(pt)pt.addEventListener("click",()=>{const i=$("#aPw");i.type=i.type==="password"?"text":"password";pt.setAttribute("aria-label",i.type==="password"?"Show password":"Hide password");});
-  const gb=$("#googleBtn");if(gb)gb.addEventListener("click",async()=>{
-    if(!SB_LIVE)return toast("Google sign-in isn't available right now — please use email.");
+  const gb=$("#googleBtn");
+  const oauthFallback=async()=>{if(!SB_LIVE)return toast("Google sign-in isn't available right now — please use email.");
     try{const ret=sessionStorage.getItem("dmc_return");if(ret)localStorage.setItem("dmc_return",ret);}catch(e){}
     const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
-    if(error)toast(error.message);});
+    if(error)toast(error.message);};
+  if(gb)gb.addEventListener("click",oauthFallback);
+  if(GOOGLE_CLIENT_ID&&SB_LIVE){const loadGIS=()=>new Promise((res,rej)=>{if(window.google?.accounts?.id)return res();const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
+    loadGIS().then(async()=>{const rawNonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(rawNonce));
+      const hashedNonce=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");
+      google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,nonce:hashedNonce,use_fedcm_for_prompt:true,callback:async r=>{
+        const {data,error}=await sb.auth.signInWithIdToken({provider:"google",token:r.credential,nonce:rawNonce});
+        if(error)return toast(error.message);sbUser=data.user;await sbSyncProfile();await sbLoadUserData();
+        toast("Welcome to Drone Map Canada.");const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
+        navigateTo("/"+(ret||homeRouteForRole()));render();}});
+      google.accounts.id.renderButton($("#gisBtn"),{theme:"outline",size:"large",width:320,text:"continue_with",locale:(localStorage.getItem("dmc_lang")==="fr"?"fr":"en")});
+      if(gb)gb.style.display="none";
+    }).catch(()=>{});}
   $("#authForm").addEventListener("submit",async e=>{
     e.preventDefault();const email=$("#aEmail").value.trim().toLowerCase();
     if(SB_LIVE){
