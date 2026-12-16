@@ -3677,16 +3677,21 @@ function viewPlatform(params){
     if(SB_LIVE){
       try{
         const cert=$("#apCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
-        const {data:prof,error}=await sb.from("provider_profiles").insert({
-          user_id:null,invited_email:email,display_name:name,province:prov,city,
+        const apRow={user_id:null,invited_email:email,display_name:name,province:prov,city,
           lat:pp[2],lng:pp[3],bio:$("#apBio").value.trim()||null,
           years_experience:yearsSince(+$("#apReviewerSince").value)||0,industry_since_year:+$("#apIndustrySince").value||null,reviewer_since_year:+$("#apReviewerSince").value||null,pilot_certificate:cert,
           roc_a_examiner:$("#apRoca").checked,verified:true,
           tax_number:$("#apTaxNumber").value.trim()||null,charge_taxes:$("#apChargeTax").checked,
           tax_rates:defaultTaxRates(prov),
           credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
-          availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))})
+          availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
+        let {data:prof,error}=await sb.from("provider_profiles").insert(apRow)
           .select("id,display_name,city").single();
+        if(error&&/industry_since_year|reviewer_since_year/.test(error.message||"")){
+          delete apRow.industry_since_year;delete apRow.reviewer_since_year;
+          ({data:prof,error}=await sb.from("provider_profiles").insert(apRow)
+            .select("id,display_name,city").single());
+        }
         if(error)throw error;
         const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
         const {error:se}=await sb.from("services").insert(OFFERINGS.map(o=>({
