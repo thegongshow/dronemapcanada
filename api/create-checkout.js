@@ -224,7 +224,7 @@ export default async function handler(req, res) {
     session = await stripe("checkout/sessions", {
       mode: "payment",
       submit_type: "book",
-      locale: fr ? "fr-CA" : "en-CA",
+      locale: fr ? "fr-CA" : "en",
       payment_method_types: ["card"],
       // Themed to match the site: dark navy + sky, light rounded card.
       branding_settings: {
@@ -282,7 +282,7 @@ export default async function handler(req, res) {
         ? `${siteUrl()}/#/bookings?paid=1&session_id={CHECKOUT_SESSION_ID}`
         : `${siteUrl()}/#/booking-confirmed?session_id={CHECKOUT_SESSION_ID}` +
           `&email=${encodeURIComponent(candidateEmail)}&name=${encodeURIComponent(candidateName)}`,
-      cancel_url: `${siteUrl()}/#/services/${encodeURIComponent(service.id)}?cancelled=1`,
+      cancel_url: `${siteUrl()}/#/services/${serviceSlug(service)}?cancelled=1`,
     }, { idempotencyKey: `checkout_booking_${booking.id}` });
     } catch (e) {
       // Don't leave a pending booking squatting the slot with no
@@ -306,6 +306,15 @@ export default async function handler(req, res) {
     console.error(e);
     return res.status(500).json({ error: "checkout_failed" });
   }
+}
+
+// Clean service URL slug (title-provider-city), matching index.html;
+// old ID links still resolve client-side and canonicalize to this.
+function serviceSlug(service){
+  const slug=String([service.title,service.provider_name,service.city].filter(Boolean).join(" "))
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+    .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  return slug||encodeURIComponent(service.id);
 }
 
 // Mirrors the front-end seed catalogue in index.html (prices in cents).

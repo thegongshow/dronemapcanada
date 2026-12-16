@@ -1476,6 +1476,10 @@ const slugify=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").t
 const providerSlug=p=>slugify((p.name||"reviewer")+" "+(p.city||""))||p.id;
 const providerUrl=p=>"#/providers/"+providerSlug(p);
 const providerBySlugOrId=v=>providerById(v)||PROVIDERS.find(p=>providerSlug(p)===String(v||"").toLowerCase());
+const serviceBaseSlug=s=>{const p=providerById(s.providerId);return slugify((s.title||"service")+" "+(p?p.name:"")+" "+(s.city||""))||s.id;};
+const serviceSlug=s=>{const base=serviceBaseSlug(s);const dup=SERVICES.filter(x=>serviceBaseSlug(x)===base);return dup.length>1?base+"-"+(dup.indexOf(s)+1):base;};
+const serviceUrl=s=>"#/services/"+serviceSlug(s);
+const serviceBySlugOrId=v=>SERVICES.find(x=>x.id===v)||SERVICES.find(x=>serviceSlug(x)===String(v||"").toLowerCase());
 const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
 const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
 /* Provider photo with initials fallback (cards, profile, service, map, studio). */
@@ -2062,11 +2066,15 @@ function initMap(results,province,opts={}){
 }
 /* ---------- Service detail ---------- */
 function viewService(id,params){
-  const s=SERVICES.find(x=>x.id===id);
+  const s=serviceBySlugOrId(id);
+  if(s&&id!==serviceSlug(s)){
+    const q=params&&params.toString()?"?"+params:"";
+    history.replaceState(null,"",serviceUrl(s)+q);
+  }
   if(!s){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Service not found</h3><p>This listing may have been removed.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
   const p=providerById(s.providerId);
   if(!p||!s.available||!isPublicProvider(p)){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Service not available</h3><p>This listing isn't accepting bookings right now.</p><a class="btn" href="#/">Browse training</a></div></div>`;return;}
-  setSEO(s.title+" in "+s.city+", "+provName(s.province)+" | Drone Map Canada",s.desc+" Book with "+p.name+" in "+s.city+", "+provName(s.province)+". Guest booking available; payment held in escrow.","#/services/"+s.id);
+  setSEO(s.title+" in "+s.city+", "+provName(s.province)+" | Drone Map Canada",s.desc+" Book with "+p.name+" in "+s.city+", "+provName(s.province)+". Guest booking available; payment held in escrow.",serviceUrl(s));
   const days=[];const today=new Date();
   for(let i=0;i<12;i++){const d=new Date(today);d.setDate(today.getDate()+i);days.push(d);}
   const availByDay={};normalizeAvailability(p.availability).forEach(a=>availByDay[a.day]=a);
@@ -2265,7 +2273,7 @@ function viewProvider(id,params){
     <p class="body">${esc(p.bio)}</p>
     <div class="chips">${p.credentials.concat(p.languages).map(c=>`<span>${esc(c)}</span>`).join("")}</div>
     <h2 id="providerServices">Services by this reviewer</h2>
-    ${services.map(s=>`<a class="svc-row" href="#/services/${s.id}">
+    ${services.map(s=>`<a class="svc-row" href="${serviceUrl(s)}">
       <span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.duration)} · ${esc(s.category)}</span></span>
       <b>${priceLabel(s)}</b><span>→</span></a>`).join("")}
     <h2>Reviews</h2>
