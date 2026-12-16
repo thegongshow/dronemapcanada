@@ -44,6 +44,22 @@ export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
 
+  // Public catalogue: anon RLS returns zero provider_profiles rows,
+  // which forced the seed fallback (no profile photos). Serve explicit
+  // public columns only via service role; never tax/invited email.
+  if (req.body?.action === "public_catalog") {
+    try {
+      const [providers, services] = await Promise.all([
+        db("provider_profiles?select=id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at&order=created_at"),
+        db("services?select=*&order=created_at"),
+      ]);
+      return res.status(200).json({ providers, services });
+    } catch (e) {
+      console.error("public catalog failed", e);
+      return res.status(500).json({ error: "catalog_failed" });
+    }
+  }
+
   const user = await requireUser(req);
   if (!user?.email) return res.status(401).json({ error: "sign_in_required" });
   if (req.body?.action === "my_bookings") return myBookings(req, res);

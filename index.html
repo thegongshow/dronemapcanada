@@ -1113,10 +1113,11 @@ async function sbLoadCatalog(){
     /* Explicit public columns only: tax_number and invited_email are
        private (column-level grants) and must never reach the browser
        catalogue. Province admin emails come from the server list. */
-    const [pr,sv] = await Promise.all([
-      sb.from("provider_profiles").select("id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at").order("created_at"),
-      sb.from("services").select("*").order("created_at")]);
-    if(pr.error) throw pr.error; if(sv.error) throw sv.error;
+    /* Server catalogue (explicit public columns incl. avatar_url):
+       anon RLS returns zero provider rows, which hid profile photos
+       behind the seed fallback. */
+    const cat = await sbApi("/api/claim-provider",{action:"public_catalog"});
+    const pr={data:cat.providers||[]}, sv={data:cat.services||[]};
     /* Only swap in the DB catalogue when providers AND services both
        load and match. Anon RLS can return services with zero provider
        rows; mixing those with seed providers breaks every card
