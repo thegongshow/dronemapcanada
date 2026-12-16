@@ -2769,6 +2769,16 @@ function viewStudio(params){
       <div class="photo-actions"><label class="btn btn-sm photo-choose">${p.avatarUrl?"Change photo":"Choose photo"}<input type="file" id="pfPhoto" accept="image/jpeg,image/png,image/webp"></label>
       ${p.avatarUrl?'<button type="button" class="btn btn-ghost btn-sm" id="pfPhotoRemove">Remove photo</button>':""}
       <span class="photo-status" id="pfPhotoStatus"></span></div></div></div>
+    <div class="panel" id="certPanel"><h3>Pilot certificate (private)</h3>
+      <p class="fine" style="margin:6px 0 12px">Enter your pilot certificate number and upload a PDF copy of your certificate. This is <b>private</b> — it never shows on your public profile. Only you and the platform admin can view it, and the admin uses it to verify your credentials.</p>
+      <div class="form-grid">
+        <div class="field"><label for="pfCertNumber">Pilot certificate number</label><input id="pfCertNumber" type="text" placeholder="e.g. PC-123456" autocomplete="off"></div>
+        <div class="field"><label for="pfCertFile">Certificate PDF (under 3 MB)</label><input id="pfCertFile" type="file" accept="application/pdf,.pdf"></div>
+      </div>
+      <p class="fine" id="pfCertStatus" style="margin-top:10px">Loading certificate details…</p>
+      <div class="row-actions"><button type="button" class="btn" id="pfCertSave">Save certificate</button>
+      <button type="button" class="btn btn-ghost" id="pfCertView" style="display:none">View my certificate</button>
+      <button type="button" class="btn btn-ghost" id="pfCertRemove" style="display:none">Remove PDF</button></div></div>
     <form class="panel" id="profileForm"><div class="form-grid">
       <div class="field"><label for="pfName">Display name</label><input id="pfName" type="text" value="${esc(p.name)}"></div>
       <div class="field"><label for="pfCity">City</label><input id="pfCity" type="text" value="${esc(p.city)}"></div>
@@ -2911,6 +2921,54 @@ function viewStudio(params){
       p.avatarUrl="";saveDB();toast("Profile photo removed.");render();
     }catch(err){toast(err.message||"Photo couldn't be removed.");}
   });
+  if(tab==="profile"){
+    const certStatus=t=>{const el=$("#pfCertStatus");if(el)el.textContent=t;};
+    const showCert=c=>{
+      const num=$("#pfCertNumber");if(num&&document.activeElement!==num)num.value=c?.certificate_number||"";
+      const v=$("#pfCertView"),r=$("#pfCertRemove");
+      if(v)v.style.display=c?.has_certificate?"":"none";
+      if(r)r.style.display=c?.has_certificate?"":"none";
+      certStatus(c?.has_certificate
+        ?"✓ Certificate PDF on file"+(c.file_name?" ("+c.file_name+")":"")+(c.uploaded_at?" · uploaded "+String(c.uploaded_at).slice(0,10):"")+". Choose a new PDF to replace it."
+        :"No certificate PDF uploaded yet.");};
+    if(SB_LIVE)sbApi("/api/provider-photo",{action:"cert_get",provider_id:p.id})
+      .then(r=>showCert(r.certificate)).catch(e=>certStatus(e.message||"Certificate details couldn't be loaded."));
+    else certStatus("Certificate upload is available on the live site.");
+    const certSave=$("#pfCertSave");
+    if(certSave)certSave.addEventListener("click",async()=>{
+      if(!SB_LIVE)return toast("Certificate upload is available on the live site.");
+      const number=$("#pfCertNumber").value.trim();
+      const file=$("#pfCertFile").files&&$("#pfCertFile").files[0];
+      if(!number&&!file)return toast("Enter your certificate number and/or choose a PDF.");
+      if(file&&file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name))return toast("Please choose a PDF copy of your pilot certificate.");
+      if(file&&file.size>3*1024*1024)return toast("That PDF is too large — please choose one under 3 MB.");
+      certSave.disabled=true;certSave.textContent="Saving…";
+      try{
+        let dataUrl=null;
+        if(file)dataUrl=await new Promise((resolve,reject)=>{const fr=new FileReader();
+          fr.onload=()=>resolve(fr.result);fr.onerror=()=>reject(new Error("That PDF couldn't be read."));
+          fr.readAsDataURL(file);});
+        const res=await sbApi("/api/provider-photo",{action:"cert_save",provider_id:p.id,
+          certificate_number:number,file_name:file?file.name:undefined,data_url:dataUrl||undefined});
+        $("#pfCertFile").value="";showCert(res.certificate);
+        toast("Pilot certificate saved privately.");
+      }catch(err){toast(err.message||"Certificate couldn't be saved.");}
+      certSave.disabled=false;certSave.textContent="Save certificate";});
+    const certView=$("#pfCertView");
+    if(certView)certView.addEventListener("click",async()=>{
+      const w=window.open("","_blank");
+      try{const res=await sbApi("/api/provider-photo",{action:"cert_view",provider_id:p.id});
+        if(w)w.location=res.url;else location.href=res.url;
+      }catch(err){if(w)w.close();toast(err.message||"Certificate couldn't be opened.");}});
+    const certRemove=$("#pfCertRemove");
+    if(certRemove)certRemove.addEventListener("click",async()=>{
+      if(!await confirmAction({title:"Remove certificate PDF?",danger:true,
+        body:"Your uploaded pilot certificate PDF will be deleted. Your certificate number stays saved, and you can upload a new PDF any time.",
+        confirmLabel:"Yes, remove PDF"}))return;
+      try{const res=await sbApi("/api/provider-photo",{action:"cert_remove",provider_id:p.id});
+        showCert(res.certificate);toast("Certificate PDF removed.");
+      }catch(err){toast(err.message||"Certificate couldn't be removed.");}});
+  }
   const pf=$("#profileForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();
     p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.years=+$("#pfYears").value||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();
     p.chargeTaxes=$("#pfChargeTax").checked;p.taxNumber=$("#pfTaxNumber").value.trim();
@@ -3059,7 +3117,7 @@ function viewPlatform(params){
     </form><div class="field" style="max-width:360px;margin-bottom:12px"><label for="provSearch">Search providers</label><input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
     <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px")}
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
-      <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
+      <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services<br><span data-cert-for="${p.id}">Pilot certificate: loading…</span>${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
       ${p.invitedEmail&&!p.userId?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(p.invitedEmail,p.name))}">Copy invite link</button>`:""}${!p.userId?`<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">Link account</button>`:""}
@@ -3158,6 +3216,23 @@ function viewPlatform(params){
   const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
     const q=ps2.value.toLowerCase();
     document.querySelectorAll(".prov-row").forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?"":"none");});
+  if(tab==="providers"&&SB_LIVE){
+    sbApi("/api/provider-photo",{action:"cert_admin_list"}).then(r=>{
+      const byId={};(r.certificates||[]).forEach(c=>byId[c.provider_id]=c);
+      document.querySelectorAll("[data-cert-for]").forEach(el=>{
+        const c=byId[el.dataset.certFor];
+        el.innerHTML="Pilot certificate: "+(c&&c.certificate_number?"<b>"+esc(c.certificate_number)+"</b>":"<span class=\"meta\">number not entered</span>")
+          +(c&&c.has_certificate?' · <button type="button" class="btn btn-ghost btn-sm" data-cert-view="'+esc(c.provider_id)+'">View certificate PDF</button>'
+                                  :' · <span class="meta">no PDF uploaded</span>');
+      });
+      document.querySelectorAll("[data-cert-view]").forEach(btn=>btn.addEventListener("click",async()=>{
+        const w=window.open("","_blank");
+        try{const res=await sbApi("/api/provider-photo",{action:"cert_view",provider_id:btn.dataset.certView});
+          if(w)w.location=res.url;else location.href=res.url;
+        }catch(err){if(w)w.close();toast(err.message||"Certificate couldn't be opened.");}}));
+    }).catch(e=>{document.querySelectorAll("[data-cert-for]").forEach(el=>
+      el.textContent="Pilot certificate: "+(e.message||"couldn't be loaded"));});
+  }
   const apf=$("#addProviderForm");if(apf)apf.addEventListener("submit",async e=>{
     e.preventDefault();
     const name=$("#apName").value.trim(),email=$("#apEmail").value.trim().toLowerCase(),
