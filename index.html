@@ -619,6 +619,18 @@ img{max-width:100%}
 .bottom-nav .ic svg{width:21px;height:21px;display:block;margin:0 auto}
 .pw-toggle{display:grid;place-items:center;color:var(--muted)}
 .meta svg{width:14px;height:14px;vertical-align:-2px}
+
+.prep-section{margin-top:0!important}
+.prep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:28px}
+.prep-card{background:#f8fbff;color:#10233a;border-radius:20px;padding:26px}
+.prep-card h3{color:#10233a;font-size:21px;margin:0 0 6px}
+.prep-card .age{color:#0369a1;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.prep-card ol,.prep-card ul{margin:16px 0 0;padding-left:22px;color:#334155;line-height:1.6;font-size:15px}
+.prep-card li{margin:8px 0}
+.prep-card a{color:#0369a1;font-weight:700}
+.prep-note{color:rgba(246,249,247,.78);line-height:1.6;margin-top:20px;max-width:900px}
+.prep-note a{color:#7dd3fc;font-weight:700}
+@media(max-width:640px){.prep-card{padding:20px}}
 .faq-section{background:transparent!important;color:var(--ink)!important;margin-top:0!important;padding-top:64px!important}
 .faq-section h2{color:var(--ink)!important}
 .faq-section .step{background:var(--card)!important;border:1px solid var(--line)}
@@ -1462,6 +1474,8 @@ function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" a
 /* ---------- Language (EN / FR, all pages except Admin panel) ---------- */
 let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){}
 const FR={
+"Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
+
 "Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","My bookings":"Mes réservations","Account":"Compte","Studio":"Studio","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","Provider studio":"Studio du fournisseur",
 "Verified Canadian drone flight reviewers":"Évaluateurs de vol de drone canadiens vérifiés","Drone flight reviews and training,":"Évaluations de vol et formation en drone,","mapped across Canada":"partout au Canada","Find a verified reviewer near you, pick a time, and pay once. No account needed — book as a guest.":"Trouvez un évaluateur vérifié près de chez vous, choisissez un moment et payez une seule fois. Aucun compte requis — réservez comme invité.","Verified reviewers":"Évaluateurs vérifiés","Escrow":"Fiducie","Protected payments":"Paiements protégés","Provinces with reviewers":"Provinces avec évaluateurs","Province":"Province","All provinces":"Toutes les provinces","City or aerodrome":"Ville ou aérodrome","Service":"Service","All services":"Tous les services","Search":"Rechercher",
 "Credentials checked":"Titres vérifiés","“Verified” means we checked the reviewer’s credentials. It is not a Transport Canada endorsement.":"« Vérifié » signifie que nous avons vérifié les titres de l’évaluateur. Ce n’est pas une approbation de Transports Canada.","Secure checkout":"Paiement sécurisé","Card payment is handled by Stripe. We never see or store your card number.":"Le paiement par carte est traité par Stripe. Nous ne voyons ni ne conservons jamais votre numéro de carte.","Paid after your session":"Payé après votre séance","Your payment is held until the reviewer confirms the session is complete.":"Votre paiement est conservé jusqu’à ce que l’évaluateur confirme que la séance est terminée.","Real, screened reviews":"Avis réels et vérifiés","Only completed bookings can be reviewed, and every review is screened before it appears.":"Seules les réservations terminées peuvent être évaluées, et chaque avis est vérifié avant sa publication.",
@@ -1728,6 +1742,49 @@ function viewHome(params){
         <div class="step"><span class="num">02</span><h3>Pick a time and pay once</h3><p>Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.</p></div>
         <div class="step"><span class="num">03</span><h3>Do your session</h3><p>Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.</p></div>
       </div>
+    </section>
+    <section class="how prep-section" aria-label="Prepare for your flight review">
+      <p class="eyebrow">Before you book</p>
+      <h2>Recommended documents &amp; steps before your flight review</h2>
+      <div class="prep-grid">
+        <div class="prep-card">
+          <span class="age">Age 16+</span>
+          <h3>Advanced Operations</h3>
+          <ol>
+            <li>Study <a href="https://tc.canada.ca/en/aviation/publications/knowledge-requirements-pilots-remotely-piloted-aircraft-systems-250-g-including-150-kg-basic-advanced-operations-tp-15263" target="_blank" rel="noopener">TP 15263 — Knowledge Requirements (Basic &amp; Advanced)</a>. Ground school is recommended, not mandatory.</li>
+            <li>Pass the online Advanced Operations exam in Transport Canada’s Drone Management Portal (50 questions, 80% to pass). Keep your results page and reference numbers.</li>
+            <li>Register your drone (250 g or more) and mark it with its registration number.</li>
+            <li>Prepare your site survey, normal and emergency procedures, and checklists for the review location.</li>
+            <li>Book and pass an Advanced flight review with a qualified reviewer.</li>
+            <li>Apply for your Pilot Certificate – Advanced Operations in the Drone Management Portal and pay the issuance fee.</li>
+          </ol>
+        </div>
+        <div class="prep-card">
+          <span class="age">Age 18+</span>
+          <h3>Level 1 Complex Operations</h3>
+          <ol>
+            <li>Pass the online Advanced Operations exam first. You do not need the Advanced certificate or flight review first.</li>
+            <li>Complete at least 20 hours of Level 1 Complex ground school through a flight school, based on <a href="https://tc.canada.ca/en/aviation/publications/knowledge-requirements-pilots-remotely-piloted-aircraft-systems-level-1-complex-operations-tp-15530" target="_blank" rel="noopener">TP 15530</a>. Keep your proof of completion.</li>
+            <li>Pass the online Level 1 Complex exam (50 questions, 90 minutes, 80% to pass).</li>
+            <li>Register and mark your drone, and prepare a Level 1 Complex mission plan, site survey with risk assessment, and emergency procedures.</li>
+            <li>Book and pass a Level 1 Complex flight review with a qualified Level 1 Complex reviewer.</li>
+            <li>Apply for your Pilot Certificate – Level 1 Complex Operations. To fly complex operations, you must also operate under an RPAS Operator Certificate (RPOC).</li>
+          </ol>
+        </div>
+        <div class="prep-card">
+          <span class="age">Bring to your review</span>
+          <h3>Documents checklist</h3>
+          <ul>
+            <li>Digital or printed copy of your passed exam results page</li>
+            <li>Valid government-issued ID showing your name and date of birth</li>
+            <li>Certificate of Registration for the drone you will fly</li>
+            <li>Level 1 Complex only: proof of your 20 hours of ground school</li>
+            <li>Recommended: drone operator’s manual, site survey, normal/emergency procedures, crew briefing and pre-flight checklists</li>
+            <li>Recommended reading: <a href="https://tc.canada.ca/sites/default/files/2025-03/TP15395_E.pdf" target="_blank" rel="noopener">TP 15395 — Flight Reviewer’s Guide</a>, so you know the exercises you will be assessed on</li>
+          </ul>
+        </div>
+      </div>
+      <p class="prep-note">Drone Map Canada is a private marketplace, not Transport Canada. Requirements and fees can change — confirm the current steps on Transport Canada’s <a href="https://tc.canada.ca/en/aviation/drone-safety/learn-rules-you-fly-your-drone/drone-operation-categories-pilot-certificates/advanced-operations" target="_blank" rel="noopener">Advanced Operations</a>, <a href="https://tc.canada.ca/en/aviation/drone-safety/learn-rules-you-fly-your-drone/drone-operation-categories-pilot-certificates/level-1-complex-operations" target="_blank" rel="noopener">Level 1 Complex Operations</a>, and <a href="https://tc.canada.ca/en/aviation/drone-safety/complete-flight-review-drones" target="_blank" rel="noopener">flight review</a> pages before you book.</p>
     </section>
     <section class="how home-reviews" aria-label="Pilot reviews">
       <p class="eyebrow">Pilot reviews</p>
