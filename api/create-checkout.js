@@ -278,8 +278,8 @@ export default async function handler(req, res) {
           ? "Votre paiement est conservé en sécurité et l’évaluateur est payé après votre séance."
           : "Your payment is held safely — the reviewer is paid after your session." },
         after_submit: { message: fr
-          ? "Merci! Votre réservation est confirmée."
-          : "Thank you! Your booking is confirmed." },
+          ? "Merci! Nous confirmons votre paiement — votre réservation sera confirmée à l’écran suivant."
+          : "Thank you! We are confirming your payment — your booking confirmation appears on the next screen." },
       },
       /* Stripe requires 30min-24h from ITS creation time; exactly 30
          is already under the minimum when the request lands. */

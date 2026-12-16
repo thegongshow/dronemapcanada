@@ -168,6 +168,159 @@ async function adminStripeStatus(req, res, user) {
   });
 }
 
+
+// Platform-admin manual provider creation + relink, via service role.
+// Client-side inserts into provider_profiles are blocked by RLS, so the
+// Admin "Add a provider manually" form routes here. If a profile for
+// the same person already exists (e.g. Robin Bloch), it is relinked
+// to the supplied account instead of duplicated — services, bookings
+// and history are preserved.
+const PRESET_SERVICES = [
+  ["roc-a","ROC-A Exam","roc_a_exam",4500,"flat",40,"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]],
+  ["l1-review","Level 1 Complex Flight Review","flight_review",45000,"flat",150,"Complete your Level 1 Complex flight review with a Transport Canada flight reviewer, including the required flight exercises and knowledge verification for complex operations.",["Full Level 1 Complex flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]],
+  ["l1-prep","Level 1 Prep Training","prep_session",17500,"hour",60,"One-on-one preparation for your Level 1 Complex flight review: practice exercises, procedures, and a mock review so there are no surprises on the day.",["Practice flight exercises","Procedures and checklist coaching","Mock review with feedback"]],
+  ["adv-review","Advanced Flight Review","flight_review",25000,"flat",90,"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]],
+  ["adv-prep","Advanced Prep Training","prep_session",17500,"hour",60,"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",["Practice questions","Flight exercise coaching","Mock review with feedback"]],
+];
+const ratingLabel = (c) => c === "level_1_complex" ? "Level 1 Complex" : "Advanced Operations";
+async function requirePlatformAdmin(res, user) {
+  const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
+  if (me?.role !== "platform_admin") {
+    res.status(403).json({ error: "platform_admin_only" }); return false;
+  }
+  return true;
+}
+async function relinkProfile(provider, account, patch = {}) {
+  const [other] = await db(
+    `provider_profiles?user_id=eq.${account.id}&select=id,display_name`);
+  if (other && other.id !== provider.id) {
+    const e = new Error(`That account already has a reviewer profile (${other.display_name}).`);
+    e.status = 409; throw e;
+  }
+  await db(`provider_profiles?id=eq.${provider.id}`, { method: "PATCH",
+    body: { ...patch, user_id: account.id, invited_email: null } });
+  for (const table of ["services", "bookings"]) {
+    await db(`${table}?provider_id=eq.${provider.id}`, { method: "PATCH",
+      body: { provider_user_id: account.id } }).catch((e) =>
+      console.warn(`${table} relink skipped:`, e.message));
+  }
+}
+async function adminAddOrRelinkProvider(req, res, user) {
+  if (!await requirePlatformAdmin(res, user)) return;
+  const b = req.body || {};
+  const email = String(b.email || "").trim().toLowerCase();
+  const name = String(b.name || "").trim().slice(0, 120);
+  const city = String(b.city || "").trim().slice(0, 120);
+  const province = String(b.province || "").trim().toUpperCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !name || !city ||
+      !/^[A-Z]{2}$/.test(province))
+    return res.status(400).json({ error: "invalid_provider",
+      message: "Name, valid email, province and city are required." });
+  const cert = b.pilot_certificate === "level_1_complex"
+    ? "level_1_complex" : "advanced_ops";
+  const fields = {
+    display_name: name, province, city,
+    lat: Number.isFinite(+b.lat) ? +b.lat : null,
+    lng: Number.isFinite(+b.lng) ? +b.lng : null,
+    bio: String(b.bio || "").trim().slice(0, 2000) || null,
+    years_experience: Math.max(0, Math.min(80, +b.years_experience || 0)),
+    industry_since_year: +b.industry_since_year || null,
+    reviewer_since_year: +b.reviewer_since_year || null,
+    pilot_certificate: cert, roc_a_examiner: !!b.roc_a_examiner,
+    verified: true,
+    tax_number: String(b.tax_number || "").trim().slice(0, 32) || null,
+    charge_taxes: !!b.charge_taxes,
+    tax_rates: (Array.isArray(b.tax_rates) ? b.tax_rates : []).slice(0, 4),
+    credentials: ["Transport Canada Flight Reviewer", ratingLabel(cert),
+      ...(b.roc_a_examiner ? ["ROC-A Examiner"] : [])],
+    availability: [1,2,3,4,5].map((d) =>
+      ({ day: d, start: "07:00", end: "19:00" })),
+  };
+  const [account] = await db(
+    `profiles?email=eq.${encodeURIComponent(email)}&select=id,role,display_name`);
+  // Existing profile for this person? Relink/update, never duplicate.
+  let [existing] = await db(
+    `provider_profiles?invited_email=eq.${encodeURIComponent(email)}&select=*`)
+    .catch(() => []);
+  if (!existing) {
+    const rows = await db("provider_profiles?select=*").catch(() => []);
+    const norm = (x) => String(x || "").trim().toLowerCase();
+    const matches = (rows || []).filter((r) =>
+      norm(r.display_name) === norm(name) && norm(r.city) === norm(city));
+    if (matches.length === 1) existing = matches[0];
+  }
+  if (existing) {
+    const patch = { ...fields, bio: fields.bio || existing.bio || null };
+    if (account) {
+      await relinkProfile(existing, account, patch);
+      return res.status(200).json({ ok: true, relinked: true,
+        provider_id: existing.id, email });
+    }
+    if (existing.user_id)
+      return res.status(409).json({ error: "already_claimed",
+        message: `${name} already has a claimed profile. Use Relink account on their provider card with an existing account email.` });
+    await db(`provider_profiles?id=eq.${existing.id}`, { method: "PATCH",
+      body: { ...patch, invited_email: email } });
+    return res.status(200).json({ ok: true, existing: true,
+      provider_id: existing.id, email });
+  }
+  let prof;
+  try {
+    [prof] = await db("provider_profiles", { method: "POST",
+      prefer: "return=representation",
+      body: { ...fields, user_id: account?.id || null,
+        invited_email: account ? null : email } });
+  } catch (e) {
+    if (!/industry_since_year|reviewer_since_year/.test(e.message || "")) throw e;
+    const retry = { ...fields };
+    delete retry.industry_since_year; delete retry.reviewer_since_year;
+    [prof] = await db("provider_profiles", { method: "POST",
+      prefer: "return=representation",
+      body: { ...retry, user_id: account?.id || null,
+        invited_email: account ? null : email } });
+  }
+  try {
+    await db("services", { method: "POST", body: PRESET_SERVICES.map(
+      ([key, title, type, cents, unit, mins, desc, includes]) => ({
+        provider_id: prof.id, provider_user_id: account?.id || null,
+        provider_name: name, title, description: desc, includes,
+        service_type: type, offering_key: key, price_cents: cents,
+        price_unit: unit, duration_min: mins, province, city,
+        lat: fields.lat, lng: fields.lng })) });
+  } catch (e) {
+    await db(`provider_profiles?id=eq.${prof.id}`, { method: "DELETE" })
+      .catch(() => {});
+    throw e;
+  }
+  return res.status(200).json({ ok: true, created: true,
+    provider_id: prof.id, email, linked: !!account });
+}
+async function adminRelinkProvider(req, res, user) {
+  if (!await requirePlatformAdmin(res, user)) return;
+  const b = req.body || {};
+  const email = String(b.email || "").trim().toLowerCase();
+  const pid = /^[0-9a-f-]{36}$/i.test(b.provider_id || "") ? b.provider_id : null;
+  if (!pid || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    return res.status(400).json({ error: "invalid_relink" });
+  const [provider] = await db(`provider_profiles?id=eq.${pid}&select=*`);
+  if (!provider) return res.status(404).json({ error: "provider_not_found" });
+  const [account] = await db(
+    `profiles?email=eq.${encodeURIComponent(email)}&select=id,role,display_name`);
+  if (!account) return res.status(404).json({ error: "account_not_found",
+    message: `No account exists for ${email} yet — ask them to sign up first, then relink.` });
+  const patch = {};
+  if (b.pilot_certificate) {
+    patch.pilot_certificate = b.pilot_certificate === "level_1_complex"
+      ? "level_1_complex" : "advanced_ops";
+    patch.credentials = ["Transport Canada Flight Reviewer",
+      ratingLabel(patch.pilot_certificate),
+      ...(provider.roc_a_examiner ? ["ROC-A Examiner"] : [])];
+  }
+  await relinkProfile(provider, account, patch);
+  return res.status(200).json({ ok: true, relinked: true,
+    provider_id: provider.id, email });
+}
+
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
@@ -258,6 +411,17 @@ export default async function handler(req, res) {
     } catch (e) {
       console.error("provider tax failed", e);
       return res.status(500).json({ error: "tax_failed" });
+    }
+  }
+  if (["admin_add_provider","admin_relink_provider"].includes(req.body?.action)) {
+    try {
+      return req.body.action === "admin_add_provider"
+        ? await adminAddOrRelinkProvider(req, res, user)
+        : await adminRelinkProvider(req, res, user);
+    } catch (e) {
+      console.error("admin provider failed", e);
+      return res.status(e.status || 500).json({ error: "provider_failed",
+        message: e.message || "Could not save provider." });
     }
   }
   if (req.body?.action === "admin_stripe_status") {
