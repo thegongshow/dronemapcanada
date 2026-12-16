@@ -75,14 +75,23 @@ export async function myBookings(req, res) {
     // Candidate contact details + notes are private: only the platform
     // admin, the assigned reviewer, and the candidate themselves may
     // see them. Province-desk-only viewers get bookings without them.
+    // Flight-school submission info is stricter still: platform admin
+    // only — stripped for candidates, reviewers and provincial admins.
     bookings = bookings.map((b) => {
       const assignedReviewer = b.provider_user_id === user.id ||
         providerIds.includes(b.provider_id);
       const ownBooking = b.candidate_id === user.id ||
         (email && String(b.candidate_email || "").toLowerCase() === email);
-      if (isPlatform || assignedReviewer || ownBooking) return b;
-      const { candidate_email: _e, candidate_phone: _p, notes: _n, ...safe } = b;
-      return safe;
+      let safe = b;
+      if (!isPlatform) {
+        const { completion_school_id: _sid, completion_school_name: _sn,
+          ...rest } = safe;
+        safe = rest;
+      }
+      if (isPlatform || assignedReviewer || ownBooking) return safe;
+      const { candidate_email: _e, candidate_phone: _p, notes: _n,
+        ...stripped } = safe;
+      return stripped;
     });
 
     // Self-heal: bookings for my provider profile that predate the claim

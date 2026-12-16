@@ -1,7 +1,10 @@
 -- Transport Canada self-declared flight schools.
--- Admin-editable list: each school sits in a province and is managed by
--- that province's admin (manager_email / manager_user_id). Providers are
--- affiliated with a school; flight-review completions record which
+-- PRIVATE, platform-admin only: school names, locations, managers,
+-- notes and affiliations are never shown to candidates, providers,
+-- provincial admins, or the public. Admin-editable list: each school
+-- sits in a province (manager_email / manager_user_id). The platform
+-- admin assigns providers to a school; flight-review completions
+-- silently record which
 -- school the review was submitted under, plus the TC reference number,
 -- because Transport Canada does not send submission results back to the
 -- school through the Drone Management Portal. Idempotent: safe to re-run.
@@ -84,14 +87,44 @@ begin
   return new;
 end $$;
 
--- Schools are managed server-side (service role). Authenticated users
--- may read the list (names/provinces are not private); writes go
--- through the platform-admin API action only.
+-- Seed the two schools Robin provided 2026-12-16 (private notes carry
+-- location/people). Idempotent; fills blanks without overwriting
+-- later admin edits. Cross-province submission is allowed: a review
+-- in one province may be submitted under a school in another.
+insert into public.tc_schools (name, province, manager_email, notes, active)
+values
+  ('Precision RPAS Thermal Ltd', 'BC', 'bc@dronemapcanada.ca',
+   'Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO', true),
+  ('Stren Aviation Services', 'ON', 'on@dronemapcanada.ca',
+   'Vaughan, Ontario — Scott Stren, Chief Pilot', true)
+on conflict (lower(name), province) do update set
+  manager_email = coalesce(public.tc_schools.manager_email, excluded.manager_email),
+  notes = coalesce(public.tc_schools.notes, excluded.notes);
+
+-- Assign the known reviewers (only when unassigned, so later admin
+-- changes are preserved).
+update public.provider_profiles pp
+set tc_school_id = s.id, tc_school_name = s.name
+from public.tc_schools s
+where pp.tc_school_id is null
+  and ((lower(pp.display_name) = 'robin bloch' and upper(pp.province) = 'BC'
+        and lower(s.name) = 'precision rpas thermal ltd' and s.province = 'BC')
+    or (lower(pp.display_name) = 'scott stren' and upper(pp.province) = 'ON'
+        and lower(s.name) = 'stren aviation services' and s.province = 'ON'));
+
+-- Schools are private and managed server-side (service role) only.
+-- No anon/authenticated read access; all reads/writes go through
+-- platform-admin API actions. Affiliation/completion school columns
+-- are likewise revoked from direct client reads.
 alter table public.tc_schools enable row level security;
-grant select on public.tc_schools to authenticated;
+revoke all on public.tc_schools from anon, authenticated;
 grant all on public.tc_schools to service_role;
 drop policy if exists tc_schools_read on public.tc_schools;
-create policy tc_schools_read on public.tc_schools
-  for select to authenticated using (true);
+revoke select (tc_school_id, tc_school_name)
+  on public.provider_profiles from anon, authenticated;
+revoke select (completion_school_id, completion_school_name)
+  on public.bookings from anon, authenticated;
+revoke select (completion_school_id, completion_school_name)
+  on public.service_records from anon, authenticated;
 
 notify pgrst, 'reload schema';

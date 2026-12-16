@@ -1,17 +1,20 @@
 // Transport Canada self-declared flight schools (folded into
 // /api/claim-provider — Vercel Hobby caps functions at 12).
+// PRIVATE: school names, locations, managers, notes and affiliations
+// are platform-admin only. They are never sent to candidates,
+// providers, provincial admins, or the public catalogue. Providers do
+// not pick a school: completion silently uses the affiliation the
+// platform admin assigned. A review in one province may be submitted
+// under a school in another province (cross-province is allowed).
 // Actions (auth: Supabase JWT):
-//  { action:"list_schools" }            any signed-in user; platform
-//                                        admin also gets inactive rows
-//                                        + affiliated-provider counts
+//  { action:"list_schools" }            platform admin only
 //  { action:"admin_school_save", id?, name, province, manager_email?,
 //    active?, notes? }                   platform admin only
 //  { action:"admin_school_delete", id }  platform admin only; schools
 //                                        with history are deactivated
 //                                        instead of deleted
-//  { action:"provider_school_update", provider_id?, tc_school_id }
-//                                        provider (own profile) or
-//                                        platform admin (any provider)
+//  { action:"provider_school_update", provider_id, tc_school_id }
+//                                        platform admin only
 // Everything degrades gracefully before the tc_schools migration runs:
 // list returns [] with migration_pending, writes explain the migration.
 import { db } from "./_lib.js";
@@ -22,6 +25,61 @@ const COLS = "id,name,province,manager_email,manager_user_id,active,notes,create
 const MIGRATION_MSG =
   "The flight-schools table isn't set up yet — run the tc_schools migration in Supabase, then try again.";
 
+// Seeded schools Robin provided 2026-12-16. Location/people live in
+// the private notes field (platform-admin only). Manager defaults to
+// the province desk mailbox. Seeding is idempotent and never
+// overwrites an admin's later edits or affiliation changes.
+const SEED_SCHOOLS = [
+  { name: "Precision RPAS Thermal Ltd", province: "BC",
+    manager_email: "bc@dronemapcanada.ca",
+    notes: "Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO",
+    provider_name: "Robin Bloch" },
+  { name: "Stren Aviation Services", province: "ON",
+    manager_email: "on@dronemapcanada.ca",
+    notes: "Vaughan, Ontario — Scott Stren, Chief Pilot",
+    provider_name: "Scott Stren" },
+];
+let seedCheckedAt = 0;
+export async function ensureSeedSchools() {
+  if (Date.now() - seedCheckedAt < 5 * 60 * 1000) return;
+  seedCheckedAt = Date.now();
+  for (const seed of SEED_SCHOOLS) {
+    const existing = await db(
+      `tc_schools?province=eq.${seed.province}&select=${COLS}`);
+    let school = (existing || []).find((s) =>
+      String(s.name || "").toLowerCase() === seed.name.toLowerCase());
+    if (!school) {
+      const saved = await db("tc_schools", { method: "POST",
+        prefer: "return=representation",
+        body: { name: seed.name, province: seed.province,
+          manager_email: seed.manager_email, notes: seed.notes,
+          active: true } });
+      school = Array.isArray(saved) ? saved[0] : saved;
+    } else {
+      const fill = {};
+      if (!school.manager_email) fill.manager_email = seed.manager_email;
+      if (!school.notes) fill.notes = seed.notes;
+      if (Object.keys(fill).length)
+        await db(`tc_schools?id=eq.${school.id}`,
+          { method: "PATCH", body: fill }).catch(() => {});
+    }
+    if (school?.id && seed.provider_name) {
+      const providers = await db(
+        "provider_profiles?select=id,display_name,province,tc_school_id")
+        .catch(() => []);
+      const provider = (providers || []).find((p) =>
+        String(p.display_name || "").toLowerCase() ===
+          seed.provider_name.toLowerCase() &&
+        String(p.province || "").toUpperCase() === seed.province);
+      if (provider && !provider.tc_school_id)
+        await db(`provider_profiles?id=eq.${provider.id}`, {
+          method: "PATCH",
+          body: { tc_school_id: school.id, tc_school_name: school.name },
+        }).catch(() => {});
+    }
+  }
+}
+
 async function roleOf(userId) {
   const [p] = await db(`profiles?id=eq.${userId}&select=role,email,province_admin_code`)
     .catch(() => []);
@@ -31,7 +89,11 @@ async function roleOf(userId) {
 export async function listSchools(req, res, user) {
   const me = await roleOf(user.id);
   const isAdmin = me.role === "platform_admin";
+  if (!isAdmin)
+    return res.status(403).json({ error: "platform_admin_only" });
   let schools;
+  try { await ensureSeedSchools(); }
+  catch (e) { console.warn("tc_schools seed skipped:", e.message); }
   try {
     schools = await db(`tc_schools?select=${COLS}&order=province,name`);
   } catch (e) {
@@ -39,9 +101,8 @@ export async function listSchools(req, res, user) {
     return res.status(200).json({ schools: [], migration_pending: true });
   }
   schools = schools || [];
-  if (!isAdmin) schools = schools.filter((s) => s.active !== false);
   // Affiliated provider counts + names for the admin view.
-  if (isAdmin && schools.length) {
+  if (schools.length) {
     const providers = await db(
       "provider_profiles?select=id,display_name,city,province,tc_school_id")
       .catch(() => []);
@@ -158,7 +219,8 @@ export async function adminSchoolDelete(req, res, user) {
 
 export async function providerSchoolUpdate(req, res, user) {
   const me = await roleOf(user.id);
-  const isAdmin = me.role === "platform_admin";
+  if (me.role !== "platform_admin")
+    return res.status(403).json({ error: "platform_admin_only" });
   const pid = UUID.test(req.body?.provider_id || "")
     ? req.body.provider_id : null;
   let prov;
@@ -171,8 +233,6 @@ export async function providerSchoolUpdate(req, res, user) {
       message: MIGRATION_MSG });
   }
   if (!prov) return res.status(404).json({ error: "provider_not_found" });
-  if (!isAdmin && prov.user_id !== user.id)
-    return res.status(403).json({ error: "provider_only" });
   const schoolId = req.body?.tc_school_id || null;
   let school = null;
   if (schoolId) {
@@ -187,6 +247,7 @@ export async function providerSchoolUpdate(req, res, user) {
     if (!school || school.active === false)
       return res.status(400).json({ error: "school_not_found",
         message: "That flight school isn't available — pick another one." });
+    // Cross-province affiliation is allowed: no province check here.
   }
   try {
     await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
@@ -203,13 +264,17 @@ export async function providerSchoolUpdate(req, res, user) {
     tc_school_name: school ? school.name : null });
 }
 
-// Resolve the school a completion is submitted under. Explicit choice
-// wins; otherwise the provider's affiliation. Returns {school} or
-// {error} — an explicit inactive/unknown school is an error, a missing
-// schools table (migration pending) is not.
+// Resolve the school a completion is submitted under. Only a platform
+// admin may make an explicit choice (complete-booking enforces that);
+// otherwise the provider's admin-assigned affiliation is used silently.
+// Cross-province is allowed: the school's province need not match the
+// booking's province. Returns {school} or {error} — an explicit
+// inactive/unknown school is an error, a missing schools table
+// (migration pending) is not.
 export async function resolveCompletionSchool({ booking, schoolId }) {
   let schools = null;
   try {
+    await ensureSeedSchools().catch(() => {});
     schools = await db(`tc_schools?select=${COLS}&order=province,name`);
   } catch (e) {
     console.warn("tc_schools lookup skipped:", e.message);
@@ -219,7 +284,7 @@ export async function resolveCompletionSchool({ booking, schoolId }) {
   if (schoolId) {
     const school = schools.find((s) => s.id === schoolId);
     if (!school) return { error: "school_not_found",
-      message: "That flight school isn't available — pick the school this review was submitted under." };
+      message: "That flight school isn't available." };
     return { school, schools };
   }
   // Default: the provider's affiliated school.

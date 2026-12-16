@@ -60,7 +60,7 @@ export function validateCompletion(b, { requiresTc = true } = {}) {
     fields.notes = "Notes must be 2000 characters or fewer.";
   const schoolId = String(b.tc_school_id || "").trim();
   if (schoolId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId))
-    fields.tc_school_id = "Pick the flight school this review was submitted under.";
+    fields.tc_school_id = "Invalid flight school selection.";
   return { fields, value: { date, start, end, result, tc, notes, pilotCert, tcAccount, schoolId } };
 }
 
@@ -212,19 +212,25 @@ async function complete(req, res, user, body) {
     return bad(res, "completion_before_scheduled_date");
 
   // Flight reviews are submitted under a Transport Canada self-declared
-  // school: explicit choice wins, else the provider's affiliation.
-  // Required once schools exist for the booking's province, so the
-  // province admin and platform admin can track submissions (TC does
-  // not report results back to the school). Never blocks completion
-  // before the schools migration/list exists.
+  // school. School info is private (platform admin only): only a
+  // platform admin may explicitly choose one — in any province, since
+  // a review in one province can be submitted under a school in
+  // another. Providers never see or pick a school; their admin-assigned
+  // affiliation is applied silently. Required once any active school
+  // exists, so the platform admin can track submissions (TC does not
+  // report results back to the school). Never blocks completion before
+  // the schools migration/list exists.
   const requiresTc = await bookingRequiresTc(booking);
+  const explicitSchoolId = profile.role === "platform_admin"
+    ? value.schoolId : "";
   const { school, schools, error: schoolError, message: schoolMessage } =
-    await resolveCompletionSchool({ booking, schoolId: value.schoolId });
+    await resolveCompletionSchool({ booking, schoolId: explicitSchoolId });
   if (schoolError) return bad(res, schoolError, { tc_school_id: schoolMessage });
-  if (requiresTc && !school && (schools || []).some(
-        (x) => x.province === String(booking.province || "").toUpperCase()))
+  if (requiresTc && !school && (schools || []).length)
     return bad(res, "school_required", { tc_school_id:
-      "Pick the flight school this review was submitted under." });
+      profile.role === "platform_admin"
+        ? "Pick the flight school this review was submitted under."
+        : "This reviewer has no flight school assigned yet — please contact Drone Map Canada support before completing." });
   value.schoolId = school ? school.id : "";
   value.schoolName = school ? school.name : "";
 

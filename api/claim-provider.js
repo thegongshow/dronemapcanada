@@ -179,16 +179,14 @@ export default async function handler(req, res) {
     try {
       const baseCols = "id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at";
       // industry/reviewer start years: fall back gracefully until the
-      // migration adding those columns has been run.
+      // migration adding those columns has been run. Flight-school
+      // affiliation is private (platform admin only) and is never
+      // included in the public catalogue.
       let providers;
       try {
-        providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year,tc_school_id,tc_school_name&order=created_at`);
+        providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year&order=created_at`);
       } catch {
-        try {
-          providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year&order=created_at`);
-        } catch {
-          providers = await db(`provider_profiles?select=${baseCols}&order=created_at`);
-        }
+        providers = await db(`provider_profiles?select=${baseCols}&order=created_at`);
       }
       const services = await db("services?select=*&order=created_at");
       return res.status(200).json({ providers, services });
