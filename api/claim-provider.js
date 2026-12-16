@@ -182,7 +182,7 @@ const PRESET_SERVICES = [
   ["adv-review","Advanced Flight Review","flight_review",25000,"flat",90,"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]],
   ["adv-prep","Advanced Prep Training","prep_session",17500,"hour",60,"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",["Practice questions","Flight exercise coaching","Mock review with feedback"]],
 ];
-const ratingLabel = (c) => c === "level_1_complex" ? "Level 1 Complex" : "Advanced Operations";
+const ratingLabel = (c) => c === "level_1_complex" ? "Level 1 Complex with Flight Reviewer Rating" : "Advanced Operations with Flight Reviewer Rating";
 async function requirePlatformAdmin(res, user) {
   const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
   if (me?.role !== "platform_admin") {
