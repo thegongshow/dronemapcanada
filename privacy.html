@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--teal:#0e3b3f;--teal2:#12474c;--accent:#e2472c;--bg:#f4f6f5;--card:#fcfdfc;--ink:#0f2224;--muted:#5b6e71;--line:#dae2e1;--secondary:#e3edea}
+:root{--teal:#0e3b3f;--teal2:#12474c;--accent:#c93a1e;--bg:#f4f6f5;--card:#fcfdfc;--ink:#0f2224;--muted:#5b6e71;--line:#dae2e1;--secondary:#e3edea}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
 a{color:var(--teal2);text-decoration:none}a:hover{text-decoration:underline}
@@ -58,9 +58,15 @@ footer .logo{color:#f4f6f5}
 .foot-links a:hover{color:#fff}
 .foot-bottom{max-width:1120px;margin:28px auto 0;padding:20px 20px 0;border-top:1px solid rgba(244,246,245,.12);font-size:13px;color:rgba(244,246,245,.5)}
 @media(max-width:640px){.hbar nav a{padding:8px 9px;font-size:13px}.logo{font-size:16px}}
+.skip-link{position:absolute;left:12px;top:-60px;z-index:100;background:var(--teal);color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;transition:top .15s}
+.skip-link:focus{top:12px;color:#fff;text-decoration:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+::selection{background:var(--secondary)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <header>
   <div class="hbar">
     <a class="logo" href="/"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
@@ -72,7 +78,7 @@ footer .logo{color:#f4f6f5}
     </nav>
   </div>
 </header>
-<main>
+<main id="main" tabindex="-1">
   <div class="wrap">
     <div class="eyebrow">Legal</div>
     <h1>Privacy Policy</h1>
@@ -112,7 +118,7 @@ footer .logo{color:#f4f6f5}
       <div class="callout"><p><strong>We do not sell your personal information.</strong> We do not share it for third-party advertising.</p></div>
 
       <h2>4. Cookies and similar technologies</h2>
-      <p>We use only the storage needed to keep you signed in, remember your session, and operate the site securely. We do not use advertising trackers.</p>
+      <p>We use browser storage only to keep you signed in, remember your session and display preferences (such as service order), and operate the site securely. Booking and account records are stored in our database, not in your browser. Loading fonts and map tiles sends your IP address to Google Fonts and Esri, our font and map providers. We do not use advertising trackers.</p>
 
       <h2>5. Data retention</h2>
       <p>We keep account, booking, payment, and service-record information for as long as your account is active and as long as needed to meet legal, tax, accounting, and dispute-resolution obligations. Flight review records may be retained longer where they form part of a provider’s or candidate’s training history.</p>

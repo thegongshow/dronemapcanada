@@ -29,6 +29,11 @@ export default async function handler(req, res) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduled_date) ||
       !/^\d{2}:\d{2}(:\d{2})?$/.test(scheduled_time))
     return res.status(400).json({ error: "invalid_schedule" });
+  // Reject dates clearly in the past (one-day grace for time zones).
+  const grace = new Date(Date.now() - 36 * 3600 * 1000).toISOString().slice(0, 10);
+  if (scheduled_date < grace)
+    return res.status(400).json({ error: "invalid_schedule",
+      message: "That date has passed. Please choose another day." });
 
   try {
     let service = null;
@@ -80,15 +85,20 @@ export default async function handler(req, res) {
     }
 
     // Slot conflict: overlapping pending (last 30 min) or scheduled booking.
+    const toMin = (t) => { const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + m; };
+    const startMin = toMin(scheduled_time);
+    const endMin = startMin + (service.duration_min || 60);
     const conflicts = service.seed ? [] : await db(
       `bookings?provider_id=eq.${service.provider_id}` +
-        `&scheduled_date=eq.${scheduled_date}&scheduled_time=eq.${scheduled_time}` +
-        `&status=in.(pending_payment,scheduled)&select=id,created_at,status`
+        `&scheduled_date=eq.${scheduled_date}` +
+        `&status=in.(pending_payment,scheduled)&select=id,created_at,status,scheduled_time,duration_min`
     );
-    const blocking = conflicts.some(
-      (b) => b.status === "scheduled" ||
-        Date.now() - new Date(b.created_at).getTime() < 30 * 60 * 1000
-    );
+    const blocking = conflicts.some((b) => {
+      const bs = toMin(b.scheduled_time), be = bs + (b.duration_min || 60);
+      const overlaps = startMin < be && bs < endMin;
+      return overlaps && (b.status === "scheduled" ||
+        Date.now() - new Date(b.created_at).getTime() < 30 * 60 * 1000);
+    });
     if (blocking) return res.status(409).json({ error: "slot_taken" });
 
     // Taxes: provider opt-in with a tax number; rates stored per provider.
@@ -97,17 +107,21 @@ export default async function handler(req, res) {
       if (service.seed) throw new Error("seed service: no tax profile");
       [prov] = await db(
         `provider_profiles?id=eq.${service.provider_id}` +
-          `&select=charge_taxes,tax_number,tax_rates,availability`
+          `&select=charge_taxes,tax_number,tax_rates,availability,verified,suspended`
       );
     } catch { /* tax migration not run yet: charge no tax */ }
     // Availability is a hard rule: only days the reviewer ticked in
     // Studio (with start/end hours) are bookable. An unticked day, a
     // time outside their hours, or no days set = not available.
+    if (prov && (prov.suspended || prov.verified === false))
+      return res.status(409).json({ error: "provider_unavailable",
+        message: "This reviewer is not accepting bookings right now." });
     if (prov && Array.isArray(prov.availability)) {
       const weekday = new Date(scheduled_date + "T12:00:00Z").getUTCDay();
       const slot = prov.availability.find((a) => Number(a.day) === weekday);
       const t = scheduled_time.slice(0, 5);
-      if (!slot || t < String(slot.start).slice(0, 5) || t >= String(slot.end).slice(0, 5))
+      if (!slot || t < String(slot.start).slice(0, 5) ||
+          endMin > toMin(slot.end))
         return res.status(409).json({ error: "provider_unavailable",
           message: "This reviewer is not available at that day/time." });
     }
