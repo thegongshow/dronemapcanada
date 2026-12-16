@@ -17,7 +17,7 @@
 import { configured, notConfigured, db, requireUser, bookingRequiresTc } from "./_lib.js";
 import { releaseOne } from "./_release.js";
 import { splitBaseCents, platformFeeOf } from "./_fees.js";
-import { resolveCompletionSchool, schoolNotifyEmail } from "./_schools.js";
+import { resolveCompletionSchool, schoolNotifyEmails } from "./_schools.js";
 import { sendEmail, completionEmail, schoolCompletionEmail,
   disputeAlertEmail, disputeCandidateEmail, adminEmail } from "./_email.js";
 
@@ -342,7 +342,7 @@ async function complete(req, res, user, body) {
   if (school && value.tc) {
     const notice = schoolCompletionEmail({ booking, value, school });
     const recipients = [...new Set(
-      [schoolNotifyEmail(school), adminEmail()]
+      [...schoolNotifyEmails(school), adminEmail()]
         .filter(Boolean).map((e) => String(e).toLowerCase()))];
     for (const to of recipients)
       await sendEmail({ to, ...notice });

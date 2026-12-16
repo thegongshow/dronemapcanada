@@ -32,16 +32,26 @@ async function fetchSchools(query = "") {
     return db(`tc_schools?${query}select=${LEGACY_COLS}`);
   }
 }
-// Company notification email for a school: the admin-set notify_email,
-// falling back to the seeded company address for the two known schools
-// so completion notices work even before the column/migration lands.
-export function schoolNotifyEmail(school) {
-  if (!school) return null;
-  if (school.notify_email) return school.notify_email;
+// Company notification emails for a school: notify_email may hold a
+// comma-separated list (e.g. Precision RPAS gets both Robin's address
+// and info@precisionrpas.ca). Falls back to / merges in the seeded
+// company addresses for the known schools so completion notices work
+// even before the column/migration lands and existing rows pick up
+// newly added seeded addresses.
+export function parseNotifyEmails(value) {
+  return [...new Set(String(value || "")
+    .split(/[,;\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+}
+export function schoolNotifyEmails(school) {
+  if (!school) return [];
   const seed = SEED_SCHOOLS.find((x) =>
     x.name.toLowerCase() === String(school.name || "").toLowerCase() &&
     x.province === school.province);
-  return seed?.notify_email || null;
+  return parseNotifyEmails(
+    [school.notify_email, seed?.notify_email].filter(Boolean).join(","));
+}
+export function schoolNotifyEmail(school) {
+  return schoolNotifyEmails(school)[0] || null;
 }
 const MIGRATION_MSG =
   "The flight-schools table isn't set up yet — run the tc_schools migration in Supabase, then try again.";
@@ -53,7 +63,7 @@ const MIGRATION_MSG =
 const SEED_SCHOOLS = [
   { name: "Precision RPAS Thermal Ltd", province: "BC",
     manager_email: "bc@dronemapcanada.ca",
-    notify_email: "robin.bloch@precisionrpas.ca",
+    notify_email: "robin.bloch@precisionrpas.ca, info@precisionrpas.ca",
     notes: "Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO",
     provider_name: "Robin Bloch" },
   { name: "Stren Aviation Services", province: "ON",
@@ -89,6 +99,13 @@ export async function ensureSeedSchools() {
       const fill = {};
       if (!school.manager_email) fill.manager_email = seed.manager_email;
       if (!school.notes) fill.notes = seed.notes;
+      // Merge in any seeded notify addresses the row doesn't have yet
+      // (e.g. info@precisionrpas.ca added after the row was created).
+      const mergedNotify = parseNotifyEmails(
+        [school.notify_email, seed.notify_email].filter(Boolean).join(","))
+        .join(", ");
+      if (mergedNotify && mergedNotify !== (school.notify_email || ""))
+        fill.notify_email = mergedNotify;
       if (Object.keys(fill).length)
         await db(`tc_schools?id=eq.${school.id}`,
           { method: "PATCH", body: fill }).catch(() => {});
@@ -154,7 +171,8 @@ export async function adminSchoolSave(req, res, user) {
   const name = String(b.name || "").trim().slice(0, 160);
   const province = String(b.province || "").trim().toUpperCase();
   const managerEmail = String(b.manager_email || "").trim().toLowerCase().slice(0, 200);
-  const notifyEmail = String(b.notify_email || "").trim().toLowerCase().slice(0, 200);
+  const notifyEmails = parseNotifyEmails(b.notify_email);
+  const notifyEmail = notifyEmails.join(", ").slice(0, 500);
   if (name.length < 2)
     return res.status(400).json({ error: "school_name_required",
       message: "Enter the flight school's name." });
@@ -164,9 +182,9 @@ export async function adminSchoolSave(req, res, user) {
   if (managerEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(managerEmail))
     return res.status(400).json({ error: "manager_email_invalid",
       message: "Enter a valid manager email, or leave it blank." });
-  if (notifyEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(notifyEmail))
+  if (notifyEmails.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))
     return res.status(400).json({ error: "notify_email_invalid",
-      message: "Enter a valid company notification email, or leave it blank." });
+      message: "Enter valid company notification emails (comma-separated), or leave blank." });
   // Manager = that province's admin by default: resolve the account
   // behind the email (or the province assignment) when one exists.
   let managerUserId = null;

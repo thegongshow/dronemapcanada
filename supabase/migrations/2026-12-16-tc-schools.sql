@@ -20,8 +20,10 @@ create table if not exists public.tc_schools (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
--- Company notification email (private): where the completion notice
--- (school submitted under + TC reference) is sent for this school.
+-- Company notification emails (private, comma-separated list): where
+-- the completion notice (school submitted under + TC reference) is
+-- sent for this school. Precision RPAS Thermal Ltd gets both
+-- robin.bloch@precisionrpas.ca and info@precisionrpas.ca.
 alter table public.tc_schools
   add column if not exists notify_email text;
 
@@ -100,14 +102,26 @@ end $$;
 insert into public.tc_schools (name, province, manager_email, notify_email, notes, active)
 values
   ('Precision RPAS Thermal Ltd', 'BC', 'bc@dronemapcanada.ca',
-   'robin.bloch@precisionrpas.ca',
+   'robin.bloch@precisionrpas.ca, info@precisionrpas.ca',
    'Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO', true),
   ('Stren Aviation Services', 'ON', 'on@dronemapcanada.ca',
    'strenaviationservices@gmail.com',
    'Vaughan, Ontario — Scott Stren, Chief Pilot', true)
 on conflict (lower(name), province) do update set
   manager_email = coalesce(public.tc_schools.manager_email, excluded.manager_email),
-  notify_email = coalesce(public.tc_schools.notify_email, excluded.notify_email),
+  -- Keep existing addresses, append any seeded ones not present yet
+  -- (so info@precisionrpas.ca is added to an existing Precision row).
+  notify_email = case
+    when public.tc_schools.notify_email is null
+      or btrim(public.tc_schools.notify_email) = ''
+      then excluded.notify_email
+    when lower(public.tc_schools.notify_email) like
+      '%' || lower(split_part(excluded.notify_email, ',', 2)) || '%'
+      or split_part(excluded.notify_email, ',', 2) = ''
+      then public.tc_schools.notify_email
+    else public.tc_schools.notify_email || ', ' ||
+      btrim(split_part(excluded.notify_email, ',', 2))
+  end,
   notes = coalesce(public.tc_schools.notes, excluded.notes);
 
 -- Assign the known reviewers (only when unassigned, so later admin
