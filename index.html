@@ -1267,6 +1267,17 @@ async function sbInit(){
   sbUser = data && data.session ? data.session.user : null;
   if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
   SB_READY = true;
+  if(isAuthCallback()){
+    const err=new URLSearchParams(location.hash.replace(/^#/,"")).get("error_description");
+    history.replaceState(null,"",location.pathname);
+    if(err){toast(decodeURIComponent(err.replace(/\+/g," ")));location.hash="#/login";}
+    else if(sbUser){
+      let ret=sessionStorage.getItem("dmc_return");
+      if(!ret){try{ret=localStorage.getItem("dmc_return");localStorage.removeItem("dmc_return");}catch(e){}}
+      sessionStorage.removeItem("dmc_return");
+      location.hash="#/"+(ret||homeRouteForRole());
+    } else location.hash="#/login";
+  }
   sb.auth.onAuthStateChange(async (event,session)=>{
     sbUser = session ? session.user : null;
     if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
@@ -1484,6 +1495,12 @@ document.addEventListener("click",e=>{
   render();applyLanguage();
 });
 /* ---------- Router ---------- */
+function isAuthCallback(){
+  const h=location.hash.replace(/^#/,"");
+  return /(^|&)(access_token|refresh_token|provider_token|error|error_code|error_description|type)=(recovery|signup|magiclink|invite|email_change)?/.test(h)
+    && /(access_token|refresh_token|error)=/.test(h)
+    || new URLSearchParams(location.search).has("code");
+}
 function parseRoute(){
   const h=location.hash.replace(/^#/,"")||"/";
   const [path,qs]=h.split("?");
@@ -1493,6 +1510,7 @@ let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
 function destroyMap(){if(map){map.remove();map=null;}_userMarker=null;}
 function render(){
   destroyMap();updateChrome();
+  if(isAuthCallback()){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Signing you in…</h3><p>One moment while we finish your Google sign-in.</p></div></div>';return;}
   const {parts,params}=parseRoute();
   const keepY=_preserveScrollY;_preserveScrollY=null;
   if(keepY==null)window.scrollTo(0,0);else requestAnimationFrame(()=>window.scrollTo(0,keepY));
