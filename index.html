@@ -42,6 +42,7 @@
 ]}
 </script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -89,7 +90,7 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .count-line{color:var(--muted);margin-top:6px;font-size:15px}
 .map-shell{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;border:1px solid var(--line)}
 #map{height:420px;width:100%;z-index:1;background:#aad3df}
-.leaflet-container{background:#aad3df;font:inherit}
+.leaflet-container{background:#aad3df;font:inherit}.leaflet-container .maplibregl-ctrl-attrib,.leaflet-container .maplibregl-ctrl-bottom-left,.leaflet-container .maplibregl-ctrl-bottom-right{display:none!important}.maplibregl-canvas{outline:none}
 .find-me{position:absolute;right:12px;bottom:26px;z-index:800;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .pin{background:var(--accent);border:2.5px solid #fff;border-radius:50% 50% 50% 0;width:26px;height:26px;transform:rotate(-45deg);box-shadow:0 4px 12px rgba(0,0,0,.3);position:relative}.pin::after{content:"";position:absolute;inset:6px;background:var(--surface);border-radius:50%}
 .leaflet-popup-content{font-family:inherit;margin:14px 16px}
@@ -928,6 +929,8 @@ input,select,textarea{font-size:16px!important}
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
@@ -2035,18 +2038,20 @@ function initMap(results,province,opts={}){
   try{
   destroyMap();
   map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[54,-96.5],zoom:4,
-    minZoom:3,maxZoom:19,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:80,
+    minZoom:3,maxZoom:19,zoomSnap:.5,zoomDelta:.5,wheelPxPerZoomLevel:80,
     bounceAtZoomLimits:false,worldCopyJump:true});
-  /* Resolution: quarter-level zoom snapping avoids the heavy tile
-     stretching that made labels/imagery look soft at arbitrary
-     fractional zooms, while still framing Canada neatly.
-     detectRetina loads the next zoom level's tiles on HiDPI screens
-     (including Windows display scaling). Each layer is capped at
-     the deepest level where Esri actually publishes detail for it
-     (imagery/topo 19, roads 18, place labels 16); past that Leaflet
-     scales the deepest real tile instead of requesting blank or
-     pre-upscaled tiles. keepBuffer/updateWhenIdle preload a wider
-     ring so panning does not flash low-detail placeholders. */
+  /* Resolution: street view and the satellite roads/labels are
+     OpenFreeMap vector tiles rendered by MapLibre GL, so text is
+     drawn at the display's native pixel density and stays crisp
+     at every zoom instead of being baked into 256px raster tiles
+     (the old Esri label overlay topped out at zoom 16 and was
+     upscaled past that, which is why text looked soft).
+     Satellite imagery stays Esri raster with detectRetina (next
+     zoom level's tiles on HiDPI/Windows-scaled displays), capped
+     at its deepest published level. Half-level zoom snapping
+     limits imagery stretching while keeping framing smooth.
+     If WebGL or the vector style is unavailable, the Esri raster
+     street/roads/labels layers below are the fallback. */
   const tileOpts={detectRetina:true,maxZoom:19,updateWhenZooming:false,
     updateWhenIdle:false,keepBuffer:4};
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
@@ -2057,7 +2062,54 @@ function initMap(results,province,opts={}){
     {...tileOpts,maxNativeZoom:18,pane:"overlayPane",opacity:.85});
   const satLabels=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
     {...tileOpts,maxNativeZoom:16,pane:"overlayPane"});
-  satellite.addTo(map);satRoads.addTo(map);satLabels.addTo(map);
+  let baseMode="satellite",streetVector=null,satVector=null;
+  const vectorAttribution='OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
+  function applyBaseMode(){
+    [street,satellite,satRoads,satLabels,streetVector,satVector].forEach(l=>{
+      if(l&&map.hasLayer(l))map.removeLayer(l);});
+    try{
+      if(baseMode==="satellite"){
+        satellite.addTo(map);
+        if(satVector)satVector.addTo(map);
+        else{satRoads.addTo(map);satLabels.addTo(map);}
+      }else if(streetVector)streetVector.addTo(map);
+      else street.addTo(map);
+    }catch(e){ /* WebGL unavailable: raster fallback */
+      streetVector=null;satVector=null;
+      if(baseMode==="satellite"){if(!map.hasLayer(satellite))satellite.addTo(map);satRoads.addTo(map);satLabels.addTo(map);}
+      else if(!map.hasLayer(street))street.addTo(map);
+    }
+  }
+  applyBaseMode();
+  if(typeof L.maplibreGL==="function"){
+    fetch("https://tiles.openfreemap.org/styles/liberty")
+      .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(style=>{
+        if(!map||document.getElementById("map")!==el)return;
+        const hybrid=JSON.parse(JSON.stringify(style));
+        hybrid.sources={openmaptiles:style.sources.openmaptiles};
+        hybrid.layers=style.layers.filter(l=>l.type==="symbol"||
+          (l.type==="line"&&/^(road|bridge|tunnel|boundary)/.test(l.id))).map(l=>{
+          const c=JSON.parse(JSON.stringify(l));c.paint=c.paint||{};
+          if(c.type==="symbol"){
+            c.paint["text-color"]="#ffffff";
+            c.paint["text-halo-color"]="rgba(6,18,34,.82)";
+            c.paint["text-halo-width"]=1.4;
+            c.paint["text-halo-blur"]=0.4;
+            if(c.paint["icon-opacity"]===undefined)c.paint["icon-opacity"]=0.9;
+          }else{
+            c.paint["line-opacity"]=0.55;
+            if(/casing/.test(c.id))c.paint["line-color"]="rgba(6,18,34,.55)";
+          }
+          return c;
+        });
+        streetVector=L.maplibreGL({style:JSON.parse(JSON.stringify(style)),
+          attribution:vectorAttribution,interactive:false});
+        satVector=L.maplibreGL({style:hybrid,
+          attribution:vectorAttribution,interactive:false});
+        applyBaseMode();
+      }).catch(()=>{streetVector=null;satVector=null;});
+  }
   const toggle=L.control({position:"topright"});
   toggle.onAdd=()=>{
     const d=L.DomUtil.create("div","map-toggle");
@@ -2065,9 +2117,8 @@ function initMap(results,province,opts={}){
     d.innerHTML='<button type="button" data-layer="satellite" class="active" aria-pressed="true">Satellite</button><button type="button" data-layer="street" aria-pressed="false">Street</button>';
     L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
     d.querySelectorAll("button[data-layer]").forEach(btn=>btn.addEventListener("click",()=>{
-      const sat=btn.dataset.layer==="satellite";
-      if(sat){if(map.hasLayer(street))map.removeLayer(street);if(!map.hasLayer(satellite))satellite.addTo(map);if(!map.hasLayer(satRoads))satRoads.addTo(map);if(!map.hasLayer(satLabels))satLabels.addTo(map);}
-      else{if(map.hasLayer(satellite))map.removeLayer(satellite);if(map.hasLayer(satRoads))map.removeLayer(satRoads);if(map.hasLayer(satLabels))map.removeLayer(satLabels);if(!map.hasLayer(street))street.addTo(map);}
+      baseMode=btn.dataset.layer==="satellite"?"satellite":"street";
+      applyBaseMode();
       d.querySelectorAll("button[data-layer=street],button[data-layer=satellite]").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);});
     }));
     return d;
