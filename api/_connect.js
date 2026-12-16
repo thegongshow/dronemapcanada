@@ -163,6 +163,53 @@ export async function emailPayoutSetup({ userId, email, name, role, province }) 
   }
 }
 
+// Share one Stripe Connect account between two Drone Map Canada users
+// (e.g. Scott's reviewer login and the on@ Ontario desk login are the
+// same person): copy the source user's stripe_account_id onto the
+// target user's payout-account row, so the 70% provider share and the
+// 30% province share both transfer to the same Stripe account / bank.
+// provider_payout_accounts is keyed by user_id with no uniqueness on
+// stripe_account_id, so both rows can point at one account; release
+// already sends two transfers with distinct share metadata and
+// idempotency keys. Onboarding either login completes both. The
+// target's previous account (if any) is only un-associated, never
+// deleted at Stripe. Throws if the copy cannot be verified persisted.
+export async function sharePayoutAccount(sourceUserId, targetUserId,
+    { force = false } = {}) {
+  const [source] = await db(
+    `provider_payout_accounts?user_id=eq.${sourceUserId}&select=*`);
+  if (!source?.stripe_account_id) {
+    const e = new Error("source_not_linked: the provider has no Stripe payout account yet");
+    e.status = 409; throw e;
+  }
+  const refreshedSource = await refreshOnboardingStatus(source);
+  const complete = Boolean(refreshedSource.stripe_onboarding_complete);
+  let [target] = await db(
+    `provider_payout_accounts?user_id=eq.${targetUserId}&select=*`);
+  if (target?.stripe_account_id === source.stripe_account_id) {
+    if (Boolean(target.stripe_onboarding_complete) !== complete)
+      await savePayoutAccount(targetUserId, source.stripe_account_id, complete);
+    return { shared: true, already_shared: true, replaced: false,
+             complete, account_tail: "…" + source.stripe_account_id.slice(-8) };
+  }
+  let replaced = false;
+  if (target?.stripe_account_id) {
+    target = await refreshOnboardingStatus(target);
+    if (target.stripe_onboarding_complete && !force) {
+      const e = new Error("target_already_linked: the desk already has a completed Stripe account — confirm to replace it with the provider's account");
+      e.status = 409; throw e;
+    }
+    replaced = true;
+  }
+  await savePayoutAccount(targetUserId, source.stripe_account_id, complete);
+  const [check] = await db(
+    `provider_payout_accounts?user_id=eq.${targetUserId}&select=*`);
+  if (check?.stripe_account_id !== source.stripe_account_id)
+    throw new Error("share_failed: payout account copy was not saved");
+  return { shared: true, already_shared: false, replaced, complete,
+           account_tail: "…" + source.stripe_account_id.slice(-8) };
+}
+
 // Unlink a user's Stripe payout account from Drone Map Canada: removes
 // our association row so the next "Set up payouts" creates/links a fresh
 // account. The Stripe account itself is not deleted (balance/history

@@ -6,9 +6,15 @@
 // { action:"unlink" } removes the caller's linked Stripe account;
 // { action:"admin_unlink", user_id|email } (platform admin only)
 // removes another user's.
+// { action:"admin_share_payout_account", province, source_email }
+// (platform admin only) points that province desk login (e.g.
+// on@dronemapcanada.ca) at the named provider's Stripe Connect
+// account, so desk 30% and provider 70% pay the same bank. Creates
+// the provider's Connect account first if they have not started
+// setup, so one onboarding by either login completes both.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { ensureConnectAccount, connectOnboardingLink, emailPayoutSetup,
-  getConnectStatus, unlinkConnectAccount }
+  getConnectStatus, unlinkConnectAccount, sharePayoutAccount }
   from "./_connect.js";
 
 export default async function handler(req, res) {
@@ -47,6 +53,73 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: "user_not_found" });
       return res.status(200).json(await unlinkConnectAccount(targetId));
     }
+    if (req.body?.action === "admin_share_payout_account") {
+      if (profile?.role !== "platform_admin")
+        return res.status(403).json({ error: "platform_admin_only" });
+      const province = String(req.body.province || "").trim().toUpperCase();
+      const sourceEmail = String(req.body.source_email || "")
+        .trim().toLowerCase();
+      if (!/^[A-Z]{2}$/.test(province) ||
+          !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sourceEmail))
+        return res.status(400).json({ error: "invalid_share",
+          message: "Province and the provider's account email are required." });
+      const [row] = await db(
+        `provinces?code=eq.${province}&select=code,admin_user_id,admin_name,admin_email`);
+      const deskEmail = String(row?.admin_email || "").trim().toLowerCase();
+      if (!row || !deskEmail)
+        return res.status(404).json({ error: "desk_not_assigned",
+          message: `No provincial admin is assigned for ${province} yet — assign the desk email first.` });
+      const [desk] = await db(
+        `profiles?email=eq.${encodeURIComponent(deskEmail)}&select=id,email,role,display_name,province_admin_code`);
+      if (!desk)
+        return res.status(404).json({ error: "desk_not_signed_up",
+          message: `${deskEmail} has not signed up yet — ask them to create that desk account first, then assign Stripe reuse.` });
+      const [source] = await db(
+        `profiles?email=eq.${encodeURIComponent(sourceEmail)}&select=id,email,role,display_name`);
+      if (!source)
+        return res.status(404).json({ error: "source_not_found",
+          message: `No account exists for ${sourceEmail} yet.` });
+      const [sourceProvider] = await db(
+        `provider_profiles?user_id=eq.${source.id}&select=id,display_name,province`)
+        .catch(() => []);
+      if (!sourceProvider)
+        return res.status(400).json({ error: "source_not_provider",
+          message: `${sourceEmail} is not a reviewer account, so it has no provider Stripe account to reuse.` });
+      // One authoritative desk holder: heal the provinces row to the
+      // desk login and demote any other non-platform holder of this
+      // province (e.g. an invite accepted under a personal/company
+      // email), so there is never a second province admin panel.
+      await db(`provinces?code=eq.${province}`, { method: "PATCH",
+        body: { admin_user_id: desk.id, admin_email: deskEmail } });
+      if (desk.role !== "platform_admin" &&
+          (desk.role !== "province_admin" ||
+           desk.province_admin_code !== province))
+        await db(`profiles?id=eq.${desk.id}`, { method: "PATCH",
+          body: { role: "province_admin", province_admin_code: province } });
+      let demoted = 0;
+      const others = await db(
+        `profiles?province_admin_code=eq.${province}&select=id,email,role`)
+        .catch(() => []);
+      for (const other of others || []) {
+        if (other.id === desk.id || other.role === "platform_admin") continue;
+        const [otherProvider] = await db(
+          `provider_profiles?user_id=eq.${other.id}&select=id`).catch(() => []);
+        await db(`profiles?id=eq.${other.id}`, { method: "PATCH",
+          body: { role: otherProvider ? "provider" : "candidate",
+                  province_admin_code: null } });
+        demoted++;
+      }
+      // Create the provider's Connect account if setup has not begun,
+      // then point the desk login at that same account.
+      await ensureConnectAccount(source.id, source.email,
+        sourceProvider.display_name || source.display_name);
+      const shared = await sharePayoutAccount(source.id, desk.id,
+        { force: Boolean(req.body.force) });
+      return res.status(200).json({ ok: true, province,
+        desk_email: deskEmail, source_email: sourceEmail,
+        provider_name: sourceProvider.display_name || null,
+        demoted_duplicates: demoted, ...shared });
+    }
     // Only reviewers / provincial / platform admins get a payout
     // account — a plain candidate must not mint Connect accounts.
     const [ownProvider] = await db(
@@ -73,7 +146,7 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error(e);
     const detail = String(e.message || e).slice(0, 300);
-    return res.status(500).json({ error: "onboarding_failed", detail,
+    return res.status(e.status || 500).json({ error: "onboarding_failed", detail,
       message: detail });
   }
 }
