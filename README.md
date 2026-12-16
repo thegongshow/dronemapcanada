@@ -30,17 +30,18 @@ never paste secret keys in chat or commit them (see `.env.example`).
    site and `api/` functions deploy together.
 4. **Stripe webhook**: Dashboard → Developers → Webhooks → add endpoint
    `https://<vercel-domain>/api/stripe-webhook` with events
-   `checkout.session.completed`, `checkout.session.expired`,
-   `account.updated`, `charge.dispute.created`. Put its signing secret in
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.expired`, `account.updated`,
+   `charge.dispute.created`, `charge.refunded`. Put its signing secret in
    Vercel as `STRIPE_WEBHOOK_SECRET`, redeploy.
 5. **Seed + test**: Muse seeds provinces/providers/services, wires the
    front end to Supabase, and runs a full test-mode pass (onboard test
    reviewer → book with test card → complete → release 70/30 → dispute →
    refund).
-6. **Go live** (only after test pass + Robin's go-ahead): swap in live
-   Stripe keys + live webhook secret, connect `dronemapcanada.ca` DNS at
-   Web Hosting Canada to Vercel, enforce HTTPS, set Robin's profile role
-   to `platform_admin` in Supabase.
+6. **Go live**: follow [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) —
+   hosted mailboxes, domain DNS → Vercel, Resend, then Stripe live keys
+   + live webhook. Order matters; do not swap `SITE_URL` or Stripe keys
+   before the domain and mail are verified.
 
 ## Activating real accounts (anon key)
 

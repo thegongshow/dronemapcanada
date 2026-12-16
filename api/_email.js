@@ -3,11 +3,12 @@
 // Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
 import { env, siteUrl } from "./_lib.js";
 
-const TEAL = "#0e3b3f", SIGNAL = "#e2472c", BG = "#f4f6f5",
-  INK = "#0f2224", MUTED = "#5b6e71", BORDER = "#dae2e1";
+const TEAL = "#1e4634", SIGNAL = "#b45309", BG = "#f6f3ec",
+  INK = "#1c2a22", MUTED = "#5f6f63", BORDER = "#ddd6c4";
 
 export const emailConfigured = () => Boolean(env("RESEND_API_KEY"));
 const from = () => env("EMAIL_FROM") || "Drone Map Canada <hello@dronemapcanada.ca>";
+const replyTo = () => env("EMAIL_REPLY_TO") || "admin@dronemapcanada.ca";
 export const money = (cents) =>
   `$${((cents || 0) / 100).toFixed(2)} CAD`;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
@@ -19,7 +20,7 @@ function layout(title, bodyHtml) {
   <div style="background:${TEAL};border-radius:20px 20px 0 0;padding:28px 32px">
     <img src="${siteUrl()}/logo.svg" alt="" width="40" height="40" style="display:inline-block;vertical-align:middle;border-radius:10px">
     <span style="color:#fff;font-weight:800;font-size:22px;margin-left:10px">Drone Map Canada</span>
-    <div style="color:#cfe0de;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training</div>
+    <div style="color:#d8e4d8;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training</div>
   </div>
   <div style="background:#fff;border:1px solid ${BORDER};border-top:none;border-radius:0 0 20px 20px;padding:32px">
     <h1 style="margin:0 0 16px;font-size:24px;line-height:1.2">${esc(title)}</h1>
@@ -48,7 +49,7 @@ export async function sendEmail({ to, subject, html, text }) {
         Authorization: `Bearer ${env("RESEND_API_KEY")}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from: from(), to: [to], subject, html, text }),
+      body: JSON.stringify({ from: from(), to: [to], reply_to: replyTo(), subject, html, text }),
     });
     if (!r.ok) {
       console.error("resend", r.status, await r.text());
