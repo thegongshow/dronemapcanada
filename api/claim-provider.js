@@ -15,6 +15,7 @@ import { sendEmail, welcomeProviderEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
 import { myBookings, adminClearBookings } from "./_bookings.js";
 import { deleteAccount } from "./_account.js";
+import { submitReview, listReviews } from "./_reviews.js";
 
 // Seeded owner profile: claimable by the platform admin account(s).
 const OWNER_EMAILS = ["therealrobinbloch@gmail.com", "admin@dronemapcanada.ca"];
@@ -60,8 +61,19 @@ export default async function handler(req, res) {
     }
   }
 
+  if (req.body?.action === "list_reviews") {
+    try { return await listReviews(req, res, await requireUser(req)); }
+    catch (e) { console.error("list reviews failed", e);
+      return res.status(500).json({ error: "reviews_failed" }); }
+  }
   const user = await requireUser(req);
   if (!user?.email) return res.status(401).json({ error: "sign_in_required" });
+  if (req.body?.action === "submit_review") {
+    try { return await submitReview(req, res, user); }
+    catch (e) { console.error("submit review failed", e);
+      return res.status(500).json({ error: "review_failed",
+        message: "Your review could not be submitted — please try again." }); }
+  }
   if (req.body?.action === "my_bookings") return myBookings(req, res);
   // Tax settings live behind the server: tax_number is not readable
   // through the public catalogue (column-level grants), so Studio

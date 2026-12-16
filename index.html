@@ -1083,10 +1083,17 @@ function mapReviewRow(r){const sv=SERVICES.find(x=>x.id===r.service_id);const pr
   return {id:r.id,bookingId:r.booking_id,serviceId:r.service_id,serviceTitle:sv?sv.title:"Session",
   providerId:r.provider_id,providerName:pr?pr.name:"",candidateId:r.candidate_id,
   candidateName:r.candidate_name||"",candidateEmail:"",province:r.province||(pr?pr.province:""),
-  rating:r.rating,comment:r.comment||"",status:r.status||"pending",createdAt:r.created_at,
+  rating:r.rating,comment:r.comment||r.body||"",status:r.status||"pending",createdAt:r.created_at,
   moderatedBy:r.moderated_by||"",moderatedAt:r.moderated_at||""};}
 async function sbLoadReviews(){
   if(!SB_LIVE)return;
+  /* Server-scoped: approved for everyone, plus own / province /
+     platform-admin pending reviews for screening. Direct RLS reads
+     missed pending reviews in Admin when policies drifted. */
+  try{
+    const r=await sbApi("/api/claim-provider",{action:"list_reviews"});
+    if(r&&Array.isArray(r.reviews)){DB.reviews=r.reviews.map(mapReviewRow);recomputeApprovedRatings();return;}
+  }catch(e){console.warn("Server reviews load failed, falling back",e);}
   const {data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:false});
   if(!error&&data){DB.reviews=data.map(mapReviewRow);recomputeApprovedRatings();}
 }
@@ -2291,16 +2298,22 @@ function wireBookingActions(){
       document.querySelectorAll("#starPick button").forEach(s=>s.addEventListener("click",()=>{rating=+s.dataset.n;document.querySelectorAll("#starPick button").forEach(x=>{const on=+x.dataset.n<=rating;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on);});}));
       $("#revSubmit").addEventListener("click",async()=>{
         if(SB_LIVE){
-          const {data,error}=await sb.from("reviews").insert({booking_id:b.id,service_id:b.serviceId,
-            provider_id:b.providerId,provider_user_id:b.providerUserId||null,
-            candidate_id:currentUser().id,candidate_name:b.candidateName,rating,
-            province:b.province,status:"pending",
-            comment:$("#revText").value.trim()||null}).select("id,display_name,city").single();
-          if(error)return toast(/status|province|column/.test(error.message)
-            ?"Reviews are screened before they appear publicly."
-            :error.message);
-          DB.reviews.unshift(mapReviewRow(data));b.reviewId=data.id;
-          closeModal();toast("Review submitted — it will appear after screening. Thank you!");render();return;
+          const btn=$("#revSubmit");btn.disabled=true;btn.textContent="Submitting…";
+          try{
+            const r=await sbApi("/api/claim-provider",{action:"submit_review",
+              booking_id:b.id,rating,comment:$("#revText").value.trim()});
+            if(r.review){DB.reviews.unshift(mapReviewRow(r.review));b.reviewId=r.review.id;}
+            closeModal();toast("Review submitted — it will appear after screening. Thank you!");
+            await sbLoadReviews();render();
+          }catch(e){
+            if(/already reviewed/i.test(e.message||"")){
+              closeModal();await sbLoadReviews();render();
+              return toast("You have already reviewed this session — it's awaiting screening.");
+            }
+            btn.disabled=false;btn.textContent="Submit for screening";
+            toast(e.message||"Your review could not be submitted — please try again.");
+          }
+          return;
         }
         const rev={id:uid(),bookingId:b.id,serviceId:b.serviceId,serviceTitle:b.serviceTitle,providerId:b.providerId,providerName:b.providerName,candidateId:b.candidateId,candidateName:b.candidateName,candidateEmail:b.candidateEmail,province:b.province,rating,comment:$("#revText").value.trim(),status:"pending",createdAt:new Date().toISOString().slice(0,10)};
         DB.reviews.unshift(rev);b.reviewId=rev.id;
