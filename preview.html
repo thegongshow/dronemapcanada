@@ -2526,6 +2526,26 @@ function viewProvinceDesk(){
     document.querySelectorAll("[data-desk-row]").forEach(tr=>{
       tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
 }
+/* Manual provider invite: no email is sent. The admin copies this
+   sign-up link and sends it themselves; signing up with the invited
+   email claims the profile automatically. */
+function providerInviteUrl(email,name){
+  return location.origin+location.pathname+"#/register?invite=provider&email="+
+    encodeURIComponent(email)+(name?"&name="+encodeURIComponent(name):"");}
+async function copyTextToClipboard(text){
+  try{await navigator.clipboard.writeText(text);return true;}catch(e){
+    const ta=document.createElement("textarea");ta.value=text;
+    ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+    ta.select();let ok=false;try{ok=document.execCommand("copy");}catch(_){}
+    ta.remove();return ok;}}
+function inviteLinkBoxHTML(email,name){
+  const url=providerInviteUrl(email,name);
+  return `<div class="auth-note" id="apInviteBox" style="margin-top:14px">✅ Provider added — <b>no email was sent</b>. Copy this link and send it to <b>${esc(email)}</b> yourself (email, text, anywhere):<br><input readonly value="${esc(url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()"><div class="row-actions" style="margin-top:10px"><button type="button" class="btn btn-sm" data-copy-text="${esc(url)}">Copy invite link</button></div><span class="meta">They must sign up with <b>${esc(email)}</b> — then this profile, its services and bookings link to their account automatically, and they can set up bank payouts in Studio.</span></div>`;}
+let lastProviderInvite=null;
+try{lastProviderInvite=JSON.parse(sessionStorage.getItem("dmc_last_provider_invite")||"null");}catch(e){}
+function rememberProviderInvite(email,name){
+  lastProviderInvite={email,name};
+  try{sessionStorage.setItem("dmc_last_provider_invite",JSON.stringify(lastProviderInvite));}catch(e){}}
 /* One pin per reviewer/trainer for the admin map — including
    suspended and invited profiles, and profiles with no services yet.
    Falls back to the province centre when a profile has no coordinates. */
@@ -2588,7 +2608,7 @@ function viewPlatform(params){
   if(tab==="payouts")body=payoutTable(DB.payouts,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"");
   if(tab==="providers")body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add a provider manually</h3>
-      <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with the five preset services. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
+      <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with the five preset services. <b>No email is sent</b> — you'll get a sign-up link to copy and send to them yourself. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
       <div class="form-grid">
         <div class="field"><label>Full name</label><input id="apName" type="text" required placeholder="e.g. Jane Pilot"></div>
         <div class="field"><label>Email (invite)</label><input id="apEmail" type="email" required placeholder="jane@example.ca"></div>
@@ -2601,7 +2621,8 @@ function viewPlatform(params){
         <div class="field full"><label><input type="checkbox" id="apRoca" style="width:auto"> Authorized ROC-A examiner</label></div>
         <div class="field full"><label>Bio</label><textarea id="apBio" placeholder="Tell pilots about this reviewer…"></textarea></div>
       </div>
-      <div class="row-actions"><button class="btn" type="submit">Add provider &amp; invite by email</button></div>
+      <div class="row-actions"><button class="btn" type="submit">Add provider &amp; get invite link</button></div>
+      <div id="apResult">${lastProviderInvite?inviteLinkBoxHTML(lastProviderInvite.email,lastProviderInvite.name):""}</div>
     </form><div class="field" style="max-width:360px;margin-bottom:12px"><label>Search providers</label>
     <input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
     <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px")}
@@ -2609,7 +2630,7 @@ function viewPlatform(params){
       <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}</span></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
-      ${!p.userId?`<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">Link account</button>`:""}
+      ${p.invitedEmail&&!p.userId?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(p.invitedEmail,p.name))}">Copy invite link</button>`:""}${!p.userId?`<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">Link account</button>`:""}
       <button class="btn btn-ghost btn-sm" data-clear-bookings="${p.id}">Clear bookings${DB.bookings.some(b=>b.providerId===p.id)?" ("+DB.bookings.filter(b=>b.providerId===p.id).length+")":""}</button>
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
@@ -2703,7 +2724,7 @@ function viewPlatform(params){
           prov=$("#apProv").value,city=$("#apCity").value.trim(),pp=PROVINCES.find(x=>x[0]===prov);
     if(PROVIDERS.some(p=>p.invitedEmail===email&&!p.userId))return toast("That email already has an invited profile.");
     if(!await confirmAction({title:"Add this provider?",
-      body:`Create a verified reviewer profile for <b>${esc(name)}</b> (${esc(email)}) in <b>${esc(city)}, ${prov}</b> with the five preset services, and email them an invite to claim it?`,
+      body:`Create a verified reviewer profile for <b>${esc(name)}</b> (${esc(email)}) in <b>${esc(city)}, ${prov}</b> with the five preset services? No email will be sent — you'll get a link to copy and send to them yourself.`,
       confirmLabel:"Yes, add provider"}))return;
     if(SB_LIVE){
       try{
@@ -2727,9 +2748,10 @@ function viewPlatform(params){
           province:prov,city,lat:pp[2],lng:pp[3]})));
         if(se)throw se;
         await sbLoadCatalog();
-        sbApi("/api/send-email",{type:"provider_invite",target_email:email,name,city,province:prov}).catch(()=>{});
-        toast("Provider added. Invite emailed — they claim this profile by signing up with "+email+", then get the bank-link setup email.");
+        rememberProviderInvite(email,name);
+        toast("Provider added. Copy the invite link and send it to "+email+".");
         render();
+        document.getElementById("apInviteBox")?.scrollIntoView({behavior:"smooth",block:"center"});
       }catch(err){toast(err.message||"Could not add provider.");}
       return;
     }
@@ -2742,8 +2764,11 @@ function viewPlatform(params){
     PROVIDERS.push(prof);
     OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city,province:prov,
       lat:pp[2],lng:pp[3],img:IMG.kelowna,rating:0,reviews:0,verified:true,available:true}));
-    saveDB();toast("Provider added. They claim it by signing up with "+email+".");render();
+    saveDB();rememberProviderInvite(email,name);toast("Provider added. Copy the invite link and send it to "+email+".");render();document.getElementById("apInviteBox")?.scrollIntoView({behavior:"smooth",block:"center"});
   });
+  document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const ok=await copyTextToClipboard(btn.dataset.copyText);
+    toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
   document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",async()=>{
     const bk=DB.bookings.find(x=>x.id===btn.dataset.delBooking);
     if(!await confirmAction({title:"Remove this booking?",danger:true,
