@@ -855,7 +855,7 @@ input,select,textarea{font-size:16px!important}
 </style>
 
 <style>/* Curtis landscape hero */.hero .hero-img{aspect-ratio:16/10}.hero .hero-img img{object-position:center 12%}</style><style>/* Mobile auth banner: show login/signup image above form */@media(max-width:860px){.auth-split{grid-template-columns:1fr;height:auto;min-height:0}.auth-panel{display:block!important;padding:0!important;gap:0}.auth-panel .logo,.auth-panel h2,.auth-panel p{display:none}.auth-panel img{display:block!important;width:100%;height:260px;min-height:0;flex:none;object-fit:cover;object-position:center 12%;border-radius:0}.auth-split .auth-card{padding:24px 20px}}</style><style>/* FAQ card fix */.faq-section{padding-bottom:64px!important}.faq-section .steps{gap:20px;margin-top:28px}.faq-section .step{background:var(--card)!important;border:1px solid var(--line);border-radius:18px;padding:20px}.faq-section .step h3{margin:0 0 8px;font-size:18px;line-height:1.3}.faq-section .step p{margin:0;line-height:1.55}@media(max-width:640px){.faq-section{padding-top:36px!important;padding-bottom:44px!important}.faq-section h2{font-size:28px;line-height:1.15}.faq-section .steps{gap:14px;margin-top:20px}.faq-section .step{border-radius:16px;padding:18px}.faq-section .step h3{font-size:17px}.faq-section .step p{font-size:15px}}</style><style>/* Filters spacing */.list-head{margin-bottom:16px}.filter-bar{margin-top:0}@media(max-width:640px){.list-head{margin-bottom:18px}.filters-btn{margin-bottom:2px}.filter-bar{margin-top:0}}</style>
-<style>/* final-check fixes */ .btn{background:#0369a1}.btn:hover{background:#075985}#listings,#providerServices,#bookingCard{scroll-margin-top:110px}@media(max-width:1100px){#mainNav{flex-wrap:wrap;justify-content:flex-end}}</style>
+<style>/* smaller service image */.detail-hero{height:190px;aspect-ratio:auto}@media(max-width:760px){.detail-hero{height:140px}}</style><style>/* final-check fixes */ .btn{background:#0369a1}.btn:hover{background:#075985}#listings,#providerServices,#bookingCard{scroll-margin-top:110px}@media(max-width:1100px){#mainNav{flex-wrap:wrap;justify-content:flex-end}}</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -1309,6 +1309,7 @@ async function sbSyncProfile(){
   u.province = (sbProfile && sbProfile.province_admin_code) || u.province || "BC";
   if(pp) u.providerId = pp.id;
   DB.sessionEmail = email; DB.roleOverride = null;
+  try{localStorage.setItem("dmc_user_panel",JSON.stringify({name,role:u.role,providerId:u.providerId||null}));}catch(e){}
   if(sbProfile&&sbProfile.role==="platform_admin")await sbLoadProvinceAdmins(true);
 }
 async function sbInit(){
@@ -1335,7 +1336,7 @@ async function sbInit(){
   sb.auth.onAuthStateChange(async (event,session)=>{if(event==="PASSWORD_RECOVERY"){sbUser=session?session.user:null;location.hash="#/reset-password";render();return;}
     sbUser = session ? session.user : null;
     if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
-    else { sbProfile=null; DB.sessionEmail=null; }
+    else { sbProfile=null; DB.sessionEmail=null; try{localStorage.removeItem("dmc_user_panel");}catch(e){} }
     if(event==="SIGNED_IN" && /^#\/(login|register)(\?|$)/.test(location.hash)){
       let ret=sessionStorage.getItem("dmc_return");
       if(!ret){try{ret=localStorage.getItem("dmc_return");localStorage.removeItem("dmc_return");}catch(e){}}
@@ -1374,6 +1375,19 @@ function navAccess(){
 }
 function updateChrome(){
   const {u,hasStudio,isProvinceAdmin,isPlatformAdmin,canBecomeReviewer}=navAccess();
+  if(!u&&SB_LIVE&&!SB_READY){
+    /* Show last known user panel instantly while the session restores,
+       instead of flashing Sign in / Create account. Display only —
+       real access still comes from the verified session/profile. */
+    try{const c=JSON.parse(localStorage.getItem("dmc_user_panel")||"null");
+      if(c&&c.name){const nav=$("#mainNav");
+        if(nav)nav.innerHTML=`<a href="#/" data-find-training>Find training</a><a href="#/bookings">My bookings</a>`+
+          ((c.providerId||c.role==="provider")?'<a href="#/provider">Studio</a>':"")+
+          ((c.role==="province_admin"||c.role==="platform_admin")?'<a href="#/admin">Province desk</a>':"")+
+          (c.role==="platform_admin"?'<a href="#/platform">Admin panel</a>':"")+
+          `<a href="#/account">Account</a><button class="btn" disabled aria-busy="true" style="padding:9px 20px">${esc(c.name.split(" ")[0])} · …</button>`;
+        return;}}catch(e){}
+  }
   const nav=$("#mainNav"),bar=$("#accountBar");
   if(nav)nav.innerHTML=`<a href="#/" data-find-training>Find training</a>`+
     (u?'<a href="#/bookings">My bookings</a>':"")+
@@ -1436,7 +1450,7 @@ function setSEO(title,description,path){
   set('meta[name="description"]',description);
   set('meta[property="og:title"]',title);set('meta[property="og:description"]',description);
   set('meta[name="twitter:title"]',title);set('meta[name="twitter:description"]',description);
-  const url="https://dronemapcanada.ca/"+(path||"");
+  const url="https://www.dronemapcanada.ca/"+String(path||"").replace(/^\//,"");
   set('meta[property="og:url"]',url);
   const can=document.querySelector('link[rel="canonical"]');if(can)can.setAttribute("href",url);
 }
@@ -1474,11 +1488,11 @@ const provCode=v=>{const t=String(v||"").trim().toLowerCase();const f=PROVINCES.
 const providerById=id=>PROVIDERS.find(p=>p.id===id);
 const slugify=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 const providerSlug=p=>slugify((p.name||"reviewer")+" "+(p.city||""))||p.id;
-const providerUrl=p=>"#/providers/"+providerSlug(p);
+const providerUrl=p=>"/providers/"+providerSlug(p);
 const providerBySlugOrId=v=>providerById(v)||PROVIDERS.find(p=>providerSlug(p)===String(v||"").toLowerCase());
 const serviceBaseSlug=s=>{const p=providerById(s.providerId);return slugify((s.title||"service")+" "+(p?p.name:"")+" "+(s.city||""))||s.id;};
 const serviceSlug=s=>{const base=serviceBaseSlug(s);const dup=SERVICES.filter(x=>serviceBaseSlug(x)===base);return dup.length>1?base+"-"+(dup.indexOf(s)+1):base;};
-const serviceUrl=s=>"#/services/"+serviceSlug(s);
+const serviceUrl=s=>"/services/"+serviceSlug(s);
 const serviceBySlugOrId=v=>SERVICES.find(x=>x.id===v)||SERVICES.find(x=>serviceSlug(x)===String(v||"").toLowerCase());
 const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
 const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
@@ -1503,7 +1517,7 @@ const FR={
 "Built for RPAS pilots":"Conçu pour les pilotes de SATP","How Drone Map Canada works":"Comment fonctionne Drone Map Canada","Find a reviewer on the map":"Trouvez un évaluateur sur la carte","Zoom into your province, compare services and prices, and open the reviewer nearest your operating area.":"Zoomez sur votre province, comparez les services et les prix, et ouvrez l’évaluateur le plus près de votre zone d’opération.","Pick a time and pay once":"Choisissez un moment et payez une seule fois","Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.":"Choisissez une date et une heure et payez le montant complet. Nous conservons votre paiement en sécurité — l’évaluateur n’est payé qu’après votre séance.","Do your session":"Faites votre séance","Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.":"Rencontrez votre évaluateur, terminez votre séance, et c’est fait. Le paiement lui est versé automatiquement.",
 "Pilot reviews":"Avis des pilotes","What pilots say":"Ce que disent les pilotes","No published reviews yet.":"Aucun avis publié pour l’instant.","We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.":"Nous préférons ne rien afficher plutôt que d’inventer des notes. Après une réservation terminée, les pilotes peuvent laisser un avis ici — vérifié avant publication.",
 "Questions":"Questions","Flight review booking FAQ":"FAQ sur la réservation d’une évaluation de vol","Do I need an account to book?":"Ai-je besoin d’un compte pour réserver?","No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.":"Non — la réservation comme invité est possible avec votre nom et votre courriel. Créer un compte est facultatif; utilisez le même courriel plus tard et votre réservation apparaîtra dans Mes réservations.","Are reviewers aligned with Transport Canada?":"Les évaluateurs sont-ils alignés avec Transports Canada?","Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.":"Les évaluateurs de vol doivent détenir le certificat requis de Transports Canada avec la qualification d’évaluateur pour l’évaluation offerte et être affiliés à un fournisseur de formation autodéclaré auprès de Transports Canada. Drone Map Canada est une plateforme privée, pas Transports Canada.","When does the reviewer get paid?":"Quand l’évaluateur est-il payé?","After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.":"Après votre séance. Vous payez à la réservation, nous conservons l’argent en sécurité, et l’évaluateur est payé une fois la séance confirmée terminée.",
-"Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for your booking record.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
+"Home":"Accueil","Verified reviewer":"Évaluateur vérifié","View profile →":"Voir le profil →","About this service":"À propos de ce service","What's included":"Ce qui est inclus","Requirements":"Exigences","Location":"Lieu","What to bring":"Quoi apporter","Not included":"Non inclus","Reviews":"Avis","Reviews are screened before they appear publicly.":"Les avis sont vérifiés avant leur publication.","Pay now — reviewer paid after your session":"Payez maintenant — l’évaluateur est payé après votre séance","1 · Choose a date":"1 · Choisissez une date","2 · Choose a time":"2 · Choisissez une heure","3 · Pay securely":"3 · Payez en sécurité","Choose a date":"Choisissez une date","Start time":"Heure de début","Book as a guest":"Réserver comme invité","No account needed. We only need your name and email for your booking record.":"Aucun compte requis. Nous avons seulement besoin de votre nom et de votre courriel pour la réservation et le reçu.","Your name":"Votre nom","Email":"Courriel","Create an account too (optional)":"Créer aussi un compte (facultatif)","Create an account with this email":"Créer un compte avec ce courriel","Choose a password":"Choisissez un mot de passe","Notes for your reviewer":"Notes pour votre évaluateur","(optional)":"(facultatif)","Anything your reviewer should know? (aircraft type, goals…)":"Quelque chose que votre évaluateur devrait savoir? (type d’appareil, objectifs…)","Select a time":"Choisissez une heure","Your booking":"Votre réservation","Choose a date and time to see your total.":"Choisissez une date et une heure pour voir votre total.","Book this service":"Réserver ce service","Terms":"Conditions",
 "← Back to training":"← Retour à la formation","Years of experience":"Années d’expérience","Services offered":"Services offerts","About":"À propos","Services by this reviewer":"Services de cet évaluateur","Leave a review":"Laisser un avis",
 "Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance.","Main": "Principal", "Mobile": "Mobile", "Loading…": "Chargement…", "Restoring your session.": "Restauration de votre session.", "Signing you in…": "Connexion en cours…", "One moment while we finish your Google sign-in.": "Un instant, nous terminons votre connexion Google.", "Logged out.": "Session fermée.", "Cancel": "Annuler", "Close": "Fermer", "Yes, make this change": "Oui, apporter ce changement", "Nothing will change unless you confirm.": "Rien ne changera à moins que vous confirmiez.", "Cancel — keep as is": "Annuler — tout garder tel quel", "404 — Page not found": "404 — Page introuvable", "Go home": "Retour à l’accueil", "British Columbia": "Colombie-Britannique", "Quebec": "Québec", "New Brunswick": "Nouveau-Brunswick", "Prince Edward Island": "Île-du-Prince-Édouard", "Newfoundland and Labrador": "Terre-Neuve-et-Labrador", "Northwest Territories": "Territoires du Nord-Ouest", "Satellite": "Satellite", "Street": "Rues", "Loading map…": "Chargement de la carte…", "Find my location": "Trouver ma position", "Filter reviewers": "Filtrer les évaluateurs", "Clear all": "Tout effacer", "Show reviewers": "Afficher les évaluateurs", "Available this month": "Disponible ce mois-ci", "Has open days set": "A des journées libres définies", "Provider rating": "Note du fournisseur", "Any": "Peu importe", "All": "Toutes", "Welcome back": "Bon retour", "Create your account": "Créez votre compte", "Reset password": "Réinitialiser le mot de passe", "Set a new password": "Définir un nouveau mot de passe", "New password": "Nouveau mot de passe", "Set new password": "Définir le nouveau mot de passe", "Choose a new password for your account": "Choisissez un nouveau mot de passe pour votre compte", "Password updated — you are signed in.": "Mot de passe mis à jour — vous êtes connecté.", "Choose a password of at least 6 characters.": "Choisissez un mot de passe d’au moins 6 caractères.", "Sign up to get started": "Inscrivez-vous pour commencer", "Enter your email to receive a reset link": "Entrez votre courriel pour recevoir un lien de réinitialisation", "Log in to your account": "Connectez-vous à votre compte", "Continue with Google": "Continuer avec Google", "Full name": "Nom complet", "Password": "Mot de passe", "Show password": "Afficher le mot de passe", "Hide password": "Masquer le mot de passe", "Send reset link": "Envoyer le lien de réinitialisation", "Log in": "Se connecter", "Already have an account?": "Vous avez déjà un compte?", "Don't have an account?": "Vous n’avez pas de compte?", "Create one": "Créez-en un", "Forgot password?": "Mot de passe oublié?", "Remembered it?": "Vous vous en souvenez?", "Your name": "Votre nom", "Become a reviewer on Drone Map Canada": "Devenez évaluateur sur Drone Map Canada", "Create your reviewer profile, set your own prices, and get paid securely after each completed review.": "Créez votre profil d’évaluateur, fixez vos propres prix et soyez payé en toute sécurité après chaque évaluation terminée.", "Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.": "Trouvez un évaluateur vérifié près de votre zone d’opération, réservez un moment et payez en toute sécurité avec protection en fiducie.", "Your account": "Votre compte", "Name": "Nom", "Account type": "Type de compte", "Pilot / candidate": "Pilote / candidat", "Reviewer / provider": "Évaluateur / fournisseur", "Provincial admin": "Administrateur provincial", "Delete account": "Supprimer le compte", "Delete my account": "Supprimer mon compte", "Type your account email to confirm": "Tapez le courriel de votre compte pour confirmer", "Reviewer bookings": "Réservations de l’évaluateur", "Candidate workspace": "Espace du candidat", "Bookings assigned to you as a reviewer.": "Réservations qui vous sont assignées comme évaluateur.", "Sessions you booked as a pilot.": "Séances que vous avez réservées comme pilote.", "Assigned upcoming": "À venir assignées", "Held in escrow": "Conservé en fiducie", "Total bookings": "Total des réservations", "Upcoming": "À venir", "Completed": "Terminées", "Guest booking": "Réservation comme invité", "Booking received": "Réservation reçue", "Create an account (optional)": "Créer un compte (facultatif)", "Browse training": "Explorer les formations", "Reviewer onboarding": "Inscription de l’évaluateur", "Display name": "Nom affiché", "Pilot certificate": "Certificat de pilote", "Advanced Operations": "Opérations avancées", "Level 1 Complex": "Niveau 1 complexe", "City / aerodrome": "Ville / aérodrome", "Years reviewing": "Années d’évaluation", "Service area": "Zone de service", "Bio": "Présentation", "Create reviewer profile": "Créer le profil d’évaluateur", "Overview": "Aperçu", "Services": "Services", "Availability": "Disponibilités", "Profile": "Profil", "Payouts": "Versements", "Records": "Dossiers", "Bookings": "Réservations", "Weekly availability": "Disponibilités hebdomadaires", "Sunday": "Dimanche", "Monday": "Lundi", "Tuesday": "Mardi", "Wednesday": "Mercredi", "Thursday": "Jeudi", "Friday": "Vendredi", "Saturday": "Samedi", "Save availability": "Enregistrer les disponibilités", "Profile photo": "Photo de profil", "Change photo": "Changer la photo", "Choose photo": "Choisir une photo", "Taxes": "Taxes", "Charge taxes on my services": "Facturer des taxes sur mes services", "Save profile & tax settings": "Enregistrer le profil et les paramètres de taxes", "View public profile": "Voir le profil public", "Verification pending": "Vérification en attente", "Payout setup": "Configuration des versements", "Set up payouts": "Configurer les versements", "Email me the setup link": "M’envoyer le lien de configuration par courriel", "Continue payout setup": "Poursuivre la configuration des versements", "Unlink Stripe account": "Dissocier le compte Stripe", "Receipt": "Reçu", "Raise dispute": "Signaler un différend", "Submit completion details": "Soumettre les détails d’achèvement", "Date": "Date", "Reviewer": "Évaluateur", "Status": "Statut", "Total": "Total", "Subtotal": "Sous-total", "Platform booking fee": "Frais de réservation de la plateforme", "Total paid": "Total payé", "Amount split 70/30": "Montant partagé 70/30", "No taxes charged by this reviewer.": "Aucune taxe facturée par cet évaluateur.", "Your review": "Votre avis", "How was your session?": "Comment s’est déroulée votre séance?", "Add a photo (optional)": "Ajouter une photo (facultatif)", "Remove photo": "Retirer la photo", "Submit for screening": "Soumettre pour vérification", "Submitting…": "Soumission…", "Review submitted — it will appear after screening. Thank you!": "Avis soumis — il apparaîtra après vérification. Merci!", "Flight review completion": "Achèvement de l’évaluation de vol", "Service completion": "Achèvement du service", "Date conducted": "Date de la séance", "End time": "Heure de fin", "Result": "Résultat", "Pass": "Réussite", "Fail": "Échec", "Notes": "Notes", "Submit & release payout": "Soumettre et libérer le versement", "Service not found": "Service introuvable", "Service not available": "Service non disponible", "Reviewer not found": "Évaluateur introuvable", "Candidate": "Candidat", "No written comment.": "Aucun commentaire écrit.", "Verified candidate": "Candidat vérifié", "scheduled": "prévue", "completed": "terminée", "paid": "payé", "pending payment": "paiement en attente", "pending": "en attente", "approved": "approuvé", "rejected": "rejeté", "disputed": "contesté", "cancelled": "annulé", "failed": "échoué", "Add service": "Ajouter le service", "Active": "Actif", "Paused": "En pause", "Pause": "Mettre en pause", "Activate": "Activer", "Delete": "Supprimer", "Edit price": "Modifier le prix", "Save price": "Enregistrer le prix", "Service added.": "Service ajouté.", "Price updated.": "Prix mis à jour.", "Provincial bookings": "Réservations provinciales", "Search bookings": "Rechercher des réservations", "When": "Date et heure"
 };
@@ -1586,10 +1600,18 @@ function isAuthCallback(){
     || (new URLSearchParams(location.search).get("code")||"").length>10;
 }
 function parseRoute(){
-  const h=location.hash.replace(/^#/,"")||"/";
+  let h=location.hash.replace(/^#/,"");
+  if(!h&&location.pathname!=="/")h=location.pathname+location.search;
+  h=h||"/";
   const [path,qs]=h.split("?");
   return {parts:path.split("/").filter(Boolean),params:new URLSearchParams(qs||"")};
 }
+document.addEventListener("click",e=>{
+  const a=e.target.closest('a[href^="/services/"],a[href^="/providers/"]');
+  if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
+  e.preventDefault();history.pushState(null,"",a.getAttribute("href"));render();
+});
+window.addEventListener("popstate",render);
 let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
 function destroyMap(){if(map){map.remove();map=null;}_userMarker=null;}
 if("scrollRestoration" in history)history.scrollRestoration="manual";
@@ -2065,6 +2087,28 @@ function initMap(results,province,opts={}){
   }
 }
 /* ---------- Service detail ---------- */
+function serviceRequirements(s){
+  const key=s.offeringKey||s.key||"";
+  const common=["Government photo ID","Arrive a few minutes early; the exact meeting location is provided by your provider after booking"];
+  const map={
+   "roc-a":{req:["No Transport Canada pilot certificate is required first",...common],
+     bring:["Government photo ID"],not:["Certificate issuance fees charged by the government, if any","A drone — none is needed for this exam"]},
+   "adv-review":{req:["Passed the Transport Canada Advanced Operations exam (TP 15263) and have your exam result available","Age 16 or older","Your drone is registered and marked, and is airworthy with charged batteries",...common],
+     bring:["Exam result, government photo ID, registered drone and batteries","Recommended: site survey, operating procedures and checklists"],
+     not:["Transport Canada certificate issuance fee","Ground school or exam fees","Drone rental, unless your provider confirms otherwise"]},
+   "l1-review":{req:["Passed the Transport Canada Advanced Operations exam (TP 15263) — an Advanced certificate/flight review is not required first","Age 18 or older","Completed at least 20 hours of Level 1 Complex ground school through a flight school (TP 15530) and can show proof of completion","Your drone is registered and marked, and is airworthy with charged batteries",...common],
+     bring:["Exam result, ground-school proof of completion, government photo ID, registered drone and batteries","Mission plan, site survey, risk assessment and emergency procedures"],
+     not:["Transport Canada certificate issuance fee","Ground school or exam fees","An RPOC, which is a separate approval for complex operations","Drone rental, unless your provider confirms otherwise"]},
+   "l1-prep":{req:["Training only — this does not replace the Level 1 Complex ground school, exam or flight review",...common],
+     bring:["Your questions and any exam/ground-school results so far","Your drone and batteries if flight practice is planned — confirm with your provider"],
+     not:["A flight review or certificate","Ground school, exam or Transport Canada fees","Drone rental, unless your provider confirms otherwise"]},
+   "adv-prep":{req:["Training only — this does not replace the Advanced exam or flight review",...common],
+     bring:["Your questions and any exam result so far","Your drone and batteries if flight practice is planned — confirm with your provider"],
+     not:["A flight review or certificate","Exam or Transport Canada fees","Drone rental, unless your provider confirms otherwise"]}
+  };
+  return map[key]||{req:["Your provider will confirm any requirements for this service after booking",...common],
+    bring:["Government photo ID"],not:["Anything not listed under What's included, unless your provider confirms otherwise"]};
+}
 function viewService(id,params){
   const s=serviceBySlugOrId(id);
   if(s&&id!==serviceSlug(s)){
@@ -2101,6 +2145,15 @@ function viewService(id,params){
         <p class="body">${esc(s.desc)}</p>
         <h2>What's included</h2>
         <ul class="includes">${s.includes.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
+        ${(()=>{const r=serviceRequirements(s);return `
+        <h2>Requirements</h2>
+        <ul class="includes">${r.req.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
+        <h2>Location</h2>
+        <p class="body">In the ${esc(s.city)}, ${esc(provName(s.province))} area. The exact meeting location is provided by your provider after booking — please do not travel to a location until your provider confirms it.</p>
+        <h2>What to bring</h2>
+        <ul class="includes">${r.bring.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
+        <h2>Not included</h2>
+        <ul class="includes">${r.not.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`;})()}
         <h2>Reviews</h2>
         ${reviewSummaryHTML(approvedReviews().filter(r=>r.serviceId===s.id))}
         ${publicReviewsHTML(approvedReviews().filter(r=>r.serviceId===s.id),"")}

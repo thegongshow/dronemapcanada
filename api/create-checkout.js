@@ -221,7 +221,7 @@ export default async function handler(req, res) {
     let session;
     try {
     const fr = lang === "fr";
-    session = await stripe("checkout/sessions", {
+    const sessionParams = {
       mode: "payment",
       submit_type: "book",
       locale: fr ? "fr-CA" : "en",
@@ -243,8 +243,9 @@ export default async function handler(req, res) {
           ? "Merci! Votre réservation est confirmée."
           : "Thank you! Your booking is confirmed." },
       },
-      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
-      currency: "cad",
+      /* Stripe requires 30min-24h from ITS creation time; exactly 30
+         is already under the minimum when the request lands. */
+      expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
       customer_email: candidateEmail,
       line_items: [
         {
@@ -282,8 +283,22 @@ export default async function handler(req, res) {
         ? `${siteUrl()}/#/bookings?paid=1&session_id={CHECKOUT_SESSION_ID}`
         : `${siteUrl()}/#/booking-confirmed?session_id={CHECKOUT_SESSION_ID}` +
           `&email=${encodeURIComponent(candidateEmail)}&name=${encodeURIComponent(candidateName)}`,
-      cancel_url: `${siteUrl()}/#/services/${serviceSlug(service)}?cancelled=1`,
-    }, { idempotencyKey: `checkout_booking_${booking.id}` });
+      cancel_url: `${siteUrl()}/services/${serviceSlug(service)}?cancelled=1`,
+    };
+    try {
+      session = await stripe("checkout/sessions", sessionParams,
+        { idempotencyKey: `checkout_booking_${booking.id}` });
+    } catch (e1) {
+      /* Branding/custom text are newer Checkout params; if the account
+         API version rejects them, never block payment on cosmetics —
+         retry once plain (different idempotency key: params changed). */
+      if (!/branding|custom_text|font|icon|unknown parameter/i.test(e1.message)) throw e1;
+      console.warn("checkout branding rejected, retrying plain:", e1.message);
+      delete sessionParams.branding_settings;
+      delete sessionParams.custom_text;
+      session = await stripe("checkout/sessions", sessionParams,
+        { idempotencyKey: `checkout_booking_${booking.id}_plain` });
+    }
     } catch (e) {
       // Don't leave a pending booking squatting the slot with no
       // payable session attached.

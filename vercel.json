@@ -1,8 +1,66 @@
 {
   "crons": [
-    { "path": "/api/release-payout", "schedule": "0 14 * * *" }
+    {
+      "path": "/api/release-payout",
+      "schedule": "0 14 * * *"
+    }
   ],
   "rewrites": [
-    { "source": "/logo.png", "destination": "/api/create-checkout?logo=1" }
+    {
+      "source": "/logo.png",
+      "destination": "/api/create-checkout?logo=1"
+    },
+    {
+      "source": "/services/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/providers/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reset-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/booking-confirmed",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/bookings",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/account",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/onboarding",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/provider",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/platform",
+      "destination": "/index.html"
+    }
   ]
 }
