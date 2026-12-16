@@ -1313,7 +1313,7 @@ function viewHome(params){
       <div class="hero-copy">
       <span class="pill"><i></i>Verified Canadian drone flight reviewers</span>
       <h1>Drone flight reviews and training,<br><span class="h1-accent">mapped across Canada</span></h1>
-      <p class="sub">For RPAS pilots who need a flight review, recurrent training or advanced-operations prep. Find a reviewer near your operating area on the map, book a time, and pay securely with escrow protection.</p>
+      <p class="sub">Find a verified reviewer near you, pick a time, and pay once. No account needed — book as a guest.</p>
       <div class="stats">
         <div><b>${PROVIDERS.filter(isPublicProvider).length}</b><span>Verified reviewers</span></div>
         <div><b>Escrow</b><span>Protected payments</span></div>
@@ -1362,8 +1362,8 @@ function viewHome(params){
       <h2>How Drone Map Canada works</h2>
       <div class="steps">
         <div class="step"><span class="num">01</span><h3>Find a reviewer on the map</h3><p>Zoom into your province, compare services and prices, and open the reviewer nearest your operating area.</p></div>
-        <div class="step"><span class="num">02</span><h3>Pick a slot and pay once</h3><p>Choose a date and time, then pay the full fee. Your payment is held in escrow until the review is done.</p></div>
-        <div class="step"><span class="num">03</span><h3>Complete, then release</h3><p>Your reviewer marks the session completed and confirms the result; your payment is then released from escrow.</p></div>
+        <div class="step"><span class="num">02</span><h3>Pick a time and pay once</h3><p>Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.</p></div>
+        <div class="step"><span class="num">03</span><h3>Do your session</h3><p>Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.</p></div>
       </div>
     </section>
     <section class="how faq-section" aria-label="Frequently asked questions">
@@ -1372,7 +1372,7 @@ function viewHome(params){
       <div class="steps">
         <div class="step"><h3>Do I need an account to book?</h3><p>No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.</p></div>
         <div class="step"><h3>Are reviewers aligned with Transport Canada?</h3><p>Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.</p></div>
-        <div class="step"><h3>How does escrow work?</h3><p>You pay when you book and funds are held in escrow. They are released as soon as your reviewer submits the completion details.</p></div>
+        <div class="step"><h3>When does the reviewer get paid?</h3><p>After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.</p></div>
       </div>
     </section>
   </div>
@@ -1651,7 +1651,7 @@ function viewService(id,params){
         <span class="price">$${s.price} CAD${s.unit==="hour"?" /hr":""}</span>
         <div class="tax-breakdown" style="margin:10px 0">${taxBreakdownHTML(calcTax(s.price*100,p))}</div>
         <div class="meta">${esc(s.duration)}</div>
-        <div class="escrow">Escrow protected</div>
+        <div class="escrow">Pay now — reviewer paid after your session</div>
         <label>Choose a date</label>
         <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
           <button class="date-btn ${i===selDay?"active":""}" data-i="${i}" aria-pressed="${i===selDay}" aria-label="${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}" ${dayAvail(d)?"":'disabled title="Reviewer not available this day"'}><small>${d.toLocaleDateString("en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
@@ -1671,7 +1671,7 @@ function viewService(id,params){
         <label for="notes">Notes for your reviewer</label>
         <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
         <button class="btn" id="payBtn" disabled>Select a time</button>
-        <p class="fine">Your payment is held securely in escrow until the session is completed.</p>
+        <p class="fine">We hold your payment safely until your session is completed.</p>
       </aside>
     </div>
   </div>
@@ -2440,7 +2440,7 @@ function viewStudio(params){
     ${(()=>{const nxt=myBookings.filter(b=>b.status==="scheduled").sort((a,b)=>a.date.localeCompare(b.date))[0];
       return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
     ${payoutSetupPanel("provider")}
-    <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(myPayouts)}`;
+    <h2 style="margin-top:28px">Payouts</h2>${payoutTable(myPayouts)}`;
   if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords"});
   if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
   if(tab==="services")body=`<p class="sub">Use ↑ and ↓ to reorder your services — this is the order pilots see on your public profile.</p><div class="panel"><h3 style="margin-bottom:14px">Add a preset offering</h3>
@@ -2485,6 +2485,7 @@ function viewStudio(params){
   document.title="Reviewer studio — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
+    <p class="sub">Your bookings, payouts, services, availability, and profile — everything in the tabs below.</p>
     <div class="tabs">${[["overview","Overview"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords"});
@@ -2629,7 +2630,7 @@ function viewProvinceDesk(){
   const payouts=DB.payouts.filter(x=>x.province===prov);
   document.title="Province desk — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Province desk</p><h1>${esc(provName(prov))}</h1>
-    <p class="sub">Provincial admin desk — bookings, records, reviews and your payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
+    <p class="sub">Your province at a glance: bookings, completed-session records, reviews, and your 30% payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
     <div class="stat-cards">
       <div class="stat-card"><b>${bookings.length}</b><span>Bookings</span></div>
       <div class="stat-card"><b>${bookings.filter(b=>b.status==="completed").length}</b><span>Completed</span></div>
@@ -2642,7 +2643,7 @@ function viewProvinceDesk(){
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
     <h2 style="margin-top:28px">Records in ${esc(provName(prov))}</h2>${recordsPanel(bookings,{id:"provinceRecords",showProvider:true})}
     ${payoutSetupPanel("province_admin")}
-    <h2 style="margin-top:28px">Payout ledger</h2>${payoutTable(payouts)}
+    <h2 style="margin-top:28px">Payouts</h2>${payoutTable(payouts)}
     <h2 style="margin-top:28px">Reviews in ${esc(provName(prov))}</h2>
     <p class="sub">All reviews for this province, including those awaiting screening. Screening decisions are made by the platform admin.</p>
     ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
@@ -2774,7 +2775,7 @@ function viewPlatform(params){
       :`<div class="empty"><h3>No ${esc(rf)} reviews</h3><p>Reviews awaiting screening will appear here.</p></div>`}</div>`;
   }
   document.title="Admin panel — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1>
+  $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1><p class="sub">Everything for running the marketplace: reviewers on the map, invites, provincial admins, bookings, records, payouts, providers, and review screening. Pick a tab below.</p>
     <div class="stat-cards">
       <div class="stat-card"><b>${money(escrow)}</b><span>In escrow</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
