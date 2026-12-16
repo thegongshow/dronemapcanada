@@ -340,7 +340,7 @@ export default async function handler(req, res) {
   // public columns only via service role; never tax/invited email.
   if (req.body?.action === "public_catalog") {
     try {
-      const baseCols = "id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at";
+      const baseCols = "id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at";
       // industry/reviewer start years: fall back gracefully until the
       // migration adding those columns has been run. Flight-school
       // affiliation is private (platform admin only) and is never
@@ -351,8 +351,11 @@ export default async function handler(req, res) {
       } catch {
         providers = await db(`provider_profiles?select=${baseCols}&order=created_at`);
       }
-      const services = await db("services?select=*&order=created_at");
-      return res.status(200).json({ providers, services });
+      const pubProviders = (providers||[]).filter(p=>p.verified && !p.suspended);
+      const ids = new Set(pubProviders.map(p=>p.id));
+      const allServices = await db("services?select=id,provider_id,provider_name,title,description,includes,service_type,offering_key,price_cents,price_unit,duration_min,city,province,lat,lng,image_url,tags,is_active,sort_order,rating,review_count,created_at&order=created_at");
+      const services = (allServices||[]).filter(s=>s.is_active!==false && ids.has(s.provider_id));
+      return res.status(200).json({ providers: pubProviders, services });
     } catch (e) {
       console.error("public catalog failed", e);
       return res.status(500).json({ error: "catalog_failed" });

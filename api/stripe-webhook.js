@@ -125,7 +125,7 @@ export default async function handler(req, res) {
         // Flag + alert platform admin; respond in Stripe dashboard.
         console.warn("chargeback opened", obj.id, obj.payment_intent);
         if (obj.payment_intent) {
-          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(scheduled,completed)`, {
+          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(scheduled,completed,disputed)`, {
             method: "PATCH", prefer: "return=representation",
             body: { status: "disputed", dispute_reason: "stripe_chargeback" },
           });
@@ -141,7 +141,13 @@ export default async function handler(req, res) {
         // completion it is flagged disputed for admin review (payout
         // may already have released — reversal is manual in Stripe).
         console.warn("charge refunded", obj.id, obj.payment_intent);
-        if (obj.payment_intent) {
+        const fullRefund = Number(obj.amount_refunded||0) >= Number(obj.amount||0) && Number(obj.amount||0)>0;
+        if (obj.payment_intent && !fullRefund) {
+          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&select=*`);
+          for (const booking of rows || [])
+            await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+              booking, reason: "Partial Stripe refund issued — booking left unchanged; review manually.", source: "Stripe" }) });
+        } else if (obj.payment_intent) {
           await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(pending_payment,pending,scheduled)`, {
             method: "PATCH", body: { status: "cancelled" } });
           const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=eq.completed`, {

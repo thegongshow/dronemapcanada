@@ -92,6 +92,9 @@ export async function myBookings(req, res) {
       }
       if (isPlatform || assignedReviewer || ownBooking) return safe;
       const { candidate_email: _e, candidate_phone: _p, notes: _n,
+        pilot_certificate_number: _pc, tc_account_number: _tc,
+        completion_notes: _cn, dispute_reason: _dr,
+        stripe_session_id: _ss, stripe_payment_intent_id: _pi,
         ...stripped } = safe;
       return stripped;
     });
@@ -116,8 +119,7 @@ export async function myBookings(req, res) {
       isPlatform ||
       p.provider_user_id === user.id ||
       providerIds.includes(p.provider_id) ||
-      provinceCodes.includes(p.province || p.province_code) ||
-      bookingIds.has(p.booking_id));
+      provinceCodes.includes(p.province || p.province_code));
 
     return res.status(200).json({
       bookings, payouts,

@@ -142,7 +142,7 @@ export default async function handler(req, res) {
       const bs = toMin(b.scheduled_time), be = bs + (b.duration_min || 60);
       const overlaps = startMin < be && bs < endMin;
       return overlaps && (b.status === "scheduled" ||
-        Date.now() - new Date(b.created_at).getTime() < 30 * 60 * 1000);
+        Date.now() - new Date(b.created_at).getTime() < 65 * 60 * 1000);
     });
     if (blocking) return res.status(409).json({ error: "slot_taken" });
 

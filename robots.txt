@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://dronemapcanada.ca/sitemap.xml
+Sitemap: https://www.dronemapcanada.ca/sitemap.xml

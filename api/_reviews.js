@@ -168,7 +168,10 @@ export async function submitReviewByLink(req, res) {
 
 export async function listReviews(req, res, user) {
   const rows = await db("reviews?select=*&order=created_at.desc") || [];
-  const pub = (r) => ({ ...r, candidate_name: shortName(r.candidate_name) });
+  const pub = (r) => ({ id:r.id, provider_id:r.provider_id, service_id:r.service_id||null,
+    candidate_name: shortName(r.candidate_name), rating:r.rating, comment:r.comment,
+    photo_url:r.photo_url||null, province:r.province||null, status:r.status,
+    created_at:r.created_at });
   if (!user) return res.status(200).json({
     reviews: rows.filter((r) => (r.status || "pending") === "approved").map(pub) });
   const [me] = await db(`profiles?id=eq.${user.id}&select=role,province_admin_code`);

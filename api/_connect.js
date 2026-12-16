@@ -94,6 +94,8 @@ export async function ensureConnectAccount(userId, email, name) {
     const status = await fetchConnectStatus(existing.stripe_account_id);
     if (status)
       return { ...existing, stripe_onboarding_complete: status.complete };
+    if (existing.stripe_onboarding_complete)
+      throw new Error("Stripe status temporarily unavailable; existing linked account preserved");
     console.warn("stored Connect account not usable via v2, recreating",
       existing.stripe_account_id);
   }
@@ -114,7 +116,7 @@ export async function ensureConnectAccount(userId, email, name) {
   }, { idempotencyKey: `connect-acct-v2-${userId}-${
       existing?.stripe_account_id
         ? existing.stripe_account_id.slice(-8)
-        : Math.random().toString(36).slice(2, 10)}` });
+        : "initial"}` });
   await savePayoutAccount(userId, account.id, false);
   return { user_id: userId, stripe_account_id: account.id,
            stripe_onboarding_complete: false };
