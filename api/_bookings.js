@@ -267,7 +267,7 @@ export async function adminReassignBooking(req, res) {
       provider_name: updated.provider_name, province: updated.province,
       city: updated.city } });
     // Payment follows: repoint the pending payout (70% to the new
-    // reviewer; 30% province share follows the new province, resolved
+    // reviewer; 25% province share follows the new province, resolved
     // again at release time from the provinces table).
     if (payout) {
       const body = { provider_id: newProv.id,

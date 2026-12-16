@@ -5,7 +5,7 @@
 // Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
 import crypto from "node:crypto";
 import { env, siteUrl } from "./_lib.js";
-import { splitBaseCents, platformFeeOf } from "./_fees.js";
+import { splitBaseCents, platformFeeOf, splitBooking } from "./_fees.js";
 
 const TEAL = "#12355b", SIGNAL = "#0284c7", BG = "#0b1b2e",
   INK = "#10233a", MUTED = "#526a80", BORDER = "#d5e2ee";
@@ -201,7 +201,9 @@ export function providerBookingEmail({ booking }) {
       ["Total paid by candidate", money(b.total_cents)],
       ...(platformFeeOf(b) > 0
         ? [["Platform booking fee (retained by platform)", money(platformFeeOf(b))],
-           ["Amount split 70/30 (service + tax)", money(splitBaseCents(b))]] : []),
+           ["Amount split 70/30 (service + tax)", money(splitBaseCents(b))]]
+        : [["Split 70% reviewer / 25% province / 5% platform", money(splitBaseCents(b))],
+           ["Platform share retained (5%, covers Stripe fees)", money(splitBooking(b).platformCents)]]),
     ])}
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Open your studio", "/provider")}`,
@@ -219,7 +221,9 @@ export function providerBookingEmail({ booking }) {
       ["Total payé par le candidat", money(b.total_cents)],
       ...(platformFeeOf(b) > 0
         ? [["Frais de réservation de la plateforme (conservés par la plateforme)", money(platformFeeOf(b))],
-           ["Montant réparti 70/30 (service + taxes)", money(splitBaseCents(b))]] : []),
+           ["Montant réparti 70/30 (service + taxes)", money(splitBaseCents(b))]]
+        : [["Répartition 70 % examinateur / 25 % province / 5 % plateforme", money(splitBaseCents(b))],
+           ["Part de la plateforme conservée (5 %, couvre les frais Stripe)", money(splitBooking(b).platformCents)]]),
     ])}
     ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Ouvrir votre studio", "/provider")}`);
@@ -266,28 +270,35 @@ export function adminBookingEmail({ booking }) {
 
 export function payoutReleasedEmail({ payout, booking, share }) {
   const isProvider = share !== "admin";
+  const split = booking ? splitBooking(booking) : null;
+  const provincePct = split?.provincePct ?? payout.province_pct ?? 25;
+  const splitLabel = provincePct === 30 ? "70/30" : "70/25/5";
   const amount = isProvider ? payout.provider_cents : payout.admin_cents;
   const subject = `Payout released / Versement libéré: ${money(amount)}`;
   const html = layout("Your payout is on its way", `
-    <p>Your ${isProvider ? "70% reviewer" : "30% provincial admin"} share for a completed booking has been released via Stripe. It typically arrives in your bank account within a few business days, depending on your bank.</p>
+    <p>Your ${isProvider ? "70% reviewer" : `${provincePct}% provincial admin`} share for a completed booking has been released via Stripe. It typically arrives in your bank account within a few business days, depending on your bank.</p>
     ${rows([
       ["Service", booking?.service_title || "—"],
       ["Province", payout.province || booking?.province || "—"],
-      ["Booking amount split 70/30 (service + tax, excl. platform fee)", money(payout.gross_cents)],
+      [`Booking amount split ${splitLabel} (service + tax${provincePct === 30 ? ", excl. platform fee" : ""})`, money(payout.gross_cents)],
       ...(booking && platformFeeOf(booking) > 0
         ? [["Platform booking fee (retained by platform)", money(platformFeeOf(booking))],
+           ["Total paid by candidate", money(booking.total_cents)]]
+        : split ? [["Platform share retained (5%, covers Stripe fees)", money(split.platformCents)],
            ["Total paid by candidate", money(booking.total_cents)]] : []),
       ["Your share", money(amount)],
     ])}
     ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/provider" : "/admin")}`,
   "Votre versement est en route", `
-    <p>Votre ${isProvider ? "part d'examinateur de 70 %" : "part d'administrateur provincial de 30 %"} pour une réservation terminée a été libérée par l'entremise de Stripe. Elle arrive habituellement dans votre compte bancaire dans un délai de quelques jours ouvrables, selon votre institution financière.</p>
+    <p>Votre ${isProvider ? "part d'examinateur de 70 %" : `part d'administrateur provincial de ${provincePct} %`} pour une réservation terminée a été libérée par l'entremise de Stripe. Elle arrive habituellement dans votre compte bancaire dans un délai de quelques jours ouvrables, selon votre institution financière.</p>
     ${rows([
       ["Service", booking?.service_title || "—"],
       ["Province", payout.province || booking?.province || "—"],
-      ["Montant de la réservation réparti 70/30 (service + taxes, hors frais de plateforme)", money(payout.gross_cents)],
+      [`Montant de la réservation réparti ${splitLabel} (service + taxes${provincePct === 30 ? ", hors frais de plateforme" : ""})`, money(payout.gross_cents)],
       ...(booking && platformFeeOf(booking) > 0
         ? [["Frais de réservation de la plateforme (conservés par la plateforme)", money(platformFeeOf(booking))],
+           ["Total payé par le candidat", money(booking.total_cents)]]
+        : split ? [["Part de la plateforme conservée (5 %, couvre les frais Stripe)", money(split.platformCents)],
            ["Total payé par le candidat", money(booking.total_cents)]] : []),
       ["Votre part", money(amount)],
     ])}
@@ -298,8 +309,8 @@ export function payoutReleasedEmail({ payout, booking, share }) {
 
 export function payoutSetupEmail({ name, role, province, url }) {
   const isAdmin = role === "province_admin";
-  const share = isAdmin ? "30% provincial admin share" : "70% reviewer share";
-  const shareFr = isAdmin ? "part d'administrateur provincial de 30 %" : "part d'examinateur de 70 %";
+  const share = isAdmin ? "25% provincial admin share" : "70% reviewer share";
+  const shareFr = isAdmin ? "part d'administrateur provincial de 25 %" : "part d'examinateur de 70 %";
   const subject = "Set up payouts: link your bank account to Drone Map Canada / Configurez vos versements : liez votre compte bancaire à Drone Map Canada";
   const html = layout("Link your financial institution to get paid", `
     <p>Hi${name ? ` ${esc(name)}` : ""} — you're set up as a
@@ -370,14 +381,14 @@ export function inviteEmail({ name, role, province, url, existing }) {
   const next = role === "platform_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
     : role === "province_admin"
-    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, your province desk${province ? ` for ${esc(province)}` : ""} is assigned to you automatically. You'll then get a secure link to connect your bank account so your 30% provincial share can be paid to you.</p>`
+    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, your province desk${province ? ` for ${esc(province)}` : ""} is assigned to you automatically. You'll then get a secure link to connect your bank account so your 25% provincial share can be paid to you.</p>`
     : role === "provider"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll be guided through setting up your reviewer profile, services, and prices. Pilots can then find you on the map, book, and pay securely into escrow — you receive 70% of each booking total (including 70% of any tax collected) after completion.</p>`
     : `<p>${existing ? "Sign in" : "Create your account"} with this email address to find a verified Canadian drone flight reviewer near you, book a time, and pay securely — your payment is held in escrow until your session is completed.</p>`;
   const nextFr = role === "platform_admin"
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous aurez un accès complet d'administrateur de la plateforme à Drone Map Canada.</p>`
     : role === "province_admin"
-    ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, votre bureau provincial${province ? ` pour ${esc(province)}` : ""} vous sera attribué automatiquement. Vous recevrez ensuite un lien sécurisé pour lier votre compte bancaire afin que votre part provinciale de 30 % puisse vous être payée.</p>`
+    ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, votre bureau provincial${province ? ` pour ${esc(province)}` : ""} vous sera attribué automatiquement. Vous recevrez ensuite un lien sécurisé pour lier votre compte bancaire afin que votre part provinciale de 25 % puisse vous être payée.</p>`
     : role === "provider"
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous serez guidé dans la configuration de votre profil d'examinateur, de vos services et de vos prix. Les pilotes pourront ensuite vous trouver sur la carte, réserver et payer en toute sécurité, les fonds étant conservés en fiducie — vous recevez 70 % du total de chaque réservation (y compris 70 % de toute taxe perçue) une fois la séance terminée.</p>`
     : `<p>${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel pour trouver un examinateur canadien vérifié en revue de vol de drone près de chez vous, réserver un moment et payer en toute sécurité — votre paiement est conservé en fiducie jusqu'à la fin de votre séance.</p>`;

@@ -12,7 +12,7 @@ email (Resend), and Stripe in **live** mode.
   DMARC, or Resend records. So the domain, hosted mailboxes, and Resend
   are all still to wire up — in that order.
 - Stripe is in **test mode**; the full test flow (book → pay → escrow →
-  complete → immediate 70/30 release) is verified. Live mode is not
+  complete → immediate 70/25/5 release) is verified. Live mode is not
   activated: identity verification, bank account, and business details
   are still outstanding, and Robin has no business bank account yet.
 - Transactional email code is built and deployed; it stays a graceful
@@ -32,7 +32,7 @@ email (Resend), and Stripe in **live** mode.
    launch week with daily traffic; budget for Pro if bookings are sparse.
 4. **Legal/tax** — Privacy/Terms are drafts. Robin (ideally a lawyer)
    should approve cancellation/refund wording, BC governing law, and the
-   tax treatment (70/30 split of the total including tax; each recipient
+   tax treatment (70/25/5 split of the total including tax; each recipient
    remits tax on their share) before live payments.
 5. **Test data cleanup** — delete/ignore test bookings and payouts in
    Admin panel → Providers → Clear bookings, so launch stats are clean.
@@ -98,7 +98,7 @@ email (Resend), and Stripe in **live** mode.
    `EMAIL_REPLY_TO=admin@dronemapcanada.ca` → redeploy.
 6. Test every email before live payments: provider welcome, invite,
    payout-setup link, booking receipt (guest + signed-in), new-booking
-   notice to provider, completion notice, payout-released (70% + 30%).
+   notice to provider, completion notice, payout-released (70% + 25%; 5% platform retained).
    Check spam folders; fix SPF/DKIM alignment if anything lands there.
 
 ## Step 4 — Stripe live mode
@@ -132,7 +132,7 @@ details or secret keys in chat or email.
    exposed in chat).
 7. First live test: book the cheapest real service with a real card,
    confirm the receipt email arrives, submit completion, and verify
-   both transfers land (70% reviewer / 30% province) and the payout
+   both transfers land (70% reviewer / 25% province / 5% platform) and the payout
    emails arrive. Refund it from Stripe if it was only a test, and
    confirm the booking shows refunded.
 8. Confirm the daily payout-retry cron is running (Vercel → Cron Jobs)
@@ -143,7 +143,7 @@ details or secret keys in chat or email.
 - [ ] `https://dronemapcanada.ca` + `www` load with HTTPS, no warnings
 - [ ] Sign up (email + Google), sign in, password reset email arrives
 - [ ] Guest booking end-to-end with a real card; receipt email received
-- [ ] Provider sees the booking; completion releases 70/30 immediately
+- [ ] Provider sees the booking; completion releases 70/25/5 immediately
 - [ ] Admin panel: map, providers, payouts, reviews all load
 - [ ] `admin@` / `hello@` / `bc@` send and receive
 - [ ] Test bookings/payouts cleared; provider prices/availability correct

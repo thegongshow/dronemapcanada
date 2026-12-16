@@ -9,7 +9,7 @@
 // { action:"admin_share_payout_account", province, source_email }
 // (platform admin only) points that province desk login (e.g.
 // on@dronemapcanada.ca) at the named provider's Stripe Connect
-// account, so desk 30% and provider 70% pay the same bank. Creates
+// account, so desk 25% and provider 70% pay the same bank. Creates
 // the provider's Connect account first if they have not started
 // setup, so one onboarding by either login completes both.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";

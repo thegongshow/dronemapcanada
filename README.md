@@ -36,7 +36,7 @@ never paste secret keys in chat or commit them (see `.env.example`).
    Vercel as `STRIPE_WEBHOOK_SECRET`, redeploy.
 5. **Seed + test**: Muse seeds provinces/providers/services, wires the
    front end to Supabase, and runs a full test-mode pass (onboard test
-   reviewer → book with test card → complete → release 70/30 → dispute →
+   reviewer → book with test card → complete → release 70/25/5 → dispute →
    refund).
 6. **Go live**: follow [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) —
    hosted mailboxes, domain DNS → Vercel, Resend, then Stripe live keys
@@ -74,7 +74,7 @@ The front end already points at Supabase project
 Providers can charge taxes if they have a tax number: Studio → Profile →
 Taxes (toggle, tax number, editable GST/HST/PST/QST rates defaulting by
 province). Checkout, booking cards, and receipts show subtotal / each tax /
-total; the 70/30 split applies to the total including tax, so each share
+total; the 70/25/5 split applies to the total including tax, so each share
 carries its proportional part of the tax. Run
 `supabase/migrations/2026-12-15-provider-taxes.sql` once in the Supabase SQL
 editor to add `provider_profiles.tax_number/charge_taxes/tax_rates` and
@@ -89,7 +89,7 @@ until then they are a graceful no-op and nothing breaks:
 - **Booking receipt** to the candidate after payment (service, reviewer,
   date/time, subtotal / taxes / total, escrow note).
 - **New-booking notification** to the provider.
-- **Payout released** email to provider (70%) and province admin (30%).
+- **Payout released** email to provider (70%), province admin (25%), platform (5% retained).
 
 Setup (after `dronemapcanada.ca` DNS is at Web Hosting Canada):
 

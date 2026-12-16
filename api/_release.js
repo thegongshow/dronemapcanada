@@ -1,4 +1,4 @@
-// Shared payout release: fires the 70% provider / 30% province-admin
+// Shared payout release: fires the 70% provider / 25% province-admin
 // Stripe Transfers for a completed booking, immediately — the provider
 // submitting completion details triggers it (see complete-booking.js).
 // Also used by /api/release-payout for admin/cron retries of payouts
@@ -9,7 +9,7 @@
 import { db, stripe, stripeGet, bookingRequiresTc } from "./_lib.js";
 import { sendEmail, payoutReleasedEmail } from "./_email.js";
 import { refreshOnboardingStatus } from "./_connect.js";
-import { splitBaseCents } from "./_fees.js";
+import { splitBaseCents, splitBooking } from "./_fees.js";
 
 // Link transfers to the original charge (separate charges & transfers):
 // source_transaction lets Stripe pay out against that charge even before
@@ -46,22 +46,25 @@ export async function releaseOne(payout, releasedBy) {
   const [booking] = await db(`bookings?id=eq.${payout.booking_id}&select=*`);
   // Legacy row normalization: amount/amount_cents, provider_id,
   // stripe_transfer_id, status 'held' (= pending, releasable), and no
-  // province/gross/provider/admin columns. Derive 70/30 from booking.
+  // province/gross/provider/admin columns. Derive the split from booking.
   if (booking) {
-    // Split base excludes the platform booking fee (retained by the
-    // platform); pending rows are corrected to it even if an older
-    // gross included the fee.
-    const gross = splitBaseCents(booking) || payout.gross_cents ||
+    // New bookings: customer total (service+tax) splits 70/25/5 and
+    // only provider+province transfer out; the platform 5% stays in
+    // the platform balance for Stripe fees / platform investment.
+    // Legacy customer-fee bookings keep 70/30 + retained fee.
+    const split = splitBooking(booking);
+    const gross = split.grossCents || payout.gross_cents ||
       payout.amount_cents ||
       (payout.amount != null ? Math.round(payout.amount * 100) : null);
     payout.gross_cents = gross;
-    // Split incl. tax; correct still-pending rows from the old rule.
+    payout.platform_cents = split.platformCents;
+    payout.province_pct = split.provincePct;
     if (!payout.status || payout.status === "held" || payout.status === "pending") {
-      payout.admin_cents = Math.round(gross * 0.3);
-      payout.provider_cents = gross - payout.admin_cents;
+      payout.admin_cents = split.provinceCents;
+      payout.provider_cents = split.providerCents;
     } else {
-      payout.admin_cents = payout.admin_cents ?? Math.round(gross * 0.3);
-      payout.provider_cents = payout.provider_cents ?? (gross - payout.admin_cents);
+      payout.admin_cents = payout.admin_cents ?? split.provinceCents;
+      payout.provider_cents = payout.provider_cents ?? split.providerCents;
     }
     payout.province = payout.province || booking.province;
     payout.provider_user_id = payout.provider_user_id || booking.provider_user_id || null;
@@ -173,7 +176,7 @@ export async function releaseOne(payout, releasedBy) {
     }
   }
 
-  // 30% → province admin. If it cannot go out yet (no admin assigned,
+  // 25% → province admin (30% on legacy customer-fee bookings). If it cannot go out yet (no admin assigned,
   // bank not linked, transfer failed) the payout stays PENDING with
   // the provider transfer recorded, so admin/cron retry releases just
   // the province share later — it is never stranded as "paid".
@@ -191,7 +194,7 @@ export async function releaseOne(payout, releasedBy) {
             destination: adminAcct.stripe_account_id,
             transfer_group: transferGroup,
             ...(sourceTransaction ? { source_transaction: sourceTransaction } : {}),
-            metadata: { payout_id: payout.id, booking_id: booking.id, share: "province_30" },
+            metadata: { payout_id: payout.id, booking_id: booking.id, share: payout.province_pct === 30 ? "province_30" : "province_25" },
           },
           { idempotencyKey: `payout_${payout.id}_admin_${adminAcct.stripe_account_id.slice(-8)}` }
         );
@@ -216,6 +219,13 @@ export async function releaseOne(payout, releasedBy) {
   for (const body of [
     { status: finalStatus, province: payout.province, gross_cents: payout.gross_cents,
       provider_cents: payout.provider_cents, admin_cents: payout.admin_cents,
+      platform_cents: payout.platform_cents,
+      provider_user_id: payout.provider_user_id, admin_user_id: payout.admin_user_id || null,
+      provider_transfer_id: payout.provider_transfer_id,
+      admin_transfer_id: payout.admin_transfer_id || null,
+      released_by: releasedBy, ...(fullyPaid ? { paid_at: paidAt } : {}) },
+    { status: finalStatus, province: payout.province, gross_cents: payout.gross_cents,
+      provider_cents: payout.provider_cents, admin_cents: payout.admin_cents,
       provider_user_id: payout.provider_user_id, admin_user_id: payout.admin_user_id || null,
       provider_transfer_id: payout.provider_transfer_id,
       admin_transfer_id: payout.admin_transfer_id || null,
@@ -235,6 +245,18 @@ export async function releaseOne(payout, releasedBy) {
       body: { payout_released: true },
     });
   } catch (e) { console.warn("booking payout_released patch failed:", e.message); }
+  // Keep the service record on the applicable split even if an older
+  // DB trigger rewrote it during the booking update above.
+  for (const body of [
+    { provider_cents: payout.provider_cents, province_cents: payout.admin_cents,
+      platform_fee_cents: payout.platform_cents, platform_cents: payout.platform_cents },
+    { provider_cents: payout.provider_cents, province_cents: payout.admin_cents,
+      platform_fee_cents: payout.platform_cents },
+  ]) {
+    try { await db(`service_records?booking_id=eq.${booking.id}`,
+      { method: "PATCH", body }); break; }
+    catch (e) { console.warn("service record split patch skipped:", e.message); }
+  }
   // Payout emails (no-op until RESEND_API_KEY is set).
   for (const [uid, share] of [[payout.provider_user_id, "provider"],
                               [payout.admin_user_id, "admin"]]) {

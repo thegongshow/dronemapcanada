@@ -198,8 +198,8 @@ create table if not exists public.bookings (
   subtotal_cents int not null check (subtotal_cents >= 0),
   tax_cents int not null default 0 check (tax_cents >= 0),
   tax_breakdown jsonb not null default '[]'::jsonb, -- [{"label":"GST","rate":5,"cents":1250}]
-  platform_fee_cents int not null default 0 check (platform_fee_cents >= 0), -- retained by platform, not split
-  total_cents int not null check (total_cents >= 0), -- subtotal + tax + platform fee
+  platform_fee_cents int not null default 0 check (platform_fee_cents >= 0), -- legacy customer fee; 0 = no customer fee
+  total_cents int not null check (total_cents >= 0), -- subtotal + tax (+ legacy platform fee)
   status text not null default 'pending_payment'
     check (status in ('pending_payment','scheduled','completed','disputed','cancelled')),
   notes text,
@@ -239,9 +239,10 @@ create table if not exists public.payouts (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null unique references public.bookings (id) on delete restrict,
   province text not null references public.provinces (code),
-  gross_cents int not null, -- split base: subtotal + tax, excl. platform fee
+  gross_cents int not null, -- split base: subtotal + tax
   provider_cents int not null, -- 70%
-  admin_cents int not null,    -- 30%
+  admin_cents int not null,    -- 25% (30% legacy customer-fee bookings)
+  platform_cents int not null default 0, -- 5% retained, covers Stripe fees
   provider_user_id uuid references public.profiles (id) on delete set null,
   provider_name text,
   admin_user_id uuid references public.profiles (id) on delete set null,
@@ -255,7 +256,7 @@ create table if not exists public.payouts (
   notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (provider_cents + admin_cents = gross_cents)
+  check (provider_cents + admin_cents + platform_cents >= gross_cents)
 );
 
 -- ----------------------------------------------------------------- reviews

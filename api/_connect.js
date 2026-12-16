@@ -6,7 +6,7 @@
 // Accounts v1 (type:"express") is rejected for new Connect platforms, so
 // accounts are created via POST /v2/core/accounts with the `recipient`
 // configuration + stripe_balance.stripe_transfers capability (the account
-// only receives 70/30 transfers; the platform is merchant of record and
+// only receives 70%/25% transfers; the platform is merchant of record and
 // collects fees/losses). Onboarding links use POST /v2/core/account_links.
 // Payouts still move via the v1 Transfers API (destination = acct id),
 // which is unchanged for v2 recipient accounts.
@@ -169,7 +169,7 @@ export async function emailPayoutSetup({ userId, email, name, role, province }) 
 // (e.g. Scott's reviewer login and the on@ Ontario desk login are the
 // same person): copy the source user's stripe_account_id onto the
 // target user's payout-account row, so the 70% provider share and the
-// 30% province share both transfer to the same Stripe account / bank.
+// 25% province share both transfer to the same Stripe account / bank.
 // provider_payout_accounts is keyed by user_id with no uniqueness on
 // stripe_account_id, so both rows can point at one account; release
 // already sends two transfers with distinct share metadata and

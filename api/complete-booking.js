@@ -8,7 +8,7 @@
 //    Flight Review Reference, candidate pilot certificate # and TC
 //    account # are mandatory ONLY for flight reviews — ROC-A exams and
 //    prep training don't have them. Only then does the
-//    booking become "completed", the 70/30 payout row is created, and
+//    booking become "completed", the 70/25/5 payout row is created, and
 //    the payout releases immediately — no candidate confirmation and
 //    no dispute-window wait. If a recipient has not linked their bank
 //    yet, that share stays pending in escrow for admin/cron retry.
@@ -16,7 +16,7 @@
 //  { action:"dispute", booking_id, reason } candidate raises a dispute.
 import { configured, notConfigured, db, requireUser, bookingRequiresTc } from "./_lib.js";
 import { releaseOne } from "./_release.js";
-import { splitBaseCents, platformFeeOf } from "./_fees.js";
+import { splitBaseCents, splitBooking } from "./_fees.js";
 import { resolveCompletionSchool, schoolNotifyEmails } from "./_schools.js";
 import { sendEmail, completionEmail, schoolCompletionEmail,
   disputeAlertEmail, disputeCandidateEmail, adminEmail } from "./_email.js";
@@ -69,7 +69,7 @@ async function profileOf(userId) {
   return p || {};
 }
 
-// Create (or fetch) the pending 70/30 payout for a completed booking.
+// Create (or fetch) the pending 70/25/5 payout for a completed booking.
 // Self-healing: safe to call on complete, on an already-completed retry,
 // and on candidate confirm — a payout insert that failed after the
 // booking flipped to "completed" must never strand the money with no row.
@@ -80,22 +80,31 @@ async function ensurePayout(booking, providerUserId) {
   if (existing) {
     // Legacy row (amount/amount_cents, status 'held', no split columns):
     // backfill normalized values best-effort, return normalized shape.
-    // Split the total including tax 70/30. Still-pending rows created
-    // under the old rule (all tax to provider) are corrected here.
-    const splitBase = splitBaseCents(booking);
-    const adm0 = Math.round(splitBase * 0.3);
+    // Split the total including tax 70/25/5 (legacy customer-fee
+    // bookings keep 70/30 + separately charged fee). Still-pending
+    // rows are corrected to the booking's applicable split here.
+    const split = splitBooking(booking);
+    const splitBase = split.grossCents;
+    const adm0 = split.provinceCents;
     const stillPending = !existing.status || existing.status === "held" ||
       existing.status === "pending";
     const norm = { ...existing, province: existing.province || booking.province,
       gross_cents: stillPending ? splitBase : (existing.gross_cents ?? splitBase),
       admin_cents: stillPending ? adm0 : (existing.admin_cents ?? adm0),
-      provider_cents: stillPending ? (splitBase - adm0)
-        : (existing.provider_cents ?? (splitBase - adm0)),
+      provider_cents: stillPending ? split.providerCents
+        : (existing.provider_cents ?? split.providerCents),
+      platform_cents: stillPending ? split.platformCents
+        : (existing.platform_cents ?? split.platformCents),
       provider_user_id: existing.provider_user_id || providerUserId || booking.provider_user_id || null,
       provider_name: existing.provider_name || booking.provider_name,
       status: existing.status === "held" || !existing.status ? "pending" : existing.status };
     if (norm.status === "pending") {
       for (const body of [
+        { province: norm.province, gross_cents: norm.gross_cents,
+          provider_cents: norm.provider_cents, admin_cents: norm.admin_cents,
+          platform_cents: norm.platform_cents,
+          provider_user_id: norm.provider_user_id, provider_name: norm.provider_name,
+          status: "pending" },
         { province: norm.province, gross_cents: norm.gross_cents,
           provider_cents: norm.provider_cents, admin_cents: norm.admin_cents,
           provider_user_id: norm.provider_user_id, provider_name: norm.provider_name,
@@ -109,8 +118,9 @@ async function ensurePayout(booking, providerUserId) {
     }
     return norm;
   }
-  const splitBase = splitBaseCents(booking);
-  const adminCents = Math.round(splitBase * 0.3);
+  const split = splitBooking(booking);
+  const splitBase = split.grossCents;
+  const adminCents = split.provinceCents;
   let prov = null;
   try {
     [prov] = await db(
@@ -120,8 +130,9 @@ async function ensurePayout(booking, providerUserId) {
     booking_id: booking.id,
     province: booking.province,
     gross_cents: splitBase,
-    provider_cents: splitBase - adminCents,
+    provider_cents: split.providerCents,
     admin_cents: adminCents,
+    platform_cents: split.platformCents,
     provider_user_id: providerUserId || booking.provider_user_id || null,
     provider_name: booking.provider_name,
     admin_user_id: prov?.admin_user_id || null,
@@ -131,13 +142,14 @@ async function ensurePayout(booking, providerUserId) {
   const core = { booking_id: full.booking_id, province: full.province,
     gross_cents: full.gross_cents, provider_cents: full.provider_cents,
     admin_cents: full.admin_cents, status: "pending" };
+  const { platform_cents: _platformCents, ...fullNoPlatform } = full;
   let lastErr;
   const legacy = { booking_id: full.booking_id,
     provider_id: booking.provider_id || null,
     provider_user_id: full.provider_user_id,
     amount_cents: full.provider_cents, amount: full.provider_cents / 100,
     currency: "cad", status: "pending" };
-  for (const body of [full, core, legacy]) {
+  for (const body of [full, fullNoPlatform, core, legacy]) {
     try {
       const inserted = await db("payouts", { method: "POST",
         prefer: "return=representation", body });
@@ -268,7 +280,7 @@ async function complete(req, res, user, body) {
   }
   if (!transitioned?.length) return bad(res, "booking_not_scheduled");
 
-  // Create the pending 70/30 payout (split incl. tax).
+  // Create the pending 70/25/5 payout (split incl. tax).
   const payout = await ensurePayout(booking, providerUserId);
 
   // Auto-create the provider's service record (also enforced by the
@@ -276,9 +288,10 @@ async function complete(req, res, user, body) {
   // missing table can never block completion/payout.
   let recordId = null;
   try {
-    const splitBase = splitBaseCents(booking);
+    const split = splitBooking(booking);
+    const splitBase = split.grossCents;
     const subtotal = booking.subtotal_cents ?? splitBase;
-    const adminCents = Math.round(splitBase * 0.3);
+    const adminCents = split.provinceCents;
     const recordBody = {
           booking_id: booking.id,
           provider_id: booking.provider_id,
@@ -301,20 +314,24 @@ async function complete(req, res, user, body) {
           notes: value.notes || null,
           subtotal_cents: subtotal,
           tax_cents: booking.tax_cents || 0,
-          platform_fee_cents: platformFeeOf(booking),
+          // Legacy column: customer fee on old bookings, platform
+          // 5% share on new bookings (see platform_cents migration).
+          platform_fee_cents: split.platformCents,
+          platform_cents: split.platformCents,
           total_cents: booking.total_cents,
-          provider_cents: splitBase - adminCents,
+          provider_cents: split.providerCents,
           province_cents: adminCents,
           booking_status: "completed",
         };
     // Retry without newer columns before those migrations run.
-    const { platform_fee_cents: _pf, ...recordNoFee } = recordBody;
+    const { platform_cents: _pc, ...recordNoPlatform } = recordBody;
+    const { platform_fee_cents: _pf, platform_cents: _pc2, ...recordNoFee } = recordBody;
     const { completion_school_id: _rsid, completion_school_name: _rsname,
       ...recordNoSchool } = recordBody;
     const { completion_school_id: _rsid2, completion_school_name: _rsname2,
       ...recordCore } = recordNoFee;
     let inserted = null, recordErr = null;
-    for (const body of [recordBody, recordNoFee, recordNoSchool, recordCore]) {
+    for (const body of [recordBody, recordNoPlatform, recordNoFee, recordNoSchool, recordCore]) {
       try {
         inserted = await db("service_records?on_conflict=booking_id", {
           method: "POST",

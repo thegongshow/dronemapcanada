@@ -104,7 +104,7 @@ export default async function handler(req, res) {
     // Interim coverage: unassigned provinces pay Robin (West) or
     // Scott (East) until a real provincial admin takes over. The
     // provinces row points at their existing personal account, so
-    // the 30% release uses their already-linked Stripe/bank and
+    // the 25% release uses their already-linked Stripe/bank and
     // _bookings desk scope includes every row naming them. No new
     // desk emails, no profile code overwrite (BC/ON stay primary),
     // no Admin panel for Scott. Assigned provinces are never taken.

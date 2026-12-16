@@ -1,29 +1,67 @@
-// Platform booking fee (retained by Drone Map Canada, not split 70/30).
-// Grossed up so, after Stripe Canada's approx. 2.9% + 30c card fee on the
-// full charged amount, the platform still nets the service+tax split base:
-//   charged = ceil((base + 30) / (1 - 0.029)); fee = charged - base.
-// Provider 70% / province 30% therefore apply to service+tax unchanged.
-export function platformFeeCents(baseCents) {
-  const base = Math.max(0, Math.round(Number(baseCents) || 0));
-  if (!base) return 0;
-  return Math.ceil((base + 30) / 0.971) - base;
-}
-// Amount split 70/30 for a booking row. total_cents is the amount charged
-// (service + tax + platform fee); legacy rows have no fee, so this also
-// returns their old total. Works before the platform_fee_cents migration
-// because the fee is derivable as total - subtotal - tax.
+// Booking split (service + tax = customer total; no customer platform fee).
+// New bookings split 70% provider / 25% province / 5% platform. The
+// platform's 5% is retained in the platform Stripe balance, covers
+// Stripe's approx. 2.9% + 30c processing fee, and any remainder accrues
+// to the platform. Legacy bookings that already charged a customer
+// platform booking fee keep their original terms: 70% provider / 30%
+// province of service+tax, with the separately charged fee retained.
+const cents = (v) => Math.max(0, Math.round(Number(v) || 0));
+
+// Service+tax amount that is split. For new bookings this is also the
+// full amount charged. Legacy total_cents included the customer fee.
 export function splitBaseCents(booking) {
   if (!booking) return 0;
   const subtotal = booking.subtotal_cents;
   if (subtotal != null && Number.isFinite(Number(subtotal)))
-    return Math.max(0, Math.round(Number(subtotal)) +
-      Math.max(0, Math.round(Number(booking.tax_cents) || 0)));
-  const fee = Math.max(0, Math.round(Number(booking.platform_fee_cents) || 0));
-  return Math.max(0, Math.round(Number(booking.total_cents) || 0) - fee);
+    return cents(subtotal) + cents(booking.tax_cents);
+  return Math.max(0, cents(booking.total_cents) - platformFeeOf(booking));
 }
+
+// Customer platform booking fee charged on a legacy booking. New
+// bookings always store 0 here; the platform's 5% share is derived by
+// splitBooking() and is never added on top of the customer total.
 export function platformFeeOf(booking) {
   if (!booking) return 0;
   if (booking.platform_fee_cents != null)
-    return Math.max(0, Math.round(Number(booking.platform_fee_cents) || 0));
-  return Math.max(0, Math.round(Number(booking.total_cents) || 0) - splitBaseCents(booking));
+    return cents(booking.platform_fee_cents);
+  return Math.max(0, cents(booking.total_cents) - splitBaseCents(booking));
+}
+
+export function splitBooking(booking) {
+  const grossCents = splitBaseCents(booking);
+  const legacyCustomerFeeCents = platformFeeOf(booking);
+  if (legacyCustomerFeeCents > 0) {
+    const provinceCents = Math.round(grossCents * 0.3);
+    return {
+      grossCents,
+      providerCents: grossCents - provinceCents,
+      provinceCents,
+      platformCents: legacyCustomerFeeCents,
+      legacyCustomerFeeCents,
+      providerPct: 70,
+      provincePct: 30,
+      platformPct: null,
+    };
+  }
+  const providerCents = Math.round(grossCents * 0.7);
+  const provinceCents = Math.round(grossCents * 0.25);
+  return {
+    grossCents,
+    providerCents,
+    provinceCents,
+    // Remainder method: shares always sum exactly to the amount paid.
+    platformCents: grossCents - providerCents - provinceCents,
+    legacyCustomerFeeCents: 0,
+    providerPct: 70,
+    provincePct: 25,
+    platformPct: 5,
+  };
+}
+
+// Estimated Stripe Canada card fee (2.9% + 30c) for reporting/tests.
+// Actual fees vary by payment method and are deducted by Stripe from
+// the platform balance; they are never charged to the customer on top.
+export function estimatedStripeFeeCents(totalCents) {
+  const total = cents(totalCents);
+  return total ? Math.round(total * 0.029) + 30 : 0;
 }

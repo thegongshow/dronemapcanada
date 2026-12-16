@@ -10,7 +10,7 @@ this stage replaces the simulation with real accounts, data, and payments.
 |---|---|---|
 | Hosting (front end + API) | **Vercel** (Hobby, free) | Static `index.html` + serverless functions in `api/` from the same repo; custom domain `dronemapcanada.ca` + HTTPS included. Netlify is an equivalent fallback. GitHub Pages cannot run serverless functions or hold secrets, so hosting moves to Vercel at this stage. |
 | Database + Auth | **Supabase** (Free: 500 MB Postgres, 50k MAU auth) | Postgres + row-level security (RLS) mirrors the Base44 entity permissions; email/password + Google sign-in built in; JS client works from the static page with the anon key. |
-| Payments | **Stripe Connect (Express accounts)** | Marketplace-standard: reviewers/province admins onboard with Stripe-hosted KYC; platform collects, holds, then splits 70/30. No card data touches our code. |
+| Payments | **Stripe Connect (Express accounts)** | Marketplace-standard: reviewers/province admins onboard with Stripe-hosted KYC; platform collects, holds, then splits 70/25/5. No card data touches our code. |
 | Email | Supabase auth emails (free tier) + later Resend free tier for booking notifications | Keep free until volume justifies. |
 
 Alternatives considered: Firebase (Firestore rules are weaker for relational
@@ -54,8 +54,8 @@ Schema: [`supabase/schema.sql`](supabase/schema.sql). Tables:
   Readable only by candidate, booked provider, matching province admin,
   platform admin. All status transitions go through serverless functions
   using the service-role key — clients cannot update bookings directly.
-- `payouts` — 70/30 ledger: booking FK, province, `gross_cents`,
-  `provider_cents` (70%), `admin_cents` (30%), provider/admin user ids,
+- `payouts` — 70/25/5 ledger: booking FK, province, `gross_cents`,
+  `provider_cents` (70%), `admin_cents` (25%), `platform_cents` (5%), provider/admin user ids,
   `status` (`pending` | `paid` | `failed` | `held`), Stripe transfer ids,
   `released_by`, `paid_at`, notes. Readable by the provider, matching
   province admin, platform admin; writable only by server functions.
@@ -65,7 +65,7 @@ Schema: [`supabase/schema.sql`](supabase/schema.sql). Tables:
   `rating` 1–5, comment, `provider_reply`. Public read; candidate creates
   once per completed booking; aggregates maintained by trigger.
 
-Money is always integer cents CAD. The 70/30 split is computed server-side
+Money is always integer cents CAD. The 70/25/5 split is computed server-side
 at completion: `provider_cents = round(gross * 0.70)`,
 `admin_cents = gross - provider_cents` (rounding remainder to province).
 
@@ -96,7 +96,7 @@ at completion: `provider_cents = round(gross * 0.70)`,
   `charges_enabled`/`payouts_enabled` and requirements are clear.
 - A provider cannot be booked for paid sessions until onboarding is
   complete (enforce in checkout + show status in studio). Province admin
-  without an account → 30% share stays in platform balance as
+  without an account → 25% share stays in platform balance as
   "platform treasury" ledger entry until they onboard.
 
 ### Checkout with escrow-style hold (separate charges & transfers)
@@ -117,7 +117,7 @@ at completion: `provider_cents = round(gross * 0.70)`,
 3. `checkout.session.expired` / payment failure → booking `cancelled`,
    slot freed.
 
-### Completion & release (70/30)
+### Completion & release (70/25/5)
 1. Provider marks completed (TC reference number required for flight
    reviews) via server function → booking `completed`,
    payout row created and released immediately (see below).
@@ -132,7 +132,8 @@ at completion: `provider_cents = round(gross * 0.70)`,
    `transfer_group = booking_<id>` and idempotency keys
    `payout_<id>_provider` / `payout_<id>_admin`:
    - 70% → provider Express account
-   - 30% → province admin Express account (or held as treasury if none)
+   - 25% → province admin
+   - 5% → retained by platform (covers Stripe fees; remainder accrues to platform) Express account (or held as treasury if none)
    Records transfer ids, payout → `paid`, booking `payout_released = true`.
 
 ### Disputes & refunds
@@ -157,7 +158,7 @@ handlers idempotent (check current DB status before transitioning).
 - `create-checkout.js` — auth + slot check + booking + Checkout Session.
 - `stripe-webhook.js` — signature-verified event handling.
 - `connect-onboarding.js` — Express account + Account Link.
-- `release-payout.js` — 70/30 transfers (admin/cron only).
+- `release-payout.js` — 70/25/5 transfers (admin/cron only).
 
 All read env vars only (see `.env.example`); no secrets in repo. Stubs
 return `501 not_configured` until env vars exist, so deploying them early
