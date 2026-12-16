@@ -13,7 +13,7 @@
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, welcomeProviderEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
-import { myBookings, adminClearBookings } from "./_bookings.js";
+import { myBookings, adminClearBookings, adminReassignBooking } from "./_bookings.js";
 import { deleteAccount } from "./_account.js";
 import { submitReview, listReviews, deleteReview } from "./_reviews.js";
 
@@ -120,6 +120,7 @@ export default async function handler(req, res) {
     }
   }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
+  if (req.body?.action === "admin_reassign_booking") return adminReassignBooking(req, res);
   if (req.body?.action === "delete_account") {
     try { return await deleteAccount(req, res, user); }
     catch (e) {

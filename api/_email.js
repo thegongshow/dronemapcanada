@@ -267,3 +267,35 @@ export function completionEmail({ booking, value }) {
   const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Details: ${siteUrl()}/bookings`;
   return { subject, html, text };
 }
+
+export function bookingReassignedEmail({ booking, oldProviderName, newProviderName, audience, reason }) {
+  const b = booking;
+  const when = `${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}`;
+  const subject = audience === "candidate"
+    ? `Your reviewer has changed: ${b.service_title || "your session"} on ${b.scheduled_date}`
+    : audience === "new_provider"
+    ? `Booking assigned to you: ${b.service_title || "session"} on ${b.scheduled_date}`
+    : `Booking reassigned: ${b.service_title || "session"} on ${b.scheduled_date}`;
+  const intro = audience === "candidate"
+    ? `<p>Your session has been reassigned from <strong>${esc(oldProviderName || "your previous reviewer")}</strong> to <strong>${esc(newProviderName)}</strong>. Your date, time, and payment stay the same — payment remains held in escrow until the session is completed, and the new reviewer will provide the exact meeting location.</p>`
+    : audience === "new_provider"
+    ? `<p>A paid booking has been assigned to you${oldProviderName ? ` (previously with ${esc(oldProviderName)})` : ""}. Payment is held in escrow and your 70% share is released after you mark the session completed. Please contact the candidate to confirm the exact meeting location.</p>`
+    : `<p>This booking has been reassigned to <strong>${esc(newProviderName)}</strong> and removed from your studio. Its payment follows the new reviewer, so no payout will be released to you for this booking.</p>`;
+  const html = layout(subject.split(":")[0], `
+    ${intro}
+    ${rows([
+      ["Service", b.service_title || "—"],
+      ["Candidate", b.candidate_name || b.candidate_email || "—"],
+      ["Reviewer", newProviderName || "—"],
+      ["Date", b.scheduled_date],
+      ["Start time", String(b.scheduled_time || "").slice(0, 5)],
+      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ["Total paid (unchanged)", money(b.total_cents)],
+      ...(reason ? [["Reason", reason]] : []),
+    ])}
+    ${btn(audience === "candidate" ? "View my bookings" : "Open your studio",
+          audience === "candidate" ? "/bookings" : "/provider")}
+    <p style="color:${MUTED}">Questions? Just reply to this email.</p>`);
+  const text = `${subject}. ${b.service_title || "Session"} with ${newProviderName}, ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total paid unchanged: ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}`;
+  return { subject, html, text };
+}

@@ -15,6 +15,7 @@
 // booking invisible to the reviewer/province desk. No admin has to
 // "assign" a booking — it routes automatically by provider + province.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
+import { sendEmail, bookingReassignedEmail } from "./_email.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = /^[A-Z]{2}$/;
@@ -167,5 +168,124 @@ export async function adminClearBookings(req, res) {
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: "clear_bookings_failed" });
+  }
+}
+
+// Platform-admin reassignment: move a booking to a different reviewer
+// (e.g. the original provider can't do it). The candidate's payment
+// follows the booking: any pending payout row is repointed to the new
+// reviewer (and the new province, if they are in a different one), so
+// the 70% share releases to whoever actually does the session.
+// Blocked once any provider transfer has been sent, or for
+// cancelled/disputed bookings. Candidate + both reviewers are emailed.
+// Routed via POST /api/claim-provider {action:"admin_reassign_booking",
+// booking_id, new_provider_id, reason?}.
+export async function adminReassignBooking(req, res) {
+  if (!configured()) return notConfigured(res);
+  if (req.method !== "POST") return res.status(405).json({ error: "method" });
+  const user = await requireUser(req);
+  if (!user?.id) return res.status(401).json({ error: "sign_in_required" });
+  try {
+    const [profile] = await db(`profiles?id=eq.${user.id}&select=role`);
+    if (profile?.role !== "platform_admin")
+      return res.status(403).json({ error: "platform_admin_only" });
+    const bookingId = String(req.body?.booking_id || "");
+    const newProviderId = String(req.body?.new_provider_id || "");
+    const reason = String(req.body?.reason || "").trim().slice(0, 300);
+    if (!UUID.test(bookingId) || !UUID.test(newProviderId))
+      return res.status(400).json({ error: "bad_id" });
+    const [booking] = await db(`bookings?id=eq.${bookingId}&select=*`);
+    if (!booking) return res.status(404).json({ error: "booking_not_found" });
+    if (booking.provider_id === newProviderId)
+      return res.status(400).json({ error: "same_provider",
+        message: "That booking is already assigned to this reviewer." });
+    if (!["scheduled", "completed"].includes(booking.status))
+      return res.status(400).json({ error: "not_reassignable",
+        message: `A ${booking.status} booking cannot be reassigned.` });
+    const [payout] = await db(`payouts?booking_id=eq.${bookingId}&select=*`)
+      .catch(() => []);
+    if (payout && (payout.provider_transfer_id || payout.stripe_transfer_id ||
+        payout.status === "paid"))
+      return res.status(400).json({ error: "payout_already_sent",
+        message: "The reviewer payout for this booking has already been sent, so it cannot be reassigned." });
+    const [newProv] = await db(
+      `provider_profiles?id=eq.${newProviderId}&select=id,user_id,display_name,city,province,suspended,invited_email`);
+    if (!newProv) return res.status(404).json({ error: "provider_not_found" });
+    if (newProv.suspended)
+      return res.status(400).json({ error: "provider_suspended",
+        message: "That reviewer is suspended and cannot take bookings." });
+    // The new reviewer must offer the same service, so the booking
+    // points at their own service row (their city/province follow).
+    const [oldSvc] = booking.service_id
+      ? await db(`services?id=eq.${booking.service_id}&select=id,offering_key,title`).catch(() => [])
+      : [];
+    const theirServices = await db(
+      `services?provider_id=eq.${newProviderId}&select=id,offering_key,title,city,province,is_active`) || [];
+    const match = theirServices.find((sv) => sv.is_active !== false &&
+      ((oldSvc?.offering_key && sv.offering_key === oldSvc.offering_key) ||
+       sv.title === (oldSvc?.title || booking.service_title)));
+    if (!match)
+      return res.status(400).json({ error: "service_not_offered",
+        message: `${newProv.display_name} does not offer ${booking.service_title || "this service"}, so this booking cannot be moved to them.` });
+    const [oldProv] = booking.provider_id
+      ? await db(`provider_profiles?id=eq.${booking.provider_id}&select=id,user_id,display_name,invited_email`).catch(() => [])
+      : [];
+    const province = match.province || newProv.province || booking.province;
+    const updated = { ...booking, service_id: match.id,
+      provider_id: newProv.id, provider_user_id: newProv.user_id || null,
+      provider_name: newProv.display_name, province,
+      city: match.city || newProv.city || booking.city };
+    await db(`bookings?id=eq.${bookingId}`, { method: "PATCH", body: {
+      service_id: updated.service_id, provider_id: updated.provider_id,
+      provider_user_id: updated.provider_user_id,
+      provider_name: updated.provider_name, province: updated.province,
+      city: updated.city } });
+    // Payment follows: repoint the pending payout (70% to the new
+    // reviewer; 30% province share follows the new province, resolved
+    // again at release time from the provinces table).
+    if (payout) {
+      const body = { provider_id: newProv.id,
+        provider_user_id: newProv.user_id || null, province };
+      if (province !== booking.province) body.admin_user_id = null;
+      await db(`payouts?id=eq.${payout.id}`, { method: "PATCH", body })
+        .catch(async (e) => { // legacy rows may lack some columns
+          console.warn("payout reassign patch fallback:", e.message);
+          await db(`payouts?id=eq.${payout.id}`, { method: "PATCH",
+            body: { provider_id: newProv.id } }).catch(() => {});
+        });
+    }
+    // Keep any service record with the reviewer who did/will do it.
+    await db(`service_records?booking_id=eq.${bookingId}`, { method: "PATCH",
+      body: { provider_id: newProv.id, provider_name: newProv.display_name,
+        province, city: updated.city } }).catch(() => {});
+    // Notify candidate + both reviewers (best-effort, branded email).
+    const emailFor = async (prov) => {
+      if (!prov) return null;
+      if (prov.invited_email) return prov.invited_email;
+      if (prov.user_id) {
+        const [pr] = await db(`profiles?id=eq.${prov.user_id}&select=email`)
+          .catch(() => []);
+        return pr?.email || null;
+      }
+      return null;
+    };
+    const notices = [];
+    const send = async (to, audience) => {
+      if (!to) return;
+      const r = await sendEmail({ to, ...bookingReassignedEmail({
+        booking: updated, oldProviderName: oldProv?.display_name || booking.provider_name,
+        newProviderName: newProv.display_name, audience, reason }) });
+      notices.push({ audience, sent: !!r.sent });
+    };
+    await send(booking.candidate_email, "candidate");
+    await send(await emailFor(newProv), "new_provider");
+    await send(await emailFor(oldProv), "old_provider");
+    return res.status(200).json({ ok: true, booking_id: bookingId,
+      provider_id: newProv.id, provider_name: newProv.display_name,
+      province, city: updated.city, payout_repointed: !!payout, notices });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: "reassign_failed",
+      message: "The booking could not be reassigned — please try again." });
   }
 }

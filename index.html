@@ -3383,10 +3383,12 @@ function viewPlatform(params){
       <div class="row-actions"><button class="btn" type="submit" id="invBtn">Send invitation</button></div>
       <div id="invResult"></div>
     </form>`;
-  if(tab==="transactions")body=(DB.bookings.length?`<p class="sub">For a scheduled booking, you can submit the completion details on the reviewer's behalf — same required fields, record, and payout trigger as the provider studio.</p><div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  if(tab==="transactions"){const testBk=DB.bookings.filter(b=>/^(test|guest test)$/i.test((b.candidateName||"").trim())||/dronemapcanada@gmail\.com/i.test(b.candidateEmail||"")||b.status==="cancelled");
+    body=(testBk.length?`<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Test bookings — cleanup list (nothing deleted yet)</h3><p class="fine" style="margin-bottom:8px">${testBk.length} likely test booking${testBk.length===1?"":"s"} (${money(testBk.reduce((a,b)=>a+(b.totalCents||0),0))} total). Review this list, then remove them one by one with Remove below when you are ready — removing a booking does not refund any payment.</p><ul class="fine" style="margin:0;padding-left:18px;line-height:1.7">${testBk.map(b=>`<li>${esc(b.serviceTitle)} · ${esc(b.candidateName||"—")}${b.candidateEmail?` (${esc(b.candidateEmail)})`:""} with ${esc(b.providerName)} · ${esc(b.date)} ${esc(b.time)} · ${money(b.totalCents)} · ${esc(b.status)}</li>`).join("")}</ul></div>`:"")
+    +(DB.bookings.length?`<p class="sub">For a scheduled booking, you can submit the completion details on the reviewer's behalf — same required fields, record, and payout trigger as the provider studio. Use Reassign to move a booking to a different reviewer if the original provider can't do it — the payment follows the booking to the new reviewer.</p><div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}${b.completionResult?`<br><span class="meta">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"} ${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}</span>`:""}</td>
-    <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
-    :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`);
+    <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button><button class="btn btn-ghost btn-sm" data-reassign-booking="${b.id}">Reassign</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
+    :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`);}
   if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true});
   if(tab==="payouts"){
     const payProvRaw=(params.get("payProv")||"ALL").toUpperCase();const payProv=(payProvRaw==="ALL"||PROVINCES.some(pr=>pr[0]===payProvRaw))?payProvRaw:"ALL";
@@ -3603,6 +3605,42 @@ function viewPlatform(params){
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
+  document.querySelectorAll("[data-reassign-booking]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const bk=DB.bookings.find(x=>x.id===btn.dataset.reassignBooking);if(!bk)return;
+    const curSvc=SERVICES.find(x=>x.id===bk.serviceId);
+    const options=PROVIDERS.filter(pr=>pr.id!==bk.providerId&&!pr.suspended&&
+      SERVICES.some(sv=>sv.providerId===pr.id&&sv.available&&
+        ((curSvc&&curSvc.offeringKey&&sv.offeringKey===curSvc.offeringKey)||sv.title===bk.serviceTitle)));
+    if(!options.length)return toast("No other reviewer offers "+bk.serviceTitle+" yet, so this booking cannot be reassigned.");
+    modal(`<h3>Reassign this booking</h3>
+      <p class="body" style="margin:10px 0 4px">Move <b>${esc(bk.serviceTitle)}</b> for <b>${esc(bk.candidateName)}</b> (${esc(bk.date)} ${esc(bk.time)}, ${money(bk.totalCents)}) from <b>${esc(bk.providerName)}</b> to a different reviewer. The payment follows the booking — the new reviewer gets the 70% payout after completion, and the candidate and both reviewers are emailed. Date, time, and total paid do not change.</p>
+      <div class="field" style="margin-top:12px"><label for="reassignProv">New reviewer</label>
+      <select id="reassignProv">${options.map(pr=>`<option value="${pr.id}">${esc(pr.name)} — ${esc(pr.city)}, ${esc(pr.province)}</option>`).join("")}</select></div>
+      <div class="field"><label for="reassignReason">Reason (optional, included in the emails)</label>
+      <input id="reassignReason" type="text" placeholder="e.g. Original reviewer unavailable"></div>
+      <div class="row-actions"><button class="btn" id="reassignYes">Yes, reassign booking</button>
+      <button class="btn btn-ghost" id="reassignNo">Cancel — keep as is</button></div>`);
+    $("#reassignNo").addEventListener("click",()=>closeModal());
+    $("#reassignYes").addEventListener("click",async()=>{
+      const np=providerById($("#reassignProv").value);if(!np)return;
+      const reason=$("#reassignReason").value.trim();
+      const yes=$("#reassignYes");yes.disabled=true;yes.textContent="Reassigning…";
+      try{
+        if(SB_LIVE){
+          await sbApi("/api/claim-provider",{action:"admin_reassign_booking",
+            booking_id:bk.id,new_provider_id:np.id,reason});
+          try{await sbLoadUserData();}catch(e){console.warn(e);}
+        }else{
+          const sv=SERVICES.find(x=>x.providerId===np.id&&x.title===bk.serviceTitle);
+          bk.providerId=np.id;bk.providerName=np.name;bk.city=np.city;bk.province=np.province;
+          if(sv)bk.serviceId=sv.id;
+          DB.payouts.forEach(po=>{if(po.bookingId===bk.id&&po.status!=="paid"){po.providerId=np.id;po.providerName=np.name;po.province=np.province;}});
+          saveDB();
+        }
+        closeModal(true);toast("Booking reassigned to "+np.name+" — payment follows, emails sent.");render();
+      }catch(err){yes.disabled=false;yes.textContent="Yes, reassign booking";
+        toast(err.message||"Could not reassign booking.");}
+    });}));
   document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",async()=>{
     const bk=DB.bookings.find(x=>x.id===btn.dataset.delBooking);
     if(!await confirmAction({title:"Remove this booking?",danger:true,
