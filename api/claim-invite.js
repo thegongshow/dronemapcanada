@@ -39,9 +39,35 @@ export default async function handler(req, res) {
         return res.status(200).json({ claimed: true, role: "platform_admin" });
       }
     } catch (e) { /* role_invites migration not run yet */ }
-    const [reserved] = await db(
+    // Sign-up lock: self sign-up is candidate/provider only.
+    // Province admin exists only where a provinces row names this
+    // account (platform-admin assignment); a stray province_admin
+    // role with no such row is demoted on every sign-in sync.
+    const [selfProfile] = await db(
+      `profiles?id=eq.${user.id}&select=role,province_admin_code`)
+      .catch(() => []);
+    if (selfProfile?.role === "province_admin") {
+      const named = await db(
+        `provinces?or=(admin_user_id.eq.${user.id},admin_email.eq.${encodeURIComponent(email)})&select=code`)
+        .catch(() => []);
+      if (!named?.length) {
+        const [ownProv] = await db(
+          `provider_profiles?user_id=eq.${user.id}&select=id`).catch(() => []);
+        await db(`profiles?id=eq.${user.id}`, { method: "PATCH", body: {
+          role: ownProv ? "provider" : "candidate",
+          province_admin_code: null } }).catch(() => {});
+      }
+    }
+    const reservedRows = await db(
       `provinces?admin_email=eq.${encodeURIComponent(email)}&select=code,admin_user_id`);
+    const [reserved] = reservedRows || [];
     if (!reserved) return res.status(200).json({ claimed: false });
+    // Interim multi-province coverage: rows already naming this user
+    // (Robin West / Scott East) are assignments, not reservations —
+    // never overwrite their primary province code or re-email setup.
+    if ((reservedRows || []).every((r) => r.admin_user_id === user.id))
+      return res.status(200).json({ claimed: true, already: true,
+        provinces: reservedRows.map((r) => r.code) });
     if (reserved.admin_user_id && reserved.admin_user_id !== user.id)
       return res.status(200).json({ claimed: false });
     const code = reserved.code;

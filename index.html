@@ -3856,7 +3856,7 @@ function viewPlatform(params){
       </div>
       <p class="fine" style="margin-top:12px">Same map as the home page, showing every reviewer and trainer — including suspended and invited profiles. Click a pin to see who it is, then open their profile or manage providers. Pins sit on each profile's city; a profile with no coordinates yet is pinned at its province centre.</p>`;
   }
-  if(tab==="provinces")body=`<div class="panel table-wrap prov-panel"><table class="prov-table"><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Stripe</th><th>Assign by email</th><th></th></tr></thead><tbody>
+  if(tab==="provinces")body=`<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Interim province coverage</h3><p class="fine">Unassigned provinces pay the 30% share to Robin (West: AB, SK, MB, YT, NT, NU) or Scott (East: QC, NB, NS, PE, NL) using their existing Stripe accounts until a provincial admin takes over. No new desk emails. Assigned provinces are not changed.</p><button class="btn btn-sm" id="paInterim">Assign interim provinces (Robin West, Scott East)</button></div><div class="panel table-wrap prov-panel"><table class="prov-table"><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Stripe</th><th>Assign by email</th><th></th></tr></thead><tbody>
     ${PROVINCES.map(p=>`<tr><td><span class="prov-code">${p[0]}</span>${p[1]}</td><td>${DB.provinceAdmins[p[0]]?esc(DB.provinceAdmins[p[0]]):'<span class="prov-unassigned">Unassigned</span>'}</td>
       <td>${DB.provinceAdmins[p[0]]?stripeActivityLine(ADMIN_STRIPE&&(ADMIN_STRIPE.provinces||[]).find(r=>r.code===p[0]))+shareStripeHTML(p[0]):'<span class="meta">—</span>'}</td>
       <td><input type="email" id="pa-${p[0]}" placeholder="Email address" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
@@ -4096,6 +4096,17 @@ function viewPlatform(params){
     DB.provinceAdmins[code]=email;
     const u=DB.users.find(x=>x.email===email);if(u){u.role="province_admin";u.province=code;}
     saveDB();toast(code+" admin assigned to "+email);render();}));
+  const paI=$("#paInterim");if(paI)paI.addEventListener("click",async()=>{
+    if(!await confirmAction({title:"Assign interim provinces?",
+      body:"Unassigned West provinces (AB, SK, MB, YT, NT, NU) will pay their 30% share to <b>Robin</b> and East provinces (QC, NB, NS, PE, NL) to <b>Scott</b>, using their existing Stripe accounts, until a provincial admin takes over. No new desk emails, and already-assigned provinces are not changed.",
+      confirmLabel:"Yes, assign interim provinces"}))return;
+    paI.disabled=true;paI.textContent="Assigning…";
+    try{
+      const res=await sbApi("/api/invite",{action:"admin_assign_interim_provinces"});
+      toast("Interim provinces assigned: "+(res.assigned||[]).map(a=>a.code+" → "+a.email).join(", ")+((res.skipped||[]).length?". Skipped: "+res.skipped.map(x=>x.code+" ("+x.reason+")").join(", "):""));
+      await sbLoadProvinceAdmins(true);await sbLoadAdminStripe(true);render();
+    }catch(err){paI.disabled=false;paI.textContent="Assign interim provinces (Robin West, Scott East)";
+      toast(err.message||"Could not assign interim provinces.");}});
   document.querySelectorAll("[data-pa-clear]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.paClear;
     if(!await confirmAction({title:"Remove provincial admin?",danger:true,

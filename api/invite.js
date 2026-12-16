@@ -33,6 +33,7 @@ export default async function handler(req, res) {
     ? req.body.provider_id : null;
   const action = req.body?.action || null;
   if (action !== "list_province_admins" &&
+      action !== "admin_assign_interim_provinces" &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return res.status(400).json({ error: "valid_email_required" });
   if (role === "province_admin" && !province)
@@ -98,6 +99,46 @@ export default async function handler(req, res) {
       return res.status(200).json({ province_admins, province_desk_viewers,
         invited_providers: (invited || []).map((r) =>
           ({ id: r.id, email: r.invited_email })) });
+    }
+
+    // Interim coverage: unassigned provinces pay Robin (West) or
+    // Scott (East) until a real provincial admin takes over. The
+    // provinces row points at their existing personal account, so
+    // the 30% release uses their already-linked Stripe/bank and
+    // _bookings desk scope includes every row naming them. No new
+    // desk emails, no profile code overwrite (BC/ON stay primary),
+    // no Admin panel for Scott. Assigned provinces are never taken.
+    if (action === "admin_assign_interim_provinces") {
+      const plan = [
+        { email: "admin@dronemapcanada.ca",
+          codes: ["AB", "SK", "MB", "YT", "NT", "NU"] },
+        { email: "sstren@gmail.com",
+          codes: ["QC", "NB", "NS", "PE", "NL"] },
+      ];
+      const assigned = [], skipped = [];
+      for (const { email: who, codes } of plan) {
+        const [person] = await db(
+          `profiles?email=eq.${encodeURIComponent(who)}&select=id,email,display_name,role`);
+        if (!person) { skipped.push(...codes.map((c) =>
+          ({ code: c, reason: `no account for ${who}` }))); continue; }
+        await enforcePlatformAdminAllowlist(person.id, who).catch(() => {});
+        for (const code of codes) {
+          const [row] = await db(
+            `provinces?code=eq.${code}&select=code,admin_user_id,admin_email`);
+          if (!row) { skipped.push({ code, reason: "no province row" }); continue; }
+          if (row.admin_email &&
+              row.admin_email.toLowerCase() !== who) {
+            skipped.push({ code, reason: `already ${row.admin_email}` });
+            continue;
+          }
+          await db(`provinces?code=eq.${code}`, { method: "PATCH", body: {
+            admin_user_id: person.id,
+            admin_name: person.display_name || null,
+            admin_email: who } });
+          assigned.push({ code, email: who });
+        }
+      }
+      return res.status(200).json({ ok: true, assigned, skipped });
     }
 
     const [existing] = await db(
