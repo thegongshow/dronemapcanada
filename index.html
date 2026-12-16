@@ -89,8 +89,13 @@ section{padding:36px 0 6px}
 h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .count-line{color:var(--muted);margin-top:6px;font-size:15px}
 .map-shell{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;border:1px solid var(--line)}
-#map{height:420px;width:100%;z-index:1;background:#aad3df}
-.leaflet-container{background:#aad3df;font:inherit}.leaflet-container .maplibregl-ctrl-attrib,.leaflet-container .maplibregl-ctrl-bottom-left,.leaflet-container .maplibregl-ctrl-bottom-right{display:none!important}.maplibregl-canvas{outline:none}
+#map{height:420px;width:100%;z-index:1;background:#10233a}
+.leaflet-container{background:#10233a;font:inherit}.leaflet-container .maplibregl-ctrl-attrib,.leaflet-container .maplibregl-ctrl-bottom-left,.leaflet-container .maplibregl-ctrl-bottom-right{display:none!important}.maplibregl-canvas{outline:none}
+/* No blue placeholder/focus squares around map tiles (e.g. while
+   tiles load after Find my location flies to a new zoom). */
+.leaflet-tile{border:0!important;outline:0!important;box-shadow:none!important;background:transparent}
+.leaflet-container:focus,.leaflet-container:focus-visible{outline:0!important}
+.leaflet-satelliteLabels-pane{pointer-events:none}
 .find-me{position:absolute;right:12px;bottom:26px;z-index:800;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .pin{background:var(--accent);border:2.5px solid #fff;border-radius:50% 50% 50% 0;width:26px;height:26px;transform:rotate(-45deg);box-shadow:0 4px 12px rgba(0,0,0,.3);position:relative}.pin::after{content:"";position:absolute;inset:6px;background:var(--surface);border-radius:50%}
 .leaflet-popup-content{font-family:inherit;margin:14px 16px}
@@ -2349,8 +2354,18 @@ function initMap(results,province,opts={}){
      limits imagery stretching while keeping framing smooth.
      If WebGL or the vector style is unavailable, the Esri raster
      street/roads/labels layers below are the fallback. */
+  /* Satellite vector labels need their own pane above the imagery
+     tiles (tilePane z-index 200, below overlayPane 400): the
+     MapLibre container is position:static with a transform, so in
+     the tile pane the imagery tile container paints over it and
+     the labels render but stay invisible. */
+  const satLabelsPane=map.createPane("satelliteLabels");
+  satLabelsPane.style.zIndex=251;
+  satLabelsPane.style.pointerEvents="none";
   const tileOpts={detectRetina:true,maxZoom:19,updateWhenZooming:false,
-    updateWhenIdle:false,keepBuffer:4};
+    updateWhenIdle:false,keepBuffer:4,
+    /* Missing/failed tiles become transparent, never blue boxes. */
+    errorTileUrl:"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"};
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
     {...tileOpts,maxNativeZoom:19,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -2402,7 +2417,7 @@ function initMap(results,province,opts={}){
         });
         streetVector=L.maplibreGL({style:JSON.parse(JSON.stringify(style)),
           attribution:vectorAttribution,interactive:false});
-        satVector=L.maplibreGL({style:hybrid,
+        satVector=L.maplibreGL({style:hybrid,pane:"satelliteLabels",
           attribution:vectorAttribution,interactive:false});
         applyBaseMode();
       }).catch(()=>{streetVector=null;satVector=null;});
