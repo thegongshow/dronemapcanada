@@ -8,14 +8,16 @@
 //    Flight Review Reference, candidate pilot certificate # and TC
 //    account # are mandatory ONLY for flight reviews — ROC-A exams and
 //    prep training don't have them. Only then does the
-//    booking become "completed" and the 70/30 payout row get created
-//    (pending; releasable on candidate confirm or dispute-window expiry).
+//    booking become "completed", the 70/30 payout row is created, and
+//    the payout releases immediately — no candidate confirmation and
+//    no dispute-window wait. If a recipient has not linked their bank
+//    yet, that share stays pending in escrow for admin/cron retry.
 //  { action:"confirm", booking_id }  candidate confirms completion.
 //  { action:"dispute", booking_id, reason } candidate raises a dispute.
-import { configured, notConfigured, db, requireUser } from "./_lib.js";
+import { configured, notConfigured, db, requireUser, bookingRequiresTc } from "./_lib.js";
+import { releaseOne } from "./_release.js";
 import { sendEmail, completionEmail } from "./_email.js";
 
-const DISPUTE_WINDOW_DAYS = 7;
 const bad = (res, error, fields) =>
   res.status(400).json({ error, ...(fields ? { fields } : {}) });
 
@@ -54,22 +56,6 @@ export function validateCompletion(b, { requiresTc = true } = {}) {
   if (notes.length > 2000)
     fields.notes = "Notes must be 2000 characters or fewer.";
   return { fields, value: { date, start, end, result, tc, notes, pilotCert, tcAccount } };
-}
-
-// Flight reviews require the TC numbers; ROC-A / prep training don't.
-// Prefer the service row's type; fall back to the booked title (seed
-// catalogue bookings may have no matching services row).
-export async function bookingRequiresTc(booking) {
-  if (booking.service_id) {
-    try {
-      const [svc] = await db(
-        `services?id=eq.${booking.service_id}&select=service_type,offering_key,title`);
-      if (svc?.service_type) return svc.service_type === "flight_review";
-      if (svc?.offering_key) return /review$/.test(svc.offering_key);
-    } catch (e) { console.warn("service type lookup skipped:", e.message); }
-  }
-  const title = booking.service_title || "";
-  return /flight review/i.test(title) && !/prep/i.test(title);
 }
 
 async function profileOf(userId) {
@@ -159,6 +145,18 @@ async function ensurePayout(booking, providerUserId) {
   throw lastErr;
 }
 
+// Release right away; never fail the completion itself if Stripe or a
+// recipient's bank setup is not ready — the payout stays pending and
+// the admin Release button / cron retries it.
+async function releaseNow(payout, actorId) {
+  if (!payout?.id) return null;
+  try { return await releaseOne(payout, actorId); }
+  catch (e) {
+    console.error("immediate payout release failed", payout.id, e);
+    return { payout_id: payout.id, error: "release_failed", detail: e.message };
+  }
+}
+
 async function complete(req, res, user, body) {
   const [booking] = await db(`bookings?id=eq.${body.booking_id}&select=*`);
   if (!booking) return res.status(404).json({ error: "booking_not_found" });
@@ -186,8 +184,9 @@ async function complete(req, res, user, body) {
   if (booking.status === "completed") {
     // Heal a missing payout row from an earlier partial completion.
     const payout = await ensurePayout(booking, providerUserId);
+    const release = await releaseNow(payout, user.id);
     return res.status(200).json({ ok: true, already_completed: true,
-      payout_id: payout?.id || null });
+      payout_id: payout?.id || null, payout_release: release });
   }
   if (booking.status !== "scheduled")
     return bad(res, "booking_not_scheduled");
@@ -210,8 +209,8 @@ async function complete(req, res, user, body) {
       completion_submitted_by: user.id,
       ...(providerUserId && !booking.provider_user_id
         ? { provider_user_id: providerUserId } : {}),
-      dispute_window_ends:
-        new Date(now.getTime() + DISPUTE_WINDOW_DAYS * 864e5).toISOString(),
+      // Immediate release: no dispute-window wait.
+      dispute_window_ends: now.toISOString(),
     },
   });
 
@@ -261,10 +260,12 @@ async function complete(req, res, user, body) {
   if (booking.candidate_email)
     await sendEmail({ to: booking.candidate_email,
       ...completionEmail({ booking, value }) });
+  // Provider completion releases the payout immediately.
+  const release = await releaseNow(payout, user.id);
   return res.status(200).json({ ok: true, on_behalf: onBehalf,
     payout_id: payout?.id || null,
     record_id: recordId,
-    dispute_window_days: DISPUTE_WINDOW_DAYS });
+    payout_release: release });
 }
 
 async function confirmOrDispute(req, res, user, body) {
@@ -280,8 +281,9 @@ async function confirmOrDispute(req, res, user, body) {
       method: "PATCH", body: { candidate_confirmed: true } });
     // Confirm must also heal a missing payout row, not just flag ready.
     const payout = await ensurePayout(booking, booking.provider_user_id);
+    const release = await releaseNow(payout, user.id);
     return res.status(200).json({ ok: true, payout_ready: true,
-      payout_id: payout?.id || null });
+      payout_id: payout?.id || null, payout_release: release });
   }
   const reason = String(body.reason || "").trim();
   if (!reason) return bad(res, "dispute_reason_required");

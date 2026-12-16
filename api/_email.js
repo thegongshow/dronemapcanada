@@ -102,7 +102,7 @@ export function bookingReceiptEmail({ booking }) {
     ])}
     <p style="color:${MUTED}">Escrow: your payment is released only after the session is marked completed. If something goes wrong, you can raise a dispute from My bookings.</p>
     ${b.candidate_id ? btn("View my bookings", "/#/bookings")
-      : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking, confirm completion, or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
+      : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
     ${btn("Create an account (optional)", `/#/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
   const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/#/bookings`;
   return { subject, html, text };
@@ -161,9 +161,8 @@ export function payoutSetupEmail({ name, role, province, url }) {
     <p style="color:${MUTED}">Sign in, then use the “Set up payouts” button in your
     ${isAdmin ? "province desk" : "reviewer studio"} — Stripe's secure setup opens from there.</p>`
     : btn("Set up payouts", isAdmin ? "/#/admin" : "/#/provider")}
-    <p style="color:${MUTED}">Payouts are released after a session is completed
-    (and confirmed, or the dispute window passes), then sent to your bank
-    automatically.</p>`);
+    <p style="color:${MUTED}">Payouts are released as soon as a session is
+    marked completed, then sent to your bank automatically.</p>`);
   const text = `Link your bank account to get paid your ${share} on Drone Map Canada: sign in at ${url || siteUrl() + (isAdmin ? "/#/admin" : "/#/provider")} and use the Set up payouts button (secure Stripe setup).`;
   return { subject, html, text };
 }
@@ -207,11 +206,11 @@ export function inviteEmail({ name, role, province, url, existing }) {
 
 export function completionEmail({ booking, value }) {
   const b = booking;
-  const subject = `Session completed: ${b.service_title || "your flight review"} — please confirm`;
+  const subject = `Session completed: ${b.service_title || "your flight review"} `;
   const html = layout("Your reviewer submitted the completion details", `
-    <p>${esc(b.provider_name || "Your reviewer")} marked your session completed.
-    Please review the details and confirm in My bookings — confirmation releases
-    the payout from escrow. If anything is wrong, raise a dispute instead.</p>
+    <p>${esc(b.provider_name || "Your reviewer")} marked your session completed
+    and the payment has been released from escrow. Please review the details
+    below. If anything is wrong, contact us or raise a dispute in My bookings.</p>
     ${rows([
       ["Service", b.service_title || "—"],
       ["Reviewer", b.provider_name || "—"],
@@ -223,9 +222,9 @@ export function completionEmail({ booking, value }) {
       ...(value.tcAccount ? [["Candidate TC account #", value.tcAccount]] : []),
       ...(value.notes ? [["Reviewer notes", value.notes]] : []),
     ])}
-    ${b.candidate_id ? btn("Confirm in My bookings", "/#/bookings")
-      : `<p style="color:${MUTED}">You booked as a guest. To confirm, dispute, or leave a review, optionally create an account using this same email address — this booking will be linked to it automatically.</p>
+    ${b.candidate_id ? btn("View in My bookings", "/#/bookings")
+      : `<p style="color:${MUTED}">You booked as a guest. To dispute or leave a review, optionally create an account using this same email address — this booking will be linked to it automatically.</p>
     ${btn("Create an account (optional)", `/#/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
-  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Confirm or dispute: ${siteUrl()}/#/bookings`;
+  const text = `Session completed: ${b.service_title} on ${value.date} ${value.start}-${value.end}, result ${value.result}${value.tc ? `, TC ref ${value.tc}` : ""}. Details: ${siteUrl()}/#/bookings`;
   return { subject, html, text };
 }

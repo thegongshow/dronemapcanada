@@ -127,3 +127,19 @@ export async function stripeGet(path) {
 
 export const siteUrl = () =>
   env("SITE_URL") || "https://dronemapcanada.ca";
+
+// Flight reviews require the TC numbers; ROC-A / prep training don't.
+// Prefer the service row's type; fall back to the booked title (seed
+// catalogue bookings may have no matching services row).
+export async function bookingRequiresTc(booking) {
+  if (booking.service_id) {
+    try {
+      const [svc] = await db(
+        `services?id=eq.${booking.service_id}&select=service_type,offering_key,title`);
+      if (svc?.service_type) return svc.service_type === "flight_review";
+      if (svc?.offering_key) return /review$/.test(svc.offering_key);
+    } catch (e) { console.warn("service type lookup skipped:", e.message); }
+  }
+  const title = booking.service_title || "";
+  return /flight review/i.test(title) && !/prep/i.test(title);
+}

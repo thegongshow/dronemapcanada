@@ -36,7 +36,7 @@
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Do I need an account to book a flight review?","acceptedAnswer":{"@type":"Answer","text":"No. You can book as a guest with your name and email. Creating an account is optional; if you create one later with the same email, your booking appears in My bookings."}},
 {"@type":"Question","name":"Are the flight reviewers aligned with Transport Canada?","acceptedAnswer":{"@type":"Answer","text":"Reviewers offering flight reviews must hold the required Transport Canada pilot certificate with a flight reviewer rating for the review type offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace and is not Transport Canada."}},
-{"@type":"Question","name":"How does escrow payment work?","acceptedAnswer":{"@type":"Answer","text":"You pay when you book and the payment is held in escrow. It is released after the reviewer submits completion details and you confirm, or after the dispute window if there is no dispute."}},
+{"@type":"Question","name":"How does escrow payment work?","acceptedAnswer":{"@type":"Answer","text":"You pay when you book and the payment is held in escrow. It is released as soon as the reviewer submits the completion details."}},
 {"@type":"Question","name":"What services can I book?","acceptedAnswer":{"@type":"Answer","text":"Depending on the reviewer, services include Advanced Operations flight reviews, Level 1 Complex flight reviews, ROC-A exams, and prep training."}}
 ]}
 ]}
@@ -1308,7 +1308,7 @@ function viewHome(params){
       <div class="steps">
         <div class="step"><h3>Do I need an account to book?</h3><p>No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.</p></div>
         <div class="step"><h3>Are reviewers aligned with Transport Canada?</h3><p>Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.</p></div>
-        <div class="step"><h3>How does escrow work?</h3><p>You pay when you book and funds are held in escrow. They are released after completion details are submitted and you confirm, or after the dispute window if there is no dispute.</p></div>
+        <div class="step"><h3>How does escrow work?</h3><p>You pay when you book and funds are held in escrow. They are released as soon as your reviewer submits the completion details.</p></div>
       </div>
     </section>
   </div>
@@ -1353,32 +1353,7 @@ function viewHome(params){
   $("#barService").addEventListener("change",e=>goFilter("service",e.target.value));
   const barClear=$("#barClear");
   if(barClear)barClear.addEventListener("click",()=>{_preserveScrollY=window.scrollY;location.hash="#/";});
-  $("#findMe").addEventListener("click",e=>{
-    const btn=e.currentTarget;
-    if(!window.isSecureContext)return toast("Location needs a secure (https) page.",8000);
-    if(!navigator.geolocation)return toast("Location isn't available in this browser — use the province filter instead.",8000);
-    btn.disabled=true;btn.classList.add("locating");btn.setAttribute("aria-label","Locating…");
-    const done=()=>{btn.disabled=false;btn.classList.remove("locating");btn.setAttribute("aria-label","Find my location");};
-    navigator.geolocation.getCurrentPosition(
-      pos=>{
-        done();
-        const ll=[pos.coords.latitude,pos.coords.longitude];
-        if(map){
-          if(_userMarker)_userMarker.remove();
-          _userMarker=L.circleMarker(ll,{radius:9,color:"#fff",weight:3,fillColor:"#0ea5c6",fillOpacity:1})
-            .addTo(map);
-          map.flyTo(ll,Math.max(map.getZoom(),10),{duration:.9});
-        }
-        toast("Centred on your location.");
-      },
-      err=>{
-        done();
-        if(err&&err.code===1)toast("Location is blocked for this site. Allow location in your browser's site settings, then tap the location button again.",9000);
-        else if(err&&err.code===3)toast("Location timed out — please tap the location button to try again.",8000);
-        else toast("Couldn't get your location — check location services and try again.",8000);
-      },
-      {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
-  });
+  wireFindMe();
   /* Filters sheet */
   const state={province,maxPrice:+(params.get("maxPrice")||900),minRating:+(params.get("minRating")||0),available:params.get("available")==="true"};
   const backdrop=$("#sheetBackdrop");
@@ -1415,9 +1390,9 @@ function viewHome(params){
   initMap(results,province);
 }
 /* Provider card shown when a map marker is clicked (provider, not one service) */
-function providerPopupHTML(p,visibleList){
+function providerPopupHTML(p,visibleList,admin=false){
   const all=SERVICES.filter(x=>x.providerId===p.id);
-  const services=all.length?all:(visibleList||[]);
+  const services=admin?all:(all.length?all:(visibleList||[]));
   const cheapest=services.length?services.reduce((a,x)=>x.price<a.price?x:a,services[0]):null;
   const avatar=avatarHTML(p,"provider-card-avatar");
   return `<div class="provider-card">
@@ -1427,6 +1402,9 @@ function providerPopupHTML(p,visibleList){
     </div>
     <div class="provider-card-badges">
       ${p.verified?'<span class="provider-card-verified"><i></i>Verified reviewer</span>':""}
+      ${admin&&p.suspended?'<span class="badge bad">Suspended</span>':""}
+      ${admin&&!p.verified&&!p.suspended?'<span class="badge warn">Unverified</span>':""}
+      ${admin&&p.invitedEmail&&!p.userId?'<span class="badge warn">Invited — not claimed yet</span>':""}
       <span class="provider-card-rating">${stars(p)} review${p.reviews===1?"":"s"}</span>
     </div>
     <div class="provider-card-meta">
@@ -1435,7 +1413,7 @@ function providerPopupHTML(p,visibleList){
     </div>
     <div class="provider-card-actions">
       <a class="pc-primary" href="${providerUrl(p)}">View profile</a>
-      <a class="pc-secondary" href="${providerUrl(p)}?view=services">View services</a>
+      ${admin?`<a class="pc-secondary" href="#/platform?tab=providers">Manage providers</a>`:`<a class="pc-secondary" href="${providerUrl(p)}?view=services">View services</a>`}
     </div>
   </div>`;
 }
@@ -1458,11 +1436,42 @@ function loadLeafletFallback(done){
   };
   tryNext(0);
 }
-function initMap(results,province){
+function wireFindMe(){
+  const btnEl=document.getElementById("findMe");
+  if(!btnEl||btnEl.dataset.wired)return;
+  btnEl.dataset.wired="1";
+  $("#findMe").addEventListener("click",e=>{
+    const btn=e.currentTarget;
+    if(!window.isSecureContext)return toast("Location needs a secure (https) page.",8000);
+    if(!navigator.geolocation)return toast("Location isn't available in this browser — use the province filter instead.",8000);
+    btn.disabled=true;btn.classList.add("locating");btn.setAttribute("aria-label","Locating…");
+    const done=()=>{btn.disabled=false;btn.classList.remove("locating");btn.setAttribute("aria-label","Find my location");};
+    navigator.geolocation.getCurrentPosition(
+      pos=>{
+        done();
+        const ll=[pos.coords.latitude,pos.coords.longitude];
+        if(map){
+          if(_userMarker)_userMarker.remove();
+          _userMarker=L.circleMarker(ll,{radius:9,color:"#fff",weight:3,fillColor:"#0ea5c6",fillOpacity:1})
+            .addTo(map);
+          map.flyTo(ll,Math.max(map.getZoom(),10),{duration:.9});
+        }
+        toast("Centred on your location.");
+      },
+      err=>{
+        done();
+        if(err&&err.code===1)toast("Location is blocked for this site. Allow location in your browser's site settings, then tap the location button again.",9000);
+        else if(err&&err.code===3)toast("Location timed out — please tap the location button to try again.",8000);
+        else toast("Couldn't get your location — check location services and try again.",8000);
+      },
+      {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+  });
+}
+function initMap(results,province,opts={}){
   const el=document.getElementById("map");if(!el)return;
   if(typeof L==="undefined"){
     el.innerHTML='<div class="map-loading">Loading map…</div>';
-    loadLeafletFallback(()=>{if(document.getElementById("map")===el&&!map)initMap(results,province);});
+    loadLeafletFallback(()=>{if(document.getElementById("map")===el&&!map)initMap(results,province,opts);});
     return;
   }
   try{
@@ -1508,7 +1517,7 @@ function initMap(results,province){
     if(!p||!isFinite(s.lat)||!isFinite(s.lng))return;
     const icon=L.divIcon({className:"",html:`<div class="pin"></div>`,iconSize:[31,31],iconAnchor:[15,29],popupAnchor:[0,-28]});
     L.marker([s.lat,s.lng],{icon,title:p.name,alt:p.name}).addTo(map)
-      .bindPopup(providerPopupHTML(p,list),
+      .bindPopup(providerPopupHTML(p,list,!!opts.admin),
         {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
@@ -1532,7 +1541,7 @@ function initMap(results,province){
   }catch(err){
     console.error("Map init failed",err);
     if(!el.dataset.mapRetry){el.dataset.mapRetry="1";map=null;
-      setTimeout(()=>{if(document.getElementById("map")===el)initMap(results,province);},400);}
+      setTimeout(()=>{if(document.getElementById("map")===el)initMap(results,province,opts);},400);}
     else el.innerHTML='<div class="map-loading">Map could not load — please refresh.</div>';
   }
 }
@@ -1840,7 +1849,6 @@ function bookingCard(b,opts={}){
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
     <div class="row-actions">
       <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}"${opts.providerView?' data-provider-view="1"':""}>Receipt</button>
-      ${!opts.providerView&&b.status==="completed"&&!b.candidateConfirmed?`<button class="btn btn-sm" data-act="confirm" data-id="${b.id}">Confirm completion</button>`:""}
       ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
       ${isCandidate&&b.status==="completed"&&!existingReview?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
       ${isCandidate&&existingReview?`<span class="badge ${existingReview.status==="approved"?"good":existingReview.status==="rejected"?"bad":"warn"}">Review ${esc(existingReview.status)}${existingReview.status==="pending"?" — awaiting screening":""}</span>`:""}
@@ -1905,7 +1913,7 @@ function wireBookingActions(){
       modal(`<h3>${onBehalf?"Submit completion on behalf of "+esc(b.providerName):needsTc?"Flight review completion":"Service completion"}</h3>
       <p class="fine" style="margin-bottom:16px">${esc(b.serviceTitle)} · Candidate: ${esc(b.candidateName)} · Reviewer: ${esc(b.providerName)}<br>
       ${onBehalf?"As platform admin you are submitting these details for the reviewer. ":""}Submitting these details completes the booking, creates the provider's service record, and triggers the payout
-      (released on candidate confirmation, or after the 7-day dispute window).
+      and releases the payout right away — 70% to the reviewer and 30% to the provincial admin, with tax included in each share. If a recipient has not linked their bank yet, their share stays in escrow until they do.
       All fields are required except notes.${needsTc?"":" Transport Canada flight-review numbers aren't needed for this service."}</p>
       <form class="complete-form" id="completeForm" novalidate>
         <div class="form-error" id="cfError"></div>
@@ -1932,7 +1940,7 @@ function wireBookingActions(){
         </div>`:""}
         <div class="field"><label>Notes <span class="opt">(optional)</span></label>
           <textarea id="cfNotes" maxlength="2000" placeholder="Anything the candidate or platform should know…"></textarea></div>
-        <div class="row-actions"><button class="btn" type="submit" id="cfSubmit">Submit &amp; trigger payout</button>
+        <div class="row-actions"><button class="btn" type="submit" id="cfSubmit">Submit &amp; release payout</button>
         <button class="btn btn-ghost" type="button" onclick="closeModal()">Cancel</button></div>
       </form>`);
       $("#completeForm").addEventListener("submit",async e=>{
@@ -1960,7 +1968,7 @@ function wireBookingActions(){
         const submitBtn=$("#cfSubmit");submitBtn.disabled=true;submitBtn.textContent="Submitting…";
         try{
           if(SB_LIVE){
-            await sbApi("/api/complete-booking",{action:"complete",booking_id:b.id,...v});
+            var completeRes=await sbApi("/api/complete-booking",{action:"complete",booking_id:b.id,...v});
             await sbLoadUserData();
           }else{
             Object.assign(b,{status:"completed",completedAt:today,
@@ -1973,11 +1981,16 @@ function wireBookingActions(){
                 grossCents:b.totalCents,providerCents:provCut,adminCents:adminCut,
                 providerId:b.providerId,providerName:b.providerName,
                 adminName:DB.provinceAdmins[b.province]||"Platform treasury",
-                status:"pending",reference:""});
+                status:"paid",paidAt:today,reference:""});
             saveDB();
           }
-          closeModal();toast(onBehalf?"Completion submitted on behalf of "+b.providerName+" — record created and payout triggered.":"Completion submitted — record created and payout triggered.");render();
-        }catch(err){submitBtn.disabled=false;submitBtn.textContent="Submit & trigger payout";
+          closeModal();
+          var rel=SB_LIVE&&completeRes?completeRes.payout_release:null;
+          toast(rel&&rel.released?"Completion submitted — payout released right away (70% reviewer / 30% provincial admin)."
+            :rel&&rel.skipped==="provider_not_onboarded"?"Completion submitted — payout is ready, but the reviewer has not linked their bank yet, so it stays in escrow until they do."
+            :"Completion submitted — record created and payout release started.",7000);
+          render();
+        }catch(err){submitBtn.disabled=false;submitBtn.textContent="Submit & release payout";
           errBox.textContent="Could not submit: "+err.message;errBox.style.display="block";}
       });
     }
@@ -1992,7 +2005,7 @@ function viewBookingConfirmed(params){
     <p class="eyebrow">Guest booking</p>
     <h1 style="margin:8px 0">Booking received</h1>
     <p class="body" id="guestConfirmStatus">Thanks${name?", "+esc(name):""}. Your payment is being confirmed and will be held in escrow until your session is completed.${email?" A receipt will be sent to <b>"+esc(email)+"</b>.":""}</p>
-    <p class="body">No account is needed. If you'd like to track this booking, confirm completion, raise a dispute, or leave a review later, you can optionally create an account using the same email address — this booking will appear in My bookings automatically.</p>
+    <p class="body">No account is needed. If you'd like to track this booking, raise a dispute, or leave a review later, you can optionally create an account using the same email address — this booking will appear in My bookings automatically.</p>
     <div class="row-actions">
       <a class="btn" href="#/register?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}">Create an account (optional)</a>
       <a class="btn btn-ghost" href="#/login?email=${encodeURIComponent(email)}">Sign in</a>
@@ -2513,12 +2526,39 @@ function viewProvinceDesk(){
     document.querySelectorAll("[data-desk-row]").forEach(tr=>{
       tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
 }
+/* One pin per reviewer/trainer for the admin map — including
+   suspended and invited profiles, and profiles with no services yet.
+   Falls back to the province centre when a profile has no coordinates. */
+function adminMapPins(){
+  return PROVIDERS.map(p=>{
+    const prov=PROVINCES.find(x=>x[0]===provCode(p.province));
+    const lat=(p.lat!=null&&isFinite(+p.lat))?+p.lat:(prov?prov[2]:54);
+    const lng=(p.lng!=null&&isFinite(+p.lng))?+p.lng:(prov?prov[3]:-96.5);
+    return {providerId:p.id,lat,lng};
+  });
+}
 function viewPlatform(params){
-  const tab=params.get("tab")||"provinces";
+  const tab=params.get("tab")||"map";
   if(tab==="provinces")sbLoadProvinceAdmins();
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";
+  if(tab==="map"){
+    const provCount=new Set(PROVIDERS.map(p=>provCode(p.province))).size;
+    const suspendedCount=PROVIDERS.filter(p=>p.suspended).length;
+    const invitedCount=PROVIDERS.filter(p=>p.invitedEmail&&!p.userId).length;
+    body=`<div class="hero-map" style="margin-top:6px">
+        <div class="hero-map-head">
+          <div><h2>Reviewers &amp; trainers across Canada</h2>
+          <p class="count-line">${PROVIDERS.length} reviewer${PROVIDERS.length===1?"":"s"} / trainer${PROVIDERS.length===1?"":"s"} on the map · ${provCount} province${provCount===1?"":"s"} &amp; territories${suspendedCount?` · ${suspendedCount} suspended`:""}${invitedCount?` · ${invitedCount} invited, not claimed yet`:""}</p></div>
+        </div>
+        <div class="map-shell">
+          <div id="map" role="application" aria-label="Admin map of drone flight reviewers and trainers across Canada"></div>
+          <button type="button" class="find-me" id="findMe" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>
+        </div>
+      </div>
+      <p class="fine" style="margin-top:12px">Same map as the home page, showing every reviewer and trainer — including suspended and invited profiles. Click a pin to see who it is, then open their profile or manage providers. Pins sit on each profile's city; a profile with no coordinates yet is pinned at its province centre.</p>`;
+  }
   if(tab==="provinces")body=`<div class="panel table-wrap prov-panel"><table class="prov-table"><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Assign by email</th><th></th></tr></thead><tbody>
     ${PROVINCES.map(p=>`<tr><td><span class="prov-code">${p[0]}</span>${p[1]}</td><td>${DB.provinceAdmins[p[0]]?esc(DB.provinceAdmins[p[0]]):'<span class="prov-unassigned">Unassigned</span>'}</td>
       <td><input type="email" id="pa-${p[0]}" placeholder="Email address" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
@@ -2592,9 +2632,10 @@ function viewPlatform(params){
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.adminCents,0))}</b><span>Provincial 30% pending</span></div>
       <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
-    <div class="tabs">${[["invite","Invite"],["provinces","Provinces"],["transactions","Transactions"],["records","Records"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs">${[["map","Map"],["invite","Invite"],["provinces","Provinces"],["transactions","Transactions"],["records","Records"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true});
+  if(tab==="map"){initMap(adminMapPins(),"",{admin:true});wireFindMe();}
   const invRoleEl=$("#invRole");
   if(invRoleEl){const syncInvProv=()=>{$("#invProvField").style.display=invRoleEl.value==="province_admin"?"":"none";};
     invRoleEl.addEventListener("change",syncInvProv);syncInvProv();}
@@ -2767,7 +2808,7 @@ function viewPlatform(params){
         const r0=(res.results&&res.results[0])||null;
         if(!r0)msg="Not released — payout not found or already processed. Refresh to check its status.";
         else if(r0.error)msg="Release failed: "+String(r0.detail||r0.error).replace(/_/g," ");
-        else if(r0.skipped)msg="Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped==="dispute_window_open"?"the candidate hasn't confirmed completion yet. Payout releases when they confirm, or automatically after the 7-day dispute window from completion if there's no dispute":r0.skipped.replace(/_/g," "))+".";
+        else if(r0.skipped)msg="Not released — "+(r0.skipped==="provider_not_onboarded"?"provider hasn't linked their bank yet, funds stay in escrow":r0.skipped.replace(/_/g," "))+".";
         else msg="Payout released.";
         try{await sbLoadUserData();}catch(e){console.warn("Reload after release failed",e);}
       }else{

@@ -120,12 +120,13 @@ at completion: `provider_cents = round(gross * 0.70)`,
 ### Completion & release (70/30)
 1. Provider marks completed (TC reference number required for flight
    reviews) via server function → booking `completed`,
-   `dispute_window_ends = now + 7 days`, payout row created `pending`.
-2. Release policy (fix vs Base44 original, which paid instantly):
-   transfers fire when **either** candidate confirms completion **or** the
-   7-day dispute window passes with no dispute — whichever first.
-   A scheduled job (Vercel Cron, free tier daily) or platform-admin
-   "Release" button calls `api/release-payout.js`.
+   payout row created and released immediately (see below).
+2. Release policy (Robin's decision, 2026-12-15): **immediate** —
+   transfers fire as soon as the provider submits completion details.
+   No candidate confirmation, no dispute-window wait. Payouts that
+   cannot release at completion (bank not linked, Stripe settling)
+   stay `pending`; a scheduled job (Vercel Cron) or the platform-admin
+   "Release" button retries via `api/release-payout.js`.
 3. `api/release-payout.js` (platform admin or cron secret): creates two
    Stripe Transfers from platform balance, both with
    `transfer_group = booking_<id>` and idempotency keys
@@ -135,12 +136,12 @@ at completion: `provider_cents = round(gross * 0.70)`,
    Records transfer ids, payout → `paid`, booking `payout_released = true`.
 
 ### Disputes & refunds
-- Candidate raises dispute within window → booking `disputed`, payout
+- Candidate raises dispute before release → booking `disputed`, payout
   `held`; no transfers fire. Platform admin resolves:
   - Release to provider/province as above, or
   - Refund candidate: Stripe Refund on the payment intent (full/partial),
     payout cancelled. (If transfers already fired, use transfer reversals
-    first — avoid by respecting the dispute window.)
+    first — immediate release makes post-release disputes harder.)
 - Stripe chargebacks (`charge.dispute.created` webhook): flag booking,
   notify platform admin; evidence/response handled in Stripe dashboard.
 
@@ -179,7 +180,7 @@ is harmless.
 ## Decisions still needed from Robin
 
 - Confirm stack (Supabase + Vercel) and create the accounts (below).
-- Release policy: candidate-confirm-or-7-days (recommended) vs immediate.
+- Release policy: immediate on provider completion (chosen 2026-12-15).
 - Who is province admin for BC/ON at launch; platform admin = Robin.
 - Cancellation/refund policy wording (site currently has none) — needed
   before taking real payments, plus Terms/Privacy pages.
