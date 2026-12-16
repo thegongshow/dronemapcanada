@@ -50,13 +50,12 @@ export async function myBookings(req, res) {
       codes.add(profile.province_admin_code);
     // A provinces row naming this user (by id, or by reserved email) is
     // an admin-granted assignment even if the profile row lagged behind.
+    // Only an actual assignment (admin_user_id = this user) counts —
+    // a mere email reservation must not leak province bookings before
+    // the invite is claimed and the role granted.
     const provRows = await db(
-      `provinces?or=(admin_user_id.eq.${user.id}` +
-      (email ? `,admin_email.eq.${encodeURIComponent(email)}` : "") +
-      `)&select=code`).catch(() => []);
+      `provinces?admin_user_id=eq.${user.id}&select=code`).catch(() => []);
     for (const r of provRows || []) if (CODE.test(r.code || "")) codes.add(r.code);
-    // Only provincial/platform admins get province-wide visibility; a
-    // stale reservation for a plain candidate must not leak bookings.
     const provinceCodes = (role === "province_admin" || isPlatform ||
       (provRows || []).length) ? [...codes] : [];
 

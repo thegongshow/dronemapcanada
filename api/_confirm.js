@@ -36,7 +36,24 @@ async function patchBooking(filter, paymentIntent) {
 
 // Returns the transitioned booking row, or null if no pending booking
 // matched (already confirmed, cancelled, or unrecorded).
-export async function confirmPaidBooking({ bookingId, sessionId, paymentIntent }) {
+export async function confirmPaidBooking({ bookingId, sessionId, paymentIntent,
+  amountTotal, currency }) {
+  // Never confirm on identity alone: the paid amount must match the
+  // booking total in CAD (guards email/session mix-ups and tampering).
+  if (amountTotal != null || currency) {
+    const filter = bookingId && UUID.test(bookingId)
+      ? `id=eq.${bookingId}`
+      : sessionId ? `stripe_checkout_session_id=eq.${encodeURIComponent(sessionId)}` : null;
+    if (!filter) return null;
+    const [b] = await db(`bookings?${filter}&select=id,total_cents`);
+    if (!b) return null;
+    if (currency && String(currency).toLowerCase() !== "cad") return null;
+    if (amountTotal != null && Number(amountTotal) !== Number(b.total_cents)) {
+      console.warn("confirm amount mismatch", b.id, amountTotal, b.total_cents);
+      return null;
+    }
+    bookingId = b.id;
+  }
   let updated = null;
   if (bookingId && UUID.test(bookingId))
     updated = await patchBooking(`id=eq.${bookingId}`, paymentIntent);

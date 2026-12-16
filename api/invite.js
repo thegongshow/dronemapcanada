@@ -64,8 +64,19 @@ export default async function handler(req, res) {
       for (const pr of profRows || []) {
         const code = pr.province_admin_code;
         if (!code || !pr.email) continue;
-        province_admins[code] = pr.email.toLowerCase();
         const row = (provRows || []).find((r) => r.code === code);
+        // Province reassigned to someone else: the stale profile must
+        // not resurrect the old admin — demote it instead.
+        if (row?.admin_email &&
+            row.admin_email.toLowerCase() !== pr.email.toLowerCase()) {
+          await db(`profiles?id=eq.${pr.id}`, { method: "PATCH", body:
+            pr.role === "platform_admin"
+              ? { province_admin_code: null }
+              : { role: "candidate", province_admin_code: null } })
+            .catch(() => {});
+          continue;
+        }
+        province_admins[code] = pr.email.toLowerCase();
         if (!row || row.admin_user_id !== pr.id ||
             (row.admin_email || "").toLowerCase() !== pr.email.toLowerCase()) {
           await db(`provinces?code=eq.${code}`, { method: "PATCH", body: {
@@ -74,7 +85,12 @@ export default async function handler(req, res) {
             admin_email: pr.email.toLowerCase() } }).catch(() => {});
         }
       }
-      return res.status(200).json({ province_admins });
+      const invited = await db(
+        "provider_profiles?user_id=is.null&invited_email=not.is.null&select=id,invited_email")
+        .catch(() => []);
+      return res.status(200).json({ province_admins,
+        invited_providers: (invited || []).map((r) =>
+          ({ id: r.id, email: r.invited_email })) });
     }
 
     const [existing] = await db(
@@ -167,6 +183,21 @@ export default async function handler(req, res) {
     }
 
     if (role === "province_admin") {
+      // Demote the previous holder so their access doesn't go stale.
+      try {
+        const [prev] = await db(
+          `provinces?code=eq.${province}&select=admin_user_id,admin_email`);
+        const prevId = prev?.admin_user_id;
+        if (prevId && prevId !== existing?.id) {
+          const [pp] = await db(
+            `profiles?id=eq.${prevId}&select=role,province_admin_code`);
+          if (pp && pp.province_admin_code === province)
+            await db(`profiles?id=eq.${prevId}`, { method: "PATCH", body:
+              pp.role === "platform_admin"
+                ? { province_admin_code: null }
+                : { role: "candidate", province_admin_code: null } });
+        }
+      } catch (e) { console.warn("previous admin demote skipped", e.message); }
       if (existing) {
         // Already signed up: assign right away (never demote platform admin).
         const patch = existing.role === "platform_admin"

@@ -38,11 +38,13 @@ async function ensureBucket() {
   throw new Error(`storage bucket: ${r.status} ${text.slice(0, 200)}`);
 }
 
-async function deleteObject(publicUrl) {
+async function deleteObject(publicUrl, providerId) {
   const marker = `/storage/v1/object/public/${BUCKET}/`;
   const i = String(publicUrl || "").indexOf(marker);
   if (i < 0) return;
   const path = decodeURIComponent(String(publicUrl).slice(i + marker.length).split("?")[0]);
+  // Only ever delete inside this provider's own folder.
+  if (!path.startsWith(providerId + "/") || path.includes("..")) return;
   await fetch(`${env("SUPABASE_URL")}/storage/v1/object/${BUCKET}/${path}`, {
     method: "DELETE",
     headers: storageHeaders(),
@@ -79,7 +81,7 @@ export default async function handler(req, res) {
       await db(`provider_profiles?id=eq.${provider.id}`, {
         method: "PATCH", body: { avatar_url: null }, prefer: "return=minimal",
       });
-      await deleteObject(provider.avatar_url);
+      await deleteObject(provider.avatar_url, provider.id);
       return res.status(200).json({ ok: true, avatar_url: null });
     }
 
@@ -111,7 +113,7 @@ export default async function handler(req, res) {
     await db(`provider_profiles?id=eq.${provider.id}`, {
       method: "PATCH", body: { avatar_url: avatarUrl }, prefer: "return=minimal",
     });
-    if (provider.avatar_url && provider.avatar_url !== avatarUrl) await deleteObject(provider.avatar_url);
+    if (provider.avatar_url && provider.avatar_url !== avatarUrl) await deleteObject(provider.avatar_url, provider.id);
     return res.status(200).json({ ok: true, avatar_url: avatarUrl });
   } catch (e) {
     console.error("provider-photo", e);

@@ -9,8 +9,10 @@ import { configured, notConfigured, env, db, requireUser } from "./_lib.js";
 import { releaseOne } from "./_release.js";
 
 async function authorize(req) {
-  if (env("CRON_SECRET") && req.headers["x-cron-secret"] === env("CRON_SECRET"))
-    return { id: null, cron: true };
+  const secret = env("CRON_SECRET");
+  const presented = req.headers["x-cron-secret"] ||
+    (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (secret && presented === secret) return { id: null, cron: true };
   const user = await requireUser(req);
   if (!user) return null;
   const [profile] = await db(`profiles?id=eq.${user.id}&select=role`);
@@ -20,15 +22,20 @@ async function authorize(req) {
 export default async function handler(req, res) {
   try {
     if (!configured()) return notConfigured(res);
-    if (req.method !== "POST") return res.status(405).json({ error: "method" });
+    if (!["POST", "GET"].includes(req.method)) return res.status(405).json({ error: "method" });
 
     const actor = await authorize(req);
     if (!actor) return res.status(403).json({ error: "platform_admin_only" });
 
     const { payout_id } = req.body || {};
+    if (payout_id && !/^[0-9a-f-]{36}$/i.test(payout_id))
+      return res.status(400).json({ error: "invalid_payout_id" });
+    // Retryable: pending/held/failed, plus legacy "paid" rows whose
+    // province share was held (admin_transfer_id missing).
     const payouts = payout_id
-      ? await db(`payouts?id=eq.${payout_id}&status=in.(pending,held)&select=*`)
-      : await db(`payouts?status=in.(pending,held)&select=*&limit=100`);
+      ? await db(`payouts?id=eq.${payout_id}&select=*`)
+      : await db(`payouts?or=(status.in.(pending,held,failed),and(status.eq.paid,admin_transfer_id.is.null,admin_cents.gt.0))&select=*&limit=100`)
+          .catch(() => db(`payouts?status=in.(pending,held,failed)&select=*&limit=100`));
     if (payout_id && !payouts.length)
       return res.status(200).json({
         results: [{ payout_id, skipped: "payout_not_found_or_not_pending" }],

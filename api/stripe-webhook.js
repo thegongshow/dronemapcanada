@@ -44,7 +44,7 @@ function verifySignature(payload, header, secret) {
 }
 
 export default async function handler(req, res) {
-  if (!configured() || !env("STRIPE_WEBHOOK_SECRET"))
+  if (!configured() || !(env("STRIPE_WEBHOOK_SECRET") || env("STRIPE_WEBHOOK_SECRET_V2")))
     return res.status(501).json({ error: "not_configured" });
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
 
@@ -55,12 +55,15 @@ export default async function handler(req, res) {
     verifySignature(payload, req.headers["stripe-signature"], s)))
     return res.status(400).json({ error: "bad_signature" });
 
-  const event = JSON.parse(payload);
+  let event;
+  try { event = JSON.parse(payload); }
+  catch { return res.status(400).json({ error: "bad_payload" }); }
   const obj = event.data?.object || {};
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         if (obj.payment_status === "paid") {
           // Match by metadata booking_id, falling back to the stored
           // stripe_checkout_session_id. Idempotent transition; a DB
@@ -70,6 +73,7 @@ export default async function handler(req, res) {
             bookingId: obj.metadata?.booking_id,
             sessionId: obj.id,
             paymentIntent: obj.payment_intent,
+            amountTotal: obj.amount_total, currency: obj.currency,
           });
           console.log("checkout.session.completed", obj.id,
             booking ? `booking ${booking.id} scheduled` : "no pending booking matched");
@@ -81,7 +85,7 @@ export default async function handler(req, res) {
         const filter = bookingId
           ? `id=eq.${encodeURIComponent(bookingId)}`
           : `stripe_checkout_session_id=eq.${encodeURIComponent(obj.id)}`;
-        await db(`bookings?${filter}&status=eq.pending_payment`, {
+        await db(`bookings?${filter}&status=in.(pending_payment,pending)`, {
           method: "PATCH",
           body: { status: "cancelled" },
         });
@@ -90,7 +94,7 @@ export default async function handler(req, res) {
       case "account.updated": {
         // Legacy v1 snapshot event (kept for any pre-v2 accounts).
         const complete = Boolean(obj.payouts_enabled && obj.details_submitted);
-        await db(`provider_payout_accounts?stripe_account_id=eq.${obj.id}`, {
+        await db(`provider_payout_accounts?stripe_account_id=eq.${encodeURIComponent(obj.id)}`, {
           method: "PATCH",
           body: { stripe_onboarding_complete: complete, updated_at: new Date().toISOString() },
         });
@@ -105,8 +109,9 @@ export default async function handler(req, res) {
           const accountId = event.related_object?.id || obj.id;
           if (accountId) {
             const status = await fetchConnectStatus(accountId);
+            if (!status) throw new Error("v2 account status fetch failed");
             if (status)
-              await db(`provider_payout_accounts?stripe_account_id=eq.${accountId}`, {
+              await db(`provider_payout_accounts?stripe_account_id=eq.${encodeURIComponent(accountId)}`, {
                 method: "PATCH",
                 body: { stripe_onboarding_complete: status.complete,
                         updated_at: new Date().toISOString() },
@@ -119,10 +124,24 @@ export default async function handler(req, res) {
         // Flag for platform admin; respond in Stripe dashboard.
         console.warn("chargeback opened", obj.id, obj.payment_intent);
         if (obj.payment_intent)
-          await db(`bookings?stripe_payment_intent_id=eq.${obj.payment_intent}`, {
+          await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(scheduled,completed)`, {
             method: "PATCH",
             body: { status: "disputed", dispute_reason: "stripe_chargeback" },
           });
+        break;
+      }
+      case "charge.refunded": {
+        // Full refund before completion cancels the booking; after
+        // completion it is flagged disputed for admin review (payout
+        // may already have released — reversal is manual in Stripe).
+        console.warn("charge refunded", obj.id, obj.payment_intent);
+        if (obj.payment_intent) {
+          await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(pending_payment,pending,scheduled)`, {
+            method: "PATCH", body: { status: "cancelled" } });
+          await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=eq.completed`, {
+            method: "PATCH",
+            body: { status: "disputed", dispute_reason: "stripe_refund_after_completion" } });
+        }
         break;
       }
     }

@@ -111,7 +111,10 @@ export async function ensureConnectAccount(userId, email, name) {
     } } },
     metadata: { supabase_user_id: userId },
     include: ["configuration.recipient", "identity", "requirements"],
-  }, { idempotencyKey: `connect-acct-v2-${userId}` });
+  }, { idempotencyKey: `connect-acct-v2-${userId}-${
+      existing?.stripe_account_id
+        ? existing.stripe_account_id.slice(-8)
+        : Math.random().toString(36).slice(2, 10)}` });
   await savePayoutAccount(userId, account.id, false);
   return { user_id: userId, stripe_account_id: account.id,
            stripe_onboarding_complete: false };

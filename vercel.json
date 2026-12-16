@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/release-payout", "schedule": "0 14 * * *" }
+  ]
+}

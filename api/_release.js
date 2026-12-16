@@ -86,7 +86,9 @@ export async function releaseOne(payout, releasedBy) {
   // what releases the payout — no candidate confirmation and no
   // dispute-window wait. (A disputed booking is not "completed", so it
   // is already excluded above.)
-  if (payout.status === "paid")
+  // A payout marked paid with the province share still held (older
+  // releases) must stay retryable for the admin share only.
+  if (payout.status === "paid" && (payout.admin_transfer_id || !payout.admin_cents))
     return { payout_id: payout.id, released: true, already_paid: true };
 
   const transferGroup = `booking_${booking.id}`;
@@ -140,16 +142,25 @@ export async function releaseOne(payout, releasedBy) {
           ...(sourceTransaction ? { source_transaction: sourceTransaction } : {}),
           metadata: { payout_id: payout.id, share: "provider_70" },
         },
-        { idempotencyKey: `payout_${payout.id}_provider_src` }
+        { idempotencyKey: `payout_${payout.id}_provider_${provAcct.stripe_account_id.slice(-8)}` }
       );
       payout.provider_transfer_id = t.id;
+      // Persist immediately: a crash after this point must not lose
+      // the transfer ID (Stripe idempotency keys expire in 24h).
+      try { await db(`payouts?id=eq.${payout.id}`, { method: "PATCH",
+        body: { provider_transfer_id: t.id } }); } catch {}
     } catch (e) {
       console.error("provider transfer failed", payout.id, e);
       return { ...result, error: "stripe_transfer_failed", detail: friendlyTransferError(e) };
     }
   }
 
-  // 30% → province admin (held as platform treasury if none onboarded)
+  // 30% → province admin. If it cannot go out yet (no admin assigned,
+  // bank not linked, transfer failed) the payout stays PENDING with
+  // the provider transfer recorded, so admin/cron retry releases just
+  // the province share later — it is never stranded as "paid".
+  if (!payout.admin_transfer_id && payout.admin_cents > 0 && !payout.admin_user_id)
+    result.admin_share = "held_treasury";
   if (!payout.admin_transfer_id && payout.admin_user_id) {
     const { acct: adminAcct } = await payoutAccount(payout.admin_user_id);
     if (adminAcct?.stripe_account_id && adminAcct.stripe_onboarding_complete) {
@@ -164,9 +175,11 @@ export async function releaseOne(payout, releasedBy) {
             ...(sourceTransaction ? { source_transaction: sourceTransaction } : {}),
             metadata: { payout_id: payout.id, share: "province_30" },
           },
-          { idempotencyKey: `payout_${payout.id}_admin_src` }
+          { idempotencyKey: `payout_${payout.id}_admin_${adminAcct.stripe_account_id.slice(-8)}` }
         );
         payout.admin_transfer_id = t.id;
+        try { await db(`payouts?id=eq.${payout.id}`, { method: "PATCH",
+          body: { admin_transfer_id: t.id } }); } catch {}
       } catch (e) {
         console.error("province transfer failed", payout.id, e);
         result.admin_share = "held_treasury";
@@ -177,25 +190,28 @@ export async function releaseOne(payout, releasedBy) {
     }
   }
 
+  const fullyPaid = !!payout.provider_transfer_id &&
+    (!payout.admin_cents || !!payout.admin_transfer_id);
+  const finalStatus = fullyPaid ? "paid" : "pending";
   const paidAt = new Date().toISOString();
   let patched = false;
   for (const body of [
-    { status: "paid", province: payout.province, gross_cents: payout.gross_cents,
+    { status: finalStatus, province: payout.province, gross_cents: payout.gross_cents,
       provider_cents: payout.provider_cents, admin_cents: payout.admin_cents,
       provider_user_id: payout.provider_user_id, admin_user_id: payout.admin_user_id || null,
       provider_transfer_id: payout.provider_transfer_id,
       admin_transfer_id: payout.admin_transfer_id || null,
-      released_by: releasedBy, paid_at: paidAt },
-    { status: "paid", stripe_transfer_id: payout.provider_transfer_id,
+      released_by: releasedBy, ...(fullyPaid ? { paid_at: paidAt } : {}) },
+    { status: finalStatus, stripe_transfer_id: payout.provider_transfer_id,
       amount_cents: payout.provider_cents, amount: payout.provider_cents / 100,
-      paid_at: paidAt, released_at: paidAt },
-    { status: "paid", paid_at: paidAt },
+      ...(fullyPaid ? { paid_at: paidAt, released_at: paidAt } : {}) },
+    { status: finalStatus, ...(fullyPaid ? { paid_at: paidAt } : {}) },
   ]) {
     try { await db(`payouts?id=eq.${payout.id}`, { method: "PATCH", body }); patched = true; break; }
     catch (e) { console.warn("payout patch fallback:", e.message); }
   }
   if (!patched) throw new Error("payout_status_update_failed");
-  try {
+  if (fullyPaid) try {
     await db(`bookings?id=eq.${booking.id}`, {
       method: "PATCH",
       body: { payout_released: true },
@@ -213,6 +229,6 @@ export async function releaseOne(payout, releasedBy) {
           ...payoutReleasedEmail({ payout, booking, share }) });
     } catch (e) { console.warn("payout email failed:", e.message); }
   }
-  return { ...result, released: true };
+  return { ...result, released: fullyPaid, provider_released: true };
 }
 

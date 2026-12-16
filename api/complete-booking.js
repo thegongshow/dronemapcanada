@@ -190,10 +190,18 @@ async function complete(req, res, user, body) {
   }
   if (booking.status !== "scheduled")
     return bad(res, "booking_not_scheduled");
+  // No self-completion for payout, and a provider cannot complete a
+  // session before its scheduled date (admin on-behalf test/correction
+  // path excepted).
+  if (!onBehalf && booking.candidate_id && booking.candidate_id === user.id)
+    return bad(res, "self_booking_not_completable");
+  if (!onBehalf && booking.scheduled_date && value.date < booking.scheduled_date)
+    return bad(res, "completion_before_scheduled_date");
 
   const now = new Date();
-  await db(`bookings?id=eq.${booking.id}`, {
-    method: "PATCH",
+  // Conditional transition: a dispute landing first wins the race.
+  const transitioned = await db(`bookings?id=eq.${booking.id}&status=eq.scheduled`, {
+    method: "PATCH", prefer: "return=representation",
     body: {
       status: "completed",
       completed_at: now.toISOString(),
@@ -213,6 +221,7 @@ async function complete(req, res, user, body) {
       dispute_window_ends: now.toISOString(),
     },
   });
+  if (!transitioned?.length) return bad(res, "booking_not_scheduled");
 
   // Create the pending 70/30 payout (split incl. tax).
   const payout = await ensurePayout(booking, providerUserId);
@@ -285,14 +294,17 @@ async function confirmOrDispute(req, res, user, body) {
     return res.status(200).json({ ok: true, payout_ready: true,
       payout_id: payout?.id || null, payout_release: release });
   }
-  const reason = String(body.reason || "").trim();
+  const reason = String(body.reason || "").trim().slice(0, 1000);
   if (!reason) return bad(res, "dispute_reason_required");
   if (!["scheduled", "completed"].includes(booking.status))
     return bad(res, "booking_not_disputable");
   const [payout] = await db(`payouts?booking_id=eq.${booking.id}&select=status`);
   if (payout?.status === "paid") return bad(res, "payout_already_released");
-  await db(`bookings?id=eq.${booking.id}`, {
-    method: "PATCH", body: { status: "disputed", dispute_reason: reason } });
+  const disputed = await db(
+    `bookings?id=eq.${booking.id}&status=in.(scheduled,completed)`, {
+    method: "PATCH", prefer: "return=representation",
+    body: { status: "disputed", dispute_reason: reason } });
+  if (!disputed?.length) return bad(res, "booking_not_disputable");
   return res.status(200).json({ ok: true });
 }
 
@@ -302,7 +314,9 @@ export default async function handler(req, res) {
   const user = await requireUser(req);
   if (!user) return res.status(401).json({ error: "sign_in_required" });
   const body = req.body || {};
-  if (!body.booking_id) return bad(res, "booking_id_required");
+  if (!body.booking_id ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.booking_id))
+    return bad(res, "booking_id_required");
   try {
     if (body.action === "complete") return await complete(req, res, user, body);
     if (["confirm", "dispute"].includes(body.action))

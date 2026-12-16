@@ -17,6 +17,10 @@ export default async function handler(req, res) {
   const { type, name, city, province, target_email, role } = req.body || {};
   try {
     if (type === "welcome_provider") {
+      const [ownProvider] = await db(
+        `provider_profiles?user_id=eq.${user.id}&select=id`).catch(() => []);
+      if (!ownProvider)
+        return res.status(403).json({ error: "provider_only" });
       const welcome = await sendEmail({ to: user.email,
         ...welcomeProviderEmail({ name, city, province }) });
       let payoutSetup = null;

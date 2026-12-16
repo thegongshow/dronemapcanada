@@ -32,6 +32,7 @@ export async function db(path, { method = "GET", body, prefer } = {}) {
       ...(prefer ? { Prefer: prefer } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
   });
   const text = await r.text();
   const data = text ? JSON.parse(text) : null;
@@ -72,6 +73,7 @@ export async function stripe(path, params = {}, { idempotencyKey } = {}) {
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: form.toString(),
+    signal: AbortSignal.timeout(20000),
   });
   const data = await r.json();
   if (!r.ok) throw new Error(`stripe ${path}: ${data?.error?.message || r.status}` +
@@ -97,6 +99,7 @@ export async function stripeV2(path, body, { method = "POST", idempotencyKey } =
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
   });
   const data = await r.json().catch(() => null);
   if (!r.ok) {

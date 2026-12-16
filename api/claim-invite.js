@@ -12,6 +12,9 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
   const user = await requireUser(req);
   if (!user?.email) return res.status(401).json({ error: "sign_in_required" });
+  // Role grants are email-keyed: only a confirmed email may claim one.
+  if (!user.email_confirmed_at && !user.confirmed_at)
+    return res.status(200).json({ claimed: false, reason: "email_unconfirmed" });
 
   try {
     const email = user.email.toLowerCase();

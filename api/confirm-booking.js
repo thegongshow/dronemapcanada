@@ -83,13 +83,13 @@ export default async function handler(req, res) {
     for (const session of sessions) {
       if (session.payment_status !== "paid") { reasons.push("session_unpaid"); continue; }
       const metaId = session.metadata?.booking_id;
+      // Linkage only by booking metadata or stored session id — never
+      // by email alone (a cheaper/older paid session must not confirm
+      // a different pending booking).
       const booking =
         pending.find((b) => metaId && b.id === metaId) ||
         pending.find((b) => b.stripe_checkout_session_id &&
-          b.stripe_checkout_session_id === session.id) ||
-        pending.find((b) => session.customer_email && b.candidate_email &&
-          b.candidate_email.toLowerCase() === session.customer_email.toLowerCase() &&
-          (isAdmin || !b.candidate_id || b.candidate_id === user?.id));
+          b.stripe_checkout_session_id === session.id);
       if (!booking) { reasons.push(metaId ? "booking_not_pending_or_not_yours" : "no_booking_match"); continue; }
       if (!isAdmin && booking.candidate_id && booking.candidate_id !== user?.id) {
         reasons.push("candidate_mismatch"); continue;
@@ -97,6 +97,7 @@ export default async function handler(req, res) {
       const updated = await confirmPaidBooking({
         bookingId: booking.id, sessionId: session.id,
         paymentIntent: session.payment_intent,
+        amountTotal: session.amount_total, currency: session.currency,
       });
       if (updated)
         return res.status(200).json({ confirmed: true, booking_id: booking.id });

@@ -47,6 +47,44 @@ export default async function handler(req, res) {
   const user = await requireUser(req);
   if (!user?.email) return res.status(401).json({ error: "sign_in_required" });
   if (req.body?.action === "my_bookings") return myBookings(req, res);
+  // Tax settings live behind the server: tax_number is not readable
+  // through the public catalogue (column-level grants), so Studio
+  // reads/writes its own via here. Platform admin may set any
+  // provider's (admin add-provider flow).
+  if (["provider_tax_get", "provider_tax_update"].includes(req.body?.action)) {
+    try {
+      const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
+      const isAdmin = me?.role === "platform_admin";
+      const pid = /^[0-9a-f-]{36}$/i.test(req.body.provider_id || "")
+        ? req.body.provider_id : null;
+      const [prov] = pid
+        ? await db(`provider_profiles?id=eq.${pid}&select=id,user_id,tax_number,charge_taxes,tax_rates`)
+        : await db(`provider_profiles?user_id=eq.${user.id}&select=id,user_id,tax_number,charge_taxes,tax_rates`);
+      if (!prov) return res.status(404).json({ error: "provider_not_found" });
+      if (!isAdmin && prov.user_id !== user.id)
+        return res.status(403).json({ error: "provider_only" });
+      if (req.body.action === "provider_tax_get")
+        return res.status(200).json({ tax_number: prov.tax_number || "",
+          charge_taxes: !!prov.charge_taxes, tax_rates: prov.tax_rates || [] });
+      const taxNumber = String(req.body.tax_number || "").trim().slice(0, 32);
+      const chargeTaxes = !!req.body.charge_taxes;
+      if (chargeTaxes && !taxNumber)
+        return res.status(400).json({ error: "tax_number_required",
+          message: "Enter your tax number to charge taxes." });
+      const rates = (Array.isArray(req.body.tax_rates) ? req.body.tax_rates : [])
+        .slice(0, 4)
+        .map((x) => ({ label: String(x.label || "").slice(0, 16),
+          rate: Math.min(30, Math.max(0, Number(x.rate) || 0)) }))
+        .filter((x) => x.label);
+      await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
+        body: { tax_number: taxNumber || null, charge_taxes: chargeTaxes,
+          tax_rates: rates } });
+      return res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error("provider tax failed", e);
+      return res.status(500).json({ error: "tax_failed" });
+    }
+  }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
   if (req.body?.action === "delete_account") {
     try { return await deleteAccount(req, res, user); }
@@ -59,6 +97,8 @@ export default async function handler(req, res) {
 
   try {
     const email = user.email.toLowerCase();
+    if (!user.email_confirmed_at && !user.confirmed_at)
+      return res.status(200).json({ claimed: false, reason: "email_unconfirmed" });
     const [profile] = await db(
       `profiles?id=eq.${user.id}&select=role,display_name,email`);
 

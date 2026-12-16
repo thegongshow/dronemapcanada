@@ -29,30 +29,41 @@ export async function deleteAccount(req, res, user) {
     return res.status(400).json({ error: "confirm_email_mismatch",
       message: "Type your account email exactly to confirm deletion." });
 
-  const [profile] = await db(
-    `profiles?id=eq.${user.id}&select=role,province_admin_code`).catch(() => []);
+  // Fail closed: a lookup error must never read as "nothing blocks
+  // deletion".
+  let profile, provinceRows, bookings, payouts, providerRow;
+  try {
+    [profile] = await db(
+      `profiles?id=eq.${user.id}&select=role,province_admin_code`);
   if (profile?.role === "platform_admin")
     return blocked(res,
       "Platform admin accounts can't be deleted here. Transfer admin panel access to another account first.");
-  const provinceRows = await db(
-    `provinces?or=(admin_user_id.eq.${user.id},admin_email.eq.${encodeURIComponent(user.email.toLowerCase())})&select=code`
-  ).catch(() => []);
+    provinceRows = await db(
+      `provinces?or=(admin_user_id.eq.${user.id},admin_email.eq.${encodeURIComponent(user.email.toLowerCase())})&select=code`);
   if (profile?.role === "province_admin" || profile?.province_admin_code ||
       (provinceRows || []).length)
     return blocked(res,
       "Provincial admin accounts can't be deleted while assigned to a province. Ask the platform admin to remove or reassign your province first.");
 
-  const bookings = await db(
-    `bookings?or=(candidate_id.eq.${user.id},provider_user_id.eq.${user.id})` +
-    `&select=id,status,candidate_id,provider_user_id`).catch(() => []);
+    bookings = await db(
+      `bookings?or=(candidate_id.eq.${user.id},provider_user_id.eq.${user.id})` +
+      `&select=id,status,candidate_id,provider_user_id`);
+    [providerRow] = await db(
+      `provider_profiles?user_id=eq.${user.id}&select=id`);
+    payouts = await db(
+      `payouts?or=(provider_user_id.eq.${user.id},admin_user_id.eq.${user.id}` +
+      (providerRow ? `,provider_id.eq.${providerRow.id}` : "") +
+      `)&select=id,status,provider_user_id,admin_user_id,provider_id`);
+  } catch (e) {
+    console.error("delete-account safety check failed", e.message);
+    return blocked(res,
+      "We couldn't verify your account is safe to delete right now. Please try again shortly.");
+  }
   if ((bookings || []).some((b) => ACTIVE_BOOKING.includes(b.status)))
     return blocked(res,
       "You have an upcoming or disputed booking. Complete, cancel, or resolve it before deleting your account.");
 
-  const payouts = await db(`payouts?select=*`).catch(() => []);
-  if ((payouts || []).some((p) =>
-    ACTIVE_PAYOUT.includes(p.status) &&
-    (p.provider_user_id === user.id || p.admin_user_id === user.id)))
+  if ((payouts || []).some((p) => ACTIVE_PAYOUT.includes(p.status)))
     return blocked(res,
       "You have a pending payout. Wait for it to be released before deleting your account.");
 
@@ -68,6 +79,11 @@ export async function deleteAccount(req, res, user) {
     await db(`reviews?candidate_id=eq.${user.id}`, {
       method: "PATCH",
       body: { candidate_id: null, candidate_name: "Deleted candidate" },
+    }).catch(() => {});
+    await db(`service_records?candidate_id=eq.${user.id}`, {
+      method: "PATCH",
+      body: { candidate_id: null, candidate_name: "Deleted candidate",
+              candidate_email: null },
     }).catch(() => {});
   } catch (e) {
     console.error("delete-account detach failed", e.message);

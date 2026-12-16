@@ -27,7 +27,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "guest_details_required",
       message: "Enter your name and a valid email to book as a guest." });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduled_date) ||
-      !/^\d{2}:\d{2}(:\d{2})?$/.test(scheduled_time))
+      isNaN(Date.parse(scheduled_date + "T12:00:00Z")) ||
+      !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(scheduled_time))
     return res.status(400).json({ error: "invalid_schedule" });
   // Reject dates clearly in the past (one-day grace for time zones).
   const grace = new Date(Date.now() - 36 * 3600 * 1000).toISOString().slice(0, 10);
@@ -84,6 +85,10 @@ export default async function handler(req, res) {
       } catch (e) { console.warn("payout account check skipped", e.message); }
     }
 
+    if (user && service.provider_user_id && user.id === service.provider_user_id)
+      return res.status(400).json({ error: "self_booking",
+        message: "You can't book your own service." });
+
     // Slot conflict: overlapping pending (last 30 min) or scheduled booking.
     const toMin = (t) => { const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + m; };
     const startMin = toMin(scheduled_time);
@@ -127,9 +132,9 @@ export default async function handler(req, res) {
     }
     const subtotal_cents = service.price_cents;
     const taxLines =
-      prov?.charge_taxes && Array.isArray(prov.tax_rates)
+      prov?.charge_taxes && prov?.tax_number && Array.isArray(prov.tax_rates)
         ? prov.tax_rates
-            .filter((x) => Number(x.rate) > 0)
+            .filter((x) => Number(x.rate) > 0 && Number(x.rate) <= 30)
             .map((x) => ({
               label: x.label,
               rate: Number(x.rate),
@@ -156,8 +161,8 @@ export default async function handler(req, res) {
         tax_cents,
         tax_breakdown: taxLines,
         total_cents,
-        notes: notes || null,
-        aircraft: aircraft || null,
+        notes: notes ? String(notes).slice(0, 1000) : null,
+        aircraft: aircraft ? String(aircraft).slice(0, 200) : null,
         candidate_name: candidateName || null,
         candidate_email: candidateEmail,
     };
@@ -189,8 +194,11 @@ export default async function handler(req, res) {
           : "Guest booking is temporarily unavailable. Please create an account or try again shortly." });
     }
 
-    const session = await stripe("checkout/sessions", {
+    let session;
+    try {
+    session = await stripe("checkout/sessions", {
       mode: "payment",
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
       currency: "cad",
       customer_email: candidateEmail,
       line_items: [
@@ -212,7 +220,14 @@ export default async function handler(req, res) {
         : `${siteUrl()}/#/booking-confirmed?session_id={CHECKOUT_SESSION_ID}` +
           `&email=${encodeURIComponent(candidateEmail)}&name=${encodeURIComponent(candidateName)}`,
       cancel_url: `${siteUrl()}/#/services/${encodeURIComponent(service.id)}?cancelled=1`,
-    });
+    }, { idempotencyKey: `checkout_booking_${booking.id}` });
+    } catch (e) {
+      // Don't leave a pending booking squatting the slot with no
+      // payable session attached.
+      try { await db(`bookings?id=eq.${booking.id}&status=eq.pending_payment`,
+        { method: "PATCH", body: { status: "cancelled" } }); } catch {}
+      throw e;
+    }
 
     if (!booking.unrecorded) {
       try {

@@ -186,11 +186,11 @@ export function inviteEmail({ name, role, province, url, existing }) {
   const what = role === "province_admin"
     ? `provincial admin${province ? ` for ${province}` : ""}`
     : role === "platform_admin" ? "platform admin"
-    : role === "platform_admin"
-    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
     : role === "provider" ? "reviewer" : "pilot";
   const subject = `You're invited to join Drone Map Canada as a ${what}`;
-  const next = role === "province_admin"
+  const next = role === "platform_admin"
+    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
+    : role === "province_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, your province desk${province ? ` for ${esc(province)}` : ""} is assigned to you automatically. You'll then get a secure link to connect your bank account so your 30% provincial share can be paid to you.</p>`
     : role === "provider"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll be guided through setting up your reviewer profile, services, and prices. Pilots can then find you on the map, book, and pay securely into escrow — you receive 70% of each booking total (including 70% of any tax collected) after completion.</p>`

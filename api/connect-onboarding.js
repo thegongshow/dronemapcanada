@@ -47,6 +47,14 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: "user_not_found" });
       return res.status(200).json(await unlinkConnectAccount(targetId));
     }
+    // Only reviewers / provincial / platform admins get a payout
+    // account — a plain candidate must not mint Connect accounts.
+    const [ownProvider] = await db(
+      `provider_profiles?user_id=eq.${user.id}&select=id`).catch(() => []);
+    if (!ownProvider && !["provider", "province_admin", "platform_admin"]
+        .includes(profile?.role))
+      return res.status(403).json({ error: "provider_or_admin_only",
+        message: "Payout setup is for reviewers and provincial admins." });
     const role = profile?.role === "province_admin" ||
       (profile?.role === "platform_admin" && profile?.province_admin_code)
       ? "province_admin" : "provider";

@@ -924,15 +924,12 @@ function orderedServices(list){
 async function sbLoadCatalog(){
   if(!SB_LIVE) return;
   try{
-    const [pr,sv,pv] = await Promise.all([
-      sb.from("provider_profiles").select("*").order("created_at"),
-      sb.from("services").select("*").order("created_at"),
-      sb.from("provinces").select("*")]);
-    /* Provincial assignments first: a catalogue error must not skip
-       them, and the server list replaces any stale local copy (a new
-       platform admin's browser has no local assignments saved). */
-    if(pv.data){ DB.provinceAdmins={};
-      pv.data.forEach(r=>{ if(r.code&&r.admin_email) DB.provinceAdmins[r.code]=r.admin_email; }); }
+    /* Explicit public columns only: tax_number and invited_email are
+       private (column-level grants) and must never reach the browser
+       catalogue. Province admin emails come from the server list. */
+    const [pr,sv] = await Promise.all([
+      sb.from("provider_profiles").select("id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at").order("created_at"),
+      sb.from("services").select("*").order("created_at")]);
     if(pr.error) throw pr.error; if(sv.error) throw sv.error;
     /* Only swap in the DB catalogue when providers AND services both
        load and match. Anon RLS can return services with zero provider
@@ -964,8 +961,12 @@ async function sbLoadProvinceAdmins(force){
     const r=await sbApi("/api/invite",{action:"list_province_admins"});
     if(r&&r.province_admins){
       const before=JSON.stringify(DB.provinceAdmins);
-      DB.provinceAdmins=r.province_admins; saveDB();
-      if(JSON.stringify(DB.provinceAdmins)!==before&&location.hash.startsWith("#/platform"))render();
+      DB.provinceAdmins=r.province_admins;
+      let invitedChanged=false;
+      (r.invited_providers||[]).forEach(x=>{const p=providerById(x.id);
+        if(p&&p.invitedEmail!==x.email){p.invitedEmail=x.email;invitedChanged=true;}});
+      saveDB();
+      if((invitedChanged||JSON.stringify(DB.provinceAdmins)!==before)&&location.hash.startsWith("#/platform"))render();
     }
   }catch(e){ console.warn("Province admins load failed",e); }
 }
@@ -1047,12 +1048,12 @@ async function sbSyncProfile(){
     }
   }catch(e){ /* invite stays claimable on next sign-in */ }
   /* Claim an admin-invited provider profile matching this email, if any. */
-  let {data:pp} = await sb.from("provider_profiles").select("*").eq("user_id",sbUser.id).maybeSingle();
+  let {data:pp} = await sb.from("provider_profiles").select("id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at").eq("user_id",sbUser.id).maybeSingle();
   const needsBackfill = pp && SERVICES.some(s=>s.providerId===pp.id&&s.providerUserId!==sbUser.id);
   if(!pp || needsBackfill){
     try{ const res = await sbApi("/api/claim-provider",{});
       if(res && (res.claimed || res.backfilled)){ await sbLoadCatalog();
-        const again = await sb.from("provider_profiles").select("*").eq("user_id",sbUser.id).maybeSingle();
+        const again = await sb.from("provider_profiles").select("id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at").eq("user_id",sbUser.id).maybeSingle();
         pp = again.data;
         const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
         if(pr.data) sbProfile = pr.data;
@@ -1998,7 +1999,7 @@ function wireBookingActions(){
             provider_id:b.providerId,provider_user_id:b.providerUserId||null,
             candidate_id:currentUser().id,candidate_name:b.candidateName,rating,
             province:b.province,status:"pending",
-            comment:$("#revText").value.trim()||null}).select("*").single();
+            comment:$("#revText").value.trim()||null}).select("id,display_name,city").single();
           if(error)return toast(/status|province|column/.test(error.message)
             ?"Reviews are screened before they appear publicly."
             :error.message);
@@ -2237,7 +2238,7 @@ function viewOnboarding(){
           pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
           credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
           availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))})
-          .select("*").single();
+          .select("id,display_name,city").single();
         if(error)throw error;
         const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
         const qualified=OFFERINGS.filter(o=>
@@ -2512,6 +2513,12 @@ function viewStudio(params){
     <div class="tabs">${[["overview","Overview"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="#/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords"});
+  if(tab==="profile"&&SB_LIVE)sbApi("/api/claim-provider",{action:"provider_tax_get",provider_id:p.id})
+    .then(r=>{if(!r)return;p.taxNumber=r.tax_number||"";p.chargeTaxes=!!r.charge_taxes;
+      if(r.tax_rates&&r.tax_rates.length)p.taxRates=r.tax_rates;
+      const tn=$("#pfTaxNumber"),ct=$("#pfChargeTax");
+      if(tn)tn.value=p.taxNumber;if(ct)ct.checked=p.chargeTaxes;})
+    .catch(()=>{});
   const add=$("#svcAdd");if(add)add.addEventListener("click",async()=>{
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
     const price=+$("#svcPrice").value||o.price;
@@ -2524,7 +2531,7 @@ function viewStudio(params){
         provider_id:p.id,provider_user_id:p.userId||currentUser().id,provider_name:p.name,
         title:o.title,description:o.desc,includes:o.includes,service_type:typeMap[o.key],
         offering_key:o.key,price_cents:Math.round(price*100),price_unit:o.unit,duration_min:o.durationMin,
-        is_active:!!p.verified,province:p.province,city:p.city,lat:p.lat,lng:p.lng}).select("*").single();
+        is_active:!!p.verified,province:p.province,city:p.city,lat:p.lat,lng:p.lng}).select("id,display_name,city").single();
       if(error){add.disabled=false;add.textContent="Add service";
         return toast("Service couldn't be added: "+error.message);}
       const byId={};PROVIDERS.forEach(x=>byId[x.id]=x);
@@ -2633,11 +2640,11 @@ function viewStudio(params){
     SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.city=p.city);
     if(SB_LIVE){
       const {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,
-        years_experience:p.years,service_area:p.serviceArea,bio:p.bio,
-        tax_number:p.taxNumber||null,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates}).eq("id",p.id);
-      if(error)return toast(/tax_|charge_taxes/.test(error.message)
-        ?"Tax settings couldn't be saved. Please try again."
-        :error.message);
+        years_experience:p.years,service_area:p.serviceArea,bio:p.bio}).eq("id",p.id);
+      if(error)return toast(error.message);
+      try{await sbApi("/api/claim-provider",{action:"provider_tax_update",provider_id:p.id,
+        tax_number:p.taxNumber,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates});}
+      catch(e){return toast(e.message||"Tax settings couldn't be saved. Please try again.");}
     }
     saveDB();toast("Profile & tax settings saved.");render();});
 }
@@ -2706,7 +2713,7 @@ function adminMapPins(){
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
   if(!["map","overview","provinces","providers","transactions","records","reviews"].includes(tab))tab="map";
-  if(tab==="provinces")sbLoadProvinceAdmins();
+  if(tab==="provinces"||tab==="providers")sbLoadProvinceAdmins();
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";
@@ -2883,7 +2890,7 @@ function viewPlatform(params){
           tax_rates:defaultTaxRates(prov),
           credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
           availability:[1,2,3,4,5].map(d=>({day:d,start:"09:00",end:"17:00"}))})
-          .select("*").single();
+          .select("id,display_name,city").single();
         if(error)throw error;
         const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
         const {error:se}=await sb.from("services").insert(OFFERINGS.map(o=>({
