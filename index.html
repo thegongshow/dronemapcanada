@@ -279,6 +279,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .platform-page .stat-card{padding:8px 14px}.platform-page .stat-card b{font-size:20px}
 .platform-page .stat-card span{font-size:11px}
 .platform-page .tabs{margin-top:8px}.platform-page .tabs a{padding:6px 14px;font-size:13px}
+.admin-groups{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.admin-groups a{padding:10px 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);font-weight:800;font-size:14px;min-height:44px;display:inline-flex;align-items:center;gap:7px}
+.admin-groups a.active{background:var(--teal);color:#fff;border-color:var(--teal-text)}
+.admin-groups .grp-badge{background:var(--signal,#b45309);color:#fff;border-radius:999px;font-size:11px;font-weight:800;padding:1px 7px;line-height:1.5}
+.admin-subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:16px;width:fit-content;max-width:100%}
+.admin-subtabs a{padding:8px 15px;border-radius:999px;font-weight:700;font-size:13.5px;min-height:40px;display:inline-flex;align-items:center;color:var(--muted)}
+.admin-subtabs a.active{background:var(--secondary,#e3edea);color:var(--ink)}
+.admin-group-note{margin-top:10px}
+@media(max-width:640px){.admin-groups{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.admin-groups::-webkit-scrollbar{display:none}.admin-groups a{flex:0 0 auto}.admin-subtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%}.admin-subtabs::-webkit-scrollbar{display:none}.admin-subtabs a{flex:0 0 auto}}
 .prov-panel{padding:6px 22px 10px;margin-top:12px}
 .prov-table{font-size:13.5px}
 .prov-table th{padding:12px 12px 8px;border-bottom:1.5px solid var(--line)}
@@ -2965,7 +2974,7 @@ function adminMapPins(){
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
-  if(!["map","overview","provinces","providers","transactions","records","reviews"].includes(tab))tab="map";
+  if(!["map","invite","provinces","providers","transactions","records","payouts","reviews"].includes(tab))tab="map";
   if(tab==="provinces"||tab==="providers")sbLoadProvinceAdmins();
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
@@ -3052,13 +3061,22 @@ function viewPlatform(params){
       :`<div class="empty"><h3>No ${esc(rf)} reviews</h3><p>Reviews awaiting screening will appear here.</p></div>`}</div>`;
   }
   document.title="Admin panel — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1><p class="sub">Everything for running the marketplace: reviewers on the map, invites, provincial admins, bookings, records, payouts, providers, and review screening. Pick a tab below.</p>
+  const pendingReviews=DB.reviews.filter(r=>r.status==="pending").length;
+  const adminGroups=[
+    {label:"Overview",note:"Where your reviewers and trainers are.",tabs:[["map","Map"]]},
+    {label:"People",note:"Invite people, assign provincial admins, and manage reviewer profiles.",tabs:[["invite","Invite"],["provinces","Provinces"],["providers","Providers"]]},
+    {label:"Bookings & money",note:"Bookings, completion records, and the 70/30 payouts.",tabs:[["transactions","Transactions"],["records","Records"],["payouts","Payouts"]]},
+    {label:"Quality",note:"Screen reviews before they go public.",badge:pendingReviews,tabs:[["reviews","Reviews"+(pendingReviews?" ("+pendingReviews+" pending)":"")]]}];
+  const activeGroup=adminGroups.find(g=>g.tabs.some(t=>t[0]===tab))||adminGroups[0];
+  $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1><p class="sub">Pick a group, then a tab. Everything is still here — just sorted.</p>
     <div class="stat-cards">
       <div class="stat-card"><b>${money(escrow)}</b><span>In escrow</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.adminCents,0))}</b><span>Provincial 30% pending</span></div>
       <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
-    <div class="tabs">${[["map","Map"],["invite","Invite"],["provinces","Provinces"],["transactions","Transactions"],["records","Records"],["payouts","Payouts"],["providers","Providers"],["reviews","Reviews"+(DB.reviews.some(r=>r.status==="pending")?" ("+DB.reviews.filter(r=>r.status==="pending").length+" pending)":"")]].map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <nav class="admin-groups" aria-label="Admin groups">${adminGroups.map(g=>`<a href="#/platform?tab=${g.tabs[0][0]}" class="${g===activeGroup?"active":""}" ${g===activeGroup?'aria-current="true"':""}>${g.label}${g.badge?`<span class="grp-badge">${g.badge}</span>`:""}</a>`).join("")}</nav>
+    ${activeGroup.tabs.length>1?`<nav class="admin-subtabs" aria-label="${activeGroup.label} tabs">${activeGroup.tabs.map(t=>`<a href="#/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>`:""}
+    <p class="fine admin-group-note">${activeGroup.note}</p>
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true});
   if(tab==="map"){initMap(adminMapPins(),"",{admin:true});wireFindMe();}
