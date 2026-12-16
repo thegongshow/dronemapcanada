@@ -12,7 +12,7 @@
 //     name match must be unambiguous.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, welcomeProviderEmail } from "./_email.js";
-import { emailPayoutSetup } from "./_connect.js";
+import { emailPayoutSetup, refreshOnboardingStatus, fetchConnectStatus } from "./_connect.js";
 import { myBookings, adminClearBookings, adminReassignBooking } from "./_bookings.js";
 import { deleteAccount } from "./_account.js";
 import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
@@ -39,6 +39,131 @@ async function linkProfile(provider, user) {
     body: { user_id: user.id, invited_email: null },
   });
   await backfill(provider.id, user.id);
+}
+
+
+// Platform-admin only: who has successfully linked Stripe (providers and
+// provincial admins), plus their payout/dispute activity so the main
+// admin can see at a glance that money is flowing and spot disputes.
+// Account ids are masked to the last 8 characters; no bank details ever
+// leave Stripe.
+async function adminStripeStatus(req, res, user) {
+  const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
+  if (me?.role !== "platform_admin")
+    return res.status(403).json({ error: "platform_admin_only" });
+  const safe = (q) => db(q).catch((e) => {
+    console.warn("admin stripe status query skipped", e.message); return []; });
+  const [providers, provinces, profiles, accounts, bookings, payouts] =
+    await Promise.all([
+      safe("provider_profiles?select=id,user_id,display_name,city,province,invited_email,suspended,verified&order=created_at"),
+      safe("provinces?select=code,admin_user_id,admin_name,admin_email"),
+      safe("profiles?select=id,email,display_name,role,province_admin_code"),
+      safe("provider_payout_accounts?select=user_id,stripe_account_id,stripe_onboarding_complete,created_at,updated_at"),
+      safe("bookings?select=id,service_title,provider_id,provider_user_id,provider_name,candidate_name,candidate_email,province,city,scheduled_date,scheduled_time,total_cents,status,dispute_reason,paid_at,completed_at,created_at&order=created_at.desc&limit=1000"),
+      safe("payouts?select=*&order=created_at.desc&limit=1000"),
+    ]);
+  const profileById = new Map((profiles || []).map((x) => [x.id, x]));
+  const profileByEmail = new Map((profiles || [])
+    .filter((x) => x.email).map((x) => [x.email.toLowerCase(), x]));
+  const acctByUser = new Map((accounts || []).map((x) => [x.user_id, x]));
+  // Refresh linked status live from Stripe (webhooks can lag), in parallel.
+  const stripeByUser = new Map();
+  await Promise.all([...acctByUser.entries()].map(async ([userId, acct]) => {
+    let complete = Boolean(acct.stripe_onboarding_complete);
+    let capability = null;
+    if (acct.stripe_account_id) {
+      const refreshed = await refreshOnboardingStatus(acct).catch(() => acct);
+      complete = Boolean(refreshed?.stripe_onboarding_complete);
+      const st = await fetchConnectStatus(acct.stripe_account_id).catch(() => null);
+      if (st) { complete = st.complete; capability = st.capabilityStatus; }
+    }
+    stripeByUser.set(userId, {
+      linked: Boolean(acct.stripe_account_id),
+      complete,
+      capability_status: capability,
+      account_tail: acct.stripe_account_id
+        ? "…" + acct.stripe_account_id.slice(-8) : null,
+      linked_at: acct.created_at || null,
+      updated_at: acct.updated_at || null,
+    });
+  }));
+  const stripeFor = (userId) => userId && stripeByUser.get(userId) || {
+    linked: false, complete: false, capability_status: null,
+    account_tail: null, linked_at: null, updated_at: null };
+  const cents = (v) => Number.isFinite(+v) ? Math.round(+v) : 0;
+  const payoutByBooking = new Map((payouts || []).map((x) => [x.booking_id, x]));
+  function activity(matchBooking, shareKey) {
+    const mine = (bookings || []).filter(matchBooking);
+    const myPayouts = (payouts || []).filter((po) =>
+      mine.some((b) => b.id === po.booking_id));
+    const sum = (rows, key) => rows.reduce((a, x) => a + cents(x[key]), 0);
+    const pending = myPayouts.filter((x) => x.status !== "paid");
+    const paid = myPayouts.filter((x) => x.status === "paid");
+    const lastPaid = paid.map((x) => x.paid_at || x.released_at || x.created_at)
+      .filter(Boolean).sort().pop() || null;
+    return {
+      bookings: mine.length,
+      completed: mine.filter((b) => b.status === "completed").length,
+      disputed: mine.filter((b) => b.status === "disputed").length,
+      pending_cents: sum(pending, shareKey),
+      paid_cents: sum(paid, shareKey),
+      last_payout_at: lastPaid,
+    };
+  }
+  const providerRows = (providers || []).map((p) => {
+    const prof = p.user_id ? profileById.get(p.user_id) : null;
+    return {
+      provider_id: p.id, user_id: p.user_id || null,
+      name: p.display_name, city: p.city, province: p.province,
+      email: prof?.email || p.invited_email || null,
+      claimed: Boolean(p.user_id), suspended: Boolean(p.suspended),
+      verified: Boolean(p.verified),
+      stripe: stripeFor(p.user_id),
+      activity: activity(
+        (b) => b.provider_id === p.id ||
+               (p.user_id && b.provider_user_id === p.user_id),
+        "provider_cents"),
+    };
+  });
+  const provinceRows = (provinces || []).map((r) => {
+    const prof = (r.admin_user_id && profileById.get(r.admin_user_id)) ||
+      (profiles || []).find((x) => x.province_admin_code === r.code) ||
+      (r.admin_email && profileByEmail.get(r.admin_email.toLowerCase())) || null;
+    const userId = prof?.id || r.admin_user_id || null;
+    return {
+      code: r.code, admin_name: prof?.display_name || r.admin_name || null,
+      admin_email: prof?.email || r.admin_email || null,
+      user_id: userId, assigned: Boolean(r.admin_email || prof),
+      stripe: stripeFor(userId),
+      activity: activity((b) => b.province === r.code, "admin_cents"),
+    };
+  }).sort((a, b) => a.code.localeCompare(b.code));
+  const disputes = (bookings || []).filter((b) => b.status === "disputed")
+    .slice(0, 50).map((b) => {
+      const po = payoutByBooking.get(b.id);
+      return {
+        booking_id: b.id, service_title: b.service_title,
+        candidate_name: b.candidate_name, candidate_email: b.candidate_email,
+        provider_name: b.provider_name, province: b.province, city: b.city,
+        scheduled_date: b.scheduled_date, scheduled_time: b.scheduled_time,
+        total_cents: b.total_cents, dispute_reason: b.dispute_reason || "",
+        payout_status: po?.status || null,
+        provider_transfer_id: po?.provider_transfer_id || po?.stripe_transfer_id || null,
+        admin_transfer_id: po?.admin_transfer_id || null,
+      };
+    });
+  const linkedCount = (rows) => rows.filter((x) => x.stripe.complete).length;
+  return res.status(200).json({
+    checked_at: new Date().toISOString(),
+    summary: {
+      providers_total: providerRows.length,
+      providers_linked: linkedCount(providerRows),
+      provinces_assigned: provinceRows.filter((x) => x.assigned).length,
+      provinces_linked: linkedCount(provinceRows),
+      disputed: disputes.length,
+    },
+    providers: providerRows, provinces: provinceRows, disputes,
+  });
 }
 
 export default async function handler(req, res) {
@@ -130,6 +255,11 @@ export default async function handler(req, res) {
       console.error("provider tax failed", e);
       return res.status(500).json({ error: "tax_failed" });
     }
+  }
+  if (req.body?.action === "admin_stripe_status") {
+    try { return await adminStripeStatus(req, res, user); }
+    catch (e) { console.error("admin stripe status failed", e);
+      return res.status(500).json({ error: "stripe_status_failed" }); }
   }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
   if (req.body?.action === "admin_reassign_booking") return adminReassignBooking(req, res);
