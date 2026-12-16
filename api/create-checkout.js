@@ -225,6 +225,7 @@ export default async function handler(req, res) {
       mode: "payment",
       submit_type: "book",
       locale: fr ? "fr-CA" : "en",
+      excluded_payment_method_types: ["wechat_pay"],
       // No payment-method allowlist: Stripe Checkout uses the Dashboard
       // payment-method settings, so card plus Apple Pay / Google Pay
       // wallets show automatically on supported devices/browsers.
@@ -302,6 +303,7 @@ export default async function handler(req, res) {
       console.warn("checkout params rejected, retrying plain:", e1.message);
       delete sessionParams.branding_settings;
       delete sessionParams.custom_text;
+      delete sessionParams.excluded_payment_method_types;
       session = await stripe("checkout/sessions", sessionParams,
         { idempotencyKey: `checkout_booking_${booking.id}_plain` });
     }

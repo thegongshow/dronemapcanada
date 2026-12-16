@@ -2172,15 +2172,13 @@ function viewService(id,params){
         <label>Start time</label>
         <div class="time-grid" id="timeGrid"></div>
         <p class="fine" id="availNote"></p>
-        ${currentUser()?"":`<div id="guestFields" style="border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0">
+        ${currentUser()?"":`<div id="guestFields" style="margin:14px 0">
           <b>Book as a guest</b>
-          <p class="fine" style="margin:6px 0 10px">No account needed. We only need your name and email for your booking record.</p>
           <div class="field"><label for="guestName">Your name</label><input id="guestName" type="text" autocomplete="name" placeholder="Your name"></div>
           <div class="field"><label for="guestEmail">Email</label><input id="guestEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
           <details class="guest-optional"><summary>Create an account too (optional)</summary>
           <label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input id="guestCreateAccount" type="checkbox" style="width:auto;margin-top:3px"> Create an account with this email</label>
           <div class="field" id="guestPasswordWrap" hidden><label for="guestPassword">Choose a password</label><input id="guestPassword" type="password" autocomplete="new-password" placeholder="••••••••"></div></details>
-          <p class="fine">Already have an account? <a href="#/login" style="font-weight:700;text-decoration:underline">Sign in</a>. If you created your account with Google, use Continue with Google — a password won't work unless you reset/set one.</p>
         </div>`}
         <label for="notes">Notes for your reviewer <span class="fine">(optional)</span></label>
         <textarea id="notes" placeholder="Anything your reviewer should know? (aircraft type, goals…)"></textarea>
@@ -2635,22 +2633,18 @@ function viewBookingConfirmed(params){
   const email=params.get("email")||"",name=params.get("name")||"";
   const sessionId=params.get("session_id")||"";
   document.title="Booking confirmed — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page"><div class="empty" style="max-width:680px;margin:40px auto;text-align:left">
-    <p class="eyebrow">Guest booking</p>
+  $("#app").innerHTML=`<div class="wrap page"><div class="empty" style="max-width:560px;margin:40px auto;text-align:center">
     <h1 style="margin:8px 0">Booking received</h1>
-    <p class="body" id="guestConfirmStatus">Thanks${name?", "+esc(name):""}. Your payment is being confirmed and will be held in escrow until your session is completed.${email?" Keep your booking details handy: <b>"+esc(email)+"</b>.":""}</p>
-    <p class="body">No account is needed. If you'd like to track this booking, raise a dispute, or leave a review later, you can optionally create an account using the same email address — this booking will appear in My bookings automatically.</p>
-    <div class="row-actions">
-      <a class="btn" href="#/register?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}">Create an account (optional)</a>
+    <p class="body" id="guestConfirmStatus">Thanks${name?", "+esc(name):""}. Your booking and receipt have been sent to ${email?"<b>"+esc(email)+"</b>":"your email address"}.</p>
+    <div class="row-actions" style="justify-content:center">
       <a class="btn btn-ghost" href="#/login?email=${encodeURIComponent(email)}">Sign in</a>
       <a class="btn btn-ghost" href="#/">Browse training</a>
     </div>
-    <p class="fine">Created your account with Google? Use Continue with Google on the sign-in page — a password won't work unless you reset/set one.</p>
   </div></div>`;
   if(SB_LIVE&&sessionId){
     sbApi("/api/confirm-booking",{session_id:sessionId}).then(r=>{
       const el=$("#guestConfirmStatus");if(!el)return;
-      if(r&&r.confirmed)el.innerHTML="Payment confirmed — your booking is scheduled and held in escrow until your session is completed."+(email?" Keep your booking details handy: <b>"+esc(email)+"</b>.":"");
+      if(r&&r.confirmed)el.innerHTML="Your booking and receipt have been sent to "+(email?"<b>"+esc(email)+"</b>":"your email address")+".";
     }).catch(()=>{});
   }
 }

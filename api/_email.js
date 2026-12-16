@@ -41,7 +41,7 @@ const rows = (pairs) =>
     .join("")}</table>`;
 
 // Low-level send. Returns {sent} / {skipped} — never throws.
-export async function sendEmail({ to, subject, html, text }) {
+export async function sendEmail({ to, subject, html, text, attachments }) {
   if (!emailConfigured() || !to) return { sent: false, skipped: "not_configured" };
   try {
     const r = await fetch("https://api.resend.com/emails", {
@@ -50,7 +50,7 @@ export async function sendEmail({ to, subject, html, text }) {
         Authorization: `Bearer ${env("RESEND_API_KEY")}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from: from(), to: [to], reply_to: replyTo(), subject, html, text }),
+      body: JSON.stringify({ from: from(), to: [to], reply_to: replyTo(), subject, html, text, ...(attachments?.length?{attachments}:{}) }),
     });
     if (!r.ok) {
       console.error("resend", r.status, await r.text());
@@ -87,11 +87,40 @@ function taxRows(booking) {
   return lines.map((l) => [`${l.label} (${l.rate}%)`, money(l.cents)]);
 }
 
+
+function receiptPdf(b){
+  const clean=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e]/g,"-").replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+  const lines=[
+    ["Service",b.service_title||"-"],["Reviewer",b.provider_name||"-"],
+    ["Location",[b.city,b.province].filter(Boolean).join(", ")||"-"],
+    ["Date",b.scheduled_date||"-"],["Start time",String(b.scheduled_time||"").slice(0,5)],
+    ["Subtotal",money(b.subtotal_cents ?? (splitBaseCents(b)-(b.tax_cents||0)))],
+    ...taxRows(b),
+    ...(platformFeeOf(b)>0?[["Platform booking fee",money(platformFeeOf(b))]]:[]),
+    ["Total paid",money(b.total_cents)]];
+  let y=690; let content=`0.043 0.106 0.180 rg 0 742 612 50 re f\n0.008 0.518 0.780 rg 48 756 34 24 re f\n1 1 1 rg BT /F2 11 Tf 58 764 Td (D) Tj ET\nBT /F2 20 Tf 96 762 Td (Drone Map Canada) Tj ET\n0.063 0.137 0.227 rg BT /F2 22 Tf 48 712 Td (Booking receipt) Tj ET\n0.322 0.420 0.502 rg BT /F1 11 Tf 48 ${y} Td (Payment held in escrow until your session is completed.) Tj ET\n`;
+  y-=28;
+  for(const [k,v] of lines){content+=`0.835 0.886 0.937 RG 48 ${y-8} m 564 ${y-8} l S\n0.322 0.420 0.502 rg BT /F1 11 Tf 48 ${y} Td (${clean(k)}) Tj ET\n0.063 0.137 0.227 rg BT /F2 11 Tf 390 ${y} Td (${clean(v).slice(0,42)}) Tj ET\n`;y-=30;}
+  content+=`0.322 0.420 0.502 rg BT /F1 10 Tf 48 ${y-10} Td (Drone Map Canada - dronemapcanada.ca - hello@dronemapcanada.ca) Tj ET\n`;
+  const objs=[
+   `<< /Type /Catalog /Pages 2 0 R >>`,
+   `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,
+   `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+   `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`,
+   `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>`,
+   `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}endstream`];
+  let out="%PDF-1.4\n"; const offsets=[];
+  objs.forEach((o,i)=>{offsets.push(Buffer.byteLength(out));out+=`${i+1} 0 obj\n${o}\nendobj\n`;});
+  const xref=Buffer.byteLength(out);
+  out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+offsets.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(out).toString("base64");
+}
+
 export function bookingReceiptEmail({ booking }) {
   const b = booking;
   const subject = `Receipt: ${b.service_title || "Drone Map Canada booking"}`;
   const html = layout("Booking confirmed — receipt", `
-    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed.</p>
+    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed. A branded PDF receipt is attached.</p>
     ${rows([
       ["Service", b.service_title || "—"],
       ["Reviewer", b.provider_name || "—"],
@@ -109,7 +138,7 @@ export function bookingReceiptEmail({ booking }) {
       : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
     ${btn("Create an account (optional)", `/#/register?email=${encodeURIComponent(b.candidate_email || "")}&name=${encodeURIComponent(b.candidate_name || "")}`)}`}`);
   const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/#/bookings`;
-  return { subject, html, text };
+  return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)}] };
 }
 
 export function providerBookingEmail({ booking }) {
