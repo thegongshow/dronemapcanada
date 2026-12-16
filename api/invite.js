@@ -59,6 +59,7 @@ export default async function handler(req, res) {
           .catch(() => []),
       ]);
       const province_admins = {};
+      const province_desk_viewers = {};
       for (const r of provRows || [])
         if (r.code && r.admin_email) province_admins[r.code] = r.admin_email;
       for (const pr of profRows || []) {
@@ -69,10 +70,15 @@ export default async function handler(req, res) {
         // not resurrect the old admin — demote it instead.
         if (row?.admin_email &&
             row.admin_email.toLowerCase() !== pr.email.toLowerCase()) {
+          // A provider/platform profile carrying the code is a desk
+          // VIEWER (e.g. Scott's personal login viewing Ontario while
+          // on@ stays the desk identity) — never demote or overwrite.
+          if (pr.role !== "province_admin") {
+            (province_desk_viewers[code] ||= []).push(pr.email.toLowerCase());
+            continue;
+          }
           await db(`profiles?id=eq.${pr.id}`, { method: "PATCH", body:
-            pr.role === "platform_admin"
-              ? { province_admin_code: null }
-              : { role: "candidate", province_admin_code: null } })
+            { role: "candidate", province_admin_code: null } })
             .catch(() => {});
           continue;
         }
@@ -88,7 +94,7 @@ export default async function handler(req, res) {
       const invited = await db(
         "provider_profiles?user_id=is.null&invited_email=not.is.null&select=id,invited_email")
         .catch(() => []);
-      return res.status(200).json({ province_admins,
+      return res.status(200).json({ province_admins, province_desk_viewers,
         invited_providers: (invited || []).map((r) =>
           ({ id: r.id, email: r.invited_email })) });
     }
@@ -96,6 +102,35 @@ export default async function handler(req, res) {
     const [existing] = await db(
       `profiles?email=eq.${encodeURIComponent(email)}&select=id,role,display_name`);
     let assigned = false;
+
+    // Desk-viewer grant: an existing personal/provider login may VIEW
+    // a province desk (bookings/payouts/reviews for that province)
+    // without becoming the desk identity. provinces.admin_email (e.g.
+    // on@dronemapcanada.ca) and its Stripe stay authoritative; the
+    // viewer's role is preserved (provider stays provider, never
+    // platform admin) and only province_admin_code is set.
+    if (action === "admin_grant_desk_viewer") {
+      if (!province) return res.status(400).json({ error: "province_required" });
+      if (!existing) return res.status(404).json({ error: "account_not_found",
+        message: `${email} has no account yet — they must sign up first, then grant desk view.` });
+      const [row] = await db(
+        `provinces?code=eq.${province}&select=admin_user_id,admin_email`);
+      const deskEmail = String(row?.admin_email || "").toLowerCase();
+      if (!deskEmail) return res.status(404).json({ error: "desk_not_assigned",
+        message: `No desk account is assigned for ${province} yet — assign the desk email first.` });
+      if (deskEmail === email) return res.status(200).json({
+        granted: true, already_desk: true, province, email, desk_email: deskEmail });
+      const [target] = await db(
+        `profiles?id=eq.${existing.id}&select=role,province_admin_code`);
+      if (target?.role === "province_admin" &&
+          target.province_admin_code && target.province_admin_code !== province)
+        return res.status(409).json({ error: "other_province_admin",
+          message: `${email} is already the provincial admin for ${target.province_admin_code}.` });
+      await db(`profiles?id=eq.${existing.id}`, { method: "PATCH",
+        body: { province_admin_code: province } });
+      return res.status(200).json({ granted: true, province, email,
+        desk_email: deskEmail, role: target?.role || existing.role });
+    }
 
     // Server-side province-admin removal (client RLS updates proved
     // unreliable). Never demotes a platform admin.
@@ -107,10 +142,10 @@ export default async function handler(req, res) {
       const targetId = row?.admin_user_id || existing?.id;
       if (targetId) {
         const [tp] = await db(`profiles?id=eq.${targetId}&select=role,province_admin_code`);
-        if (tp && tp.role !== "platform_admin" && tp.province_admin_code === province)
+        if (tp && tp.role === "province_admin" && tp.province_admin_code === province)
           await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
             body: { role: "candidate", province_admin_code: null } });
-        else if (tp?.role === "platform_admin" && tp.province_admin_code === province)
+        else if (tp && tp.province_admin_code === province)
           await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
             body: { province_admin_code: null } });
       }
@@ -193,9 +228,9 @@ export default async function handler(req, res) {
             `profiles?id=eq.${prevId}&select=role,province_admin_code`);
           if (pp && pp.province_admin_code === province)
             await db(`profiles?id=eq.${prevId}`, { method: "PATCH", body:
-              pp.role === "platform_admin"
-                ? { province_admin_code: null }
-                : { role: "candidate", province_admin_code: null } });
+              pp.role === "province_admin"
+                ? { role: "candidate", province_admin_code: null }
+                : { province_admin_code: null } });
         }
       } catch (e) { console.warn("previous admin demote skipped", e.message); }
       if (existing) {

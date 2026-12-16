@@ -86,9 +86,10 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "source_not_provider",
           message: `${sourceEmail} is not a reviewer account, so it has no provider Stripe account to reuse.` });
       // One authoritative desk holder: heal the provinces row to the
-      // desk login and demote any other non-platform holder of this
-      // province (e.g. an invite accepted under a personal/company
-      // email), so there is never a second province admin panel.
+      // desk login and demote any other province_admin holder (e.g.
+      // an invite accepted under a personal/company email), so there
+      // is never a second desk identity. Provider-role desk VIEWERS
+      // (personal login, code set, role preserved) are kept.
       await db(`provinces?code=eq.${province}`, { method: "PATCH",
         body: { admin_user_id: desk.id, admin_email: deskEmail } });
       if (desk.role !== "platform_admin" &&
@@ -101,7 +102,7 @@ export default async function handler(req, res) {
         `profiles?province_admin_code=eq.${province}&select=id,email,role`)
         .catch(() => []);
       for (const other of others || []) {
-        if (other.id === desk.id || other.role === "platform_admin") continue;
+        if (other.id === desk.id || other.role !== "province_admin") continue;
         const [otherProvider] = await db(
           `provider_profiles?user_id=eq.${other.id}&select=id`).catch(() => []);
         await db(`profiles?id=eq.${other.id}`, { method: "PATCH",

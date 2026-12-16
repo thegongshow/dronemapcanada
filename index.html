@@ -1511,7 +1511,9 @@ function shareStripeHTML(code){
     ${same?'<span class="badge good">Same Stripe account as provider</span>':""}
     <input type="email" id="pa-share-${code}" placeholder="Provider email to reuse Stripe" value="${esc(pick?pick.email:"")}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%">
     <button class="btn btn-ghost btn-sm" data-pa-share="${code}">Use provider Stripe for desk</button>
-    <span class="meta">Desk 30% + provider 70% to the same bank. One Stripe setup.</span></div>`;
+    <span class="meta">Desk 30% + provider 70% to the same bank. One Stripe setup.</span>
+    <button class="btn btn-ghost btn-sm" data-pa-viewer="${code}">Give this provider desk view</button>
+    <span class="meta">Their personal login sees Studio + Province desk. Desk email + Stripe stay as assigned. No Admin panel.</span></div>`;
 }
 function adminStripePanel(){
   if(!ADMIN_STRIPE)return `<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Stripe linked status &amp; activity</h3><p class="fine">Checking Stripe linked status…</p></div>`;
@@ -1672,7 +1674,7 @@ async function sbInit(){
 }
 const currentUser=()=>DB.users.find(u=>u.email===DB.sessionEmail)||null;
 const effectiveRole=()=>{const u=currentUser();if(!u)return null;return SB_LIVE?(sbProfile?sbProfile.role:u.role):(DB.roleOverride||u.role);};
-const effectiveProvince=()=>{const u=currentUser();if(SB_LIVE&&sbProfile){if(sbProfile.role==="province_admin")return sbProfile.province_admin_code||"BC";if(sbProfile.role==="platform_admin")return DB.provinceOverride||sbProfile.province_admin_code||"BC";}return DB.provinceOverride||(u?u.province:"BC")||"BC";};
+const effectiveProvince=()=>{const u=currentUser();if(SB_LIVE&&sbProfile){if(sbProfile.role==="platform_admin")return DB.provinceOverride||sbProfile.province_admin_code||"BC";if(sbProfile.province_admin_code)return sbProfile.province_admin_code;}return DB.provinceOverride||(u?u.province:"BC")||"BC";};
 function myProvider(){const u=currentUser();if(u&&u.providerId)return providerById(u.providerId);
   if(SB_LIVE&&u){const byUser=PROVIDERS.find(x=>x.userId===u.id);if(byUser)return byUser;
     /* Platform admin (Robin) also has a seeded reviewer profile that may not
@@ -1690,7 +1692,7 @@ function navAccess(){
   const restoring=SB_LIVE&&!SB_READY;
   const u=restoring?null:currentUser(),role=u?effectiveRole():null;
   const isProvider=!!u&&(role==="provider"||!!u.providerId);
-  const isProvinceAdmin=role==="province_admin"||role==="platform_admin";
+  const isProvinceAdmin=role==="province_admin"||role==="platform_admin"||!!(SB_LIVE&&sbProfile&&sbProfile.province_admin_code);
   const isPlatformAdmin=role==="platform_admin";
   /* Studio only for people who actually have a reviewer profile
      (platform admin Robin included via his linked/seeded profile). */
@@ -1999,9 +2001,9 @@ function renderRoute(){
     if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
     if(!requireAuth(parts.join("/")+(params.toString()?"?"+params:"")))return;
     {
-      const {role,hasStudio,canBecomeReviewer}=navAccess();
+      const {role,hasStudio,canBecomeReviewer,isProvinceAdmin}=navAccess();
       if(parts[0]==="platform"&&role!=="platform_admin"){toast("Admin panel only.");navigateTo("/"+homeRouteForRole());return;}
-      if(parts[0]==="admin"&&!["province_admin","platform_admin"].includes(role)){toast("Provincial admins only.");navigateTo("/"+homeRouteForRole());return;}
+      if(parts[0]==="admin"&&!isProvinceAdmin){toast("Provincial admins only.");navigateTo("/"+homeRouteForRole());return;}
       if(parts[0]==="onboarding"&&!canBecomeReviewer){
         toast(hasStudio?"You already have a reviewer profile.":"Reviewer onboarding isn't needed for your account.");
         navigateTo("/"+homeRouteForRole());return;}
@@ -4126,6 +4128,23 @@ function viewPlatform(params){
       await sbLoadAdminStripe(true);render();
     }catch(err){btn.disabled=false;btn.textContent=label;
       toast(err.message||"Could not assign provider Stripe to the desk.");}}));
+  document.querySelectorAll("[data-pa-viewer]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const code=btn.dataset.paViewer;
+    const viewerEmail=($("#pa-share-"+code)?.value||"").trim().toLowerCase();
+    const deskEmail=DB.provinceAdmins[code]||"the desk account";
+    if(!viewerEmail)return toast("Enter the provider account email to give desk view.");
+    if(!await confirmAction({title:"Give provider Province desk view?",
+      body:`Let <b>${esc(viewerEmail)}</b> see the <b>${esc(provName(code))} (${code})</b> Province desk from their personal login, alongside Studio? The desk identity stays <b>${esc(deskEmail)}</b> with its Stripe and email forwarding unchanged, and they get <b>no</b> Admin panel access.`,
+      confirmLabel:"Yes, give desk view"}))return;
+    btn.disabled=true;const label=btn.textContent;btn.textContent="Granting…";
+    try{
+      if(!SB_LIVE)throw new Error("Desk view needs the live site.");
+      const res=await sbApi("/api/invite",{action:"admin_grant_desk_viewer",
+        email:viewerEmail,province:code});
+      toast(viewerEmail+" can now see the "+code+" Province desk from their personal login (desk stays "+(res.desk_email||deskEmail)+").");
+      render();
+    }catch(err){btn.disabled=false;btn.textContent=label;
+      toast(err.message||"Could not give desk view.");}}));
   const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
     const q=ps2.value.toLowerCase();
     document.querySelectorAll(".prov-row").forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?"":"none");});

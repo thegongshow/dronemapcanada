@@ -57,8 +57,10 @@ export async function myBookings(req, res) {
     const provRows = await db(
       `provinces?admin_user_id=eq.${user.id}&select=code`).catch(() => []);
     for (const r of provRows || []) if (CODE.test(r.code || "")) codes.add(r.code);
-    const provinceCodes = (role === "province_admin" || isPlatform ||
-      (provRows || []).length) ? [...codes] : [];
+    // Desk viewers: a provider/personal login with province_admin_code
+    // granted by the platform admin sees that province's desk data
+    // (contact details still stripped unless assigned reviewer).
+    const provinceCodes = [...codes];
 
     let bookings;
     if (isPlatform) {
