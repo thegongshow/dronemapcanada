@@ -305,6 +305,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 
 .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:var(--secondary);color:var(--teal-text)}
 .badge.warn{background:var(--warn-bg);color:#c2410c}.badge.bad{background:var(--bad-bg);color:#b91c1c}.badge.good{background:var(--good-bg);color:#047857}
+.review-photo{display:block;max-width:100%;max-height:320px;border-radius:12px;margin:10px 0;object-fit:cover}
 .review-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}.review-card .stars{color:var(--amber);letter-spacing:2px}.review-card p{margin:8px 0;line-height:1.55}.review-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .btn-sm{padding:8px 16px;font-size:13px}.btn.btn-danger{background:#b91c1c;color:#fff}.btn.btn-ghost{background:var(--surface);color:var(--teal-text);border:1.5px solid var(--line)}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -945,11 +946,15 @@ function recomputeApprovedRatings(){
   PROVIDERS.forEach(pr=>Object.assign(pr,agg(approvedReviews().filter(r=>r.providerId===pr.id))));
   SERVICES.forEach(sv=>Object.assign(sv,agg(approvedReviews().filter(r=>r.serviceId===sv.id))));
 }
+/* Reviews show first name + last initial only ("Robin B."). */
+const shortCandidateName=name=>{const parts=String(name||"").trim().split(/\s+/).filter(Boolean);
+  return !parts.length?"":parts.length===1?parts[0]:parts[0]+" "+parts[parts.length-1][0].toUpperCase()+".";};
 const starRow=n=>`<span class="stars" aria-label="${n} out of 5 stars">${"★".repeat(n)}${"☆".repeat(5-n)}</span>`;
 function publicReviewsHTML(list,emptyMsg){
   if(!list.length)return emptyMsg?`<p class="body">${esc(emptyMsg)}</p>`:"";
-  return list.map(r=>`<div class="review-card"><div class="review-head"><b>${esc(r.candidateName||"Verified candidate")}</b>${starRow(r.rating)}</div>
+  return list.map(r=>`<div class="review-card"><div class="review-head"><b>${esc(shortCandidateName(r.candidateName)||"Verified candidate")}</b>${starRow(r.rating)}</div>
     ${r.comment?`<p>${esc(r.comment)}</p>`:""}
+    ${r.photoUrl?`<img class="review-photo" src="${esc(r.photoUrl)}" alt="Photo from ${esc(shortCandidateName(r.candidateName)||"a candidate")}'s session" loading="lazy" onerror="this.remove()">`:""}
     <span class="meta">${esc(r.serviceTitle||"Session")}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}</span></div>`).join("");
 }
 function reviewSummaryHTML(list){
@@ -959,14 +964,16 @@ function reviewSummaryHTML(list){
 }
 function moderationReviewCard(r,opts={}){
   return `<div class="review-card rev-row" data-search="${esc([r.candidateName,r.candidateEmail,r.providerName,r.serviceTitle,r.province,r.comment,r.status].join(" ").toLowerCase())}">
-    <div class="review-head"><b>${esc(r.candidateName||"Candidate")}</b><span>${starRow(r.rating)} ${statusBadge(r.status)}</span></div>
+    <div class="review-head"><b>${esc(shortCandidateName(r.candidateName)||"Candidate")}</b><span>${starRow(r.rating)} ${statusBadge(r.status)}</span></div>
     <div class="meta" style="margin-top:6px">${esc(r.serviceTitle||"Session")} with ${esc(r.providerName||"")} · ${esc(r.province||"")}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}${r.candidateEmail?" · "+esc(r.candidateEmail):""}</div>
     ${r.comment?`<p>${esc(r.comment)}</p>`:'<p class="meta">No written comment.</p>'}
+    ${r.photoUrl?`<img class="review-photo" src="${esc(r.photoUrl)}" alt="Review photo" loading="lazy" onerror="this.remove()">`:""}
     ${r.moderatedAt?`<p class="fine">Moderated ${esc(String(r.moderatedAt).slice(0,10))}${r.moderatedBy?" by "+esc(r.moderatedBy):""}</p>`:""}
     ${opts.actions?`<div class="row-actions">
       ${r.status!=="approved"?`<button class="btn btn-sm" data-rev-act="approve" data-id="${r.id}">Approve</button>`:""}
       ${r.status!=="rejected"?`<button class="btn btn-ghost btn-sm" data-rev-act="reject" data-id="${r.id}">${r.status==="approved"?"Hide":"Reject"}</button>`:""}
-      <button class="btn btn-ghost btn-sm" data-rev-act="edit" data-id="${r.id}">Edit</button></div>`:""}
+      <button class="btn btn-ghost btn-sm" data-rev-act="edit" data-id="${r.id}">Edit</button>
+      <button class="btn btn-danger btn-sm" data-rev-act="remove" data-id="${r.id}">Remove</button></div>`:""}
   </div>`;
 }
 recomputeApprovedRatings();
@@ -1083,7 +1090,7 @@ function mapReviewRow(r){const sv=SERVICES.find(x=>x.id===r.service_id);const pr
   return {id:r.id,bookingId:r.booking_id,serviceId:r.service_id,serviceTitle:sv?sv.title:"Session",
   providerId:r.provider_id,providerName:pr?pr.name:"",candidateId:r.candidate_id,
   candidateName:r.candidate_name||"",candidateEmail:"",province:r.province||(pr?pr.province:""),
-  rating:r.rating,comment:r.comment||r.body||"",status:r.status||"pending",createdAt:r.created_at,
+  rating:r.rating,comment:r.comment||r.body||"",photoUrl:r.photo_url||"",status:r.status||"pending",createdAt:r.created_at,
   moderatedBy:r.moderated_by||"",moderatedAt:r.moderated_at||""};}
 async function sbLoadReviews(){
   if(!SB_LIVE)return;
@@ -1680,7 +1687,7 @@ function viewHome(params){
     <section class="how home-reviews" aria-label="Pilot reviews">
       <p class="eyebrow">Pilot reviews</p>
       <h2>What pilots say</h2>
-      ${approvedReviews().length?`<div class="grid">${approvedReviews().slice(0,6).map(r=>`<div class="review-card" style="margin-top:0"><div class="review-head"><b>${esc(r.candidateName||"Verified candidate")}</b>${starRow(r.rating)}</div>${r.comment?`<p>${esc(r.comment)}</p>`:""}<span class="meta">${esc(r.serviceTitle||"Session")}${r.providerName?" with "+esc(r.providerName):""}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}</span></div>`).join("")}</div>`
+      ${approvedReviews().length?`<div class="grid">${approvedReviews().slice(0,6).map(r=>`<div class="review-card" style="margin-top:0"><div class="review-head"><b>${esc(shortCandidateName(r.candidateName)||"Verified candidate")}</b>${starRow(r.rating)}</div>${r.comment?`<p>${esc(r.comment)}</p>`:""}${r.photoUrl?`<img class="review-photo" src="${esc(r.photoUrl)}" alt="Photo from a pilot session" loading="lazy" onerror="this.remove()">`:""}<span class="meta">${esc(r.serviceTitle||"Session")}${r.providerName?" with "+esc(r.providerName):""}${r.createdAt?" · "+esc(String(r.createdAt).slice(0,10)):""}</span></div>`).join("")}</div>`
       :`<div class="review-summary"><p><b>No published reviews yet.</b> We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.</p></div>`}
     </section>
     <section class="how faq-section" aria-label="Frequently asked questions">
@@ -2293,15 +2300,43 @@ function wireBookingActions(){
       let rating=5;
       modal(`<h3>Review ${esc(b.providerName)}</h3><div class="star-pick" id="starPick" role="group" aria-label="Star rating">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="on" aria-label="${n} star${n===1?"":"s"}" aria-pressed="true">★</button>`).join("")}</div>
       <div class="field" style="margin-top:14px"><label for="revText">Your review</label><textarea id="revText" placeholder="How was your session?"></textarea></div>
-      <p class="fine">Your review will be screened by the platform team before it appears publicly or counts toward ratings.</p>
+      <div class="field" style="margin-top:12px"><label for="revPhoto">Add a photo (optional)</label>
+      <input type="file" id="revPhoto" accept="image/jpeg,image/png,image/webp">
+      <img id="revPhotoPreview" class="review-photo" alt="Your review photo" style="display:none">
+      <button type="button" class="btn btn-ghost btn-sm" id="revPhotoRemove" style="display:none">Remove photo</button></div>
+      <p class="fine">Your review will be screened by the platform team before it appears publicly or counts toward ratings. It will show your first name and last initial only.</p>
       <div class="row-actions"><button class="btn" id="revSubmit">Submit for screening</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
       document.querySelectorAll("#starPick button").forEach(s=>s.addEventListener("click",()=>{rating=+s.dataset.n;document.querySelectorAll("#starPick button").forEach(x=>{const on=+x.dataset.n<=rating;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on);});}));
+      let revPhotoData="";
+      const revPhotoInput=$("#revPhoto");
+      revPhotoInput.addEventListener("change",async()=>{
+        const file=revPhotoInput.files&&revPhotoInput.files[0];revPhotoInput.value="";if(!file)return;
+        if(!/^image\/(jpeg|png|webp)$/.test(file.type))return toast("Please choose a JPG, PNG or WebP photo.");
+        if(file.size>10*1024*1024)return toast("That photo is too large — please choose one under 10 MB.");
+        try{
+          revPhotoData=await new Promise((resolve,reject)=>{
+            const img=new Image(),url=URL.createObjectURL(file);
+            img.onload=()=>{try{const scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+              const c=document.createElement("canvas");
+              c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);
+              c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+              URL.revokeObjectURL(url);resolve(c.toDataURL("image/jpeg",0.85));}catch(err){reject(err);}};
+            img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("unreadable"));};
+            img.src=url;});
+          const prev=$("#revPhotoPreview");prev.src=revPhotoData;prev.style.display="";
+          $("#revPhotoRemove").style.display="";
+        }catch(err){toast("That photo couldn't be read. Please try another.");}
+      });
+      $("#revPhotoRemove").addEventListener("click",()=>{
+        revPhotoData="";const prev=$("#revPhotoPreview");prev.removeAttribute("src");prev.style.display="none";
+        $("#revPhotoRemove").style.display="none";});
       $("#revSubmit").addEventListener("click",async()=>{
         if(SB_LIVE){
           const btn=$("#revSubmit");btn.disabled=true;btn.textContent="Submitting…";
           try{
             const r=await sbApi("/api/claim-provider",{action:"submit_review",
-              booking_id:b.id,rating,comment:$("#revText").value.trim()});
+              booking_id:b.id,rating,comment:$("#revText").value.trim(),
+              photo_data_url:revPhotoData||undefined});
             if(r.review){DB.reviews.unshift(mapReviewRow(r.review));b.reviewId=r.review.id;}
             closeModal();toast("Review submitted — it will appear after screening. Thank you!");
             await sbLoadReviews();render();
@@ -2315,7 +2350,7 @@ function wireBookingActions(){
           }
           return;
         }
-        const rev={id:uid(),bookingId:b.id,serviceId:b.serviceId,serviceTitle:b.serviceTitle,providerId:b.providerId,providerName:b.providerName,candidateId:b.candidateId,candidateName:b.candidateName,candidateEmail:b.candidateEmail,province:b.province,rating,comment:$("#revText").value.trim(),status:"pending",createdAt:new Date().toISOString().slice(0,10)};
+        const rev={id:uid(),bookingId:b.id,serviceId:b.serviceId,serviceTitle:b.serviceTitle,providerId:b.providerId,providerName:b.providerName,candidateId:b.candidateId,candidateName:b.candidateName,candidateEmail:b.candidateEmail,province:b.province,rating,comment:$("#revText").value.trim(),photoUrl:revPhotoData,status:"pending",createdAt:new Date().toISOString().slice(0,10)};
         DB.reviews.unshift(rev);b.reviewId=rev.id;
         saveDB();closeModal();toast("Review submitted — it will appear after screening. Thank you!");render();
       });
@@ -3474,6 +3509,17 @@ function viewPlatform(params){
         body:`${r.status==="approved"?"Hide":"Reject"} the ${r.rating}-star review from <b>${esc(r.candidateName||"this candidate")}</b> for <b>${esc(r.providerName||"this reviewer")}</b>? It will not show publicly or count toward their rating.`,
         confirmLabel:r.status==="approved"?"Yes, hide review":"Yes, reject review"}))return;
       if(await moderateReview(r,{status:"rejected"})){toast("Review rejected / hidden.");render();}}
+    if(btn.dataset.revAct==="remove"){
+      if(!await confirmAction({title:"Remove this review?",danger:true,
+        body:`Permanently remove the ${r.rating}-star review from <b>${esc(shortCandidateName(r.candidateName)||"this candidate")}</b> for <b>${esc(r.providerName||"this reviewer")}</b>${r.photoUrl?", including its photo":""}? This cannot be undone.`,
+        confirmLabel:"Yes, remove review"}))return;
+      try{
+        if(SB_LIVE){await sbApi("/api/claim-provider",{action:"delete_review",review_id:r.id});
+          await sbLoadReviews();await sbLoadCatalog();}
+        else{DB.reviews=DB.reviews.filter(x=>x.id!==r.id);recomputeApprovedRatings();saveDB();}
+        toast("Review removed.");render();
+      }catch(err){toast(err.message||"That review could not be removed.");}
+    }
     if(btn.dataset.revAct==="edit"){
       modal(`<h3>Edit review</h3>
       <div class="field"><label for="editRevRating">Rating (1–5)</label><input id="editRevRating" type="number" min="1" max="5" value="${r.rating}"></div>
