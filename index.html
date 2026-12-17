@@ -1102,6 +1102,19 @@ td .btn,td .btn-sm{vertical-align:middle}
 "use strict";
 /* ---------- Reviewer catalogue ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
+/* City-input placeholder examples follow the province of the
+   desk/provider being edited — not a BC city for everyone. */
+const EXAMPLE_CITY={BC:"Kelowna",AB:"Calgary",SK:"Saskatoon",MB:"Winnipeg",
+  ON:"Toronto",QC:"Montreal",NB:"Moncton",NS:"Halifax",
+  PE:"Charlottetown",NL:"St. John's",YT:"Whitehorse",
+  NT:"Yellowknife",NU:"Iqaluit"};
+const exampleCityPlaceholder=prov=>"e.g. "+(EXAMPLE_CITY[prov]||"Toronto");
+function wireCityPlaceholder(provSelect,cityInput){
+  if(!provSelect||!cityInput)return;
+  const update=()=>{cityInput.placeholder=
+    exampleCityPlaceholder(provSelect.value);};
+  provSelect.addEventListener("change",update);update();
+}
 
 /* ---------- Provider map coordinates ----------
    Pins must sit on the provider's city, never the province centre.
@@ -2748,10 +2761,25 @@ function initMap(results,province,opts={}){
   if(locateBtn){const locate=L.control({position:"topright"});locate.onAdd=()=>{L.DomEvent.disableClickPropagation(locateBtn);return locateBtn;};locate.addTo(map);}
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
+  /* Providers in the same city resolve to identical coordinates and
+     their pins stack exactly, hiding everyone under the top pin
+     (e.g. two Toronto reviewers looked like one). Spread stacked
+     pins in a small deterministic ring so every provider is visible
+     and clickable — identical on the home and admin maps. */
+  const pinStacks={};
   const addPin=(p,list,coords,area)=>{
     if(!coords||!validCanadaCoords(coords.lat,coords.lng))return;
+    const stackKey=coords.lat.toFixed(3)+","+coords.lng.toFixed(3);
+    const stackIndex=pinStacks[stackKey]=(pinStacks[stackKey]||0)+1;
+    let lat=coords.lat,lng=coords.lng;
+    if(stackIndex>1){
+      const angle=(stackIndex-2)*2.399963; /* golden angle spread */
+      const ring=0.035*Math.ceil((stackIndex-1)/6);
+      lat+=ring*Math.cos(angle);
+      lng+=ring*Math.sin(angle)/Math.max(Math.cos(coords.lat*Math.PI/180),0.35);
+    }
     const icon=L.divIcon({className:"",html:`<div class="pin"></div>`,iconSize:[31,31],iconAnchor:[15,29],popupAnchor:[0,-28]});
-    L.marker([coords.lat,coords.lng],{icon,
+    L.marker([lat,lng],{icon,
       title:p.name+(area&&!area.primary?" — "+areaLabel(area):""),
       alt:p.name}).addTo(map)
       .bindPopup(providerPopupHTML(p,list,!!opts.admin,area),
@@ -3582,6 +3610,7 @@ function viewOnboarding(){
       await sbLoadCatalog();
       toast("Your reviewer profile has been linked to your account.");
       navigateTo("/provider");render();}}).catch(()=>{});
+  const onboardProv=(SB_LIVE&&sbProfile&&sbProfile.province_admin_code)||"BC";
   document.title="Become a reviewer — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page onboard-page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
   <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live.</p>
@@ -3589,14 +3618,15 @@ function viewOnboarding(){
   <form class="panel" id="onboardForm"><div class="form-grid">
     <div class="field"><label for="oName">Display name</label><input id="oName" type="text" required value="${esc(u.name)}"></div>
     <div class="field"><label for="oCert">Pilot Certificate</label><select id="oCert"><option>Advanced Operations with Flight Reviewer Rating</option><option>Level 1 Complex with Flight Reviewer Rating</option></select></div>
-    <div class="field"><label for="oProv">Province</label><select id="oProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
-    <div class="field"><label for="oCity">City / aerodrome</label><input id="oCity" type="text" required placeholder="e.g. Kelowna"></div>
+    <div class="field"><label for="oProv">Province</label><select id="oProv">${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===onboardProv?"selected":""}>${p[1]}</option>`).join("")}</select></div>
+    <div class="field"><label for="oCity">City / aerodrome</label><input id="oCity" type="text" required placeholder="${exampleCityPlaceholder(onboardProv)}"></div>
     <div class="field"><label for="oIndustrySince">In the industry since (year)</label><input id="oIndustrySince" type="number" min="1950" max="2100" placeholder="e.g. 2015"></div>
     <div class="field"><label for="oReviewerSince">Reviewing / training since (year)</label><input id="oReviewerSince" type="number" min="1950" max="2100" placeholder="e.g. 2020"></div>
-    <div class="field"><label for="oArea">Service area</label><input id="oArea" type="text" placeholder="e.g. Okanagan Valley"></div>
+    <div class="field"><label for="oArea">Service area</label><input id="oArea" type="text" placeholder="Region you serve"></div>
     <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> I am an authorized ROC-A examiner</label></div>
     <div class="field full"><label for="oBio">Bio</label><textarea id="oBio" placeholder="Tell pilots about your experience…"></textarea></div>
   </div><div class="row-actions"><button class="btn" type="submit">Create reviewer profile</button></div></form></div></div>`;
+  wireCityPlaceholder($("#oProv"),$("#oCity"));
   $("#oProv").addEventListener("change",()=>{
     if(SB_LIVE)sbApi("/api/claim-provider",
       {action:"provider_onboarding_start",source:"onboarding",
@@ -3873,7 +3903,7 @@ function serviceAreasPanelHTML(p){
     <p class="fine" style="margin-bottom:12px">Your home pin is <b>${esc(p.city)}, ${esc(p.province)}</b> (change it with City below). Add every other city you serve — each gets its own pin on the map, and pilots filtering by that province or city will find you. Your provincial admin can also add pins for you in their province.</p>
     <div id="saList">${extra.length?extra.map((a,i)=>`<div class="svc-row"><span class="grow"><b>${esc(a.city)}, ${esc(provName(a.province))}</b> <span class="meta">(${esc(a.province)})</span></span><button type="button" class="btn btn-ghost btn-sm" data-sa-remove="${i}">Remove pin</button></div>`).join(""):'<p class="fine">No additional service areas yet.</p>'}</div>
     <div class="form-grid" style="margin-top:12px">
-      <div class="field"><label for="saCity">Add a city you serve</label><input id="saCity" type="text" placeholder="e.g. Toronto"></div>
+      <div class="field"><label for="saCity">Add a city you serve</label><input id="saCity" type="text" placeholder="${exampleCityPlaceholder(p.province)}"></div>
       <div class="field"><label for="saProv">Province / territory</label><select id="saProv">${PROVINCES.map(x=>`<option value="${x[0]}" ${x[0]===p.province?"selected":""}>${x[1]}</option>`).join("")}</select></div>
     </div>
     <div class="row-actions"><button type="button" class="btn" id="saAdd">Add service area pin</button></div></div>`;
@@ -3893,6 +3923,7 @@ async function saveServiceAreas(p,areas,deskProvince,existingAreas){
 }
 function wireServiceAreasPanel(p){
   const panel=$("#serviceAreasPanel");if(!panel)return;
+  wireCityPlaceholder($("#saProv"),$("#saCity"));
   const apply=async areas=>{
     try{
       p.serviceAreas=await saveServiceAreas(p,areas);
@@ -3940,7 +3971,7 @@ function wireDeskServiceAreas(prov){
           <span class="meta">Home: ${esc(r.city)}, ${esc(r.province)}${mine.length?" · "+esc(prov)+" pins: <b>"+mine.map(a=>esc(a.city)).join(", ")+"</b>":" · No "+esc(prov)+" pins yet"}</span>
           ${mine.map((a,i)=>`<button type="button" class="btn btn-ghost btn-sm" data-desk-area-remove="${esc(r.id)}" data-city="${esc(a.city)}" style="margin:4px 4px 0 0">Remove ${esc(a.city)} pin</button>`).join("")}</span>
           <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-            <input type="text" placeholder="City in ${esc(prov)}" data-desk-area-city="${esc(r.id)}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;max-width:170px">
+            <input type="text" placeholder="e.g. ${esc(EXAMPLE_CITY[prov]||prov)}" data-desk-area-city="${esc(r.id)}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;max-width:170px">
             <button type="button" class="btn btn-sm" data-desk-area-add="${esc(r.id)}">Add pin</button>
           </span></div>`;}).join("")
       :'<p class="fine">No providers yet for this province.</p>');
@@ -4414,14 +4445,32 @@ try{lastProviderInvite=JSON.parse(sessionStorage.getItem("dmc_last_provider_invi
 function rememberProviderInvite(email,name){
   lastProviderInvite={email,name};
   try{sessionStorage.setItem("dmc_last_provider_invite",JSON.stringify(lastProviderInvite));}catch(e){}}
-/* One pin per reviewer/trainer for the admin map — including
-   suspended and invited profiles, and profiles with no services yet.
-   Pins resolve from the profile city; a profile whose city cannot
-   be located gets no pin rather than a wrong province-centre pin. */
+/* The admin map is exactly the home-page map: same providers, same
+   pins. Both derive from the unfiltered public results (verified,
+   non-suspended providers with active services), expanded to one
+   pin per home city + service area. Deriving admin pins from the
+   raw PROVIDERS list instead made the two maps disagree — and a
+   stale local list could leave a single provider (Scott Bell)
+   showing on the back-end map while the front page showed all. */
 function adminMapPins(){
-  return PROVIDERS.flatMap(p=>providerAreas(p).map(a=>({
-    providerId:p.id,lat:a.lat,lng:a.lng,
-    areaCity:a.city,areaProvince:a.province,primary:!!a.primary})));
+  const ids=[...new Set(applyFilters(new URLSearchParams())
+    .map(s=>s.providerId))];
+  return ids.flatMap(id=>{
+    const p=providerById(id);if(!p)return [];
+    return providerAreas(p).map(a=>({
+      providerId:p.id,lat:a.lat,lng:a.lng,
+      areaCity:a.city,areaProvince:a.province,primary:!!a.primary}));
+  });
+}
+let adminMapCatalogAt=0;
+function sbRefreshAdminMapCatalog(){
+  if(!SB_LIVE||Date.now()-adminMapCatalogAt<30000)return;
+  adminMapCatalogAt=Date.now();
+  const before=JSON.stringify(PROVIDERS.map(p=>p.id+":"+(p.serviceAreas||[]).length));
+  sbLoadCatalog().then(()=>{
+    const after=JSON.stringify(PROVIDERS.map(p=>p.id+":"+(p.serviceAreas||[]).length));
+    if(after!==before&&location.pathname.startsWith("/platform"))render();
+  }).catch(()=>{});
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
@@ -4433,20 +4482,21 @@ function viewPlatform(params){
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";
   if(tab==="map"){
-    const provCount=new Set(PROVIDERS.map(p=>provCode(p.province))).size;
-    const suspendedCount=PROVIDERS.filter(p=>p.suspended).length;
-    const invitedCount=PROVIDERS.filter(p=>p.invitedEmail&&!p.userId).length;
+    sbRefreshAdminMapCatalog();
+    const mapPins=adminMapPins();
+    const mapProviderCount=new Set(mapPins.map(x=>x.providerId)).size;
+    const provCount=new Set(mapPins.map(x=>x.areaProvince)).size;
     body=`<div class="hero-map" style="margin-top:6px">
         <div class="hero-map-head">
           <div><h2>Reviewers &amp; trainers across Canada</h2>
-          <p class="count-line">${PROVIDERS.length} reviewer${PROVIDERS.length===1?"":"s"} / trainer${PROVIDERS.length===1?"":"s"} on the map · ${provCount} province${provCount===1?"":"s"} &amp; territories${suspendedCount?` · ${suspendedCount} suspended`:""}${invitedCount?` · ${invitedCount} invited, not claimed yet`:""}</p></div>
+          <p class="count-line">${mapProviderCount} reviewer${mapProviderCount===1?"":"s"} / trainer${mapProviderCount===1?"":"s"} on the map · ${mapPins.length} pin${mapPins.length===1?"":"s"} · ${provCount} province${provCount===1?"":"s"} &amp; territories</p></div>
         </div>
         <div class="map-shell">
           <div id="map" role="application" aria-label="Admin map of drone flight reviewers and trainers across Canada"></div>
           <button type="button" class="find-me" id="findMe" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>
         </div>
       </div>
-      <p class="fine" style="margin-top:12px">Same map as the home page, showing every reviewer and trainer — including suspended and invited profiles. Click a pin to see who it is, then open their profile or manage providers. Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.</p>`;
+      <p class="fine" style="margin-top:12px">Exactly the same map as the home page — same providers, same pins, including service-area pins. Click a pin to see who it is, then open their profile or manage providers. Providers in the same city are spread slightly so every pin stays visible.</p>`;
   }
   if(tab==="provinces")body=`<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Interim province coverage</h3><p class="fine">Unassigned provinces pay the 25% share to Robin (West: AB, SK, MB, YT, NT, NU) or Scott (East: QC, NB, NS, PE, NL) using their existing Stripe accounts until a provincial admin takes over. No new desk emails. Assigned provinces are not changed.</p><button class="btn btn-sm" id="paInterim">Assign interim provinces (Robin West, Scott East)</button></div><div class="panel table-wrap prov-panel"><table class="prov-table"><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Stripe</th><th>Assign by email</th><th></th></tr></thead><tbody>
     ${PROVINCES.map(p=>`<tr><td><span class="prov-code">${p[0]}</span>${p[1]}</td><td>${DB.provinceAdmins[p[0]]?esc(DB.provinceAdmins[p[0]]):'<span class="prov-unassigned">Unassigned</span>'}</td>
@@ -4522,8 +4572,8 @@ function viewPlatform(params){
       <div class="form-grid">
         <div class="field"><label for="apName">Full name</label><input id="apName" type="text" required placeholder="e.g. Jane Pilot"></div>
         <div class="field"><label for="apEmail">Email (invite)</label><input id="apEmail" type="email" required placeholder="jane@example.ca"></div>
-        <div class="field"><label for="apProv">Province</label><select id="apProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
-        <div class="field"><label for="apCity">City / aerodrome</label><input id="apCity" type="text" required placeholder="e.g. Kelowna"></div>
+        <div class="field"><label for="apProv">Province</label><select id="apProv">${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===((SB_LIVE&&sbProfile&&sbProfile.province_admin_code)||"BC")?"selected":""}>${p[1]}</option>`).join("")}</select></div>
+        <div class="field"><label for="apCity">City / aerodrome</label><input id="apCity" type="text" required placeholder="${exampleCityPlaceholder((SB_LIVE&&sbProfile&&sbProfile.province_admin_code)||"BC")}"></div>
         <div class="field"><label for="apCert">Pilot Certificate</label><select id="apCert"><option>Advanced Operations with Flight Reviewer Rating</option><option>Level 1 Complex with Flight Reviewer Rating</option></select></div>
         <div class="field"><label for="apIndustrySince">In industry since (year)</label><input id="apIndustrySince" type="number" min="1950" max="2100" placeholder="e.g. 2015"></div>
         <div class="field"><label for="apReviewerSince">Reviewing / training since (year)</label><input id="apReviewerSince" type="number" min="1950" max="2100" placeholder="e.g. 2020"></div>
@@ -4740,6 +4790,7 @@ function viewPlatform(params){
     }).catch(e=>{document.querySelectorAll("[data-cert-for]").forEach(el=>
       el.textContent="Pilot certificate: "+(e.message||"couldn't be loaded"));});
   }
+  wireCityPlaceholder($("#apProv"),$("#apCity"));
   const apf=$("#addProviderForm");if(apf)apf.addEventListener("submit",async e=>{
     e.preventDefault();
     const name=$("#apName").value.trim(),email=$("#apEmail").value.trim().toLowerCase(),
