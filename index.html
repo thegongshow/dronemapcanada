@@ -3782,6 +3782,59 @@ function viewStudio(params){
     }
     saveDB();toast("Profile & tax settings saved.");render();});
 }
+/* Invite form shared by Admin panel -> Invite and the Province
+   desk. scopeProv=null is the platform admin (every option incl.
+   platform admin, any province). A province code scopes the desk
+   identity (bc@/on@): same options except no platform-admin invite,
+   and provincial-admin invites are locked to their own province.
+   The server (/api/invite) enforces the same scope. */
+Object.assign(FR,{
+"Send an email invitation with a sign-up link to anyone in your province — a pilot (candidate), a reviewer, or a provincial admin for your province. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.":"Envoyez une invitation par courriel avec un lien d’inscription à toute personne de votre province — un pilote (candidat), un évaluateur ou un administrateur provincial pour votre province. Son rôle s’applique automatiquement lorsqu’il s’inscrit avec cette adresse courriel. Les administrateurs provinciaux reçoivent aussi le courriel sécurisé de liaison bancaire pour leur part de 25 %.",
+" This hands your province desk — including the 25% provincial share — over to them.":" Cela leur transfère votre bureau provincial, y compris la part provinciale de 25 %."});
+FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Dossiers en $1"]);
+function inviteFormHTML(scopeProv){
+  return `<form class="panel" id="inviteForm" style="max-width:640px">
+      <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>
+      <p class="fine" style="margin-bottom:14px">${scopeProv?"Send an email invitation with a sign-up link to anyone in your province — a pilot (candidate), a reviewer, or a provincial admin for your province. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.":"Send an email invitation with a sign-up link to anyone — a pilot (candidate), a reviewer, a provincial admin, or a platform admin with full access. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share."}</p>
+      <div class="form-grid">
+        <div class="field"><label for="invEmail">Email address</label><input id="invEmail" type="email" required placeholder="name@example.ca"></div>
+        <div class="field"><label for="invName">Name (optional)</label><input id="invName" type="text" placeholder="Their name"></div>
+        <div class="field"><label for="invRole">Invite as</label><select id="invRole">
+          <option value="candidate">Pilot / candidate</option>
+          <option value="provider">Reviewer / provider</option>
+          <option value="province_admin">Provincial admin</option>${scopeProv?"":`
+          <option value="platform_admin">Admin panel (full access)</option>`}</select></div>
+        <div class="field" id="invProvField" style="display:none"><label for="invProv">Province / territory</label><select id="invProv">${(scopeProv?PROVINCES.filter(pr=>pr[0]===scopeProv):PROVINCES).map(pr=>`<option value="${pr[0]}">${pr[1]}</option>`).join("")}</select></div>
+      </div>
+      <div class="row-actions"><button class="btn" type="submit" id="invBtn">Send invitation</button></div>
+      <div id="invResult"></div>
+    </form>`;
+}
+function wireInviteForm(scopeProv){
+  const invRoleEl=$("#invRole");
+  if(invRoleEl){const syncInvProv=()=>{$("#invProvField").style.display=invRoleEl.value==="province_admin"?"":"none";};
+    invRoleEl.addEventListener("change",syncInvProv);syncInvProv();}
+  const invForm=$("#inviteForm");
+  if(invForm)invForm.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const email=$("#invEmail").value.trim().toLowerCase(),name=$("#invName").value.trim(),
+          role=$("#invRole").value,province=$("#invProv").value;
+    const roleLabel=role==="province_admin"?("provincial admin for "+provName(province)):role==="platform_admin"?"platform admin with FULL access to everything (all provinces, bookings, payouts, providers, and settings)":role==="provider"?"reviewer / provider":"pilot / candidate";
+    if(!await confirmAction({title:role==="platform_admin"?"Grant admin panel access?":"Send this invitation?",danger:role==="platform_admin",
+      body:`Invite <b>${esc(email)}</b> to join Drone Map Canada as <b>${esc(roleLabel)}</b>?${role==="province_admin"?" They will receive the secure bank-link setup for the 25% provincial share.":""}${scopeProv&&role==="province_admin"?" This hands your province desk — including the 25% provincial share — over to them.":""}`,
+      confirmLabel:"Yes, send invitation"}))return;
+    const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
+    try{
+      if(!SB_LIVE)throw new Error("Invites need the live site.");
+      const res=await sbApi("/api/invite",{email,name,role,province:role==="province_admin"?province:undefined});
+      if(role==="province_admin"){DB.provinceAdmins[province]=email;saveDB();}
+      const what=role==="province_admin"?("provincial admin for "+province):role==="platform_admin"?"platform admin (full access)":role==="provider"?"reviewer":"pilot";
+      $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✓ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${res.existing_account?`<br><span class="meta">They already have an account${res.assigned?" — role assigned now, effective on their next refresh":""}; the link takes them to sign in.</span>`:`<br><span class="meta">When they sign up with this email, their role is applied automatically.</span>`}</div>`;
+      toast(res.sent?"Invitation sent to "+email:"Invite link ready to copy.");
+    }catch(err){toast(err.message||"Could not send invitation.");}
+    btn.disabled=false;btn.textContent="Send invitation";
+  });
+}
 function viewProvinceDesk(){
   const prov=effectiveProvince();
   const bookings=DB.bookings.filter(b=>b.province===prov);
@@ -3799,6 +3852,7 @@ function viewProvinceDesk(){
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
       ${bookings.map(b=>`<tr data-desk-row><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
+    ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
     <h2 style="margin-top:28px">Records in ${esc(provName(prov))}</h2>${recordsPanel(bookings,{id:"provinceRecords",showProvider:true})}
     ${payoutSetupPanel("province_admin")}
     <h2 style="margin-top:28px">Payouts</h2>${payoutTable(payouts)}
@@ -3808,6 +3862,7 @@ function viewProvinceDesk(){
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
     </div>`;
   wirePayoutSetup();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  if(SB_LIVE&&sbProfile&&sbProfile.role==="province_admin")wireInviteForm(prov);
   const ds=$("#deskSearch");if(ds)ds.addEventListener("input",()=>{
     const q=ds.value.toLowerCase();
     document.querySelectorAll("[data-desk-row]").forEach(tr=>{
@@ -3874,22 +3929,7 @@ function viewPlatform(params){
       <td><input type="email" id="pa-${p[0]}" placeholder="Email address" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:100%"></td>
       <td><button class="btn btn-sm" data-pa="${p[0]}">Assign</button> ${DB.provinceAdmins[p[0]]?`<button class="btn btn-ghost btn-sm" data-pa-clear="${p[0]}">Remove</button>`:""}</td></tr>`).join("")}
     </tbody></table></div>`;
-  if(tab==="invite")body=`<form class="panel" id="inviteForm" style="max-width:640px">
-      <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>
-      <p class="fine" style="margin-bottom:14px">Send an email invitation with a sign-up link to anyone — a pilot (candidate), a reviewer, a provincial admin, or a platform admin with full access. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.</p>
-      <div class="form-grid">
-        <div class="field"><label for="invEmail">Email address</label><input id="invEmail" type="email" required placeholder="name@example.ca"></div>
-        <div class="field"><label for="invName">Name (optional)</label><input id="invName" type="text" placeholder="Their name"></div>
-        <div class="field"><label for="invRole">Invite as</label><select id="invRole">
-          <option value="candidate">Pilot / candidate</option>
-          <option value="provider">Reviewer / provider</option>
-          <option value="province_admin">Provincial admin</option>
-          <option value="platform_admin">Admin panel (full access)</option></select></div>
-        <div class="field" id="invProvField" style="display:none"><label for="invProv">Province / territory</label><select id="invProv">${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
-      </div>
-      <div class="row-actions"><button class="btn" type="submit" id="invBtn">Send invitation</button></div>
-      <div id="invResult"></div>
-    </form>`;
+  if(tab==="invite")body=inviteFormHTML(null);
   if(tab==="schools"){
     const editingId=params.get("edit")||"";
     const editing=SCHOOLS.find(x=>x.id===editingId)||null;
@@ -4059,29 +4099,7 @@ function viewPlatform(params){
         toast(err.message||"Flight school assignments couldn't be saved.");}
     }));
   if(tab==="map"){initMap(adminMapPins(),"",{admin:true});wireFindMe();}
-  const invRoleEl=$("#invRole");
-  if(invRoleEl){const syncInvProv=()=>{$("#invProvField").style.display=invRoleEl.value==="province_admin"?"":"none";};
-    invRoleEl.addEventListener("change",syncInvProv);syncInvProv();}
-  const invForm=$("#inviteForm");
-  if(invForm)invForm.addEventListener("submit",async e=>{
-    e.preventDefault();
-    const email=$("#invEmail").value.trim().toLowerCase(),name=$("#invName").value.trim(),
-          role=$("#invRole").value,province=$("#invProv").value;
-    const roleLabel=role==="province_admin"?("provincial admin for "+provName(province)):role==="platform_admin"?"platform admin with FULL access to everything (all provinces, bookings, payouts, providers, and settings)":role==="provider"?"reviewer / provider":"pilot / candidate";
-    if(!await confirmAction({title:role==="platform_admin"?"Grant admin panel access?":"Send this invitation?",danger:role==="platform_admin",
-      body:`Invite <b>${esc(email)}</b> to join Drone Map Canada as <b>${esc(roleLabel)}</b>?${role==="province_admin"?" They will receive the secure bank-link setup for the 25% provincial share.":""}`,
-      confirmLabel:"Yes, send invitation"}))return;
-    const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
-    try{
-      if(!SB_LIVE)throw new Error("Invites need the live site.");
-      const res=await sbApi("/api/invite",{email,name,role,province:role==="province_admin"?province:undefined});
-      if(role==="province_admin"){DB.provinceAdmins[province]=email;saveDB();}
-      const what=role==="province_admin"?("provincial admin for "+province):role==="platform_admin"?"platform admin (full access)":role==="provider"?"reviewer":"pilot";
-      $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✓ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${res.existing_account?`<br><span class="meta">They already have an account${res.assigned?" — role assigned now, effective on their next refresh":""}; the link takes them to sign in.</span>`:`<br><span class="meta">When they sign up with this email, their role is applied automatically.</span>`}</div>`;
-      toast(res.sent?"Invitation sent to "+email:"Invite link ready to copy.");
-    }catch(err){toast(err.message||"Could not send invitation.");}
-    btn.disabled=false;btn.textContent="Send invitation";
-  });
+  wireInviteForm(null);
   if(tab==="transactions")wireBookingActions();
   const paySearch=$("#paySearch");if(paySearch)paySearch.addEventListener("input",()=>{
     const q=paySearch.value.toLowerCase();

@@ -1,4 +1,9 @@
-// POST /api/invite  Auth: Supabase JWT, platform admin only.
+// POST /api/invite  Auth: Supabase JWT. Platform admin: every invite
+// option. Province desk identity (e.g. bc@/on@, role province_admin):
+// same invite options scoped to their own province — candidate,
+// reviewer, or provincial admin for that province only. No platform
+// admin invites and no admin actions (list/interim/desk-viewer/remove)
+// for province desks; enforced here, not just hidden in the UI.
 // { email, name?, role: "candidate"|"provider"|"province_admin", province? }
 // Invites anyone to join Drone Map Canada by email with a sign-up link
 // (email prefilled, intended role carried in the link):
@@ -40,9 +45,37 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "province_required" });
 
   try {
-    const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
-    if (me?.role !== "platform_admin")
-      return res.status(403).json({ error: "platform_admin_only" });
+    const [me] = await db(
+      `profiles?id=eq.${user.id}&select=role,province_admin_code`);
+    const isPlatform = me?.role === "platform_admin";
+    // Province desk caller: must actually hold the desk (role +
+    // code, and the provinces row still names this account) so a
+    // stale/reassigned admin or a desk viewer (provider login with
+    // a code) cannot invite.
+    let deskProvince = null;
+    if (!isPlatform) {
+      if (me?.role === "province_admin" &&
+          PROVINCES.includes(me.province_admin_code)) {
+        const [deskRow] = await db(
+          `provinces?code=eq.${me.province_admin_code}&select=admin_email`)
+          .catch(() => []);
+        if ((deskRow?.admin_email || "").toLowerCase() ===
+            String(user.email).toLowerCase())
+          deskProvince = me.province_admin_code;
+      }
+      if (!deskProvince)
+        return res.status(403).json({ error: "invite_not_allowed",
+          message: "Invites are available to the platform admin and to the provincial admin holding the province desk." });
+      if (action)
+        return res.status(403).json({ error: "platform_admin_only",
+          message: "That action is platform-admin only. Province desks can send invitations for their own province." });
+      if (role === "platform_admin")
+        return res.status(403).json({ error: "platform_admin_invite_not_allowed",
+          message: "Province desks cannot invite a platform admin. Full Admin panel access stays with the platform admin." });
+      if (role === "province_admin" && province !== deskProvince)
+        return res.status(403).json({ error: "own_province_only",
+          message: `You can only invite a provincial admin for your own province (${deskProvince}).` });
+    }
 
     // List every provincial assignment for the Platform -> Provinces
     // tab. Server-side (service role) so visibility never depends on
@@ -232,19 +265,22 @@ export default async function handler(req, res) {
     // otherwise set invited_email so sign-up claims it.
     let linkedProvider = null;
     if (role === "provider" || role === "province_admin" || providerId) {
+      // A province desk may only link an unclaimed reviewer profile
+      // from its own province; the platform admin is unrestricted.
+      const provFilter = deskProvince ? `&province=eq.${deskProvince}` : "";
       let target = null;
       if (providerId) {
         [target] = await db(
-          `provider_profiles?id=eq.${providerId}&user_id=is.null&select=id,display_name`);
+          `provider_profiles?id=eq.${providerId}&user_id=is.null${provFilter}&select=id,display_name`);
       }
       if (!target) {
         [target] = await db(
           `provider_profiles?invited_email=eq.${encodeURIComponent(email)}` +
-          `&user_id=is.null&select=id,display_name`).catch(() => []);
+          `&user_id=is.null${provFilter}&select=id,display_name`).catch(() => []);
       }
       if (!target && name) {
         const rows = await db(
-          `provider_profiles?user_id=is.null&select=id,display_name`).catch(() => []);
+          `provider_profiles?user_id=is.null${provFilter}&select=id,display_name`).catch(() => []);
         const norm = (x) => String(x || "").trim().toLowerCase();
         const matches = (rows || []).filter((r) => norm(r.display_name) === norm(name));
         if (matches.length === 1) target = matches[0];
