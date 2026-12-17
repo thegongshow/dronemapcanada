@@ -89,8 +89,8 @@ section{padding:36px 0 6px}
 h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .count-line{color:var(--muted);margin-top:6px;font-size:15px}
 .map-shell{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;border:1px solid var(--line)}
-#map{height:420px;width:100%;z-index:1;background:#10233a}
-.leaflet-container{background:#10233a;font:inherit}.leaflet-container .maplibregl-ctrl-attrib,.leaflet-container .maplibregl-ctrl-bottom-left,.leaflet-container .maplibregl-ctrl-bottom-right{display:none!important}.maplibregl-canvas{outline:none}
+#map{height:420px;width:100%;z-index:1;background:#37473c}
+.leaflet-container{background:#37473c;font:inherit}.leaflet-container .maplibregl-ctrl-attrib,.leaflet-container .maplibregl-ctrl-bottom-left,.leaflet-container .maplibregl-ctrl-bottom-right{display:none!important}.maplibregl-canvas{outline:none}
 /* No blue placeholder/focus squares around map tiles (e.g. while
    tiles load after Find my location flies to a new zoom). */
 .leaflet-tile{border:0!important;outline:0!important;box-shadow:none!important;background:transparent}
@@ -2746,23 +2746,50 @@ function initMap(results,province,opts={}){
   const satLabelsPane=map.createPane("satelliteLabels");
   satLabelsPane.style.zIndex=251;
   satLabelsPane.style.pointerEvents="none";
+  /* keepBuffer stays small: with retina tiles a big buffer requests
+     hundreds of tiles per view and the tile service throttles/drops
+     some, leaving missing-tile holes. */
   const tileOpts={detectRetina:true,maxZoom:19,updateWhenZooming:false,
-    updateWhenIdle:false,keepBuffer:4,
-    /* Missing/failed tiles become transparent, never blue boxes. */
+    updateWhenIdle:false,keepBuffer:1,
+    /* Missing/failed tiles become transparent so the underlay
+       shows through instead of a solid box. */
     errorTileUrl:"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"};
+  /* Fallback underlay: a topo raster always sits beneath the base
+     layer, so any imagery/street tile that is slow, throttled, or
+     missing shows map underneath — never a navy/blue box. The map
+     background is a muted land tone for the same reason. */
+  const underlay=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+    {...tileOpts,detectRetina:false,maxNativeZoom:19,zIndex:1,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
   const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,maxNativeZoom:19,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
+    {...tileOpts,maxNativeZoom:19,zIndex:2,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
   const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+    {...tileOpts,maxNativeZoom:19,zIndex:2,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
   const satRoads=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
     {...tileOpts,maxNativeZoom:18,pane:"overlayPane",opacity:.85});
   const satLabels=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
     {...tileOpts,maxNativeZoom:16,pane:"overlayPane"});
+  /* Tile retry: dropped tiles are re-requested with backoff (up to
+     3 redraws per view; cached tiles return instantly, only the
+     missing ones hit the network again). Attempts reset whenever
+     the view moves, so a new area always gets fresh retries. */
+  const wireTileRetry=layer=>{
+    let attempts=0,timer=null;
+    layer.on("tileerror",()=>{
+      if(attempts>=3)return;
+      clearTimeout(timer);
+      timer=setTimeout(()=>{timer=null;attempts++;
+        if(map&&map.hasLayer(layer))layer.redraw();},
+        1200*Math.pow(2,attempts));
+    });
+    map.on("moveend zoomend",()=>{attempts=0;});
+  };
+  [underlay,street,satellite,satRoads,satLabels].forEach(wireTileRetry);
   let baseMode="satellite",streetVector=null,satVector=null;
   const vectorAttribution='OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
   function applyBaseMode(){
     [street,satellite,satRoads,satLabels,streetVector,satVector].forEach(l=>{
       if(l&&map.hasLayer(l))map.removeLayer(l);});
+    if(!map.hasLayer(underlay))underlay.addTo(map);
     try{
       if(baseMode==="satellite"){
         satellite.addTo(map);
