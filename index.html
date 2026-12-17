@@ -1271,6 +1271,11 @@ function resolveCityProvinceInput(raw,fallback){
     parsed.province=correctedAreaProvince(parsed.city,parsed.province);
   return parsed;
 }
+/* Service-area pins always list alphabetically by city (then
+   province) — cards, profile, Studio and Province desk alike. */
+const compareServiceAreas=(a,b)=>
+  a.city.localeCompare(b.city,undefined,{sensitivity:"base"})||
+  a.province.localeCompare(b.province);
 function normalizeServiceAreas(list){
   const out=[],seen=new Set();
   (Array.isArray(list)?list:[]).forEach(a=>{
@@ -1284,7 +1289,7 @@ function normalizeServiceAreas(list){
     const coords=resolveCoords(city,province,a.lat,a.lng);
     out.push({city,province,lat:coords.lat,lng:coords.lng});
   });
-  return out.slice(0,12);
+  return out.sort(compareServiceAreas).slice(0,12);
 }
 function providerAreas(p){
   if(!p)return [];

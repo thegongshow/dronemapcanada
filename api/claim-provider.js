@@ -406,6 +406,10 @@ function parseCityProvince(rawCity, fallbackProvince) {
   return { city: text,
     province: String(fallbackProvince || "").trim().toUpperCase() };
 }
+// Pins always store/list alphabetically by city, then province.
+const compareServiceAreas = (a, b) =>
+  a.city.localeCompare(b.city, undefined, { sensitivity: "base" }) ||
+  a.province.localeCompare(b.province);
 function sanitizeServiceAreas(input, onlyProvince = null) {
   const out = [], seen = new Set();
   for (const a of Array.isArray(input) ? input.slice(0, 24) : []) {
@@ -421,9 +425,8 @@ function sanitizeServiceAreas(input, onlyProvince = null) {
     const ok = validCityCoords(a.lat, a.lng, province);
     out.push({ city, province,
       lat: ok ? +a.lat : null, lng: ok ? +a.lng : null });
-    if (out.length >= 12) break;
   }
-  return out;
+  return out.sort(compareServiceAreas).slice(0, 12);
 }
 async function fetchServiceAreas(providerId) {
   try {
@@ -506,7 +509,7 @@ async function providerServiceAreasUpdate(req, res, user) {
     areas = [...current.areas.filter((a) =>
         a.province !== deskProvince &&
         !submitted.some((x) => samePin(x, a))),
-      ...submitted].slice(0, 12);
+      ...submitted];
   } else if (isAdmin || isOwn) {
     areas = sanitizeServiceAreas(req.body.areas);
   } else {
@@ -516,7 +519,8 @@ async function providerServiceAreasUpdate(req, res, user) {
   // Home city is already a pin; never duplicate it as an extra area.
   const homePlace = parseCityProvince(prov.city, prov.province);
   areas = areas.filter((a) => !(a.province === homePlace.province &&
-    normPlace(a.city) === normPlace(homePlace.city)));
+    normPlace(a.city) === normPlace(homePlace.city)))
+    .sort(compareServiceAreas).slice(0, 12);
   try {
     await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
       body: { service_areas: areas } });
