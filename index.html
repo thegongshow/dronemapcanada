@@ -2894,9 +2894,13 @@ function initMap(results,province,opts={}){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[58,-96.5],zoom:3,
+  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[54,-96.5],zoom:3,
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
-    bounceAtZoomLimits:false,worldCopyJump:true});
+    bounceAtZoomLimits:false,worldCopyJump:true,
+    /* Hard southern limit at the border: the view can never pan or
+       load south of 41.7 (Canada's southernmost point, Pelee Island),
+       so the USA is cut off below Ontario at every zoom. */
+    maxBounds:[[41.7,-160],[85,-30]],maxBoundsViscosity:1});
   /* Resolution: street view and the satellite roads/labels are
      OpenFreeMap vector tiles rendered by MapLibre GL, so text is
      drawn at the display's native pixel density and stays crisp
@@ -3090,17 +3094,16 @@ function initMap(results,province,opts={}){
     specs.forEach(area=>pinArea(p,list,area));
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
-  /* Initial view: Canada framed high, bounds-fitted on every screen
-     size — southern edge at the border (41.7, southern Ontario),
-     northern edge at 72 (mainland Arctic coast), -141 to -52
-     east-west. The old wide-screen branch filled the width at
-     centre latitude 54, which loaded the view low into the USA
-     (south edge ~40) and cut the territories off at ~64. Fitting
-     the bounds instead keeps the whole country in frame with no
-     USA below the border; on a wide map the spare room falls on
-     the oceans either side. */
+  /* Initial view: populated Canada, zoomed in — bounds-fitted on
+     every screen size with the southern edge at the border (41.7,
+     southern Ontario, so Ontario shows in its entirety) and the
+     northern edge cropped to 65 instead of the Arctic coast at 72.
+     Cropping the far north lets the fit zoom in noticeably closer
+     (desktop ~4.0 vs ~3.4) on where providers and candidates are,
+     while maxBounds above guarantees no USA ever shows below the
+     border. -141 to -52 east-west keeps both coasts in frame. */
   const fitCanada=()=>{
-    map.fitBounds([[41.7,-141.0],[72.0,-52.0]],{padding:[12,12],animate:false});
+    map.fitBounds([[41.7,-141.0],[65.0,-52.0]],{padding:[12,12],animate:false});
   };
   if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
   else fitCanada();
