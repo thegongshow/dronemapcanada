@@ -41,7 +41,9 @@ function layout(title, bodyHtml, titleFr, bodyHtmlFr) {
   <p style="color:${MUTED};font-size:12px;text-align:center;margin:20px 0 0">
     Drone Map Canada · <a href="${siteUrl()}" style="color:${TEAL}">dronemapcanada.ca</a><br>
     <span lang="en-CA">Payments are held in escrow until your review is completed.</span><br>
-    <span lang="fr-CA">Les paiements sont conservés en fiducie jusqu'à la fin de votre revue.</span>
+    <span lang="fr-CA">Les paiements sont conservés en fiducie jusqu'à la fin de votre revue.</span><br>
+    <span lang="en-CA">Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada.</span><br>
+    <span lang="fr-CA">Drone Map Canada est une place de marché privée. Ce n'est pas Transports Canada et elle n'est ni affiliée à Transports Canada, ni approuvée ou cautionnée par celui-ci.</span>
   </p>
 </div></body></html>`;
 }
@@ -130,6 +132,9 @@ function receiptPdf(b){
   const lines=[
     ["Supplier / Fournisseur",sup.name],
     ...(sup.taxNumber?[["Tax number / No de taxe",sup.taxNumber]]:[]),
+    ...(sup.place?[["Supplier location / Lieu du fournisseur",sup.place]]:[]),
+    ["Candidate / Candidat",b.candidate_name||"-"],
+    ["Booking reference / Reference",String(b.id||"-").slice(0,8)],
     ["Service / Service",b.service_title||"-"],["Reviewer / Examinateur",b.provider_name||"-"],
     ["Location / Lieu",[b.city,b.province].filter(Boolean).join(", ")||"-"],
     ["Date / Date",b.scheduled_date||"-"],["Start time / Heure de debut",String(b.scheduled_time||"").slice(0,5)],
@@ -163,6 +168,9 @@ export function bookingReceiptEmail({ booking }) {
     ${rows([
       ["Supplier", supplierOf(b).name],
       ...(supplierOf(b).taxNumber ? [["Supplier tax number (GST/HST)", supplierOf(b).taxNumber]] : []),
+      ...(supplierOf(b).place ? [["Supplier location", supplierOf(b).place]] : []),
+      ["Candidate", b.candidate_name || "—"],
+      ["Booking reference", String(b.id || "—").slice(0, 8)],
       ["Service", b.service_title || "—"],
       ["Reviewer", b.provider_name || "—"],
       ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
@@ -183,6 +191,9 @@ export function bookingReceiptEmail({ booking }) {
     ${rows([
       ["Fournisseur", supplierOf(b).name],
       ...(supplierOf(b).taxNumber ? [["Numéro de taxe du fournisseur (TPS/TVH)", supplierOf(b).taxNumber]] : []),
+      ...(supplierOf(b).place ? [["Lieu du fournisseur", supplierOf(b).place]] : []),
+      ["Candidat", b.candidate_name || "—"],
+      ["Référence de réservation", String(b.id || "—").slice(0, 8)],
       ["Service", b.service_title || "—"],
       ["Examinateur", b.provider_name || "—"],
       ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],

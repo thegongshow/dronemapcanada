@@ -1818,7 +1818,7 @@ const serviceBaseSlug=s=>{const p=providerById(s.providerId);return slugify((s.t
 const serviceSlug=s=>{const base=serviceBaseSlug(s);const dup=SERVICES.filter(x=>serviceBaseSlug(x)===base);return dup.length>1?base+"-"+(dup.indexOf(s)+1):base;};
 const serviceUrl=s=>"/services/"+serviceSlug(s);
 const serviceBySlugOrId=v=>SERVICES.find(x=>x.id===v)||SERVICES.find(x=>serviceSlug(x)===String(v||"").toLowerCase());
-const priceLabel=s=>"$"+s.price+(s.unit==="hour"?"/hr":"");
+const priceLabel=(s,p)=>"$"+s.price+(s.unit==="hour"?"/hr":"")+((p&&p.chargeTaxes)?" + tax":"");
 const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
 /* Provider photo with initials fallback (cards, profile, service, map, studio). */
 function avatarHTML(p,cls="avatar",style=""){const name=(p&&p.name)||"Reviewer";const ini=esc(initials(name));
@@ -1886,7 +1886,7 @@ const FR_PATTERNS=[
  [/^★ ([\d.]+) \((\d+) reviews?\)$/,"★ $1 ($2 avis)"],
  [/^(\d+) out of 5 stars$/,"$1 étoiles sur 5"],
  [/^Show (\d+) reviewers?$/,"Afficher $1 évaluateur(s)"],
- [/^\$([\d.,]+) CAD \/hr$/,"$1 $ CA/h"],[/^\$([\d.,]+) CAD$/,"$1 $ CA"],
+ [/^\$([\d.,]+) \+ tax$/,"$1 $ + taxes"],[/^\$([\d.,]+)\/hr \+ tax$/,"$1 $/h + taxes"],[/^\$([\d.,]+) CAD \/hr$/,"$1 $ CA/h"],[/^\$([\d.,]+) CAD$/,"$1 $ CA"],
  [/^([\d.]+) hr$/,"$1 h"],
  [/^Leave a review for (.+)$/,"Laisser un avis pour $1"],
  [/^Receipt — (.+)$/,"Reçu — $1"],
@@ -2071,8 +2071,8 @@ function providerCardHTML(group){
         <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
         <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${experienceLabel(p)?" · "+experienceLabel(p):""} · ${stars(p)}</div></div>
       </div>
-      <ul class="provider-list-services">${services.map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s)}</b></li>`).join("")}${OFFERINGS.filter(o=>!services.some(s=>s.offeringKey===o.key||s.title===o.title)).map(o=>`<li class="not-offered"><span>${esc(o.title)}</span><b>—</b></li>`).join("")}</ul>
-      <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
+      <ul class="provider-list-services">${services.map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s,p)}</b></li>`).join("")}${OFFERINGS.filter(o=>!services.some(s=>s.offeringKey===o.key||s.title===o.title)).map(o=>`<li class="not-offered"><span>${esc(o.title)}</span><b>—</b></li>`).join("")}</ul>
+      <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest,p)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
       <div class="card-foot"><span class="view-book">View profile &amp; services <span class="arrow">→</span></span></div>
     </div></a>`;
 }
@@ -2307,7 +2307,7 @@ function providerPopupHTML(p,visibleList,admin=false){
     </div>
     <div class="provider-card-meta">
       <span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span>
-      ${cheapest?`<span class="provider-card-from">From <b>${esc(priceLabel(cheapest))}</b></span>`:""}
+      ${cheapest?`<span class="provider-card-from">From <b>${esc(priceLabel(cheapest,p))}</b></span>`:""}
     </div>
     <div class="provider-card-actions">
       <a class="pc-primary" href="${providerUrl(p)}">View profile</a>
@@ -2621,7 +2621,7 @@ function viewService(id,params){
       </aside>
     </div>
   </div>
-  <div class="sticky-book"><b>${priceLabel(s)}</b><button class="btn" id="stickyBook">Book this service</button></div>`;
+  <div class="sticky-book"><b>${priceLabel(s,p)}</b><button class="btn" id="stickyBook">Book this service</button></div>`;
   const payBtn=$("#payBtn");
   const bookingFormStartedAt=Date.now();
   let turnstileToken="";
@@ -2784,7 +2784,7 @@ function viewProvider(id,params){
     <h2 id="providerServices">Services by this reviewer</h2>
     ${services.map(s=>`<a class="svc-row" href="${serviceUrl(s)}">
       <span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.duration)} · ${esc(s.category)}</span></span>
-      <b>${priceLabel(s)}</b><span>→</span></a>`).join("")}
+      <b>${priceLabel(s,p)}</b><span>→</span></a>`).join("")}
     <h2>Reviews</h2>
     ${reviewCTA}
     ${(()=>{const list=approvedReviews().filter(r=>r.providerId===p.id||(r.providerName&&r.providerName.toLowerCase()===p.name.toLowerCase()&&provCode(r.province)===p.province));return reviewSummaryHTML(list)+publicReviewsHTML(list,"");})()}
