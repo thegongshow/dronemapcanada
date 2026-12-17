@@ -85,7 +85,7 @@ export function welcomeProviderEmail({ name, city, province }) {
     Pilots across Canada can now find you on the map, book a time, and pay securely — funds are held in escrow and released to you after the session is completed.</p>
     <p><strong>Next steps:</strong></p>
     <ol style="line-height:1.7">
-      <li>Review your services and prices in your studio.</li>
+      <li>Add the services you offer and set your own prices in Studio → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.</li>
       <li>Set your weekly availability.</li>
       <li>Complete Stripe payout setup so we can pay you (70% of each booking total, including 70% of any tax collected).</li>
       <li>Add your tax number in Studio → Profile → Taxes if you charge GST/HST/PST.</li>
@@ -97,14 +97,14 @@ export function welcomeProviderEmail({ name, city, province }) {
     Les pilotes de partout au Canada peuvent maintenant vous trouver sur la carte, réserver un moment et payer en toute sécurité — les fonds sont conservés en fiducie et vous sont versés une fois la séance terminée.</p>
     <p><strong>Prochaines étapes :</strong></p>
     <ol style="line-height:1.7">
-      <li>Passez en revue vos services et vos prix dans votre studio.</li>
+      <li>Ajoutez les services que vous offrez et fixez vos propres prix dans Studio → Services — aucun service n’est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l’examen ROC-A à votre prix.</li>
       <li>Définissez vos disponibilités hebdomadaires.</li>
       <li>Configurez vos versements Stripe afin que nous puissions vous payer (70 % du total de chaque réservation, y compris 70 % de toute taxe perçue).</li>
       <li>Ajoutez votre numéro de taxe dans Studio → Profil → Taxes si vous facturez la TPS, la TVH ou la TVP.</li>
     </ol>
     ${btn("Ouvrir votre studio", "/provider")}
     <p style="color:${MUTED}">Des questions? Répondez simplement à ce courriel.</p>`);
-  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/provider — review services/prices, set availability, and complete Stripe payout setup.\n\n--- Français ---\nBienvenue à Drone Map Canada${name ? `, ${name}` : ""}. Votre studio d'examinateur est prêt : ${siteUrl()}/provider — passez en revue vos services et vos prix, définissez vos disponibilités et configurez vos versements Stripe.`;
+  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/provider — add your services and set your own prices in Studio → Services (tick ROC-A Examiner there if authorized), set availability, and complete Stripe payout setup.\n\n--- Français ---\nBienvenue à Drone Map Canada${name ? `, ${name}` : ""}. Votre studio d'examinateur est prêt : ${siteUrl()}/provider — ajoutez vos services et fixez vos propres prix dans Studio → Services (cochez Examinateur ROC-A si autorisé), définissez vos disponibilités et configurez vos versements Stripe.`;
   return { subject, html, text };
 }
 

@@ -188,13 +188,6 @@ async function adminStripeStatus(req, res, user) {
 // the same person already exists (e.g. Robin Bloch), it is relinked
 // to the supplied account instead of duplicated — services, bookings
 // and history are preserved.
-const PRESET_SERVICES = [
-  ["roc-a","ROC-A Exam","roc_a_exam",4500,"flat",40,"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]],
-  ["l1-review","Level 1 Complex Flight Review","flight_review",45000,"flat",150,"Complete your Level 1 Complex flight review with a Transport Canada flight reviewer, including the required flight exercises and knowledge verification for complex operations.",["Full Level 1 Complex flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]],
-  ["l1-prep","Level 1 Prep Training","prep_session",17500,"hour",60,"One-on-one preparation for your Level 1 Complex flight review: practice exercises, procedures, and a mock review so there are no surprises on the day.",["Practice flight exercises","Procedures and checklist coaching","Mock review with feedback"]],
-  ["adv-review","Advanced Flight Review","flight_review",25000,"flat",90,"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]],
-  ["adv-prep","Advanced Prep Training","prep_session",17500,"hour",60,"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",["Practice questions","Flight exercise coaching","Mock review with feedback"]],
-];
 const ratingLabel = (c) => c === "level_1_complex" ? "Level 1 Complex with Flight Reviewer Rating" : "Advanced Operations with Flight Reviewer Rating";
 async function requirePlatformAdmin(res, user) {
   const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
@@ -316,19 +309,9 @@ async function adminAddOrRelinkProvider(req, res, user) {
       body: { ...retry, user_id: account?.id || null,
         invited_email: account ? null : email } });
   }
-  try {
-    await db("services", { method: "POST", body: PRESET_SERVICES.map(
-      ([key, title, type, cents, unit, mins, desc, includes]) => ({
-        provider_id: prof.id, provider_user_id: account?.id || null,
-        provider_name: name, title, description: desc, includes,
-        service_type: type, offering_key: key, price_cents: cents,
-        price_unit: unit, duration_min: mins, province, city,
-        lat: fields.lat, lng: fields.lng })) });
-  } catch (e) {
-    await db(`provider_profiles?id=eq.${prof.id}`, { method: "DELETE" })
-      .catch(() => {});
-    throw e;
-  }
+  // No services are created automatically: the provider adds the
+  // services they offer, at their own prices, in Studio -> Services
+  // after claiming this profile.
   await logAudit({user,province,action:"admin_add_provider",target:email,details:name+", "+city});
   return res.status(200).json({ ok: true, created: true,
     provider_id: prof.id, email, linked: !!account });
