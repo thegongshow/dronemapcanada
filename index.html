@@ -4658,7 +4658,7 @@ function sbRefreshAdminMapCatalog(){
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
-  if(!["map","invite","provinces","providers","schools","transactions","records","payouts","reviews"].includes(tab))tab="map";
+  if(!["map","invite","provinces","providers","schools","transactions","records","payouts","reviews","activity"].includes(tab))tab="map";
   if(tab==="provinces"||tab==="providers"||tab==="payouts"){sbLoadProvinceAdmins();sbLoadAdminStripe();}
   sbLoadProviderOnboarding();
   if(tab==="schools"||tab==="providers"){sbLoadSchools();sbLoadProvinceAdmins();}
