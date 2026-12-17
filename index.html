@@ -1291,7 +1291,10 @@ function resolveCityProvinceInput(raw,fallback){
 const compareServiceAreas=(a,b)=>
   a.city.localeCompare(b.city,undefined,{sensitivity:"base"})||
   a.province.localeCompare(b.province);
-function normalizeServiceAreas(list){
+const PROVIDER_AREA_CAP=12,ADMIN_AREA_CAP=20;
+const isProvincialAdminUser=()=>!!((typeof sbProfile!=="undefined"&&sbProfile&&(sbProfile.role==="platform_admin"||sbProfile.role==="province_admin"||sbProfile.province_admin_code))||(typeof DB!=="undefined"&&DB&&(DB.roleOverride==="platform_admin"||DB.roleOverride==="province_admin")));
+const myAreaCap=()=>isProvincialAdminUser()?ADMIN_AREA_CAP:PROVIDER_AREA_CAP;
+function normalizeServiceAreas(list,cap=ADMIN_AREA_CAP){
   const out=[],seen=new Set();
   (Array.isArray(list)?list:[]).forEach(a=>{
     const parsed=parseCityProvince(a&&a.city,a&&a.province);
@@ -1304,7 +1307,7 @@ function normalizeServiceAreas(list){
     const coords=resolveCoords(city,province,a.lat,a.lng);
     out.push({city,province,lat:coords.lat,lng:coords.lng});
   });
-  return out.sort(compareServiceAreas).slice(0,12);
+  return out.sort(compareServiceAreas).slice(0,cap);
 }
 function providerAreas(p){
   if(!p)return [];
@@ -4067,7 +4070,7 @@ Object.assign(FR,{"Start onboarding":"Commencer l’inscription",
 function serviceAreasPanelHTML(p){
   const extra=providerAreas(p).filter(a=>!a.primary);
   return `<div class="panel" id="serviceAreasPanel"><h3 style="margin-bottom:6px">Service area pins</h3>
-    <p class="fine" style="margin-bottom:12px">Your home pin is <b>${esc(p.city)}, ${esc(p.province)}</b> (change it with City below). Add every other city you serve (just the city, or city + province like Vaughan, Ontario) — each gets its own pin on the map, and pilots filtering by that province or city will find you. Your provincial admin can also add pins for you in their province.</p>
+    <p class="fine" style="margin-bottom:12px">Your home pin is <b>${esc(p.city)}, ${esc(p.province)}</b> (change it with City below). Add every other city you serve (just the city, or city + province like Vaughan, Ontario) — each gets its own pin on the map, and pilots filtering by that province or city will find you. You can add up to ${myAreaCap()} service area pins${isProvincialAdminUser()?" as a provincial admin":""}; your provincial admin can add up to ${ADMIN_AREA_CAP} for you in their province.</p>
     <div id="saList">${extra.length?extra.map((a,i)=>`<div class="svc-row"><span class="grow"><b>${esc(a.city)}, ${esc(provName(a.province))}</b> <span class="meta">(${esc(a.province)})</span></span><button type="button" class="btn btn-ghost btn-sm" data-sa-remove="${i}">Remove pin</button></div>`).join(""):'<p class="fine">No additional service areas yet.</p>'}</div>
     <div class="form-grid" style="margin-top:12px">
       <div class="field"><label for="saCity">Add a city you serve</label><input id="saCity" type="text" placeholder="${exampleCityPlaceholder(p.province)}"></div>
@@ -4076,16 +4079,22 @@ function serviceAreasPanelHTML(p){
     <div class="row-actions"><button type="button" class="btn" id="saAdd">Add service area pin</button></div></div>`;
 }
 async function saveServiceAreas(p,areas,deskProvince,existingAreas){
-  const clean=normalizeServiceAreas(areas);
+  /* Desk saves (provincial/platform admin) cap at 20; Studio
+     self-service caps at 12 (20 for provincial admins). A
+     removal-only list longer than the cap is kept whole so
+     desk-added pins are never truncated by a Studio edit. */
+  const cap=deskProvince?ADMIN_AREA_CAP:
+    Math.max(myAreaCap(),Math.min(ADMIN_AREA_CAP,(areas||[]).length));
+  const clean=normalizeServiceAreas(areas,cap);
   if(SB_LIVE){
     const res=await sbApi("/api/claim-provider",
       {action:"provider_service_areas_update",provider_id:p.id,
        areas:clean,...(deskProvince?{province:deskProvince}:{})});
-    return normalizeServiceAreas(res.service_areas);
+    return normalizeServiceAreas(res.service_areas,ADMIN_AREA_CAP);
   }
   if(deskProvince)return normalizeServiceAreas([
-    ...normalizeServiceAreas(existingAreas).filter(a=>a.province!==deskProvince),
-    ...clean.filter(a=>a.province===deskProvince)]);
+    ...normalizeServiceAreas(existingAreas,ADMIN_AREA_CAP).filter(a=>a.province!==deskProvince),
+    ...clean.filter(a=>a.province===deskProvince)],ADMIN_AREA_CAP);
   return clean;
 }
 function wireServiceAreasPanel(p){
@@ -4107,6 +4116,10 @@ function wireServiceAreasPanel(p){
       return toast("That is already your home pin.");
     if(providerAreas(p).some(a=>cityKey(a.city,a.province)===cityKey(city,province)))
       return toast("That service area pin already exists.");
+    if(providerAreas(p).filter(a=>!a.primary).length>=myAreaCap())
+      return toast(isProvincialAdminUser()
+        ?"Provincial admins can add up to "+ADMIN_AREA_CAP+" service area pins."
+        :"Providers can add up to "+PROVIDER_AREA_CAP+" service area pins in Studio — your provincial admin can add up to "+ADMIN_AREA_CAP+" for you.");
     add.disabled=true;add.textContent="Adding…";
     const coords=await geocodeCity(city,province);
     await apply([...providerAreas(p).filter(a=>!a.primary),
@@ -4124,7 +4137,7 @@ function wireServiceAreasPanel(p){
    (so a desk can pin an outside reviewer who serves their province). */
 function deskServiceAreasHTML(prov){
   return `<h2 style="margin-top:28px">Service area pins in ${esc(provName(prov))}</h2>
-  <p class="sub">Add a map pin in ${esc(provName(prov))} for any reviewer who serves a city here — including reviewers based in another province. Type just the city (Vaughan) or city + province (Vaughan, Ontario). ${isPlatformAdminUser()?"As platform admin you can add a pin in any province from here; it is saved under its real province.":"You can only add or remove "+esc(prov)+" pins;"} their home pin and pins in other provinces are untouched. Providers can also manage their own pins in Studio.</p>
+  <p class="sub">Add a map pin in ${esc(provName(prov))} for any reviewer who serves a city here — including reviewers based in another province. Type just the city (Vaughan) or city + province (Vaughan, Ontario). ${isPlatformAdminUser()?"As platform admin you can add a pin in any province from here; it is saved under its real province.":"You can only add or remove "+esc(prov)+" pins;"} their home pin and pins in other provinces are untouched. Provincial admins can add up to ${ADMIN_AREA_CAP} pins per provider; providers can add up to ${PROVIDER_AREA_CAP} themselves in Studio.</p>
   <div class="field" style="max-width:360px;margin:10px 0"><label for="deskAreaSearch">Search providers</label><input id="deskAreaSearch" type="search" placeholder="Reviewer name or city…"></div>
   <div class="panel" id="deskAreasPanel"><p class="fine">Loading providers…</p></div>`;
 }
@@ -4150,7 +4163,7 @@ function wireDeskServiceAreas(prov){
          never just this desk's pins — a platform admin saving from
          a desk must not wipe pins in other provinces. */
       const full=normalizeServiceAreas([
-        ...(r.service_areas||[]).filter(a=>a.province!==prov),...areas]);
+        ...(r.service_areas||[]).filter(a=>a.province!==prov),...areas],ADMIN_AREA_CAP);
       const saved=await saveServiceAreas({id:r.id},full,prov,r.service_areas);
       r.service_areas=saved;
       const local=providerById(r.id);
@@ -4179,6 +4192,8 @@ function wireDeskServiceAreas(prov){
         if((r.service_areas||[]).some(a=>
             cityKey(a.city,a.province)===cityKey(city,targetProv)))
           return toast("That pin already exists.");
+        if((r.service_areas||[]).length>=ADMIN_AREA_CAP)
+          return toast("Provincial admins can add up to "+ADMIN_AREA_CAP+" service area pins per provider.");
         btn.disabled=true;btn.textContent="Adding…";
         try{
           const coords=await geocodeCity(city,targetProv);

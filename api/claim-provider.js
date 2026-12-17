@@ -370,6 +370,11 @@ async function adminRelinkProvider(req, res, user) {
 // admin may edit any provider. Column added by migration
 // 2026-12-16-provider-service-areas.sql; before it runs, saves
 // return migration_pending and lists return empty areas.
+// Pin caps: providers add up to 12 extra areas themselves in
+// Studio; provincial admins (and platform admin) can add up to 20
+// per provider from a province desk — including their own profile.
+const PROVIDER_AREA_CAP = 12;
+const ADMIN_AREA_CAP = 20;
 const AREA_PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 // "Vaughan", "Vaughan, Ontario" and "Vaughan ON" all mean Vaughan, ON:
 // an explicit province typed with the city wins over the submitted
@@ -410,9 +415,9 @@ function parseCityProvince(rawCity, fallbackProvince) {
 const compareServiceAreas = (a, b) =>
   a.city.localeCompare(b.city, undefined, { sensitivity: "base" }) ||
   a.province.localeCompare(b.province);
-function sanitizeServiceAreas(input, onlyProvince = null) {
+function sanitizeServiceAreas(input, onlyProvince = null, cap = ADMIN_AREA_CAP) {
   const out = [], seen = new Set();
-  for (const a of Array.isArray(input) ? input.slice(0, 24) : []) {
+  for (const a of Array.isArray(input) ? input.slice(0, 40) : []) {
     const parsed = parseCityProvince(
       String(a?.city || "").trim().slice(0, 120), a?.province);
     const city = parsed.city;
@@ -426,7 +431,7 @@ function sanitizeServiceAreas(input, onlyProvince = null) {
     out.push({ city, province,
       lat: ok ? +a.lat : null, lng: ok ? +a.lng : null });
   }
-  return out.sort(compareServiceAreas).slice(0, 12);
+  return out.sort(compareServiceAreas).slice(0, cap);
 }
 async function fetchServiceAreas(providerId) {
   try {
@@ -473,9 +478,15 @@ async function providerServiceAreasUpdate(req, res, user) {
     ? await db(`provider_profiles?id=eq.${pid}&select=id,user_id,city,province,verified,suspended`)
     : await db(`provider_profiles?user_id=eq.${user.id}&select=id,user_id,city,province,verified,suspended`);
   if (!prov) return res.status(404).json({ error: "provider_not_found" });
-  const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
+  const [me] = await db(`profiles?id=eq.${user.id}&select=role,province_admin_code`);
   const isAdmin = me?.role === "platform_admin";
   const isOwn = prov.user_id === user.id;
+  // Provincial admins (desk identity or desk viewer) get the higher
+  // cap; a regular provider managing their own pins stays at 12.
+  const scope = isAdmin ? { all: true } : await onboardingScope(user);
+  const isProvincialAdmin = !!(scope && !scope.all);
+  const cap = (isAdmin || isProvincialAdmin)
+    ? ADMIN_AREA_CAP : PROVIDER_AREA_CAP;
   const deskProvince = String(req.body.province || "").trim().toUpperCase();
   let areas;
   if (AREA_PROVINCES.includes(deskProvince)) {
@@ -490,7 +501,6 @@ async function providerServiceAreasUpdate(req, res, user) {
     if (isAdmin || isOwn) {
       submitted = sanitizeServiceAreas(req.body.areas);
     } else {
-      const scope = await onboardingScope(user);
       if (!scope || scope.all || scope.province !== deskProvince)
         return res.status(403).json({ error: "desk_only",
           message: "Service area pins can only be managed for your own province." });
@@ -520,7 +530,26 @@ async function providerServiceAreasUpdate(req, res, user) {
   const homePlace = parseCityProvince(prov.city, prov.province);
   areas = areas.filter((a) => !(a.province === homePlace.province &&
     normPlace(a.city) === normPlace(homePlace.city)))
-    .sort(compareServiceAreas).slice(0, 12);
+    .sort(compareServiceAreas);
+  // Enforce the cap without silent truncation. A removal-only save
+  // (e.g. a provider removing a pin a provincial admin added) may
+  // keep more than their own cap so pins are never lost by editing.
+  const currentAll = await fetchServiceAreas(prov.id);
+  const samePinAll = (a, b) => a.province === b.province &&
+    a.city.toLowerCase() === b.city.toLowerCase();
+  const removalOnly = areas.every((a) =>
+    currentAll.areas.some((x) => samePinAll(x, a)));
+  const effectiveCap = removalOnly
+    ? Math.max(cap, Math.min(ADMIN_AREA_CAP, areas.length)) : cap;
+  if (areas.length > effectiveCap)
+    return res.status(400).json({ error: "pin_limit",
+      message: cap >= ADMIN_AREA_CAP
+        ? "Provincial admins can add up to " + ADMIN_AREA_CAP +
+          " service area pins per provider."
+        : "Providers can add up to " + PROVIDER_AREA_CAP +
+          " service area pins in Studio — your provincial admin can add up to " +
+          ADMIN_AREA_CAP + " for you." });
+  areas = areas.slice(0, effectiveCap);
   try {
     await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
       body: { service_areas: areas } });
