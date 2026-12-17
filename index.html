@@ -548,7 +548,25 @@ footer ul a:hover{color:#ffffff}
 .grid{align-items:stretch}
 .provider-list-card{height:100%}
 .provider-list-head{min-height:56px}
-.provider-list-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.provider-list-head{align-items:flex-start}
+.provider-list-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.18}
+.provider-list-name.name-long{font-size:17px}
+.provider-list-name.name-xlong{font-size:15.5px;letter-spacing:-.01em}
+.provider-list-name .verified-pill{flex:0 0 auto;margin-top:2px}
+.provider-list-loc{display:grid;gap:2px;margin-top:5px}
+.provider-list-place{color:var(--ink);font-weight:600}
+.provider-list-meta{font-size:13px}
+.provider-list-areas{margin-top:7px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.provider-list-areas b{color:var(--teal-text);font-weight:700}
+.provider-list-areas .more-areas{font-weight:700;color:var(--teal-text);white-space:nowrap}
+.provider-list-services li>span{min-width:0;overflow-wrap:break-word}
+.provider-card-name{overflow-wrap:break-word}
+.provider-card-name.name-long{font-size:17px}
+.provider-card-name.name-xlong{font-size:15.5px}
+.provider-card-loc{line-height:1.45}
+.profile-head h1{overflow-wrap:break-word}
+.profile-head h1.name-long{font-size:clamp(24px,3.4vw,34px)}
+.profile-head h1.name-xlong{font-size:clamp(21px,3vw,30px)}
 .provider-list-loc{white-space:normal;overflow:visible;line-height:1.35;overflow-wrap:break-word}
 .provider-list-services{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:0}
 .provider-list-services li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;font-size:13.5px;color:var(--ink)}
@@ -1283,6 +1301,12 @@ function providerAreas(p){
 const areaLabel=a=>a.city+", "+a.province;
 const alsoServesLabel=p=>providerAreas(p).filter(a=>!a.primary)
   .map(areaLabel).join(" · ");
+/* Long provider/company names step down a size so they wrap and fit the card */
+const nameSizeClass=name=>{const n=String(name||"").trim().length;return n>26?" name-xlong":n>17?" name-long":"";};
+/* Card summary of extra areas: first few, then a tidy "+N more areas" (full list stays on the profile) */
+const alsoServesShort=(p,max=4)=>{const a=providerAreas(p).filter(x=>!x.primary);if(!a.length)return"";
+  const shown=a.slice(0,max).map(areaLabel).join(" · ");
+  return a.length>max?shown+" · +"+(a.length-max)+" more area"+(a.length-max===1?"":"s"):shown;};
 let PROVIDERS=[
  {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,industrySince:2015,reviewerSince:2020,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Level 1 Complex with Flight Reviewer Rating","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))},
  {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,reviewerSince:2024,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Level 1 Complex with Flight Reviewer Rating","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}
@@ -2417,8 +2441,9 @@ function providerCardHTML(group){
   return `<a class="card provider-list-card" href="${providerUrl(p)}" aria-label="View ${esc(p.name)} profile and ${services.length} service${services.length===1?"":"s"} in ${esc(p.city)}, ${esc(p.province)}${verified?", verified reviewer":""}">
     <div class="card-body">
       <div class="provider-list-head">${avatarHTML(p,"avatar provider-list-avatar")}
-        <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
-        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${experienceLabel(p)?" · "+experienceLabel(p):""} · ${stars(p)}${alsoServesLabel(p)?`<br>Also serves ${esc(alsoServesLabel(p))}`:""}</div></div>
+        <div><div class="provider-list-name${nameSizeClass(p.name)}">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
+        <div class="provider-list-loc"><span class="provider-list-place">${esc(p.city)}, ${esc(provName(p.province))}</span>${experienceLabel(p)?`<span class="provider-list-meta">${experienceLabel(p)}</span>`:""}<span class="provider-list-meta">${stars(p)}</span></div>
+        ${alsoServesShort(p)?`<div class="provider-list-areas"><b>Also serves</b> ${esc(alsoServesShort(p))}</div>`:""}</div>
       </div>
       <ul class="provider-list-services">${services.map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s,p)}</b></li>`).join("")}${OFFERINGS.filter(o=>!services.some(s=>s.offeringKey===o.key||s.title===o.title)).map(o=>`<li class="not-offered"><span>${esc(o.title)}</span><b>—</b></li>`).join("")}</ul>
       <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest,p)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
@@ -2644,8 +2669,8 @@ function providerPopupHTML(p,visibleList,admin=false,area=null){
   const avatar=avatarHTML(p,"provider-card-avatar");
   return `<div class="provider-card">
     <div class="provider-card-head">${avatar}
-      <div><div class="provider-card-name">${esc(p.name)}</div>
-      <div class="provider-card-loc">${area?esc(area.city)+", "+esc(provName(area.province))+" service area · based in ":""}${esc(p.city)}, ${esc(provName(p.province))}${alsoServesLabel(p)?`<br>Also serves ${esc(alsoServesLabel(p))}`:""}</div></div>
+      <div><div class="provider-card-name${nameSizeClass(p.name)}">${esc(p.name)}</div>
+      <div class="provider-card-loc">${area?esc(area.city)+", "+esc(provName(area.province))+" service area · based in ":""}${esc(p.city)}, ${esc(provName(p.province))}${alsoServesShort(p)?`<br>Also serves ${esc(alsoServesShort(p))}`:""}</div></div>
     </div>
     <div class="provider-card-badges">
       ${p.verified?'<span class="provider-card-verified"><i></i>Verified reviewer</span>':""}
@@ -3180,7 +3205,7 @@ function viewProvider(id,params){
     <div class="profile-head">
       ${avatarHTML(p)}
       <div>
-        <h1 style="margin:0 0 8px">${esc(p.name)}</h1>
+        <h1 class="${nameSizeClass(p.name).trim()}" style="margin:0 0 8px">${esc(p.name)}</h1>
         <div class="meta">${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">Verified reviewer</span>':""} · ${stars(p)}${alsoServesLabel(p)?`<br>Also serves ${esc(alsoServesLabel(p))}`:""}</div>
       </div>
     </div>
@@ -4424,7 +4449,7 @@ function viewStudio(params){
 Object.assign(FR,{
 "Send an email invitation with a sign-up link to anyone in your province — a pilot (candidate), a reviewer, or a provincial admin for your province. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.":"Envoyez une invitation par courriel avec un lien d’inscription à toute personne de votre province — un pilote (candidat), un évaluateur ou un administrateur provincial pour votre province. Son rôle s’applique automatiquement lorsqu’il s’inscrit avec cette adresse courriel. Les administrateurs provinciaux reçoivent aussi le courriel sécurisé de liaison bancaire pour leur part de 25 %.",
 " This hands your province desk — including the 25% provincial share — over to them.":" Cela leur transfère votre bureau provincial, y compris la part provinciale de 25 %."});
-FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Dossiers en $1"]);
+FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Dossiers en $1"],[/\+(\d+) more areas?$/,"+$1 autres zones"]);
 Object.assign(FR,{"First name":"Prénom","Their first name":"Leur prénom","Company name (if applicable)":"Nom de l’entreprise (s’il y a lieu)","Their company name":"Le nom de leur entreprise","Enter their first name and/or company name — the invitation email will greet them personally.":"Entrez leur prénom et/ou le nom de leur entreprise — le courriel d’invitation les saluera personnellement.","Enter the recipient's first name and/or company name so the invitation can greet them personally.":"Entrez le prénom du destinataire et/ou le nom de son entreprise afin que l’invitation le salue personnellement."});
 Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entreprise pour les factures", "Legal / company name": "Nom légal / de l’entreprise", "Desk tax profile": "Profil fiscal du bureau", "Save desk tax profile": "Enregistrer le profil fiscal du bureau", "Desk tax profile saved.": "Profil fiscal du bureau enregistré.", "Enter the legal / company name that must appear on customer invoices to charge taxes.": "Entrez le nom légal / de l’entreprise qui doit figurer sur les factures des clients pour facturer des taxes.", "Enter the legal / company name for this desk's tax profile.": "Entrez le nom légal / de l’entreprise pour le profil fiscal de ce bureau.", "Supplier name on receipts": "Nom du fournisseur sur les reçus"});
 Object.assign(FR,{"Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.":"Les épingles sont placées sur la ville de chaque profil; un profil dont la ville ne peut pas encore être localisée n’a pas d’épingle plutôt qu’une mauvaise."});
