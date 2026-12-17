@@ -2894,13 +2894,13 @@ function initMap(results,province,opts={}){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[49.8,-94.3],zoom:5,
+  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[48.8,-92.8],zoom:5,
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
     bounceAtZoomLimits:false,worldCopyJump:true,
-    /* Hard southern limit at the border: the view can never pan or
-       load south of 41.7 (Canada's southernmost point, Pelee Island),
-       so the USA is cut off below Ontario at every zoom. */
-    maxBounds:[[41.7,-160],[85,-30]],maxBoundsViscosity:1});
+    /* Generous pan limits only: Robin's chosen load view (southern/
+       mid provinces, ~zoom 5) includes a band of the northern USA
+       below the border, so no hard southern clamp at 41.7. */
+    maxBounds:[[28,-170],[85,-25]],maxBoundsViscosity:1});
   /* Resolution: street view and the satellite roads/labels are
      OpenFreeMap vector tiles rendered by MapLibre GL, so text is
      drawn at the display's native pixel density and stays crisp
@@ -3094,29 +3094,27 @@ function initMap(results,province,opts={}){
     specs.forEach(area=>pinArea(p,list,area));
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
-  /* Initial view: zoomed in on the mid and southern provinces,
-     far north cropped hard. fitBounds padded the spare height
-     on wide screens north into the Arctic (Alaska/Greenland in
-     frame, pins tiny), so instead the zoom is set from the map
-     WIDTH for -125.5..-63 (Vancouver Island to the Atlantic
-     mainland) and the centre is anchored so the bottom edge
-     sits exactly at the border (41.7, Pelee Island — Ontario's
-     southernmost point, so Ontario shows in its entirety and
-     no USA shows below it; maxBounds enforces the same limit
-     when panning). On a wide desktop that lands the top edge
-     around 57-58 (mid/northern provinces, no Arctic); zooming
-     in any further would cut off the bottom of Ontario or the
-     BC/Atlantic pins. Yukon, the far north and Newfoundland
-     are a pan away. */
+  /* Initial view — Robin's chosen framing (screenshot 2026-12-16):
+     southern/mid provinces filling the frame at about zoom 5 on
+     desktop, centred near [48.8,-92.8]: Vancouver Island/BC pins at
+     the left edge, Edmonton/Calgary/Regina/Winnipeg across the top
+     half, Ontario whole with its pin cluster centre-right, Quebec
+     and Halifax at the right, Hudson Bay cropped at the top, far
+     north/Arctic out of frame, and a band of northern USA below
+     the border. Zoom is set from the map WIDTH for a ~72-degree
+     longitude span (-128.8..-56.8) so the same framing holds at
+     any window size (~zoom 4.9 at 1450px wide, ~3.0 on a phone);
+     centre stays fixed. Same path for home and Admin maps. */
   const fitCanada=()=>{
     const size=map.getSize();
     if(!size.x||!size.y)return;
-    const zoom=Math.max(2,Math.log2((size.x-16)/(256*62.5/360)));
-    const centerLng=-94.25;
-    const bottomY=map.project([41.7,centerLng],zoom).y;
-    const center=map.unproject([map.project([41.7,centerLng],zoom).x,
-      bottomY-size.y/2],zoom);
-    map.setView([center.lat,centerLng],zoom,{animate:false});
+    const zoom=Math.max(2,Math.log2(size.x/(256*72/360)));
+    /* Anchor the bottom edge at ~37.6 (as in Robin's screenshot) so
+       tall/phone screens don't spill far into the USA; on desktop
+       this lands the centre at ~48.8. */
+    const bottom=map.project([37.6,-92.8],zoom);
+    const center=map.unproject([bottom.x,bottom.y-size.y/2],zoom);
+    map.setView([Math.min(center.lat,52),-92.8],zoom,{animate:false});
   };
   if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
   else fitCanada();
