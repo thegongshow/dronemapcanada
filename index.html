@@ -2894,12 +2894,33 @@ function initMap(results,province,opts={}){
   }
   try{
   destroyMap();
+  /* Zoom glitch fix (Robin, iPhone, 2026-12-17): pins stayed in
+     their correct Canada positions while the tile/vector basemap
+     panes kept a stale zoom transform, so the basemap slid far
+     south and pins appeared in the ocean. Contributors: animated
+     fractional zoom transforms not resetting after pinch, a hard
+     maxBounds clamp fighting pinch-zoom-out at phone zoom, and
+     worldCopyJump. Disable zoom/marker/fade animation so every
+     zoom resets all panes synchronously, and drop the bounds
+     clamp + world-copy jump (Canada never needs either). Initial
+     framing and pin coordinates are unchanged. */
   map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[49.3,-97.8],zoom:5.3,
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
-    bounceAtZoomLimits:false,worldCopyJump:true,
-    /* Generous pan limits only — no hard southern clamp, so users
-       can pan/zoom freely from the load view. */
-    maxBounds:[[28,-170],[85,-25]],maxBoundsViscosity:1});
+    bounceAtZoomLimits:false,zoomAnimation:false,
+    markerZoomAnimation:false,fadeAnimation:false});
+  let _mapZooming=false,_mapUserMoved=false,_pendingBaseMode=false;
+  map.on("zoomstart",()=>{_mapZooming=true;_mapUserMoved=true;});
+  map.on("dragstart",()=>{_mapUserMoved=true;});
+  map.on("zoomend",()=>{
+    _mapZooming=false;
+    if(_pendingBaseMode){_pendingBaseMode=false;applyBaseMode();}
+    /* Force every pane (tiles, GL labels, markers) to re-sync to
+       the settled centre/zoom after each zoom gesture. */
+    requestAnimationFrame(()=>{
+      if(map&&document.getElementById("map")===el)
+        map.invalidateSize({pan:false});
+    });
+  });
   /* Resolution: street view and the satellite roads/labels are
      OpenFreeMap vector tiles rendered by MapLibre GL, so text is
      drawn at the display's native pixel density and stays crisp
@@ -2925,7 +2946,7 @@ function initMap(results,province,opts={}){
   /* keepBuffer stays small: with retina tiles a big buffer requests
      hundreds of tiles per view and the tile service throttles/drops
      some, leaving missing-tile holes. */
-  const tileOpts={detectRetina:true,maxZoom:19,updateWhenZooming:false,
+  const tileOpts={detectRetina:true,maxZoom:19,updateWhenZooming:true,
     updateWhenIdle:false,keepBuffer:1,
     /* Missing/failed tiles become transparent so the underlay
        shows through instead of a solid box. */
@@ -2954,7 +2975,12 @@ function initMap(results,province,opts={}){
       if(attempts>=3)return;
       clearTimeout(timer);
       timer=setTimeout(()=>{timer=null;attempts++;
-        if(map&&map.hasLayer(layer))layer.redraw();},
+        if(!map||!map.hasLayer(layer))return;
+        /* Never redraw tiles mid-zoom: it resets the tile pane
+           transform while markers keep theirs (basemap/pin desync). */
+        if(_mapZooming)map.once("zoomend",()=>{
+          if(map&&map.hasLayer(layer))layer.redraw();});
+        else layer.redraw();},
         1200*Math.pow(2,attempts));
     });
     map.on("moveend zoomend",()=>{attempts=0;});
@@ -2963,6 +2989,8 @@ function initMap(results,province,opts={}){
   let baseMode="satellite",streetVector=null,satVector=null;
   const vectorAttribution='OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
   function applyBaseMode(){
+    /* Layer swaps mid-zoom can leave panes desynced; defer to zoomend. */
+    if(_mapZooming){_pendingBaseMode=true;return;}
     [street,satellite,satRoads,satLabels,streetVector,satVector].forEach(l=>{
       if(l&&map.hasLayer(l))map.removeLayer(l);});
     if(!map.hasLayer(underlay))underlay.addTo(map);
@@ -3117,7 +3145,11 @@ function initMap(results,province,opts={}){
   };
   if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
   else fitCanada();
-  const fixSize=()=>{if(map&&document.getElementById("map")===el){map.invalidateSize({pan:false});if(!prov)fitCanada();}};
+  const fixSize=()=>{if(map&&document.getElementById("map")===el){
+    map.invalidateSize({pan:false});
+    /* Init timers must never yank the view back to the Canada fit
+       once the user has started zooming/panning. */
+    if(!prov&&!_mapUserMoved)fitCanada();}};
   map.whenReady(fixSize);
   requestAnimationFrame(fixSize);
   setTimeout(fixSize,150);setTimeout(fixSize,600);
