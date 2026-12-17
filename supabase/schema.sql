@@ -123,6 +123,7 @@ create table if not exists public.provider_profiles (
   province text not null references public.provinces (code),
   city text not null,
   service_area text,
+  service_areas jsonb not null default '[]'::jsonb, -- [{city,province,lat,lng}] extra map pins
   lat double precision,
   lng double precision,
   years_experience int,
@@ -348,6 +349,7 @@ alter table public.provider_profiles add column if not exists roc_a_examiner boo
 alter table public.provider_profiles add column if not exists province text;
 alter table public.provider_profiles add column if not exists city text;
 alter table public.provider_profiles add column if not exists service_area text;
+alter table public.provider_profiles add column if not exists service_areas jsonb not null default '[]'::jsonb;
 alter table public.provider_profiles add column if not exists lat double precision;
 alter table public.provider_profiles add column if not exists lng double precision;
 alter table public.provider_profiles add column if not exists years_experience int;

@@ -1176,6 +1176,36 @@ async function geocodeCity(city,prov){
   geocodeCache[key]=coords;
   return coords;
 }
+
+/* Multiple service areas: home city/province is the primary pin;
+   serviceAreas holds additional cities served, each with its own
+   pin. Providers manage theirs in Studio; a province desk may
+   add/remove pins in its own province from the Province desk. */
+function normalizeServiceAreas(list){
+  const out=[],seen=new Set();
+  (Array.isArray(list)?list:[]).forEach(a=>{
+    const city=String(a&&a.city||"").trim(),province=provCode(a&&a.province);
+    if(!city||!PROVINCES.some(x=>x[0]===province))return;
+    const key=cityKey(city,province);
+    if(seen.has(key))return;seen.add(key);
+    const coords=resolveCoords(city,province,a.lat,a.lng);
+    out.push({city,province,lat:coords.lat,lng:coords.lng});
+  });
+  return out.slice(0,12);
+}
+function providerAreas(p){
+  if(!p)return [];
+  const home={city:p.city,province:provCode(p.province),
+    ...resolveCoords(p.city,p.province,p.lat,p.lng),primary:true};
+  const seen=new Set([cityKey(home.city,home.province)]);
+  const extra=normalizeServiceAreas(p.serviceAreas).filter(a=>{
+    const key=cityKey(a.city,a.province);
+    if(seen.has(key))return false;seen.add(key);return true;});
+  return [home,...extra];
+}
+const areaLabel=a=>a.city+", "+a.province;
+const alsoServesLabel=p=>providerAreas(p).filter(a=>!a.primary)
+  .map(areaLabel).join(" · ");
 let PROVIDERS=[
  {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,industrySince:2015,reviewerSince:2020,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Level 1 Complex with Flight Reviewer Rating","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))},
  {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,reviewerSince:2024,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Level 1 Complex with Flight Reviewer Rating","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}
@@ -1340,7 +1370,7 @@ function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r
   reviewerSince:r.reviewer_since_year||(r.years_experience?new Date().getFullYear()-r.years_experience:null),
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
   avatarUrl:r.avatar_url||"",credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
-  availability:normalizeAvailability(r.availability),pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
+  availability:normalizeAvailability(r.availability),serviceAreas:normalizeServiceAreas(r.service_areas),pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
   taxNumber:r.tax_number||"",legalName:r.legal_name||"",chargeTaxes:!!r.charge_taxes,taxRates:r.tax_rates||[]};}
 function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   return {id:r.id,providerId:r.provider_id,providerUserId:r.provider_user_id||null,title:r.title,
@@ -1361,7 +1391,8 @@ function mergeMyProvider(){
   const i=PROVIDERS.findIndex(x=>x.id===MY_PROVIDER.id);
   if(i>=0){PROVIDERS[i].verified=MY_PROVIDER.verified;
     PROVIDERS[i].suspended=MY_PROVIDER.suspended;
-    if(MY_PROVIDER.avatarUrl)PROVIDERS[i].avatarUrl=MY_PROVIDER.avatarUrl;}
+    if(MY_PROVIDER.avatarUrl)PROVIDERS[i].avatarUrl=MY_PROVIDER.avatarUrl;
+    if(MY_PROVIDER.serviceAreas)PROVIDERS[i].serviceAreas=MY_PROVIDER.serviceAreas;}
   else PROVIDERS.push(MY_PROVIDER);
   if(Array.isArray(MY_SERVICES)){
     const byId={};PROVIDERS.forEach(x=>byId[x.id]=x);
@@ -1781,12 +1812,17 @@ async function sbSyncProfile(){
     }
   }catch(e){ /* invite stays claimable on next sign-in */ }
   /* Claim an admin-invited provider profile matching this email, if any. */
-  let {data:pp} = await sb.from("provider_profiles").select("id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at").eq("user_id",sbUser.id).maybeSingle();
+  const ownCols="id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,service_areas,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at";
+  let {data:pp,error:ppErr} = await sb.from("provider_profiles").select(ownCols).eq("user_id",sbUser.id).maybeSingle();
+  if(ppErr&&/service_areas/.test(ppErr.message||""))
+    ({data:pp} = await sb.from("provider_profiles").select(ownCols.replace(",service_areas","")).eq("user_id",sbUser.id).maybeSingle());
   const needsBackfill = pp && SERVICES.some(s=>s.providerId===pp.id&&s.providerUserId!==sbUser.id);
   if(!pp || needsBackfill){
     try{ const res = await sbApi("/api/claim-provider",{});
       if(res && (res.claimed || res.backfilled)){ await sbLoadCatalog();
-        const again = await sb.from("provider_profiles").select("id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at").eq("user_id",sbUser.id).maybeSingle();
+        let again = await sb.from("provider_profiles").select(ownCols).eq("user_id",sbUser.id).maybeSingle();
+        if(again.error&&/service_areas/.test(again.error.message||""))
+          again = await sb.from("provider_profiles").select(ownCols.replace(",service_areas","")).eq("user_id",sbUser.id).maybeSingle();
         pp = again.data;
         const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
         if(pr.data) sbProfile = pr.data;
@@ -2239,7 +2275,8 @@ function applyFilters(params){
         maxPrice=params.get("maxPrice")?+params.get("maxPrice"):Infinity,minRating=+(params.get("minRating")||0),
         available=params.get("available")==="true";
   return SERVICES.filter(s=>{const p=providerById(s.providerId);
-    return s.available&&isPublicProvider(p)&&(!province||provCode(s.province)===province)&&(!city||s.city.toLowerCase().includes(city))&&(!service||s.title.toLowerCase()===service||String(s.category||"").toLowerCase()===service)&&s.price<=maxPrice&&s.rating>=minRating&&(!available||normalizeAvailability(p.availability).length>0);});
+    const areas=p?providerAreas(p):[];
+    return s.available&&isPublicProvider(p)&&(!province||provCode(s.province)===province||areas.some(a=>a.province===province))&&(!city||s.city.toLowerCase().includes(city)||areas.some(a=>a.city.toLowerCase().includes(city)))&&(!service||s.title.toLowerCase()===service||String(s.category||"").toLowerCase()===service)&&s.price<=maxPrice&&s.rating>=minRating&&(!available||normalizeAvailability(p.availability).length>0);});
 }
 function activeFilterCount(params){return ["province","service","maxPrice","minRating","available"].filter(k=>params.get(k)).length;}
 function providerGroups(results){
@@ -2261,7 +2298,7 @@ function providerCardHTML(group){
     <div class="card-body">
       <div class="provider-list-head">${avatarHTML(p,"avatar provider-list-avatar")}
         <div><div class="provider-list-name">${esc(p.name)}${verified?'<span class="verified-pill">✓ Verified</span>':""}</div>
-        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${experienceLabel(p)?" · "+experienceLabel(p):""} · ${stars(p)}</div></div>
+        <div class="provider-list-loc">${esc(p.city)}, ${esc(provName(p.province))}${experienceLabel(p)?" · "+experienceLabel(p):""} · ${stars(p)}${alsoServesLabel(p)?`<br>Also serves ${esc(alsoServesLabel(p))}`:""}</div></div>
       </div>
       <ul class="provider-list-services">${services.map(s=>`<li><span>${esc(s.title)}</span><b>${priceLabel(s,p)}</b></li>`).join("")}${OFFERINGS.filter(o=>!services.some(s=>s.offeringKey===o.key||s.title===o.title)).map(o=>`<li class="not-offered"><span>${esc(o.title)}</span><b>—</b></li>`).join("")}</ul>
       <div class="provider-list-summary"><span class="from">From <b>${priceLabel(cheapest,p)}</b></span><span>${services.length} service${services.length===1?"":"s"}</span></div>
@@ -2287,7 +2324,7 @@ function viewHome(params){
       <div class="stats">
         <div><b>${PROVIDERS.filter(isPublicProvider).length}</b><span>Verified reviewers</span></div>
         <div><b>Escrow</b><span>Protected payments</span></div>
-        <div><b>${new Set(PROVIDERS.filter(isPublicProvider).map(p=>p.province)).size}</b><span>Provinces with reviewers</span></div>
+        <div><b>${new Set(PROVIDERS.filter(isPublicProvider).flatMap(p=>providerAreas(p).map(a=>a.province))).size}</b><span>Provinces with reviewers</span></div>
       </div>
       </div>
       <div class="hero-img"><img src="${IMG.hero}" alt="Drone flight reviewer with a clipboard in front of a map of Canada" onerror="this.remove()"></div>
@@ -2480,7 +2517,7 @@ function viewHome(params){
   initMap(results,province);
 }
 /* Provider card shown when a map marker is clicked (provider, not one service) */
-function providerPopupHTML(p,visibleList,admin=false){
+function providerPopupHTML(p,visibleList,admin=false,area=null){
   const all=SERVICES.filter(x=>x.providerId===p.id);
   const services=admin?all:(all.length?all:(visibleList||[]));
   const cheapest=services.length?services.reduce((a,x)=>x.price<a.price?x:a,services[0]):null;
@@ -2488,7 +2525,7 @@ function providerPopupHTML(p,visibleList,admin=false){
   return `<div class="provider-card">
     <div class="provider-card-head">${avatar}
       <div><div class="provider-card-name">${esc(p.name)}</div>
-      <div class="provider-card-loc">${esc(p.city)}, ${esc(provName(p.province))}</div></div>
+      <div class="provider-card-loc">${area?esc(area.city)+", "+esc(provName(area.province))+" service area · based in ":""}${esc(p.city)}, ${esc(provName(p.province))}${alsoServesLabel(p)?`<br>Also serves ${esc(alsoServesLabel(p))}`:""}</div></div>
     </div>
     <div class="provider-card-badges">
       ${p.verified?'<span class="provider-card-verified"><i></i>Verified reviewer</span>':""}
@@ -2668,23 +2705,34 @@ function initMap(results,province,opts={}){
   if(locateBtn){const locate=L.control({position:"topright"});locate.onAdd=()=>{L.DomEvent.disableClickPropagation(locateBtn);return locateBtn;};locate.addTo(map);}
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
-  const addPin=(p,list,coords)=>{
+  const addPin=(p,list,coords,area)=>{
     if(!coords||!validCanadaCoords(coords.lat,coords.lng))return;
-    p.lat=coords.lat;p.lng=coords.lng;
-    list.forEach(s=>{s.lat=coords.lat;s.lng=coords.lng;});
     const icon=L.divIcon({className:"",html:`<div class="pin"></div>`,iconSize:[31,31],iconAnchor:[15,29],popupAnchor:[0,-28]});
-    L.marker([coords.lat,coords.lng],{icon,title:p.name,alt:p.name}).addTo(map)
-      .bindPopup(providerPopupHTML(p,list,!!opts.admin),
+    L.marker([coords.lat,coords.lng],{icon,
+      title:p.name+(area&&!area.primary?" — "+areaLabel(area):""),
+      alt:p.name}).addTo(map)
+      .bindPopup(providerPopupHTML(p,list,!!opts.admin,area),
         {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
+  };
+  const pinArea=(p,list,area)=>{
+    const coords=resolveCoords(area.city,area.province,area.lat,area.lng);
+    if(coords.lat!=null){area.lat=coords.lat;area.lng=coords.lng;addPin(p,list,coords,area);}
+    else geocodeCity(area.city,area.province).then(c=>{
+      if(c&&map&&document.getElementById("map")===el){
+        area.lat=c.lat;area.lng=c.lng;addPin(p,list,c,area);}});
   };
   Object.values(byProvider).forEach(list=>{
     const s=list[0],p=providerById(s.providerId);
     if(!p)return;
-    const coords=resolveCoords(p.city||s.city,p.province||s.province,
-      p.lat!=null?p.lat:s.lat,p.lng!=null?p.lng:s.lng);
-    if(coords.lat!=null)addPin(p,list,coords);
-    else geocodeCity(p.city||s.city,p.province||s.province).then(c=>{
-      if(c&&map&&document.getElementById("map")===el)addPin(p,list,c);});
+    /* Admin pins arrive pre-expanded (one entry per area); home
+       results expand here. A province filter shows only that
+       province's pins. */
+    const specs=list.some(x=>x.areaCity)
+      ? list.map(x=>({city:x.areaCity,province:x.areaProvince,
+          lat:x.lat,lng:x.lng,primary:!!x.primary}))
+      : providerAreas(p).filter(a=>opts.admin||!province||
+          a.province===provCode(province));
+    specs.forEach(area=>pinArea(p,list,area));
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
   /* Initial view: just Canada. On a wide map, fitting north-south would
@@ -2971,7 +3019,7 @@ function viewProvider(id,params){
       ${avatarHTML(p)}
       <div>
         <h1 style="margin:0 0 8px">${esc(p.name)}</h1>
-        <div class="meta">${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">Verified reviewer</span>':""} · ${stars(p)}</div>
+        <div class="meta">${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">Verified reviewer</span>':""} · ${stars(p)}${alsoServesLabel(p)?`<br>Also serves ${esc(alsoServesLabel(p))}`:""}</div>
       </div>
     </div>
     <div class="stat-row">
@@ -3771,6 +3819,143 @@ Object.assign(FR,{"Start onboarding":"Commencer l’inscription",
 "Create your reviewer profile to open your studio. If a profile was already created for your email, starting onboarding will link it to this account automatically.":
 "Créez votre profil d’évaluateur pour ouvrir votre studio. Si un profil a déjà été créé pour votre courriel, le début de l’inscription le liera automatiquement à ce compte.",
 "Your reviewer profile has been linked to your account.":"Votre profil d’évaluateur a été lié à votre compte."});
+
+/* Service-area pin managers. Studio: provider manages all their
+   extra areas. Province desk: provincial admin adds/removes pins
+   in their own province only (server merges, other provinces are
+   untouched). Home city pin is managed via the profile city. */
+function serviceAreasPanelHTML(p){
+  const extra=providerAreas(p).filter(a=>!a.primary);
+  return `<div class="panel" id="serviceAreasPanel"><h3 style="margin-bottom:6px">Service area pins</h3>
+    <p class="fine" style="margin-bottom:12px">Your home pin is <b>${esc(p.city)}, ${esc(p.province)}</b> (change it with City below). Add every other city you serve — each gets its own pin on the map, and pilots filtering by that province or city will find you. Your provincial admin can also add pins for you in their province.</p>
+    <div id="saList">${extra.length?extra.map((a,i)=>`<div class="svc-row"><span class="grow"><b>${esc(a.city)}, ${esc(provName(a.province))}</b> <span class="meta">(${esc(a.province)})</span></span><button type="button" class="btn btn-ghost btn-sm" data-sa-remove="${i}">Remove pin</button></div>`).join(""):'<p class="fine">No additional service areas yet.</p>'}</div>
+    <div class="form-grid" style="margin-top:12px">
+      <div class="field"><label for="saCity">Add a city you serve</label><input id="saCity" type="text" placeholder="e.g. Toronto"></div>
+      <div class="field"><label for="saProv">Province / territory</label><select id="saProv">${PROVINCES.map(x=>`<option value="${x[0]}" ${x[0]===p.province?"selected":""}>${x[1]}</option>`).join("")}</select></div>
+    </div>
+    <div class="row-actions"><button type="button" class="btn" id="saAdd">Add service area pin</button></div></div>`;
+}
+async function saveServiceAreas(p,areas,deskProvince,existingAreas){
+  const clean=normalizeServiceAreas(areas);
+  if(SB_LIVE){
+    const res=await sbApi("/api/claim-provider",
+      {action:"provider_service_areas_update",provider_id:p.id,
+       areas:clean,...(deskProvince?{province:deskProvince}:{})});
+    return normalizeServiceAreas(res.service_areas);
+  }
+  if(deskProvince)return normalizeServiceAreas([
+    ...normalizeServiceAreas(existingAreas).filter(a=>a.province!==deskProvince),
+    ...clean.filter(a=>a.province===deskProvince)]);
+  return clean;
+}
+function wireServiceAreasPanel(p){
+  const panel=$("#serviceAreasPanel");if(!panel)return;
+  const apply=async areas=>{
+    try{
+      p.serviceAreas=await saveServiceAreas(p,areas);
+      if(MY_PROVIDER&&MY_PROVIDER.id===p.id)MY_PROVIDER.serviceAreas=p.serviceAreas;
+      saveDB();toast("Service area pins saved. ✓");render();
+    }catch(err){toast(err.message||"Service area pins couldn't be saved.");}
+  };
+  const add=$("#saAdd");
+  if(add)add.addEventListener("click",async()=>{
+    const city=$("#saCity").value.trim(),province=$("#saProv").value;
+    if(!city)return toast("Enter the city you serve.");
+    if(cityKey(city,province)===cityKey(p.city,p.province))
+      return toast("That is already your home pin.");
+    if(providerAreas(p).some(a=>cityKey(a.city,a.province)===cityKey(city,province)))
+      return toast("That service area pin already exists.");
+    add.disabled=true;add.textContent="Adding…";
+    const coords=await geocodeCity(city,province);
+    await apply([...providerAreas(p).filter(a=>!a.primary),
+      {city,province,lat:coords?coords.lat:null,lng:coords?coords.lng:null}]);
+  });
+  panel.querySelectorAll("[data-sa-remove]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      const extra=providerAreas(p).filter(a=>!a.primary);
+      extra.splice(+btn.dataset.saRemove,1);
+      btn.disabled=true;await apply(extra);
+    }));
+}
+/* Province desk: add/remove service-area pins in this province for
+   providers based here, already serving here, or verified anywhere
+   (so a desk can pin an outside reviewer who serves their province). */
+function deskServiceAreasHTML(prov){
+  return `<h2 style="margin-top:28px">Service area pins in ${esc(provName(prov))}</h2>
+  <p class="sub">Add a map pin in ${esc(provName(prov))} for any reviewer who serves a city here — including reviewers based in another province. You can only add or remove ${esc(prov)} pins; their home pin and pins in other provinces are untouched. Providers can also manage their own pins in Studio.</p>
+  <div class="field" style="max-width:360px;margin:10px 0"><label for="deskAreaSearch">Search providers</label><input id="deskAreaSearch" type="search" placeholder="Reviewer name or city…"></div>
+  <div class="panel" id="deskAreasPanel"><p class="fine">Loading providers…</p></div>`;
+}
+function wireDeskServiceAreas(prov){
+  const panel=$("#deskAreasPanel");if(!panel)return;
+  const renderRows=(providers,migrationPending)=>{
+    panel.innerHTML=(migrationPending?`<p class="fine" style="margin-bottom:12px"><b>Service area pins are being installed</b> — run the provider-service-areas migration, then refresh.</p>`:"")+
+      (providers.length?providers.map(r=>{
+        const mine=(r.service_areas||[]).filter(a=>a.province===prov);
+        return `<div class="svc-row prov-row" data-desk-area-row data-search="${esc((r.name+" "+r.city+" "+r.province).toLowerCase())}">
+          <span class="grow"><b>${esc(r.name)}</b>${r.verified?' <span class="badge good">Verified</span>':' <span class="badge warn">Unverified</span>'}<br>
+          <span class="meta">Home: ${esc(r.city)}, ${esc(r.province)}${mine.length?" · "+esc(prov)+" pins: <b>"+mine.map(a=>esc(a.city)).join(", ")+"</b>":" · No "+esc(prov)+" pins yet"}</span>
+          ${mine.map((a,i)=>`<button type="button" class="btn btn-ghost btn-sm" data-desk-area-remove="${esc(r.id)}" data-city="${esc(a.city)}" style="margin:4px 4px 0 0">Remove ${esc(a.city)} pin</button>`).join("")}</span>
+          <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <input type="text" placeholder="City in ${esc(prov)}" data-desk-area-city="${esc(r.id)}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;max-width:170px">
+            <button type="button" class="btn btn-sm" data-desk-area-add="${esc(r.id)}">Add pin</button>
+          </span></div>`;}).join("")
+      :'<p class="fine">No providers yet for this province.</p>');
+    const byId={};providers.forEach(r=>byId[r.id]=r);
+    const save=async(r,areas)=>{
+      const saved=await saveServiceAreas({id:r.id},areas,prov,r.service_areas);
+      r.service_areas=saved;
+      const local=providerById(r.id);
+      if(local)local.serviceAreas=saved;
+      saveDB();toast("Service area pins saved for "+r.name+". ✓");
+      renderRows(providers,migrationPending);
+    };
+    panel.querySelectorAll("[data-desk-area-add]").forEach(btn=>
+      btn.addEventListener("click",async()=>{
+        const r=byId[btn.dataset.deskAreaAdd];
+        const input=panel.querySelector(`[data-desk-area-city="${r.id}"]`);
+        const city=(input?input.value:"").trim();
+        if(!city)return toast("Enter the city in "+prov+" they serve.");
+        if(cityKey(city,prov)===cityKey(r.city,r.province))
+          return toast("That is already their home pin.");
+        const mine=(r.service_areas||[]).filter(a=>a.province===prov);
+        if(mine.some(a=>cityKey(a.city,a.province)===cityKey(city,prov)))
+          return toast("That pin already exists.");
+        btn.disabled=true;btn.textContent="Adding…";
+        try{
+          const coords=await geocodeCity(city,prov);
+          await save(r,[...mine,{city,province:prov,
+            lat:coords?coords.lat:null,lng:coords?coords.lng:null}]);
+        }catch(err){btn.disabled=false;btn.textContent="Add pin";
+          toast(err.message||"Pin couldn't be added.");}
+      }));
+    panel.querySelectorAll("[data-desk-area-remove]").forEach(btn=>
+      btn.addEventListener("click",async()=>{
+        const r=byId[btn.dataset.deskAreaRemove];
+        const mine=(r.service_areas||[]).filter(a=>a.province===prov&&
+          normCityName(a.city)!==normCityName(btn.dataset.city));
+        btn.disabled=true;
+        try{await save(r,mine);}
+        catch(err){btn.disabled=false;
+          toast(err.message||"Pin couldn't be removed.");}
+      }));
+  };
+  if(!SB_LIVE){
+    renderRows(PROVIDERS.filter(p=>p.province===prov||
+      providerAreas(p).some(a=>a.province===prov)||isPublicProvider(p))
+      .map(p=>({id:p.id,name:p.name,city:p.city,province:p.province,
+        verified:p.verified,service_areas:providerAreas(p).filter(a=>!a.primary)})),false);
+  }else{
+    sbApi("/api/claim-provider",{action:"desk_service_areas_list",province:prov})
+      .then(r=>renderRows(r.providers||[],!!r.migration_pending))
+      .catch(e=>{panel.innerHTML=`<p class="fine">${esc(e.message||"Providers couldn't be loaded.")}</p>`;});
+  }
+  const search=$("#deskAreaSearch");
+  if(search)search.addEventListener("input",()=>{
+    const q=search.value.toLowerCase();
+    panel.querySelectorAll("[data-desk-area-row]").forEach(row=>{
+      row.style.display=row.dataset.search.includes(q)?"":"none";});});
+}
 function viewStudio(params){
   let tab=params.get("tab")||"overview";const p=myProvider();
   if(!["overview","records","services","availability","profile"].includes(tab))tab="overview";
@@ -3827,6 +4012,7 @@ function viewStudio(params){
       <div class="row-actions"><button type="button" class="btn" id="pfCertSave">Save certificate</button>
       <button type="button" class="btn btn-ghost" id="pfCertView" style="display:none">View my certificate</button>
       <button type="button" class="btn btn-ghost" id="pfCertRemove" style="display:none">Remove PDF</button></div></div>
+    ${serviceAreasPanelHTML(p)}
     <form class="panel" id="profileForm"><div class="form-grid">
       <div class="field"><label for="pfName">Display name</label><input id="pfName" type="text" value="${esc(p.name)}"></div>
       <div class="field"><label for="pfCity">City</label><input id="pfCity" type="text" value="${esc(p.city)}"></div>
@@ -3853,7 +4039,7 @@ function viewStudio(params){
     <p class="sub">Your bookings, payouts, services, availability, and profile — everything in the tabs below.</p>
     <div class="tabs">${[["overview","Overview"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
-  wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords",privateContact:true});
+  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);if(tab==="records")wireRecords(myBookings,{id:"studioRecords",privateContact:true});
   if(tab==="profile"&&SB_LIVE)sbApi("/api/claim-provider",{action:"provider_tax_get",provider_id:p.id})
     .then(r=>{if(!r)return;p.legalName=r.legal_name||"";p.taxNumber=r.tax_number||"";p.chargeTaxes=!!r.charge_taxes;
       if(r.tax_rates&&r.tax_rates.length)p.taxRates=r.tax_rates;
@@ -4060,6 +4246,7 @@ FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Doss
 Object.assign(FR,{"First name":"Prénom","Their first name":"Leur prénom","Company name (if applicable)":"Nom de l’entreprise (s’il y a lieu)","Their company name":"Le nom de leur entreprise","Enter their first name and/or company name — the invitation email will greet them personally.":"Entrez leur prénom et/ou le nom de leur entreprise — le courriel d’invitation les saluera personnellement.","Enter the recipient's first name and/or company name so the invitation can greet them personally.":"Entrez le prénom du destinataire et/ou le nom de son entreprise afin que l’invitation le salue personnellement."});
 Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entreprise pour les factures", "Legal / company name": "Nom légal / de l’entreprise", "Desk tax profile": "Profil fiscal du bureau", "Save desk tax profile": "Enregistrer le profil fiscal du bureau", "Desk tax profile saved.": "Profil fiscal du bureau enregistré.", "Enter the legal / company name that must appear on customer invoices to charge taxes.": "Entrez le nom légal / de l’entreprise qui doit figurer sur les factures des clients pour facturer des taxes.", "Enter the legal / company name for this desk's tax profile.": "Entrez le nom légal / de l’entreprise pour le profil fiscal de ce bureau.", "Supplier name on receipts": "Nom du fournisseur sur les reçus"});
 Object.assign(FR,{"Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.":"Les épingles sont placées sur la ville de chaque profil; un profil dont la ville ne peut pas encore être localisée n’a pas d’épingle plutôt qu’une mauvaise."});
+Object.assign(FR,{"Service area pins":"Épingles de zones de service","Add service area pin":"Ajouter une épingle de zone de service","Remove pin":"Retirer l’épingle","No additional service areas yet.":"Aucune zone de service supplémentaire pour le moment.","Add a city you serve":"Ajouter une ville que vous desservez","Also serves":"Dessert aussi","Search providers":"Rechercher des évaluateurs","Add pin":"Ajouter une épingle","Service area pins saved. ✓":"Épingles de zones de service enregistrées. ✓"});
 function inviteFormHTML(scopeProv){
   return `<form class="panel" id="inviteForm" style="max-width:640px">
       <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>
@@ -4121,6 +4308,7 @@ function viewProvinceDesk(){
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share pending</span></div>
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share paid</span></div></div>
     <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
+    ${deskServiceAreasHTML(prov)}
     <h2 style="margin-top:28px">Provincial bookings</h2>
     <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…"></div>
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
@@ -4142,7 +4330,7 @@ function viewProvinceDesk(){
     ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
     </div>`;
-  wirePayoutSetup();wireIncompleteOnboarding();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  wirePayoutSetup();wireIncompleteOnboarding();wireDeskServiceAreas(prov);wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
@@ -4186,10 +4374,9 @@ function rememberProviderInvite(email,name){
    Pins resolve from the profile city; a profile whose city cannot
    be located gets no pin rather than a wrong province-centre pin. */
 function adminMapPins(){
-  return PROVIDERS.map(p=>{
-    const coords=resolveCoords(p.city,p.province,p.lat,p.lng);
-    return {providerId:p.id,lat:coords.lat,lng:coords.lng};
-  });
+  return PROVIDERS.flatMap(p=>providerAreas(p).map(a=>({
+    providerId:p.id,lat:a.lat,lng:a.lng,
+    areaCity:a.city,areaProvince:a.province,primary:!!a.primary})));
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";

@@ -355,6 +355,119 @@ async function adminRelinkProvider(req, res, user) {
     provider_id: provider.id, email });
 }
 
+
+// Multiple service-area pins per provider. The profile city/province
+// is the home pin; service_areas holds additional cities the
+// provider serves: [{city, province, lat, lng}]. Providers manage
+// their own list in Studio; a province desk (identity or viewer)
+// may add/remove pins in its own province only — the server merges
+// so other provinces' pins are never touched by a desk. Platform
+// admin may edit any provider. Column added by migration
+// 2026-12-16-provider-service-areas.sql; before it runs, saves
+// return migration_pending and lists return empty areas.
+const AREA_PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
+function sanitizeServiceAreas(input, onlyProvince = null) {
+  const out = [], seen = new Set();
+  for (const a of Array.isArray(input) ? input.slice(0, 24) : []) {
+    const city = String(a?.city || "").trim().slice(0, 120);
+    const province = String(a?.province || "").trim().toUpperCase();
+    if (!city || !AREA_PROVINCES.includes(province)) continue;
+    if (onlyProvince && province !== onlyProvince) continue;
+    const key = city.toLowerCase() + "|" + province;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ok = validCityCoords(a.lat, a.lng, province);
+    out.push({ city, province,
+      lat: ok ? +a.lat : null, lng: ok ? +a.lng : null });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+async function fetchServiceAreas(providerId) {
+  try {
+    const [row] = await db(
+      `provider_profiles?id=eq.${providerId}&select=id,service_areas`);
+    return { areas: sanitizeServiceAreas(row?.service_areas),
+      migrationPending: false };
+  } catch (e) {
+    if (/service_areas/.test(e.message || ""))
+      return { areas: [], migrationPending: true };
+    throw e;
+  }
+}
+async function deskServiceAreasList(req, res, user) {
+  const code = String(req.body.province || "").trim().toUpperCase();
+  if (!AREA_PROVINCES.includes(code))
+    return res.status(400).json({ error: "invalid_province" });
+  const scope = await onboardingScope(user);
+  if (!scope || (!scope.all && scope.province !== code))
+    return res.status(403).json({ error: "desk_only",
+      message: "Service area pins can only be managed for your own province." });
+  let rows, migrationPending = false;
+  try {
+    rows = await db("provider_profiles?select=id,display_name,city,province,verified,suspended,service_areas&order=display_name");
+  } catch (e) {
+    if (!/service_areas/.test(e.message || "")) throw e;
+    migrationPending = true;
+    rows = await db("provider_profiles?select=id,display_name,city,province,verified,suspended&order=display_name");
+  }
+  const providers = (rows || []).map((r) => ({
+    id: r.id, name: r.display_name, city: r.city, province: r.province,
+    verified: !!r.verified, suspended: !!r.suspended,
+    service_areas: sanitizeServiceAreas(r.service_areas),
+  })).filter((r) => r.province === code ||
+    r.service_areas.some((a) => a.province === code) ||
+    (r.verified && !r.suspended));
+  return res.status(200).json({ province: code, providers,
+    migration_pending: migrationPending });
+}
+async function providerServiceAreasUpdate(req, res, user) {
+  const pid = /^[0-9a-f-]{36}$/i.test(req.body.provider_id || "")
+    ? req.body.provider_id : null;
+  const [prov] = pid
+    ? await db(`provider_profiles?id=eq.${pid}&select=id,user_id,city,province,verified,suspended`)
+    : await db(`provider_profiles?user_id=eq.${user.id}&select=id,user_id,city,province,verified,suspended`);
+  if (!prov) return res.status(404).json({ error: "provider_not_found" });
+  const [me] = await db(`profiles?id=eq.${user.id}&select=role`);
+  const isAdmin = me?.role === "platform_admin";
+  const isOwn = prov.user_id === user.id;
+  const deskProvince = String(req.body.province || "").trim().toUpperCase();
+  let areas;
+  if (isAdmin || isOwn) {
+    areas = sanitizeServiceAreas(req.body.areas);
+  } else {
+    // Province desk: own-province pins only, merged server-side so
+    // pins in other provinces (and the home city) are untouched.
+    const scope = await onboardingScope(user);
+    if (!scope || scope.all || scope.province !== deskProvince)
+      return res.status(403).json({ error: "desk_only",
+        message: "Service area pins can only be managed for your own province." });
+    const current = await fetchServiceAreas(prov.id);
+    const eligible = prov.province === deskProvince ||
+      current.areas.some((a) => a.province === deskProvince) ||
+      (prov.verified && !prov.suspended);
+    if (!eligible)
+      return res.status(403).json({ error: "provider_not_in_province",
+        message: "That provider is not in your province yet." });
+    areas = [...current.areas.filter((a) => a.province !== deskProvince),
+      ...sanitizeServiceAreas(req.body.areas, deskProvince)].slice(0, 12);
+  }
+  // Home city is already a pin; never duplicate it as an extra area.
+  areas = areas.filter((a) => !(a.province === prov.province &&
+    a.city.toLowerCase() === String(prov.city || "").trim().toLowerCase()));
+  try {
+    await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
+      body: { service_areas: areas } });
+  } catch (e) {
+    if (/service_areas/.test(e.message || ""))
+      return res.status(503).json({ error: "migration_pending",
+        message: "Service area pins are being installed — please try again shortly." });
+    throw e;
+  }
+  return res.status(200).json({ ok: true, provider_id: prov.id,
+    service_areas: areas });
+}
+
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
@@ -370,11 +483,17 @@ export default async function handler(req, res) {
       // affiliation is private (platform admin only) and is never
       // included in the public catalogue.
       let providers;
-      try {
-        providers = await db(`provider_profiles?select=${baseCols},industry_since_year,reviewer_since_year&order=created_at`);
-      } catch {
-        providers = await db(`provider_profiles?select=${baseCols}&order=created_at`);
+      // service_areas (extra map pins) + start years: fall back
+      // gracefully until their migrations have been run.
+      for (const extra of [",industry_since_year,reviewer_since_year,service_areas",
+                           ",service_areas",
+                           ",industry_since_year,reviewer_since_year", ""]) {
+        try {
+          providers = await db(`provider_profiles?select=${baseCols}${extra}&order=created_at`);
+          break;
+        } catch { /* try the next column set */ }
       }
+      if (!providers) throw new Error("catalog_query_failed");
       const pubProviders = (providers||[]).filter(p=>p.verified && !p.suspended);
       const ids = new Set(pubProviders.map(p=>p.id));
       const allServices = await db("services?select=id,provider_id,provider_name,title,description,includes,service_type,offering_key,price_cents,price_unit,duration_min,city,province,lat,lng,image_url,tags,is_active,sort_order,rating,review_count,created_at&order=created_at");
@@ -495,6 +614,17 @@ export default async function handler(req, res) {
         message: /legal_name|tax_number/.test(e.message || "")
           ? "Tax invoicing update is being installed — please try again shortly."
           : "Desk tax profile couldn't be saved. Please try again." });
+    }
+  }
+  if (["desk_service_areas_list","provider_service_areas_update"].includes(req.body?.action)) {
+    try {
+      return req.body.action === "desk_service_areas_list"
+        ? await deskServiceAreasList(req, res, user)
+        : await providerServiceAreasUpdate(req, res, user);
+    } catch (e) {
+      console.error("service areas failed", e);
+      return res.status(500).json({ error: "service_areas_failed",
+        message: "Service area pins couldn't be saved. Please try again." });
     }
   }
   if (["admin_add_provider","admin_relink_provider"].includes(req.body?.action)) {
