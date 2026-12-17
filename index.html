@@ -2894,7 +2894,7 @@ function initMap(results,province,opts={}){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[50.5,-93.5],zoom:4,
+  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[49.8,-94.3],zoom:5,
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
     bounceAtZoomLimits:false,worldCopyJump:true,
     /* Hard southern limit at the border: the view can never pan or
@@ -3094,21 +3094,29 @@ function initMap(results,province,opts={}){
     specs.forEach(area=>pinArea(p,list,area));
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
-  /* Initial view: zoomed in as far as possible without cutting
-     off the bottom of Ontario. The southern edge sits exactly at
-     the border (41.7, Pelee Island — Ontario's southernmost
-     point) and the northern edge at 57.2, just past Ontario's
-     Hudson Bay shore (~56.9), so Ontario shows in its entirety
-     and no USA ever shows below the border (maxBounds above
-     enforces the same limit when panning). East-west the far
-     coasts are cropped (-126 to -61: Vancouver Island and the
-     Atlantic mainland stay in frame; the far north, Yukon and
-     Newfoundland are a pan away) — coast-to-coast width was
-     what forced the old view to stay zoomed out. Desktop fit
-     zoom is now ~4.6 instead of ~3.9; zooming in any further
-     would start cutting off southern Ontario. */
+  /* Initial view: zoomed in on the mid and southern provinces,
+     far north cropped hard. fitBounds padded the spare height
+     on wide screens north into the Arctic (Alaska/Greenland in
+     frame, pins tiny), so instead the zoom is set from the map
+     WIDTH for -125.5..-63 (Vancouver Island to the Atlantic
+     mainland) and the centre is anchored so the bottom edge
+     sits exactly at the border (41.7, Pelee Island — Ontario's
+     southernmost point, so Ontario shows in its entirety and
+     no USA shows below it; maxBounds enforces the same limit
+     when panning). On a wide desktop that lands the top edge
+     around 57-58 (mid/northern provinces, no Arctic); zooming
+     in any further would cut off the bottom of Ontario or the
+     BC/Atlantic pins. Yukon, the far north and Newfoundland
+     are a pan away. */
   const fitCanada=()=>{
-    map.fitBounds([[41.7,-126.0],[57.2,-61.0]],{padding:[12,12],animate:false});
+    const size=map.getSize();
+    if(!size.x||!size.y)return;
+    const zoom=Math.max(2,Math.log2((size.x-16)/(256*62.5/360)));
+    const centerLng=-94.25;
+    const bottomY=map.project([41.7,centerLng],zoom).y;
+    const center=map.unproject([map.project([41.7,centerLng],zoom).x,
+      bottomY-size.y/2],zoom);
+    map.setView([center.lat,centerLng],zoom,{animate:false});
   };
   if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
   else fitCanada();
