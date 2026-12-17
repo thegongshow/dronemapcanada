@@ -160,11 +160,43 @@ function receiptPdf(b){
   return Buffer.from(out).toString("base64");
 }
 
+
+// Add-to-calendar (.ics) for a confirmed booking. Floating local time
+// (no timezone is stored; the session time is local to the service
+// location), so calendar apps show it at the booked local time.
+// Privacy: candidate version carries no candidate contact/notes;
+// provider version may include them (already in the provider email).
+function icsEscape(v){return String(v??"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");}
+function icsFold(line){const out=[];let cur="";for(const ch of line){if(Buffer.byteLength(cur+ch)>73){out.push(cur);cur=" "+ch;}else cur+=ch;}out.push(cur);return out.join("\r\n");}
+export function bookingIcs(b,{providerView=false}={}){
+  const date=String(b.scheduled_date||"").replace(/-/g,"");
+  const time=String(b.scheduled_time||"").slice(0,5).replace(":","");
+  if(!/^\d{8}$/.test(date)||!/^\d{4}$/.test(time))return null;
+  const start=new Date(Date.UTC(+date.slice(0,4),+date.slice(4,6)-1,+date.slice(6,8),+time.slice(0,2),+time.slice(2,4)));
+  const end=new Date(start.getTime()+Math.max(15,+b.duration_min||60)*60000);
+  const fmt=d=>d.toISOString().replace(/[-:]/g,"").slice(0,15);
+  const place=[b.city,b.province].filter(Boolean).join(", ");
+  const desc=[`Booking reference: ${String(b.id||"").slice(0,8)}`,
+    providerView?`Candidate: ${b.candidate_name||""}${b.candidate_email?` (${b.candidate_email})`:""}${b.candidate_phone?` ${b.candidate_phone}`:""}`:`Reviewer: ${b.provider_name||""}`,
+    ...(providerView&&b.notes?[`Candidate notes: ${b.notes}`]:[]),
+    "Exact meeting location is provided by the reviewer after booking.",
+    `Manage: ${siteUrl()}${providerView?"/provider":"/bookings"}`,
+    "Booked through Drone Map Canada (private marketplace, not Transport Canada)."].join("\n");
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Drone Map Canada//Booking//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
+    `UID:${b.id||date+time}@dronemapcanada.ca`,
+    `DTSTAMP:${fmt(new Date())}Z`,`DTSTART:${fmt(start)}`,`DTEND:${fmt(end)}`,
+    `SUMMARY:${icsEscape(`${b.service_title||"Drone Map Canada session"} — ${providerView?(b.candidate_name||"candidate"):(b.provider_name||"reviewer")}`)}`,
+    ...(place?[`LOCATION:${icsEscape(place)}`]:[]),
+    `DESCRIPTION:${icsEscape(desc)}`,"STATUS:CONFIRMED","BEGIN:VALARM","TRIGGER:-PT24H","ACTION:DISPLAY","DESCRIPTION:Drone Map Canada session tomorrow","END:VALARM","END:VEVENT","END:VCALENDAR"];
+  return {filename:"Drone-Map-Canada-booking.ics",content_type:"text/calendar",
+    content:Buffer.from(lines.map(icsFold).join("\r\n")+"\r\n").toString("base64")};
+}
+
 export function bookingReceiptEmail({ booking }) {
   const b = booking;
   const subject = `Receipt / Reçu: ${b.service_title || "Drone Map Canada booking / réservation Drone Map Canada"}`;
   const html = layout("Booking confirmed — receipt", `
-    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed. A PDF receipt/invoice is attached. The supplier of your service is shown below; Drone Map Canada is the booking marketplace through which you booked and paid.</p>
+    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed. A PDF receipt/invoice and a calendar file (.ics) are attached — open the calendar file to add this session to your calendar. The supplier of your service is shown below; Drone Map Canada is the booking marketplace through which you booked and paid.</p>
     ${rows([
       ["Supplier", supplierOf(b).name],
       ...(supplierOf(b).taxNumber ? [["Supplier tax number (GST/HST)", supplierOf(b).taxNumber]] : []),
@@ -187,7 +219,7 @@ export function bookingReceiptEmail({ booking }) {
       : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
     ${btn("Create an account (optional)", "/register")}`}`,
   "Réservation confirmée — reçu", `
-    <p>Merci${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Votre paiement a été reçu et est conservé en fiducie jusqu'à la fin de votre revue. Un reçu/facture PDF est joint à ce courriel. Le fournisseur de votre service est indiqué ci-dessous; Drone Map Canada est la place de marché par laquelle vous avez réservé et payé.</p>
+    <p>Merci${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Votre paiement a été reçu et est conservé en fiducie jusqu'à la fin de votre revue. Un reçu/facture PDF et un fichier calendrier (.ics) sont joints à ce courriel — ouvrez le fichier calendrier pour ajouter cette séance à votre calendrier. Le fournisseur de votre service est indiqué ci-dessous; Drone Map Canada est la place de marché par laquelle vous avez réservé et payé.</p>
     ${rows([
       ["Fournisseur", supplierOf(b).name],
       ...(supplierOf(b).taxNumber ? [["Numéro de taxe du fournisseur (TPS/TVH)", supplierOf(b).taxNumber]] : []),
@@ -211,14 +243,14 @@ export function bookingReceiptEmail({ booking }) {
     ${btn("Créer un compte (facultatif)", "/register")}`}`);
   const supT = supplierOf(b);
   const text = `Receipt/invoice — Supplier: ${supT.name}${supT.taxNumber ? ` (tax number ${supT.taxNumber})` : ""}. ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings\n\n--- Français ---\nReçu — ${b.service_title} avec ${b.provider_name}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}. Total payé : ${money(b.total_cents)} (conservé en fiducie jusqu'à la fin de la séance). ${siteUrl()}/bookings`;
-  return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)}] };
+  return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)},...(bookingIcs(b)?[bookingIcs(b)]:[])] };
 }
 
 export function providerBookingEmail({ booking }) {
   const b = booking;
   const subject = `New booking: ${b.service_title || "session"} on ${b.scheduled_date} / Nouvelle réservation : ${b.service_title || "séance"} le ${b.scheduled_date}`;
   const html = layout("You have a new booking", `
-    <p>${esc(b.candidate_name || "A pilot")} booked and paid for a session with you. Payment is held in escrow and released after you mark the session completed.</p>
+    <p>${esc(b.candidate_name || "A pilot")} booked and paid for a session with you. Payment is held in escrow and released after you mark the session completed. A calendar file (.ics) is attached — open it to add this session to your calendar.</p>
     ${rows([
       ["Service", b.service_title || "—"],
       ["Candidate", b.candidate_name || "—"],
@@ -238,7 +270,7 @@ export function providerBookingEmail({ booking }) {
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Open your studio", "/provider")}`,
   "Vous avez une nouvelle réservation", `
-    <p>${esc(b.candidate_name || "Un pilote")} a réservé et payé une séance avec vous. Le paiement est conservé en fiducie et libéré une fois que vous aurez marqué la séance comme terminée.</p>
+    <p>${esc(b.candidate_name || "Un pilote")} a réservé et payé une séance avec vous. Le paiement est conservé en fiducie et libéré une fois que vous aurez marqué la séance comme terminée. Un fichier calendrier (.ics) est joint — ouvrez-le pour ajouter cette séance à votre calendrier.</p>
     ${rows([
       ["Service", b.service_title || "—"],
       ["Candidat", b.candidate_name || "—"],
@@ -258,7 +290,7 @@ export function providerBookingEmail({ booking }) {
     ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Ouvrir votre studio", "/provider")}`);
   const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""} ${siteUrl()}/provider\n\n--- Français ---\nNouvelle réservation : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""} ${siteUrl()}/provider`;
-  return { subject, html, text };
+  return { subject, html, text, ...(bookingIcs(b,{providerView:true})?{attachments:[bookingIcs(b,{providerView:true})]}:{}) };
 }
 
 export function adminBookingEmail({ booking }) {
