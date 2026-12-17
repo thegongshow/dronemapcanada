@@ -14,7 +14,10 @@ export function splitBaseCents(booking) {
   const subtotal = booking.subtotal_cents;
   if (subtotal != null && Number.isFinite(Number(subtotal)))
     return cents(subtotal) + cents(booking.tax_cents);
-  return Math.max(0, cents(booking.total_cents) - platformFeeOf(booking));
+  // No subtotal recorded: total minus any stored legacy fee. Never call
+  // platformFeeOf() here — it falls back to splitBaseCents(), and rows
+  // with both fields null would recurse until stack overflow.
+  return Math.max(0, cents(booking.total_cents) - cents(booking.platform_fee_cents));
 }
 
 // Customer platform booking fee charged on a legacy booking. New
@@ -24,6 +27,9 @@ export function platformFeeOf(booking) {
   if (!booking) return 0;
   if (booking.platform_fee_cents != null)
     return cents(booking.platform_fee_cents);
+  // Derive only when subtotal+tax is known; otherwise assume no legacy
+  // fee (splitBaseCents then treats the whole total as the split base).
+  if (booking.subtotal_cents == null) return 0;
   return Math.max(0, cents(booking.total_cents) - splitBaseCents(booking));
 }
 
