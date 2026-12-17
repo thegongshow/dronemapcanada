@@ -1430,6 +1430,73 @@ async function sbLoadAdminStripe(force){
     }
   }catch(e){ console.warn("Admin Stripe status load failed",e); }
 }
+/* Incomplete provider onboarding: the public catalogue only holds
+   verified providers, so admins need this server list to see new
+   sign-ups who have not created a profile, verified, or linked
+   Stripe yet. Platform admin sees all provinces; a province desk /
+   viewer sees only their own. */
+let ADMIN_ONBOARDING=null,onboardingFetchedAt=0;
+async function sbLoadProviderOnboarding(force){
+  if(!SB_LIVE||!sbUser||!sbProfile)return;
+  const role=sbProfile.role;
+  if(role!=="platform_admin"&&role!=="province_admin"&&
+     !sbProfile.province_admin_code)return;
+  if(!force&&Date.now()-onboardingFetchedAt<30000)return;
+  onboardingFetchedAt=Date.now();
+  try{
+    const r=await sbApi("/api/claim-provider",{action:"admin_provider_onboarding"});
+    if(r&&Array.isArray(r.incomplete)){
+      const before=JSON.stringify(ADMIN_ONBOARDING);
+      ADMIN_ONBOARDING=r;
+      if(JSON.stringify(ADMIN_ONBOARDING)!==before&&
+         /^\/(platform|admin)/.test(location.pathname))render();
+    }
+  }catch(e){ console.warn("Provider onboarding load failed",e); }
+}
+const onboardingMissingLabel=m=>({
+  profile:"Profile not created yet",claim:"Profile not claimed yet",
+  verify:"Not verified yet",suspended:"Suspended",
+  services:"No services yet",services_active:"Services paused",
+  stripe:"Stripe not linked",tax:"Tax details incomplete"}[m]||m);
+function incompleteOnboardingHTML(provFilter){
+  const data=ADMIN_ONBOARDING;
+  if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">New / incomplete provider onboarding</h3><p class="fine">Loading new provider sign-ups…</p></div>`;
+  const rows=(data.incomplete||[]).filter(r=>!provFilter||r.province===provFilter);
+  const head=`<h3 style="margin-bottom:6px">New / incomplete provider onboarding (${rows.length})</h3>
+    <p class="fine" style="margin-bottom:12px">Everyone who started becoming a reviewer but is not bookable yet — no profile yet, not verified, services paused, or Stripe not linked. New providers also trigger an email alert to the platform admin and their provincial admin.${data.intent_tracking?"":" <b>Onboarding intent tracking is being installed</b> — profile-based rows still show; run the provider-onboarding migration to also capture accounts with no profile yet."}</p>`;
+  if(!rows.length)return `<div class="panel" style="margin-bottom:18px">${head}<p class="fine">No incomplete providers right now. ✓</p></div>`;
+  return `<div class="panel" style="margin-bottom:18px">${head}<div id="onboardList">`+
+    rows.map(r=>`<div class="svc-row prov-row" data-onboard-row>
+      ${avatarHTML({name:r.name,avatarUrl:r.avatar_url},"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
+      <span class="grow"><b>${esc(r.name)}</b>
+      ${r.has_profile?(r.suspended?'<span class="badge bad">Suspended</span>':r.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'):'<span class="badge warn">No profile yet</span>'}
+      ${r.stripe_complete?'<span class="badge good">Stripe linked</span>':'<span class="badge warn">Stripe not linked</span>'}<br>
+      <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
+      ${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
+      ${r.email?`<a class="btn btn-ghost btn-sm" href="mailto:${esc(r.email)}">Email them</a>`:""}
+      ${r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}
+      ${r.provider_id&&isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-onboard-verify="${esc(r.provider_id)}" data-verified="${r.verified?"1":""}">${r.verified?"Unverify":"Verify"}</button>`:""}
+    </div>`).join("")+"</div></div>";
+}
+function wireIncompleteOnboarding(){
+  document.querySelectorAll("[data-onboard-verify]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      const p={id:btn.dataset.onboardVerify,verified:!!btn.dataset.verified};
+      if(!await confirmAction({title:p.verified?"Unverify this reviewer?":"Verify this reviewer?",
+        body:p.verified?"Their listings will be hidden until they are verified again."
+          :"Their profile and active services can go live once Stripe payout setup is complete. Make sure their credentials have been checked.",
+        confirmLabel:p.verified?"Yes, unverify":"Yes, verify"}))return;
+      btn.disabled=true;
+      try{
+        const {error}=await sb.from("provider_profiles")
+          .update({verified:!p.verified}).eq("id",p.id);
+        if(error)throw error;
+        toast(p.verified?"Reviewer unverified.":"Reviewer verified. ✓");
+        onboardingFetchedAt=0;await sbLoadProviderOnboarding(true);
+        await sbLoadCatalog();render();
+      }catch(err){btn.disabled=false;toast(err.message||"Action failed.");}
+    }));
+}
 /* TC self-declared flight schools: PRIVATE, platform-admin only.
    Names/locations/managers/notes/affiliations are never loaded for
    candidates, provincial admins, or the public. The admin assigns
@@ -1895,6 +1962,29 @@ const FR_PATTERNS=[
  [/^Reset link sent to (.+)$/,"Lien de réinitialisation envoyé à $1"],
  [/^©\ 2026\ Drone\ Map\ Canada\ ·\ Drone\ Map\ Canada\ is\ a\ private\ marketplace\.\ It\ is\ not\ Transport\ Canada\ and\ is\ not\ affiliated\ with,\ endorsed\ by,\ or\ approved\ by\ Transport\ Canada\.\ Independent\ reviewers\ provide\ services\ in\ alignment\ with\ Transport\ Canada\ requirements\ and\ the\ Canadian\ Aviation\ Regulations\.\ Payments\ held\ in\ escrow\ until\ completion\.$/,"© 2026 Drone Map Canada · Drone Map Canada est une plateforme privée. Elle n’est pas Transports Canada et n’est ni affiliée à Transports Canada, ni cautionnée ou approuvée par Transports Canada. Les évaluateurs indépendants offrent leurs services conformément aux exigences de Transports Canada et au Règlement de l’aviation canadien. Paiements conservés jusqu’à la fin de la séance."]
 ];
+Object.assign(FR,{
+"New / incomplete provider onboarding":"Inscriptions de fournisseurs nouvelles / incomplètes",
+"Loading new provider sign-ups…":"Chargement des nouvelles inscriptions de fournisseurs…",
+"No incomplete providers right now. ✓":"Aucun fournisseur incomplet pour le moment. ✓",
+"No profile yet":"Aucun profil pour le moment",
+"Stripe not linked":"Stripe non relié",
+"Profile not created yet":"Profil pas encore créé",
+"Profile not claimed yet":"Profil pas encore réclamé",
+"Not verified yet":"Pas encore vérifié",
+"No services yet":"Aucun service pour le moment",
+"Services paused":"Services en pause",
+"Tax details incomplete":"Détails fiscaux incomplets",
+"Email them":"Leur écrire",
+"Still needed:":"Reste à faire :",
+"No email on file":"Aucun courriel au dossier",
+"Province not chosen yet":"Province pas encore choisie",
+"Verify this reviewer?":"Vérifier cet évaluateur?",
+"Unverify this reviewer?":"Retirer la vérification de cet évaluateur?",
+"Yes, verify":"Oui, vérifier",
+"Yes, unverify":"Oui, retirer la vérification",
+"Reviewer verified. ✓":"Évaluateur vérifié. ✓",
+"Reviewer unverified.":"Vérification de l’évaluateur retirée."
+});
 const _origText=new WeakMap(),_origAttr=new WeakMap();
 function translateString(v){
   const t=v.trim();if(!t)return v;
@@ -3278,6 +3368,10 @@ function viewBookings(params){
 function viewOnboarding(){
   const u=currentUser();
   if(u.providerId&&providerById(u.providerId)){navigateTo("/provider");return;}
+  /* Record onboarding intent so admins can see this new provider
+     (and get a one-time alert) even before a profile exists. */
+  if(SB_LIVE)sbApi("/api/claim-provider",
+    {action:"provider_onboarding_start",source:"onboarding"}).catch(()=>{});
   document.title="Become a reviewer — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page onboard-page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
   <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live.</p>
@@ -3293,6 +3387,10 @@ function viewOnboarding(){
     <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> I am an authorized ROC-A examiner</label></div>
     <div class="field full"><label for="oBio">Bio</label><textarea id="oBio" placeholder="Tell pilots about your experience…"></textarea></div>
   </div><div class="row-actions"><button class="btn" type="submit">Create reviewer profile</button></div></form></div></div>`;
+  $("#oProv").addEventListener("change",()=>{
+    if(SB_LIVE)sbApi("/api/claim-provider",
+      {action:"provider_onboarding_start",source:"onboarding",
+       province:$("#oProv").value}).catch(()=>{});});
   $("#onboardForm").addEventListener("submit",async e=>{
     e.preventDefault();
     if(SB_LIVE){
@@ -3331,6 +3429,8 @@ function viewOnboarding(){
         if(se)throw se;
         currentUser().providerId=prof.id;
         sbApi("/api/send-email",{type:"welcome_provider",name:prof.display_name,city:prof.city,province:prov}).catch(()=>{});
+        /* Alert platform + provincial admins: new profile to verify. */
+        sbApi("/api/claim-provider",{action:"provider_profile_created",provider_id:prof.id}).catch(()=>{});
         await sbLoadCatalog();toast("Reviewer profile created. Your services stay paused until the platform team verifies your credentials.",7000);
         navigateTo("/provider");render();
       }catch(err){toast(err.message||"Could not create profile.");}
@@ -3545,7 +3645,8 @@ function wirePayoutSetup(){
 function viewStudio(params){
   let tab=params.get("tab")||"overview";const p=myProvider();
   if(!["overview","records","services","availability","profile"].includes(tab))tab="overview";
-  if(!p){const can=navAccess().canBecomeReviewer;$("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>${can?"Create one to open your studio.":"Your reviewer profile isn't linked to this account yet — contact the platform admin."}</p>${can?'<a class="btn" href="/onboarding">Become a reviewer</a>':""}</div></div>`;return;}
+  if(!p){const can=navAccess().canBecomeReviewer;
+    if(SB_LIVE&&can)sbApi("/api/claim-provider",{action:"provider_onboarding_start",source:"studio"}).catch(()=>{});$("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>${can?"Create one to open your studio.":"Your reviewer profile isn't linked to this account yet — contact the platform admin."}</p>${can?'<a class="btn" href="/onboarding">Become a reviewer</a>':""}</div></div>`;return;}
   const myBookings=DB.bookings.filter(b=>b.providerId===p.id||(p.userId&&b.providerUserId===p.userId));
   const myPayouts=DB.payouts.filter(x=>x.providerId===p.id||(p.userId&&x.providerUserId===p.userId));
   const pending=myPayouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.providerCents,0);
@@ -3872,6 +3973,7 @@ function wireInviteForm(scopeProv){
 }
 function viewProvinceDesk(){
   const prov=effectiveProvince();
+  sbLoadProviderOnboarding();
   const bookings=DB.bookings.filter(b=>b.province===prov);
   const payouts=DB.payouts.filter(x=>x.province===prov);
   document.title="Province desk — Drone Map Canada";
@@ -3882,6 +3984,7 @@ function viewProvinceDesk(){
       <div class="stat-card"><b>${bookings.filter(b=>b.status==="completed").length}</b><span>Completed</span></div>
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share pending</span></div>
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share paid</span></div></div>
+    <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
     <h2 style="margin-top:28px">Provincial bookings</h2>
     <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…"></div>
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
@@ -3903,7 +4006,10 @@ function viewProvinceDesk(){
     ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
     </div>`;
-  wirePayoutSetup();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  wirePayoutSetup();wireIncompleteOnboarding();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const ok=await copyTextToClipboard(btn.dataset.copyText);
+    toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
   if(SB_LIVE)sbApi("/api/claim-provider",{action:"desk_tax_get",province:prov})
     .then(r=>{const ln=$("#deskLegalName"),tn=$("#deskTaxNumber");
       if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";}).catch(()=>{});
@@ -3954,6 +4060,7 @@ function viewPlatform(params){
   let tab=params.get("tab")||"map";
   if(!["map","invite","provinces","providers","schools","transactions","records","payouts","reviews"].includes(tab))tab="map";
   if(tab==="provinces"||tab==="providers"||tab==="payouts"){sbLoadProvinceAdmins();sbLoadAdminStripe();}
+  sbLoadProviderOnboarding();
   if(tab==="schools"||tab==="providers"){sbLoadSchools();sbLoadProvinceAdmins();}
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
@@ -4041,7 +4148,7 @@ function viewPlatform(params){
     <h2 style="margin:22px 0 10px">${payProv==="ALL"?"All payouts":esc(provName(payProv))+" payouts"} (${filtered.length})</h2>
     <div id="payList">${payoutTable(filtered,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"",true)}</div>`;
   }
-  if(tab==="providers")body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
+  if(tab==="providers")body=incompleteOnboardingHTML()+`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add a provider manually</h3>
       <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with the five preset services. <b>No email is sent</b> — you'll get a sign-up link to copy and send to them yourself. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
       <div class="form-grid">
@@ -4086,7 +4193,7 @@ function viewPlatform(params){
   const pendingReviews=DB.reviews.filter(r=>r.status==="pending").length;
   const adminGroups=[
     {label:"Overview",note:"Where your reviewers and trainers are.",tabs:[["map","Map"]]},
-    {label:"People",note:"Invite people, assign provincial admins, and manage reviewer profiles.",tabs:[["invite","Invite"],["provinces","Provinces"],["providers","Providers"],["schools","Flight schools"]]},
+    {label:"People",note:"Invite people, assign provincial admins, and manage reviewer profiles.",badge:(ADMIN_ONBOARDING&&ADMIN_ONBOARDING.counts?ADMIN_ONBOARDING.counts.incomplete:0),tabs:[["invite","Invite"],["provinces","Provinces"],["providers","Providers"+(ADMIN_ONBOARDING&&ADMIN_ONBOARDING.counts&&ADMIN_ONBOARDING.counts.incomplete?" ("+ADMIN_ONBOARDING.counts.incomplete+" incomplete)":"")],["schools","Flight schools"]]},
     {label:"Bookings & money",note:"Bookings, completion records, and the 70/25/5 payouts.",badge:DB.bookings.filter(b=>b.status==="disputed").length,tabs:[["transactions","Transactions"+(DB.bookings.some(b=>b.status==="disputed")?" ("+DB.bookings.filter(b=>b.status==="disputed").length+" disputed)":"")],["records","Records"],["payouts","Payouts"]]},
     {label:"Quality",note:"Screen reviews before they go public.",badge:pendingReviews,tabs:[["reviews","Reviews"+(pendingReviews?" ("+pendingReviews+" pending)":"")]]}];
   const activeGroup=adminGroups.find(g=>g.tabs.some(t=>t[0]===tab))||adminGroups[0];
@@ -4239,6 +4346,7 @@ function viewPlatform(params){
       render();
     }catch(err){btn.disabled=false;btn.textContent=label;
       toast(err.message||"Could not give desk view.");}}));
+  wireIncompleteOnboarding();
   const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
     const q=ps2.value.toLowerCase();
     document.querySelectorAll(".prov-row").forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?"":"none");});

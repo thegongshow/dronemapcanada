@@ -514,6 +514,57 @@ export function verifyReviewToken(booking, exp, token) {
 export const adminEmail = () =>
   env("ADMIN_EMAIL") || env("EMAIL_REPLY_TO") || "admin@dronemapcanada.ca";
 
+// New-provider alert to platform admin + province desk: someone
+// started reviewer onboarding or created a profile and still needs
+// verification / Stripe setup before they are bookable.
+export function newProviderAlertEmail({ stage, name, email, city, province, missing }) {
+  const created = stage === "profile_created";
+  const missEn = { profile: "Reviewer profile not created yet",
+    claim: "Profile not claimed by an account yet",
+    verify: "Credentials not verified yet",
+    services: "No services yet", services_active: "Services still paused",
+    stripe: "Stripe payout setup not complete",
+    tax: "Tax legal name / number incomplete",
+    suspended: "Profile suspended" };
+  const missFr = { profile: "Profil d'examinateur pas encore créé",
+    claim: "Profil pas encore réclamé par un compte",
+    verify: "Qualifications pas encore vérifiées",
+    services: "Aucun service pour le moment",
+    services_active: "Services encore en pause",
+    stripe: "Configuration des versements Stripe incomplète",
+    tax: "Nom légal / numéro de taxe incomplet",
+    suspended: "Profil suspendu" };
+  const list = (map) => (missing || []).map((m) => map[m] || m);
+  const where = [city, province].filter(Boolean).join(", ") || "Province not chosen yet";
+  const subject = created
+    ? `New provider profile: ${name || email} (${where}) — verification needed / Nouveau profil de fournisseur : ${name || email} (${where}) — vérification requise`
+    : `New provider started onboarding: ${name || email} / Nouveau fournisseur a commencé son inscription : ${name || email}`;
+  const html = layout(created ? "A new provider needs verification" : "A new provider started onboarding", `
+    <p>${created
+      ? "A reviewer just created their provider profile. They are <strong>not bookable yet</strong> — please check their credentials, then verify them in Admin → Providers."
+      : "Someone just started reviewer onboarding but has <strong>not created their profile yet</strong>. They now appear in Admin → Providers under incomplete onboarding so you can follow up."}</p>
+    ${rows([
+      ["Name", name || "—"], ["Email", email || "—"],
+      ["Location", where],
+      ["Still needed", list(missEn).join("; ") || "—"],
+    ])}
+    ${btn("Open Admin → Providers", "/platform?tab=providers")}
+    <p style="color:${MUTED}">Provincial admins receive this for their own province; the platform admin receives every new provider.</p>`,
+  created ? "Un nouveau fournisseur doit être vérifié" : "Un nouveau fournisseur a commencé son inscription", `
+    <p>${created
+      ? "Un examinateur vient de créer son profil de fournisseur. Il ne peut <strong>pas encore recevoir de réservations</strong> — vérifiez ses qualifications, puis approuvez-le dans Administration → Fournisseurs."
+      : "Quelqu'un vient de commencer son inscription comme examinateur, mais n'a <strong>pas encore créé son profil</strong>. Il apparaît maintenant dans Administration → Fournisseurs, sous les inscriptions incomplètes, pour que vous puissiez faire un suivi."}</p>
+    ${rows([
+      ["Nom", name || "—"], ["Courriel", email || "—"],
+      ["Lieu", where],
+      ["Reste à faire", list(missFr).join("; ") || "—"],
+    ])}
+    ${btn("Ouvrir Administration → Fournisseurs", "/platform?tab=providers")}
+    <p style="color:${MUTED}">Les administrateurs provinciaux reçoivent cet avis pour leur province; l'administrateur de la plateforme reçoit chaque nouveau fournisseur.</p>`);
+  const text = `${created ? "New provider profile" : "New provider started onboarding"}: ${name || ""} <${email || ""}> (${where}). Still needed: ${list(missEn).join("; ")}. Admin: ${siteUrl()}/platform?tab=providers\n\n--- Français ---\n${created ? "Nouveau profil de fournisseur" : "Nouveau fournisseur a commencé son inscription"} : ${name || ""} <${email || ""}> (${where}). Reste à faire : ${list(missFr).join("; ")}. Administration : ${siteUrl()}/platform?tab=providers`;
+  return { subject, html, text };
+}
+
 export function disputeAlertEmail({ booking, reason, source, payoutStatus }) {
   const b = booking;
   const subject = `Dispute raised: ${b.service_title || "booking"} — admin action needed / Litige soulevé : ${b.service_title || "réservation"} — action de l'administrateur requise`;

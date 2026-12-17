@@ -149,6 +149,21 @@ create table if not exists public.provider_payout_accounts (
   updated_at timestamptz not null default now()
 );
 
+-- Reviewer onboarding intent (service-role only): lets admins see
+-- incomplete providers before a profile exists / Stripe is linked.
+create table if not exists public.provider_onboarding (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  province text references public.provinces (code),
+  source text,
+  started_at timestamptz not null default now(),
+  profile_created_at timestamptz,
+  alerted_at timestamptz,
+  created_alerted_at timestamptz
+);
+alter table public.provider_onboarding enable row level security;
+revoke all on public.provider_onboarding from anon, authenticated;
+grant all on public.provider_onboarding to service_role;
+
 -- ---------------------------------------------------------------- services
 create table if not exists public.services (
   id uuid primary key default gen_random_uuid(),

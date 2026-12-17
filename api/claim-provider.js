@@ -18,6 +18,8 @@ import { deleteAccount } from "./_account.js";
 import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
 import { listSchools, adminSchoolSave, adminSchoolDelete,
   providerSchoolUpdate, mySchools } from "./_schools.js";
+import { onboardingScope, listProviderOnboarding,
+  startProviderOnboarding, providerProfileCreated } from "./_onboarding.js";
 
 // Seeded owner profile: claimable by the platform admin account(s).
 const OWNER_EMAILS = ["therealrobinbloch@gmail.com", "admin@dronemapcanada.ca"];
@@ -506,6 +508,27 @@ export default async function handler(req, res) {
     } catch (e) {
       console.error("schools action failed", e);
       return res.status(500).json({ error: "schools_failed" });
+    }
+  }
+  // Provider onboarding visibility + alerts. Start/created are
+  // self-service (own account only); the list is platform admin
+  // (all provinces) or province desk/viewer (own province only).
+  if (["provider_onboarding_start", "provider_profile_created",
+       "admin_provider_onboarding"].includes(req.body?.action)) {
+    try {
+      if (req.body.action === "provider_onboarding_start")
+        return res.status(200).json(await startProviderOnboarding(user, {
+          province: req.body.province, source: req.body.source }));
+      if (req.body.action === "provider_profile_created")
+        return res.status(200).json(await providerProfileCreated(user, {
+          providerId: /^[0-9a-f-]{36}$/i.test(req.body.provider_id || "")
+            ? req.body.provider_id : null }));
+      const scope = await onboardingScope(user);
+      if (!scope) return res.status(403).json({ error: "admin_only" });
+      return res.status(200).json(await listProviderOnboarding(scope));
+    } catch (e) {
+      console.error("provider onboarding failed", e);
+      return res.status(500).json({ error: "onboarding_failed" });
     }
   }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
