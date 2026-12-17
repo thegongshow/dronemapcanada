@@ -1058,6 +1058,21 @@ td .btn,td .btn-sm{vertical-align:middle}
  .time-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .row-actions .btn{flex-basis:100%}
 }
+/* Admin providers: uniform compact rows — wide info block, even action row below.
+   Every control stays; nothing is removed, just no wasted vertical space. */
+.prov-row{align-items:flex-start;flex-wrap:wrap;gap:10px;padding:14px 16px;margin-top:10px}
+.prov-row>.avatar{flex:0 0 48px}
+.prov-row .grow{flex:1 1 calc(100% - 62px);min-width:0;line-height:1.45}
+.prov-row .meta{line-height:1.55}
+.prov-row .prov-schools{display:inline}
+.prov-row .prov-schools label{white-space:nowrap}
+.prov-row>.btn{flex:1 1 148px;min-height:40px;margin:0}
+.prov-row>input[type=email]{flex:2 1 220px;max-width:320px;min-height:40px;margin:0}
+@media(max-width:640px){
+ .prov-row{padding:12px 14px}
+ .prov-row>.btn{flex:1 1 calc(50% - 5px);width:auto}
+ .prov-row>input[type=email]{flex:1 1 100%;max-width:none}
+}
 </style>
 </head>
 <body>
@@ -4726,7 +4741,7 @@ function viewPlatform(params){
     </form><div class="field" style="max-width:360px;margin-bottom:12px"><label for="provSearch">Search providers</label><input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
     <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
-      <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services<br><span>Pilot Certificate: <b>${p.pilotCertificate==="level_1_complex"?"Level 1 Complex with Flight Reviewer Rating":"Advanced Operations with Flight Reviewer Rating"}</b></span><br><span data-cert-for="${p.id}">Pilot certificate: loading…</span>${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}<br><span style="display:inline-block;margin:4px 0">Flight schools (private, assign one or more):<br>${schoolCheckboxesHTML(p.id,p.province)}</span> <button class="btn btn-ghost btn-sm" data-school-assign="${p.id}">Save schools</button><br>${stripeActivityLine(ADMIN_STRIPE&&(ADMIN_STRIPE.providers||[]).find(r=>r.provider_id===p.id))}</span></span>
+      <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services<br><span>Pilot Certificate: <b>${p.pilotCertificate==="level_1_complex"?"Level 1 Complex with Flight Reviewer Rating":"Advanced Operations with Flight Reviewer Rating"}</b></span><br><span data-cert-for="${p.id}">Pilot certificate: loading…</span>${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}<br><span class="prov-schools">Flight schools (private, assign one or more): ${schoolCheckboxesHTML(p.id,p.province)}</span> <button class="btn btn-ghost btn-sm" data-school-assign="${p.id}">Save schools</button><br>${stripeActivityLine(ADMIN_STRIPE&&(ADMIN_STRIPE.providers||[]).find(r=>r.provider_id===p.id))}</span></span>
       <span data-cert-btn-for="${p.id}" style="display:contents"></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
       <button class="btn btn-ghost btn-sm" data-prov-act="suspend" data-id="${p.id}">${p.suspended?"Unsuspend":"Suspend"}</button>
