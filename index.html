@@ -98,6 +98,9 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .leaflet-satelliteLabels-pane{pointer-events:none}
 .find-me{position:absolute;right:12px;bottom:26px;z-index:800;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .pin{background:var(--accent);border:2.5px solid #fff;border-radius:50% 50% 50% 0;width:26px;height:26px;transform:rotate(-45deg);box-shadow:0 4px 12px rgba(0,0,0,.3);position:relative}.pin::after{content:"";position:absolute;inset:6px;background:var(--surface);border-radius:50%}
+/* Hover label on every pin (home city and added service areas alike) */
+.leaflet-tooltip.pin-tooltip{background:rgba(6,18,34,.92);border:0;border-radius:999px;color:#fff;font-family:inherit;font-size:13px;font-weight:700;padding:6px 12px;box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap}
+.leaflet-tooltip.pin-tooltip::before{display:none}
 .leaflet-popup-content{font-family:inherit;margin:14px 16px}
 .pop-city{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800}
 .pop-title{font-weight:800;font-size:15px;margin:3px 0}
@@ -2995,9 +2998,16 @@ function initMap(results,province,opts={}){
       lng+=ring*Math.sin(angle)/Math.max(Math.cos(coords.lat*Math.PI/180),0.35);
     }
     const icon=L.divIcon({className:"",html:`<div class="pin"></div>`,iconSize:[31,31],iconAnchor:[15,29],popupAnchor:[0,-28]});
-    L.marker([lat,lng],{icon,
-      title:p.name+(area&&!area.primary?" — "+areaLabel(area):""),
-      alt:p.name}).addTo(map)
+    /* Hover tooltip on EVERY pin — home city included, not just
+       added service areas: "Provider — City, Province". A real
+       Leaflet tooltip (instant on hover/focus) replaces the old
+       native title attribute, which only named the city on
+       non-primary pins and left home pins showing just the name. */
+    const pinLabel=p.name+" — "+(area?areaLabel(area)
+      :[p.city,p.province].filter(Boolean).join(", "));
+    L.marker([lat,lng],{icon,alt:pinLabel}).addTo(map)
+      .bindTooltip(esc(pinLabel),{direction:"top",offset:[0,-30],
+        opacity:1,className:"pin-tooltip"})
       .bindPopup(providerPopupHTML(p,list,!!opts.admin,area),
         {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
   };
