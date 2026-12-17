@@ -565,6 +565,52 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
   return { subject, html, text };
 }
 
+// Admin/provincial-admin reminder to an incomplete provider, sent
+// server-side from hello@dronemapcanada.ca (reply-to admin@) — never
+// via the admin's own mail client. Steps are derived server-side
+// from the live onboarding record, not client input.
+export function onboardingReminderEmail({ name, missing }) {
+  const stepsEn = {
+    profile: "Create your reviewer profile: sign in and tap Become a reviewer / Studio → Start onboarding.",
+    claim: "Claim your reviewer profile: sign in with this email address and open Studio → Start onboarding so the profile links to your account.",
+    verify: "Verification is pending on our side — we will verify your credentials; no action needed from you unless we reply asking for documents.",
+    suspended: "Your profile is currently suspended — please reply to this email so we can resolve it with you.",
+    services: "Add your services and set your own prices in Studio → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.",
+    services_active: "Switch your services on in Studio → Services — they are still paused, so candidates cannot book you yet.",
+    stripe: "Link your bank for payouts in Studio → Overview → Payout setup (Stripe, under Drone Map Canada — you do not need your own Stripe account).",
+    tax: "Complete your tax details in Studio → Profile → Taxes: legal/company name and tax number are required to charge GST/HST/PST.",
+  };
+  const stepsFr = {
+    profile: "Créez votre profil d'examinateur : connectez-vous et touchez Devenir examinateur / Studio → Commencer l'inscription.",
+    claim: "Réclamez votre profil d'examinateur : connectez-vous avec cette adresse courriel et ouvrez Studio → Commencer l'inscription pour lier le profil à votre compte.",
+    verify: "La vérification est en cours de notre côté — nous vérifierons vos qualifications; aucune action requise de votre part, sauf si nous vous demandons des documents.",
+    suspended: "Votre profil est actuellement suspendu — répondez à ce courriel pour que nous puissions régler la situation avec vous.",
+    services: "Ajoutez vos services et fixez vos propres prix dans Studio → Services — aucun service n'est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l'examen ROC-A à votre prix.",
+    services_active: "Activez vos services dans Studio → Services — ils sont encore en pause, les candidats ne peuvent donc pas encore réserver avec vous.",
+    stripe: "Liez votre compte bancaire pour les versements dans Studio → Aperçu → Configuration des versements (Stripe, sous Drone Map Canada — vous n'avez pas besoin de votre propre compte Stripe).",
+    tax: "Complétez vos renseignements fiscaux dans Studio → Profil → Taxes : le nom légal/de l'entreprise et le numéro de taxe sont requis pour facturer la TPS, la TVH ou la TVP.",
+  };
+  const list = (map) => (missing || []).map((m) => map[m]).filter(Boolean);
+  const en = list(stepsEn), fr = list(stepsFr);
+  const needsProfile = (missing || []).some((m) => m === "profile" || m === "claim");
+  const path = needsProfile ? "/onboarding" : "/provider";
+  const first = String(name || "").trim().split(/\s+/)[0];
+  const subject = "Finish setting up your Drone Map Canada reviewer profile / Terminez la configuration de votre profil d'examinateur Drone Map Canada";
+  const html = layout("You're almost bookable" + (first ? `, ${first}` : ""), `
+    <p>Thanks for joining Drone Map Canada. A few steps are still needed before candidates can book and pay you:</p>
+    <ol style="line-height:1.7">${en.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    ${btn(needsProfile ? "Finish onboarding" : "Open your studio", path)}
+    <p style="color:${MUTED}">Questions or stuck on a step? Just reply to this email and we will help.</p>`,
+  "Vous êtes presque prêt à recevoir des réservations" + (first ? `, ${first}` : ""), `
+    <p>Merci de vous être joint à Drone Map Canada. Il reste quelques étapes avant que les candidats puissent réserver et vous payer :</p>
+    <ol style="line-height:1.7">${fr.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    ${btn(needsProfile ? "Terminer l'inscription" : "Ouvrir votre studio", path)}
+    <p style="color:${MUTED}">Des questions ou un blocage? Répondez simplement à ce courriel et nous vous aiderons.</p>`);
+  const text = `Hi${first ? ` ${first}` : ""}, a few steps are still needed before candidates can book you on Drone Map Canada:\n- ${en.join("\n- ")}\nContinue: ${siteUrl()}${path} — questions? Just reply.\n\n--- Français ---\nBonjour${first ? ` ${first}` : ""}, il reste quelques étapes avant que les candidats puissent réserver avec vous sur Drone Map Canada :\n- ${fr.join("\n- ")}\nContinuer : ${siteUrl()}${path} — des questions? Répondez simplement.`;
+  return { subject, html, text };
+}
+
+
 export function disputeAlertEmail({ booking, reason, source, payoutStatus }) {
   const b = booking;
   const subject = `Dispute raised: ${b.service_title || "booking"} — admin action needed / Litige soulevé : ${b.service_title || "réservation"} — action de l'administrateur requise`;

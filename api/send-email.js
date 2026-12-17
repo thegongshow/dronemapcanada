@@ -5,9 +5,15 @@
 //      email the Stripe bank-link setup to a provider / provincial admin.
 //  { type:"provider_invite", target_email, name?, company_name?, city?, province? }
 //      platform admin: invite a manually-added provider to claim + set up.
+//  { type:"onboarding_reminder", target_email }  platform/provincial
+//      admin (own province): hello@ reminder listing what that
+//      incomplete provider still needs, derived server-side.
 // Graceful no-op ({sent:false, skipped}) until RESEND_API_KEY is set.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
-import { sendEmail, welcomeProviderEmail, providerInviteEmail } from "./_email.js";
+import { sendEmail, welcomeProviderEmail, providerInviteEmail,
+  onboardingReminderEmail } from "./_email.js";
+import { onboardingScope, listProviderOnboarding } from "./_onboarding.js";
+import { logAudit } from "./_audit.js";
 import { emailPayoutSetup } from "./_connect.js";
 
 export default async function handler(req, res) {
@@ -28,6 +34,25 @@ export default async function handler(req, res) {
         payoutSetup = await emailPayoutSetup({ userId: user.id,
           email: user.email, name, role: "provider", province });
       return res.status(200).json({ ...welcome, payoutSetup });
+    }
+
+    if (type === "onboarding_reminder") {
+      const scope = await onboardingScope(user);
+      if (!scope) return res.status(403).json({ error: "admin_only" });
+      const email = String(target_email || "").trim().toLowerCase();
+      if (!email) return res.status(400).json({ error: "target_email_required" });
+      const { incomplete } = await listProviderOnboarding(scope);
+      const row = incomplete.find((r) =>
+        String(r.email || "").toLowerCase() === email);
+      if (!row) return res.status(404).json({
+        error: "not_incomplete_or_out_of_scope",
+        message: "That provider is already complete, or is outside your province." });
+      const result = await sendEmail({ to: row.email,
+        ...onboardingReminderEmail({ name: row.name, missing: row.missing }) });
+      await logAudit({ user, province: row.province,
+        action: "onboarding_reminder_email", target: row.email,
+        details: `Still needed: ${(row.missing || []).join(", ")}; sent=${Boolean(result.sent)}` });
+      return res.status(200).json({ ...result, missing: row.missing });
     }
     if (type === "payout_setup" || type === "provider_invite") {
       const [me] = await db(`profiles?id=eq.${user.id}&select=role`);

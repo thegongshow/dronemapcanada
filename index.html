@@ -1766,12 +1766,26 @@ function incompleteOnboardingHTML(provFilter){
       ${r.stripe_complete?'<span class="badge good">Stripe linked</span>':'<span class="badge warn">Stripe not linked</span>'}<br>
       <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
       ${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
-      ${r.email?`<a class="btn btn-ghost btn-sm" href="mailto:${esc(r.email)}">Email them</a>`:""}
+      ${r.email?`<button class="btn btn-ghost btn-sm" data-onboard-email="${esc(r.email)}" data-onboard-name="${esc(r.name)}" data-onboard-missing="${esc((r.missing||[]).map(m=>onboardingMissingLabel(m)).join(" · "))}">Email them</button>`:""}
       ${r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}
       ${r.provider_id&&isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-onboard-verify="${esc(r.provider_id)}" data-verified="${r.verified?"1":""}">${r.verified?"Unverify":"Verify"}</button>`:""}
     </div>`).join("")+"</div></div>";
 }
 function wireIncompleteOnboarding(){
+  document.querySelectorAll("[data-onboard-email]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      const email=btn.dataset.onboardEmail;
+      if(!await confirmAction({title:"Email "+(btn.dataset.onboardName||email)+"?",
+        body:"Sends from hello@dronemapcanada.ca (replies go to admin@dronemapcanada.ca) with what they still need: "+(btn.dataset.onboardMissing||"finish onboarding")+".",
+        confirmLabel:"Yes, send email"}))return;
+      btn.disabled=true;const label=btn.textContent;btn.textContent="Sending…";
+      try{
+        const r=await sbApi("/api/send-email",{type:"onboarding_reminder",target_email:email});
+        if(r&&r.sent)toast("Reminder sent from hello@dronemapcanada.ca ✓");
+        else toast((r&&r.message)||"Email could not be sent — please try again.");
+      }catch(err){toast(err.message||"Email could not be sent.");}
+      btn.disabled=false;btn.textContent=label;
+    }));
   document.querySelectorAll("[data-onboard-verify]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       const p={id:btn.dataset.onboardVerify,verified:!!btn.dataset.verified};
@@ -3398,7 +3412,7 @@ function bookingCard(b,opts={}){
   return `<div class="booking-card">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b style="font-size:17px">${esc(b.serviceTitle)}</b>${statusBadge(b.status)}</div>
     <div class="meta" style="margin-top:6px">${esc(b.city)}, ${esc(provName(b.province))} · <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> ${esc(b.date)} at ${esc(b.time)} · ${esc(b.duration)}</div>
-    <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)}${b.candidateEmail?` · <a href="mailto:${esc(b.candidateEmail)}">${esc(b.candidateEmail)}</a>`:""}${b.candidatePhone?` · <a href="tel:${esc(b.candidatePhone.replace(/[^+0-9]/g,""))}">${esc(b.candidatePhone)}</a>`:""}`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${feeOf(b)?` (incl. ${money(feeOf(b))} platform booking fee)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
+    <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)}${b.candidateEmail?` · ${esc(b.candidateEmail)}`:""}${b.candidatePhone?` · <a href="tel:${esc(b.candidatePhone.replace(/[^+0-9]/g,""))}">${esc(b.candidatePhone)}</a>`:""}`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${feeOf(b)?` (incl. ${money(feeOf(b))} platform booking fee)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
     ${b.notes&&(opts.providerView||isCandidate)?`<p class="fine"><b>Candidate notes (private):</b> ${esc(b.notes)}</p>`:""}
     ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
