@@ -2894,7 +2894,7 @@ function initMap(results,province,opts={}){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[54,-96.5],zoom:3,
+  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[50.5,-93.5],zoom:4,
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
     bounceAtZoomLimits:false,worldCopyJump:true,
     /* Hard southern limit at the border: the view can never pan or
@@ -3094,16 +3094,21 @@ function initMap(results,province,opts={}){
     specs.forEach(area=>pinArea(p,list,area));
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
-  /* Initial view: populated Canada, zoomed in — bounds-fitted on
-     every screen size with the southern edge at the border (41.7,
-     southern Ontario, so Ontario shows in its entirety) and the
-     northern edge cropped to 65 instead of the Arctic coast at 72.
-     Cropping the far north lets the fit zoom in noticeably closer
-     (desktop ~4.0 vs ~3.4) on where providers and candidates are,
-     while maxBounds above guarantees no USA ever shows below the
-     border. -141 to -52 east-west keeps both coasts in frame. */
+  /* Initial view: zoomed in as far as possible without cutting
+     off the bottom of Ontario. The southern edge sits exactly at
+     the border (41.7, Pelee Island — Ontario's southernmost
+     point) and the northern edge at 57.2, just past Ontario's
+     Hudson Bay shore (~56.9), so Ontario shows in its entirety
+     and no USA ever shows below the border (maxBounds above
+     enforces the same limit when panning). East-west the far
+     coasts are cropped (-126 to -61: Vancouver Island and the
+     Atlantic mainland stay in frame; the far north, Yukon and
+     Newfoundland are a pan away) — coast-to-coast width was
+     what forced the old view to stay zoomed out. Desktop fit
+     zoom is now ~4.6 instead of ~3.9; zooming in any further
+     would start cutting off southern Ontario. */
   const fitCanada=()=>{
-    map.fitBounds([[41.7,-141.0],[65.0,-52.0]],{padding:[12,12],animate:false});
+    map.fitBounds([[41.7,-126.0],[57.2,-61.0]],{padding:[12,12],animate:false});
   };
   if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
   else fitCanada();
