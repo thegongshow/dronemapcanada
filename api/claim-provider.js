@@ -217,6 +217,22 @@ async function relinkProfile(provider, account, patch = {}) {
       console.warn(`${table} relink skipped:`, e.message));
   }
 }
+
+const PROVINCE_CENTRES = { BC:[53.7,-127.6], AB:[55,-115], SK:[52.9,-106.4],
+  MB:[53.8,-98.8], ON:[50,-86], QC:[53,-72], NB:[46.6,-66.2],
+  NS:[45.2,-63], PE:[46.4,-63.4], NL:[53,-60], YT:[64,-135.5],
+  NT:[65,-120], NU:[70,-92] };
+function validCityCoords(lat, lng, province) {
+  if (lat == null || lng == null || lat === "" || lng === "") return false;
+  const la = +lat, ln = +lng;
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return false;
+  if (la < 41 || la > 84 || ln < -142 || ln > -52) return false;
+  const centre = PROVINCE_CENTRES[province];
+  if (centre && Math.abs(la - centre[0]) < 0.001 &&
+      Math.abs(ln - centre[1]) < 0.001) return false;
+  return true;
+}
+
 async function adminAddOrRelinkProvider(req, res, user) {
   if (!await requirePlatformAdmin(res, user)) return;
   const b = req.body || {};
@@ -232,8 +248,12 @@ async function adminAddOrRelinkProvider(req, res, user) {
     ? "level_1_complex" : "advanced_ops";
   const fields = {
     display_name: name, province, city,
-    lat: Number.isFinite(+b.lat) ? +b.lat : null,
-    lng: Number.isFinite(+b.lng) ? +b.lng : null,
+    // City coordinates from the client geocoder. Never store a
+    // province centre (the old fallback pinned e.g. Toronto
+    // providers in northern Ontario) or out-of-Canada values;
+    // null lets the map resolve the pin from the city instead.
+    lat: validCityCoords(b.lat, b.lng, province) ? +b.lat : null,
+    lng: validCityCoords(b.lat, b.lng, province) ? +b.lng : null,
     bio: String(b.bio || "").trim().slice(0, 2000) || null,
     years_experience: Math.max(0, Math.min(80, +b.years_experience || 0)),
     industry_since_year: +b.industry_since_year || null,

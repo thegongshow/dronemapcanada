@@ -1102,6 +1102,80 @@ td .btn,td .btn-sm{vertical-align:middle}
 "use strict";
 /* ---------- Reviewer catalogue ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
+
+/* ---------- Provider map coordinates ----------
+   Pins must sit on the provider's city, never the province centre.
+   New profiles used to be saved with the province-centre lat/lng
+   (e.g. Ontario 50,-86, north of Thunder Bay) whatever city was
+   entered, so a Toronto provider pinned in northern Ontario.
+   Resolution order: known-city table below, then stored coords
+   (unless they are exactly a province centre), then a one-off
+   OpenStreetMap geocode for smaller places. No pin is shown rather
+   than a wrong pin. */
+const CITY_COORDS={
+"vancouver|BC":[49.2827,-123.1207],"victoria|BC":[48.4284,-123.3656],"kelowna|BC":[49.888,-119.496],"kamloops|BC":[50.6745,-120.3273],"nanaimo|BC":[49.1666,-123.9401],"prince george|BC":[53.9171,-122.7497],"surrey|BC":[49.1913,-122.849],"burnaby|BC":[49.2488,-122.9805],"richmond|BC":[49.1666,-123.1336],"abbotsford|BC":[49.0504,-122.3045],"coquitlam|BC":[49.2838,-122.7932],"langley|BC":[49.1044,-122.6604],"maple ridge|BC":[49.2193,-122.5984],"pitt meadows|BC":[49.2217,-122.6895],"chilliwack|BC":[49.1579,-121.9515],"vernon|BC":[50.267,-119.272],"penticton|BC":[49.4991,-119.5937],"courtenay|BC":[49.6875,-124.993],"campbell river|BC":[50.0244,-125.2475],"fort st john|BC":[56.2524,-120.8464],"dawson creek|BC":[55.7596,-120.2377],"cranbrook|BC":[49.5129,-115.7694],"nelson|BC":[49.4928,-117.2948],"terrace|BC":[54.5182,-128.6032],"prince rupert|BC":[54.315,-130.3208],"squamish|BC":[49.7016,-123.1558],"whistler|BC":[50.1163,-122.9574],"salmon arm|BC":[50.7008,-119.2828],"williams lake|BC":[52.1417,-122.1417],"quesnel|BC":[52.9784,-122.4931],"port coquitlam|BC":[49.2624,-122.7811],"port moody|BC":[49.2846,-122.8311],"delta|BC":[49.0847,-123.0587],"white rock|BC":[49.0253,-122.8026],"mission|BC":[49.1337,-122.3103],"parksville|BC":[49.315,-124.312],"duncan|BC":[48.7787,-123.7079],"trail|BC":[49.0955,-117.711],"revelstoke|BC":[50.9981,-118.1957],"golden|BC":[51.2969,-116.9636],"fernie|BC":[49.5042,-115.0628],"smithers|BC":[54.7804,-127.1686],"kitimat|BC":[54.0519,-128.6575],"powell river|BC":[49.8353,-124.5247],"sechelt|BC":[49.4742,-123.754],"hope|BC":[49.3858,-121.4419],"merritt|BC":[50.1114,-120.786],"oliver|BC":[49.1848,-119.549],"osoyoos|BC":[49.0329,-119.4682],"castlegar|BC":[49.3237,-117.6663],"kimberley|BC":[49.6755,-115.9788],
+"calgary|AB":[51.0447,-114.0719],"edmonton|AB":[53.5461,-113.4938],"red deer|AB":[52.2681,-113.8112],"lethbridge|AB":[49.6956,-112.8451],"medicine hat|AB":[50.0405,-110.6764],"grande prairie|AB":[55.1707,-118.7884],"fort mcmurray|AB":[56.7267,-111.379],"airdrie|AB":[51.2917,-114.0144],"st albert|AB":[53.6305,-113.6256],"sherwood park|AB":[53.541,-113.295],"spruce grove|AB":[53.545,-113.9008],"leduc|AB":[53.2594,-113.5492],"lloydminster|AB":[53.2783,-110.0057],"okotoks|AB":[50.7255,-113.9749],"cochrane|AB":[51.1895,-114.4667],"canmore|AB":[51.0884,-115.3479],"banff|AB":[51.1784,-115.5708],"jasper|AB":[52.8737,-118.0814],"camrose|AB":[53.0167,-112.8333],"brooks|AB":[50.5642,-111.8987],"cold lake|AB":[54.4646,-110.1825],"sylvan lake|AB":[52.3089,-114.0979],"beaumont|AB":[53.3572,-113.4147],"chestermere|AB":[51.05,-113.8222],"high river|AB":[50.5808,-113.874],"strathmore|AB":[51.0375,-113.4006],"wetaskiwin|AB":[52.9696,-113.3742],"hinton|AB":[53.4114,-117.5696],"whitecourt|AB":[54.1439,-115.6837],"slave lake|AB":[55.2833,-114.7667],
+"saskatoon|SK":[52.1332,-106.67],"regina|SK":[50.4452,-104.6189],"prince albert|SK":[53.2033,-105.7531],"moose jaw|SK":[50.3933,-105.5519],"swift current|SK":[50.2881,-107.7939],"yorkton|SK":[51.2139,-102.4628],"north battleford|SK":[52.7575,-108.2861],"estevan|SK":[49.1392,-102.9861],"weyburn|SK":[49.6608,-103.8525],"lloydminster|SK":[53.2783,-110.0057],"warman|SK":[52.3219,-106.584],"martensville|SK":[52.287,-106.67],"humboldt|SK":[52.2008,-105.123],"melfort|SK":[52.8561,-104.613],
+"winnipeg|MB":[49.8951,-97.1384],"brandon|MB":[49.8485,-99.9501],"steinbach|MB":[49.5258,-96.6843],"portage la prairie|MB":[49.9728,-98.292],"thompson|MB":[55.7435,-97.8558],"winkler|MB":[49.1817,-97.9408],"selkirk|MB":[50.1437,-96.8714],"dauphin|MB":[51.1495,-100.0502],"morden|MB":[49.191,-98.102],"gimli|MB":[50.634,-96.992],
+"toronto|ON":[43.6532,-79.3832],"ottawa|ON":[45.4215,-75.6972],"mississauga|ON":[43.589,-79.6441],"brampton|ON":[43.7315,-79.7624],"hamilton|ON":[43.2557,-79.8711],"london|ON":[42.9849,-81.2453],"markham|ON":[43.8561,-79.337],"vaughan|ON":[43.8361,-79.4983],"kitchener|ON":[43.4516,-80.4925],"windsor|ON":[42.3149,-83.0364],"richmond hill|ON":[43.8828,-79.4403],"oakville|ON":[43.4675,-79.6877],"burlington|ON":[43.3255,-79.799],"guelph|ON":[43.5448,-80.2482],"cambridge|ON":[43.3616,-80.3144],"whitby|ON":[43.8975,-78.9429],"ajax|ON":[43.8509,-79.0204],"milton|ON":[43.5183,-79.8774],"kingston|ON":[44.2312,-76.486],"barrie|ON":[44.3894,-79.6903],"oshawa|ON":[43.8971,-78.8658],"st catharines|ON":[43.1594,-79.2469],"niagara falls|ON":[43.0896,-79.0849],"peterborough|ON":[44.3091,-78.3197],"sudbury|ON":[46.4917,-80.993],"greater sudbury|ON":[46.4917,-80.993],"thunder bay|ON":[48.3809,-89.2477],"sault saint marie|ON":[46.5219,-84.3461],"north bay|ON":[46.3091,-79.4608],"timmins|ON":[48.4758,-81.3305],"belleville|ON":[44.1628,-77.3832],"cornwall|ON":[45.0213,-74.73],"brockville|ON":[44.5895,-75.6843],"brantford|ON":[43.1394,-80.2644],"waterloo|ON":[43.4643,-80.5204],"pickering|ON":[43.8384,-79.0868],"scarborough|ON":[43.7731,-79.2578],"etobicoke|ON":[43.6205,-79.5132],"north york|ON":[43.7615,-79.4111],"georgetown|ON":[43.6508,-79.9186],"newmarket|ON":[44.0592,-79.4613],"aurora|ON":[44.0065,-79.4504],"orangeville|ON":[43.9197,-80.094],"collingwood|ON":[44.5001,-80.2167],"owen sound|ON":[44.5675,-80.9436],"stratford|ON":[43.37,-80.9822],"woodstock|ON":[43.1309,-80.7465],"chatham|ON":[42.4048,-82.191],"chatham kent|ON":[42.4048,-82.191],"sarnia|ON":[42.9745,-82.4066],"leamington|ON":[42.053,-82.5999],"tillsonburg|ON":[42.859,-80.7336],"welland|ON":[42.991,-79.2486],"cobourg|ON":[43.959,-78.165],"port hope|ON":[43.95,-78.293],"lindsay|ON":[44.356,-78.74],"orillia|ON":[44.6086,-79.4207],"huntsville|ON":[45.3269,-79.2168],"bracebridge|ON":[45.042,-79.313],"parry sound|ON":[45.346,-80.036],"elliot lake|ON":[46.388,-82.651],"kirkland lake|ON":[48.15,-80.033],"temiskaming shores|ON":[47.516,-79.683],"dryden|ON":[49.78,-92.837],"kenora|ON":[49.7675,-94.4894],"fort frances|ON":[48.609,-93.4],"sioux lookout|ON":[50.1,-91.916],"kapuskasing|ON":[49.416,-82.433],"cochrane|ON":[49.066,-81.016],"hearst|ON":[49.688,-83.668],
+"montreal|QC":[45.5019,-73.5674],"quebec city|QC":[46.8139,-71.208],"quebec|QC":[46.8139,-71.208],"laval|QC":[45.6066,-73.7124],"gatineau|QC":[45.4765,-75.7013],"longueuil|QC":[45.5312,-73.5181],"sherbrooke|QC":[45.4042,-71.8929],"saguenay|QC":[48.428,-71.068],"trois rivieres|QC":[46.3432,-72.543],"levis|QC":[46.8033,-71.1779],"terrebonne|QC":[45.7,-73.6333],"saint jean sur richelieu|QC":[45.3167,-73.2667],"brossard|QC":[45.45,-73.4667],"repentigny|QC":[45.7333,-73.45],"drummondville|QC":[45.8833,-72.4833],"saint jerome|QC":[45.7833,-74],"blainville|QC":[45.6667,-73.8833],"granby|QC":[45.4,-72.7333],"mirabel|QC":[45.65,-74.0833],"shawinigan|QC":[46.5667,-72.75],"dollard des ormeaux|QC":[45.4944,-73.8244],"rimouski|QC":[48.4489,-68.5239],"victoriaville|QC":[46.05,-71.9667],"salaberry de valleyfield|QC":[45.25,-74.1333],"vaudreuil dorion|QC":[45.4,-74.0333],"rouyn noranda|QC":[48.2333,-79.0167],"boucherville|QC":[45.5917,-73.4417],"sorel tracy|QC":[46.0417,-73.1167],"cote saint luc|QC":[45.45,-73.6667],"val d or|QC":[48.1,-77.7833],"alma|QC":[48.55,-71.65],"saint hyacinthe|QC":[45.6167,-72.95],"saint georges|QC":[46.1167,-70.6667],"pointe claire|QC":[45.45,-73.8167],"chateauguay|QC":[45.3667,-73.75],"magog|QC":[45.2667,-72.15],"sept iles|QC":[50.2167,-66.3833],"thetford mines|QC":[46.1,-71.3],
+"moncton|NB":[46.0878,-64.7782],"saint john|NB":[45.2733,-66.0633],"fredericton|NB":[45.9636,-66.6431],"dieppe|NB":[46.0833,-64.6833],"miramichi|NB":[47.0333,-65.5],"edmundston|NB":[47.3667,-68.3167],"bathurst|NB":[47.6167,-65.65],"quispamsis|NB":[45.4333,-65.95],"campbellton|NB":[48,-66.6667],
+"halifax|NS":[44.6488,-63.5752],"sydney|NS":[46.1368,-60.1942],"dartmouth|NS":[44.665,-63.565],"truro|NS":[45.366,-63.267],"new glasgow|NS":[45.583,-62.65],"glace bay|NS":[46.2,-59.95],"kentville|NS":[45.083,-64.5],"amherst|NS":[45.833,-64.217],"yarmouth|NS":[43.833,-66.117],"bridgewater|NS":[44.383,-64.517],
+"charlottetown|PE":[46.2382,-63.1311],"summerside|PE":[46.3934,-63.7908],"stratford|PE":[46.233,-63.083],"cornwall|PE":[46.233,-63.2],
+"st john s|NL":[47.5615,-52.7126],"mount pearl|NL":[47.5167,-52.8],"corner brook|NL":[48.95,-57.95],"conception bay south|NL":[47.5167,-53.0167],"grand falls windsor|NL":[48.9333,-55.65],"paradise|NL":[47.5333,-52.8667],"gander|NL":[48.95,-54.6],"labrador city|NL":[52.95,-66.9167],"happy valley goose bay|NL":[53.3,-60.3167],
+"whitehorse|YT":[60.7212,-135.0568],"dawson city|YT":[64.0601,-139.432],"watson lake|YT":[60.0631,-128.7108],
+"yellowknife|NT":[62.454,-114.3718],"inuvik|NT":[68.3607,-133.723],"hay river|NT":[60.8167,-115.7833],"fort smith|NT":[60.005,-111.8833],
+"iqaluit|NU":[63.7467,-68.517],"rankin inlet|NU":[62.8083,-92.0833],"arviat|NU":[61.1083,-94.0583],"baker lake|NU":[64.3167,-96.0167],"cambridge bay|NU":[69.1167,-105.05]};
+const normCityName=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .toLowerCase().replace(/^(city|town|village|municipality) of /,"")
+  .replace(/\b(saint|ste)\b/g,m=>m==="ste"?"saint":"saint")
+  .replace(/[^a-z0-9]+/g," ").trim();
+const cityKey=(city,prov)=>normCityName(city)+"|"+provCode(prov);
+const knownCityCoords=(city,prov)=>CITY_COORDS[cityKey(city,prov)]||null;
+const isProvinceCentre=(lat,lng,prov)=>{const p=PROVINCES.find(x=>x[0]===provCode(prov));
+  return !!(p&&lat!=null&&lng!=null&&Math.abs(+lat-p[2])<0.001&&Math.abs(+lng-p[3])<0.001);};
+const validCanadaCoords=(lat,lng)=>lat!=null&&lng!=null&&isFinite(+lat)&&isFinite(+lng)
+  &&+lat>=41&&+lat<=84&&+lng>=-142&&+lng<=-52;
+function resolveCoords(city,prov,lat,lng){
+  const known=knownCityCoords(city,prov);
+  if(known)return {lat:known[0],lng:known[1]};
+  if(validCanadaCoords(lat,lng)&&!isProvinceCentre(lat,lng,prov))
+    return {lat:+lat,lng:+lng};
+  return {lat:null,lng:null};
+}
+const geocodeCache={};
+async function geocodeCity(city,prov){
+  const known=knownCityCoords(city,prov);
+  if(known)return {lat:known[0],lng:known[1]};
+  const key=cityKey(city,prov);
+  if(geocodeCache[key])return geocodeCache[key];
+  try{const saved=JSON.parse(localStorage.getItem("dmc-city-coords")||"{}");
+    if(saved[key]&&validCanadaCoords(saved[key].lat,saved[key].lng)){
+      geocodeCache[key]=saved[key];return saved[key];}}catch(e){}
+  const lookup=(async()=>{
+    try{
+      const provName=(PROVINCES.find(x=>x[0]===provCode(prov))||[])[1]||prov;
+      const q=encodeURIComponent(String(city||"").trim()+", "+provName+", Canada");
+      const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),6000);
+      const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ca&addressdetails=1&q="+q,
+        {signal:ctl.signal,headers:{Accept:"application/json"}});
+      clearTimeout(timer);
+      if(!r.ok)return null;
+      const rows=await r.json();const row=Array.isArray(rows)?rows[0]:null;
+      if(!row||!validCanadaCoords(row.lat,row.lon))return null;
+      const state=normCityName(row.address&&(row.address.state||row.address.province||""));
+      if(state&&state!==normCityName(provName))return null;
+      const coords={lat:+row.lat,lng:+row.lon};
+      try{const saved=JSON.parse(localStorage.getItem("dmc-city-coords")||"{}");
+        saved[key]=coords;localStorage.setItem("dmc-city-coords",JSON.stringify(saved));}catch(e){}
+      return coords;
+    }catch(e){return null;}
+  })();
+  geocodeCache[key]=lookup;
+  const coords=await lookup;
+  geocodeCache[key]=coords;
+  return coords;
+}
 let PROVIDERS=[
  {id:"robin-bloch",name:"Robin Bloch",city:"Kelowna",province:"BC",lat:49.888,lng:-119.496,bio:"Kelowna-based Transport Canada flight reviewer helping Okanagan pilots earn and keep their Advanced and Level 1 Complex certification, with practical prep and a calm, thorough review process.",years:6,industrySince:2015,reviewerSince:2020,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Level 1 Complex with Flight Reviewer Rating","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))},
  {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,reviewerSince:2024,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Level 1 Complex with Flight Reviewer Rating","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}
@@ -1261,7 +1335,7 @@ const experienceLabel=p=>{const i=industryYears(p),r=reviewerYears(p);
   return [i!=null?i+" yr"+(i===1?"":"s")+" in industry":null,
           r?r+" yr"+(r===1?"":"s")+" reviewing/training":null].filter(Boolean).join(" · ");};
 function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r.invited_email||"",name:r.display_name,
-  city:r.city,province:provCode(r.province),lat:r.lat,lng:r.lng,bio:r.bio||"",years:r.years_experience||0,
+  city:r.city,province:provCode(r.province),...resolveCoords(r.city,r.province,r.lat,r.lng),bio:r.bio||"",years:r.years_experience||0,
   industrySince:r.industry_since_year||null,
   reviewerSince:r.reviewer_since_year||(r.years_experience?new Date().getFullYear()-r.years_experience:null),
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
@@ -1273,7 +1347,8 @@ function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   category:CAT_LABEL[r.service_type]||r.service_type,price:Math.round(r.price_cents/100),priceCents:r.price_cents,
   unit:r.price_unit||"flat",durationMin:r.duration_min,duration:fmtDuration(r.duration_min),
   desc:r.description||"",includes:r.includes||[],city:r.city,province:provCode(r.province||p.province),
-  lat:r.lat??p.lat,lng:r.lng??p.lng,img:r.image_url||(r.city==="Kelowna"?IMG.kelowna:IMG.toronto),
+  ...(p.city?resolveCoords(p.city,p.province,p.lat,p.lng)
+    :resolveCoords(r.city,r.province||p.province,r.lat,r.lng)),img:r.image_url||(r.city==="Kelowna"?IMG.kelowna:IMG.toronto),
   rating:Number(r.rating)||0,reviews:r.review_count||0,verified:!!p.verified,available:r.is_active!==false,
   offeringKey:r.offering_key||"",sortOrder:(r.sort_order??null)};}
 /* Own reviewer profile/services: the public catalogue only carries
@@ -2593,13 +2668,23 @@ function initMap(results,province,opts={}){
   if(locateBtn){const locate=L.control({position:"topright"});locate.onAdd=()=>{L.DomEvent.disableClickPropagation(locateBtn);return locateBtn;};locate.addTo(map);}
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
-  Object.values(byProvider).forEach(list=>{
-    const s=list[0],p=providerById(s.providerId);
-    if(!p||!isFinite(s.lat)||!isFinite(s.lng))return;
+  const addPin=(p,list,coords)=>{
+    if(!coords||!validCanadaCoords(coords.lat,coords.lng))return;
+    p.lat=coords.lat;p.lng=coords.lng;
+    list.forEach(s=>{s.lat=coords.lat;s.lng=coords.lng;});
     const icon=L.divIcon({className:"",html:`<div class="pin"></div>`,iconSize:[31,31],iconAnchor:[15,29],popupAnchor:[0,-28]});
-    L.marker([s.lat,s.lng],{icon,title:p.name,alt:p.name}).addTo(map)
+    L.marker([coords.lat,coords.lng],{icon,title:p.name,alt:p.name}).addTo(map)
       .bindPopup(providerPopupHTML(p,list,!!opts.admin),
         {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
+  };
+  Object.values(byProvider).forEach(list=>{
+    const s=list[0],p=providerById(s.providerId);
+    if(!p)return;
+    const coords=resolveCoords(p.city||s.city,p.province||s.province,
+      p.lat!=null?p.lat:s.lat,p.lng!=null?p.lng:s.lng);
+    if(coords.lat!=null)addPin(p,list,coords);
+    else geocodeCity(p.city||s.city,p.province||s.province).then(c=>{
+      if(c&&map&&document.getElementById("map")===el)addPin(p,list,c);});
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
   /* Initial view: just Canada. On a wide map, fitting north-south would
@@ -3433,11 +3518,12 @@ function viewOnboarding(){
         if(claim&&claim.claimed){await sbSyncProfile();await sbLoadCatalog();
           toast("Your reviewer profile has been linked to your account.");
           navigateTo("/provider");render();return;}
-        const prov=$("#oProv").value,pp=PROVINCES.find(x=>x[0]===prov);
+        const prov=$("#oProv").value,city=$("#oCity").value.trim();
+        const coords=await geocodeCity(city,prov);
         const cert=$("#oCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
         let {data:prof,error}=await sb.from("provider_profiles").insert({
           user_id:currentUser().id,display_name:$("#oName").value.trim(),province:prov,
-          city:$("#oCity").value.trim(),lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||null,
+          city,lat:coords?coords.lat:null,lng:coords?coords.lng:null,bio:$("#oBio").value.trim()||null,
           years_experience:yearsSince(+$("#oReviewerSince").value)||0,industry_since_year:+$("#oIndustrySince").value||null,reviewer_since_year:+$("#oReviewerSince").value||null,service_area:$("#oArea").value.trim()||null,
           pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
           credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
@@ -3446,7 +3532,7 @@ function viewOnboarding(){
         if(error&&/industry_since_year|reviewer_since_year/.test(error.message||"")){
           const retry=await sb.from("provider_profiles").insert({
             user_id:currentUser().id,display_name:$("#oName").value.trim(),province:prov,
-            city:$("#oCity").value.trim(),lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||null,
+            city,lat:coords?coords.lat:null,lng:coords?coords.lng:null,bio:$("#oBio").value.trim()||null,
             years_experience:yearsSince(+$("#oReviewerSince").value)||0,service_area:$("#oArea").value.trim()||null,
             pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
             credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
@@ -3463,7 +3549,7 @@ function viewOnboarding(){
           title:o.title,description:o.desc,includes:o.includes,service_type:typeMap[o.key],
           offering_key:o.key,price_cents:o.price*100,price_unit:o.unit,duration_min:o.durationMin,
           is_active:false,
-          province:prov,city:prof.city,lat:pp[2],lng:pp[3]})));
+          province:prov,city:prof.city,lat:coords?coords.lat:null,lng:coords?coords.lng:null})));
         if(se)throw se;
         currentUser().providerId=prof.id;
         sbApi("/api/send-email",{type:"welcome_provider",name:prof.display_name,city:prof.city,province:prov}).catch(()=>{});
@@ -3474,8 +3560,9 @@ function viewOnboarding(){
       }catch(err){toast(err.message||"Could not create profile.");}
       return;
     }
-    const prov=$("#oProv").value,pp=PROVINCES.find(p=>p[0]===prov);
-    const prof={id:uid(),name:$("#oName").value.trim(),city:$("#oCity").value.trim(),province:prov,lat:pp[2],lng:pp[3],bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:yearsSince(+$("#oReviewerSince").value)||0,industrySince:+$("#oIndustrySince").value||null,reviewerSince:+$("#oReviewerSince").value||null,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
+    const prov=$("#oProv").value,city=$("#oCity").value.trim();
+    const coords=await geocodeCity(city,prov);
+    const prof={id:uid(),name:$("#oName").value.trim(),city,province:prov,lat:coords?coords.lat:null,lng:coords?coords.lng:null,bio:$("#oBio").value.trim()||"Transport Canada flight reviewer.",years:yearsSince(+$("#oReviewerSince").value)||0,industrySince:+$("#oIndustrySince").value||null,reviewerSince:+$("#oReviewerSince").value||null,verified:false,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],languages:["English"],serviceArea:$("#oArea").value.trim(),availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
     PROVIDERS.push(prof);u.providerId=prof.id;u.role="provider";DB.roleOverride=null;
     OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city:prof.city,province:prov,lat:prof.lat,lng:prof.lng,img:IMG.kelowna,rating:0,reviews:0,verified:false,available:true}));
     saveDB();toast("Reviewer profile created — welcome to your studio.");navigateTo("/provider");
@@ -3935,20 +4022,25 @@ function viewStudio(params){
       }catch(err){toast(err.message||"Certificate couldn't be removed.");}});
   }
   const pf=$("#profileForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();
-    p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.industrySince=+$("#pfIndustrySince").value||null;p.reviewerSince=+$("#pfReviewerSince").value||null;p.years=yearsSince(p.reviewerSince)||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();p.pilotCertificate=$("#pfCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";p.credentials=["Transport Canada Flight Reviewer",$("#pfCert").value,...(p.rocAExaminer?["ROC-A Examiner"]:[])];
+    const oldCity=p.city;
+    p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();
+    const coords=await geocodeCity(p.city,p.province);
+    if(coords){p.lat=coords.lat;p.lng=coords.lng;}
+    else if(normCityName(p.city)!==normCityName(oldCity)||isProvinceCentre(p.lat,p.lng,p.province)){p.lat=null;p.lng=null;}p.industrySince=+$("#pfIndustrySince").value||null;p.reviewerSince=+$("#pfReviewerSince").value||null;p.years=yearsSince(p.reviewerSince)||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();p.pilotCertificate=$("#pfCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";p.credentials=["Transport Canada Flight Reviewer",$("#pfCert").value,...(p.rocAExaminer?["ROC-A Examiner"]:[])];
     p.chargeTaxes=$("#pfChargeTax").checked;p.legalName=$("#pfLegalName").value.trim();p.taxNumber=$("#pfTaxNumber").value.trim();
     p.taxRates=[...document.querySelectorAll(".pfTaxRate")].map(i=>({label:i.dataset.label,rate:+i.value||0}));
     if(p.chargeTaxes&&!p.legalName)return toast("Enter the legal / company name that must appear on customer invoices to charge taxes.");
     if(p.chargeTaxes&&!p.taxNumber)return toast("Enter your tax number to charge taxes.");
-    SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.city=p.city);
+    SERVICES.filter(s=>s.providerId===p.id).forEach(s=>{s.city=p.city;s.lat=p.lat;s.lng=p.lng;});
     if(SB_LIVE){
-      let {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,
+      let {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,lat:p.lat,lng:p.lng,
         years_experience:p.years,industry_since_year:p.industrySince,
         reviewer_since_year:p.reviewerSince,service_area:p.serviceArea,bio:p.bio,pilot_certificate:p.pilotCertificate,credentials:p.credentials}).eq("id",p.id);
       if(error&&/industry_since_year|reviewer_since_year/.test(error.message||""))
-        ({error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,
+        ({error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,lat:p.lat,lng:p.lng,
           years_experience:p.years,service_area:p.serviceArea,bio:p.bio}).eq("id",p.id));
       if(error)return toast(error.message);
+      await sb.from("services").update({city:p.city,lat:p.lat,lng:p.lng}).eq("provider_id",p.id);
       try{await sbApi("/api/claim-provider",{action:"provider_tax_update",provider_id:p.id,
         legal_name:p.legalName,tax_number:p.taxNumber,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates});}
       catch(e){return toast(e.message||"Tax settings couldn't be saved. Please try again.");}
@@ -3967,6 +4059,7 @@ Object.assign(FR,{
 FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Dossiers en $1"]);
 Object.assign(FR,{"First name":"Prénom","Their first name":"Leur prénom","Company name (if applicable)":"Nom de l’entreprise (s’il y a lieu)","Their company name":"Le nom de leur entreprise","Enter their first name and/or company name — the invitation email will greet them personally.":"Entrez leur prénom et/ou le nom de leur entreprise — le courriel d’invitation les saluera personnellement.","Enter the recipient's first name and/or company name so the invitation can greet them personally.":"Entrez le prénom du destinataire et/ou le nom de son entreprise afin que l’invitation le salue personnellement."});
 Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entreprise pour les factures", "Legal / company name": "Nom légal / de l’entreprise", "Desk tax profile": "Profil fiscal du bureau", "Save desk tax profile": "Enregistrer le profil fiscal du bureau", "Desk tax profile saved.": "Profil fiscal du bureau enregistré.", "Enter the legal / company name that must appear on customer invoices to charge taxes.": "Entrez le nom légal / de l’entreprise qui doit figurer sur les factures des clients pour facturer des taxes.", "Enter the legal / company name for this desk's tax profile.": "Entrez le nom légal / de l’entreprise pour le profil fiscal de ce bureau.", "Supplier name on receipts": "Nom du fournisseur sur les reçus"});
+Object.assign(FR,{"Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.":"Les épingles sont placées sur la ville de chaque profil; un profil dont la ville ne peut pas encore être localisée n’a pas d’épingle plutôt qu’une mauvaise."});
 function inviteFormHTML(scopeProv){
   return `<form class="panel" id="inviteForm" style="max-width:640px">
       <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>
@@ -4090,13 +4183,12 @@ function rememberProviderInvite(email,name){
   try{sessionStorage.setItem("dmc_last_provider_invite",JSON.stringify(lastProviderInvite));}catch(e){}}
 /* One pin per reviewer/trainer for the admin map — including
    suspended and invited profiles, and profiles with no services yet.
-   Falls back to the province centre when a profile has no coordinates. */
+   Pins resolve from the profile city; a profile whose city cannot
+   be located gets no pin rather than a wrong province-centre pin. */
 function adminMapPins(){
   return PROVIDERS.map(p=>{
-    const prov=PROVINCES.find(x=>x[0]===provCode(p.province));
-    const lat=(p.lat!=null&&isFinite(+p.lat))?+p.lat:(prov?prov[2]:54);
-    const lng=(p.lng!=null&&isFinite(+p.lng))?+p.lng:(prov?prov[3]:-96.5);
-    return {providerId:p.id,lat,lng};
+    const coords=resolveCoords(p.city,p.province,p.lat,p.lng);
+    return {providerId:p.id,lat:coords.lat,lng:coords.lng};
   });
 }
 function viewPlatform(params){
@@ -4122,7 +4214,7 @@ function viewPlatform(params){
           <button type="button" class="find-me" id="findMe" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>
         </div>
       </div>
-      <p class="fine" style="margin-top:12px">Same map as the home page, showing every reviewer and trainer — including suspended and invited profiles. Click a pin to see who it is, then open their profile or manage providers. Pins sit on each profile's city; a profile with no coordinates yet is pinned at its province centre.</p>`;
+      <p class="fine" style="margin-top:12px">Same map as the home page, showing every reviewer and trainer — including suspended and invited profiles. Click a pin to see who it is, then open their profile or manage providers. Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.</p>`;
   }
   if(tab==="provinces")body=`<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Interim province coverage</h3><p class="fine">Unassigned provinces pay the 25% share to Robin (West: AB, SK, MB, YT, NT, NU) or Scott (East: QC, NB, NS, PE, NL) using their existing Stripe accounts until a provincial admin takes over. No new desk emails. Assigned provinces are not changed.</p><button class="btn btn-sm" id="paInterim">Assign interim provinces (Robin West, Scott East)</button></div><div class="panel table-wrap prov-panel"><table class="prov-table"><thead><tr><th>Province / territory</th><th>Provincial admin</th><th>Stripe</th><th>Assign by email</th><th></th></tr></thead><tbody>
     ${PROVINCES.map(p=>`<tr><td><span class="prov-code">${p[0]}</span>${p[1]}</td><td>${DB.provinceAdmins[p[0]]?esc(DB.provinceAdmins[p[0]]):'<span class="prov-unassigned">Unassigned</span>'}</td>
@@ -4414,16 +4506,17 @@ function viewPlatform(params){
   const apf=$("#addProviderForm");if(apf)apf.addEventListener("submit",async e=>{
     e.preventDefault();
     const name=$("#apName").value.trim(),email=$("#apEmail").value.trim().toLowerCase(),
-          prov=$("#apProv").value,city=$("#apCity").value.trim(),pp=PROVINCES.find(x=>x[0]===prov);
+          prov=$("#apProv").value,city=$("#apCity").value.trim();
     if(PROVIDERS.some(p=>p.invitedEmail===email&&!p.userId))return toast("That email already has an invited profile.");
     if(!await confirmAction({title:"Add this provider?",
       body:`Create a verified reviewer profile for <b>${esc(name)}</b> (${esc(email)}) in <b>${esc(city)}, ${prov}</b> with the five preset services? No email will be sent — you'll get a link to copy and send to them yourself.`,
       confirmLabel:"Yes, add provider"}))return;
+    const coords=await geocodeCity(city,prov);
     if(SB_LIVE){
       try{
         const cert=$("#apCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
         const res=await sbApi("/api/claim-provider",{action:"admin_add_provider",
-          name,email,province:prov,city,lat:pp[2],lng:pp[3],
+          name,email,province:prov,city,lat:coords?coords.lat:null,lng:coords?coords.lng:null,
           bio:$("#apBio").value.trim(),
           years_experience:yearsSince(+$("#apReviewerSince").value)||0,
           industry_since_year:+$("#apIndustrySince").value||null,
@@ -4446,7 +4539,7 @@ function viewPlatform(params){
       }catch(err){toast(err.message||"Could not add provider.");}
       return;
     }
-    const prof={id:uid(),name,city,province:prov,lat:pp[2],lng:pp[3],
+    const prof={id:uid(),name,city,province:prov,lat:coords?coords.lat:null,lng:coords?coords.lng:null,
       bio:$("#apBio").value.trim()||"Transport Canada flight reviewer.",
       years:+$("#apYears").value||0,verified:true,rating:0,reviews:0,invitedEmail:email,userId:null,
       legalName:$("#apLegalName").value.trim(),
@@ -4455,7 +4548,7 @@ function viewPlatform(params){
       languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
     PROVIDERS.push(prof);
     OFFERINGS.forEach(o=>SERVICES.push({id:prof.id+"-"+o.key,providerId:prof.id,...o,city,province:prov,
-      lat:pp[2],lng:pp[3],img:IMG.kelowna,rating:0,reviews:0,verified:true,available:true}));
+      lat:coords?coords.lat:null,lng:coords?coords.lng:null,img:IMG.kelowna,rating:0,reviews:0,verified:true,available:true}));
     saveDB();rememberProviderInvite(email,name);toast("Provider added. Copy the invite link and send it to "+email+".");render();document.getElementById("apInviteBox")?.scrollIntoView({behavior:"smooth",block:"center"});
   });
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
