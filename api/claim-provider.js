@@ -559,10 +559,14 @@ export default async function handler(req, res) {
         provider_id: linked.id });
     }
 
-    // 2. Admin-invited profile for this email.
-    let [target] = await db(
-      `provider_profiles?invited_email=eq.${encodeURIComponent(email)}` +
-        `&user_id=is.null&select=*`);
+    // 2. Admin-invited / unlinked profile for this email. Match
+    // case-insensitively (and ignoring stray spaces): an invited_email
+    // stored as "Paul@Example.ca" must still claim for the signed-in
+    // paul@example.ca account instead of stranding them at Studio.
+    const unlinked = await db(
+      `provider_profiles?user_id=is.null&invited_email=not.is.null&select=*`);
+    let target = (unlinked || []).find((p) =>
+      String(p.invited_email || "").trim().toLowerCase() === email) || null;
     let via = target ? "invite" : null;
 
     // 3. Platform admin's own seeded/unclaimed profile.

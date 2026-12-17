@@ -1131,9 +1131,10 @@ function initialDB(){
 let DB;
 try{DB=JSON.parse(localStorage.getItem(DB_KEY))||initialDB();}catch(e){DB=initialDB();}
 PROVIDERS=DB.providers;SERVICES=DB.services;
+let MY_PROVIDER=null,MY_SERVICES=null; /* own profile, merged into Studio below */
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;
-  try{const cleanProviders=PROVIDERS.map(({taxNumber,legalName,invitedEmail,pilotCertificate,...rest})=>rest);
-    const copy=SB_LIVE?{...DB,providers:cleanProviders,users:[],sessionEmail:null,bookings:[],payouts:[],reviews:[]}:DB;
+  try{const cleanProviders=PROVIDERS.filter(x=>!(MY_PROVIDER&&x.id===MY_PROVIDER.id&&!x.verified)).map(({taxNumber,legalName,invitedEmail,pilotCertificate,...rest})=>rest);
+    const copy=SB_LIVE?{...DB,providers:cleanProviders,services:SERVICES.filter(x=>!(MY_PROVIDER&&x.providerId===MY_PROVIDER.id&&!x.available)),users:[],sessionEmail:null,bookings:[],payouts:[],reviews:[]}:DB;
     localStorage.setItem(DB_KEY,JSON.stringify(copy));}catch(e){}}
 saveDB();
 DB.reviews=DB.reviews||[];
@@ -1275,6 +1276,24 @@ function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   lat:r.lat??p.lat,lng:r.lng??p.lng,img:r.image_url||(r.city==="Kelowna"?IMG.kelowna:IMG.toronto),
   rating:Number(r.rating)||0,reviews:r.review_count||0,verified:!!p.verified,available:r.is_active!==false,
   offeringKey:r.offering_key||"",sortOrder:(r.sort_order??null)};}
+/* Own reviewer profile/services: the public catalogue only carries
+   verified, non-suspended providers with active services, so a new
+   provider who just created a profile (unverified, services paused)
+   would otherwise find no Studio at all. Keep the owner's own rows
+   merged in locally; public listings still filter on verified. */
+function mergeMyProvider(){
+  if(!MY_PROVIDER)return;
+  const i=PROVIDERS.findIndex(x=>x.id===MY_PROVIDER.id);
+  if(i>=0){PROVIDERS[i].verified=MY_PROVIDER.verified;
+    PROVIDERS[i].suspended=MY_PROVIDER.suspended;
+    if(MY_PROVIDER.avatarUrl)PROVIDERS[i].avatarUrl=MY_PROVIDER.avatarUrl;}
+  else PROVIDERS.push(MY_PROVIDER);
+  if(Array.isArray(MY_SERVICES)){
+    const byId={};PROVIDERS.forEach(x=>byId[x.id]=x);
+    const mine=MY_SERVICES.map(r=>mapServiceRow(r,byId));
+    SERVICES=[...SERVICES.filter(x=>x.providerId!==MY_PROVIDER.id),...mine];
+  }
+}
 function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.service_title||"Session",
   providerId:r.provider_id,providerUserId:r.provider_user_id,providerName:r.provider_name||"",
   candidateId:r.candidate_id,candidateName:r.candidate_name||"",candidateEmail:r.candidate_email||"",candidatePhone:r.candidate_phone||"",
@@ -1390,6 +1409,7 @@ async function sbLoadCatalog(){
     } else if(svcRows.length){
       console.warn("DB catalogue incomplete (providers "+provRows.length+", services "+svcRows.length+") — keeping seed catalogue");
     }
+    mergeMyProvider();
     await sbLoadReviews();
   }catch(e){ console.warn("Catalogue load failed", e); }
 }
@@ -1699,6 +1719,15 @@ async function sbSyncProfile(){
       }
     }catch(e){ /* invited profile stays claimable on sign-up */ }
   }
+  MY_PROVIDER = pp ? mapProviderRow(pp) : null;
+  MY_SERVICES = null;
+  if(pp){
+    try{ const {data:sv} = await sb.from("services").select("*")
+      .eq("provider_id",pp.id);
+      if(Array.isArray(sv)) MY_SERVICES = sv;
+    }catch(e){ /* Studio still opens with the profile itself */ }
+    mergeMyProvider();
+  }
   const email = (sbUser.email||"").toLowerCase();
   const name = (sbProfile && sbProfile.display_name) ||
     (sbUser.user_metadata && sbUser.user_metadata.display_name) || email;
@@ -1736,7 +1765,7 @@ async function sbInit(){
   sb.auth.onAuthStateChange(async (event,session)=>{if(event==="PASSWORD_RECOVERY"){sbUser=session?session.user:null;navigateTo("/reset-password");render();return;}
     sbUser = session ? session.user : null;
     if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
-    else { sbProfile=null; DB.sessionEmail=null; try{localStorage.removeItem("dmc_user_panel");}catch(e){} }
+    else { sbProfile=null; MY_PROVIDER=null; MY_SERVICES=null; DB.sessionEmail=null; try{localStorage.removeItem("dmc_user_panel");}catch(e){} }
     if(event==="SIGNED_IN" && /^\/(login|register)$/.test(location.pathname)){
       let ret=sessionStorage.getItem("dmc_return");
       if(!ret){try{ret=localStorage.getItem("dmc_return");localStorage.removeItem("dmc_return");}catch(e){}}
@@ -1789,7 +1818,7 @@ function updateChrome(){
        '<a href="/account">Account</a>'+
        `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
       :`<a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>`);
-  const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{try{localStorage.removeItem("dmc_user_panel");}catch(e){}if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");navigateTo("/");render();});
+  const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{try{localStorage.removeItem("dmc_user_panel");}catch(e){}if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;MY_PROVIDER=null;MY_SERVICES=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");navigateTo("/");render();});
   const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on;};
   show("#footBookings",!!u);show("#footAccount",!!u);show("#footBecome",canBecomeReviewer);
   show("#footStudio",hasStudio);show("#footProvince",isProvinceAdmin);show("#footPlatform",isPlatformAdmin);
@@ -2102,13 +2131,11 @@ function renderRoute(){
       const {role,hasStudio,canBecomeReviewer,isProvinceAdmin}=navAccess();
       if(parts[0]==="platform"&&role!=="platform_admin"){toast("Admin panel only.");navigateTo("/"+homeRouteForRole());return;}
       if(parts[0]==="admin"&&!isProvinceAdmin){toast("Provincial admins only.");navigateTo("/"+homeRouteForRole());return;}
-      if(parts[0]==="onboarding"&&!canBecomeReviewer){
+      if(parts[0]==="onboarding"&&!canBecomeReviewer&&myProvider()){
         toast(hasStudio?"You already have a reviewer profile.":"Reviewer onboarding isn't needed for your account.");
         navigateTo("/"+homeRouteForRole());return;}
       if(parts[0]==="provider"&&!hasStudio){
-        if(canBecomeReviewer){navigateTo("/onboarding");}
-        else{toast("No reviewer studio for this account.");navigateTo("/"+homeRouteForRole());}
-        return;}
+        navigateTo("/onboarding");return;}
     }
     if(parts[0]==="bookings")return viewBookings(params);
     if(parts[0]==="account")return viewAccount();
@@ -3372,6 +3399,13 @@ function viewOnboarding(){
      (and get a one-time alert) even before a profile exists. */
   if(SB_LIVE)sbApi("/api/claim-provider",
     {action:"provider_onboarding_start",source:"onboarding"}).catch(()=>{});
+  /* A profile may already exist for this email (admin-created, still
+     unlinked): claim it instead of creating a duplicate. */
+  if(SB_LIVE&&!myProvider())sbApi("/api/claim-provider",{})
+    .then(async r=>{if(r&&r.claimed){await sbSyncProfile();
+      await sbLoadCatalog();
+      toast("Your reviewer profile has been linked to your account.");
+      navigateTo("/provider");render();}}).catch(()=>{});
   document.title="Become a reviewer — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page onboard-page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
   <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live.</p>
@@ -3395,6 +3429,10 @@ function viewOnboarding(){
     e.preventDefault();
     if(SB_LIVE){
       try{
+        const claim=await sbApi("/api/claim-provider",{}).catch(()=>null);
+        if(claim&&claim.claimed){await sbSyncProfile();await sbLoadCatalog();
+          toast("Your reviewer profile has been linked to your account.");
+          navigateTo("/provider");render();return;}
         const prov=$("#oProv").value,pp=PROVINCES.find(x=>x[0]===prov);
         const cert=$("#oCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
         let {data:prof,error}=await sb.from("provider_profiles").insert({
@@ -3431,7 +3469,7 @@ function viewOnboarding(){
         sbApi("/api/send-email",{type:"welcome_provider",name:prof.display_name,city:prof.city,province:prov}).catch(()=>{});
         /* Alert platform + provincial admins: new profile to verify. */
         sbApi("/api/claim-provider",{action:"provider_profile_created",provider_id:prof.id}).catch(()=>{});
-        await sbLoadCatalog();toast("Reviewer profile created. Your services stay paused until the platform team verifies your credentials.",7000);
+        await sbSyncProfile();await sbLoadCatalog();toast("Reviewer profile created. Your services stay paused until the platform team verifies your credentials.",7000);
         navigateTo("/provider");render();
       }catch(err){toast(err.message||"Could not create profile.");}
       return;
@@ -3642,11 +3680,16 @@ function wirePayoutSetup(){
       btn.disabled=false;
     }));
 }
+Object.assign(FR,{"Start onboarding":"Commencer l’inscription",
+"Create your reviewer profile to open your studio. If a profile was already created for your email, starting onboarding will link it to this account automatically.":
+"Créez votre profil d’évaluateur pour ouvrir votre studio. Si un profil a déjà été créé pour votre courriel, le début de l’inscription le liera automatiquement à ce compte.",
+"Your reviewer profile has been linked to your account.":"Votre profil d’évaluateur a été lié à votre compte."});
 function viewStudio(params){
   let tab=params.get("tab")||"overview";const p=myProvider();
   if(!["overview","records","services","availability","profile"].includes(tab))tab="overview";
-  if(!p){const can=navAccess().canBecomeReviewer;
-    if(SB_LIVE&&can)sbApi("/api/claim-provider",{action:"provider_onboarding_start",source:"studio"}).catch(()=>{});$("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>${can?"Create one to open your studio.":"Your reviewer profile isn't linked to this account yet — contact the platform admin."}</p>${can?'<a class="btn" href="/onboarding">Become a reviewer</a>':""}</div></div>`;return;}
+  if(!p){
+    if(SB_LIVE)sbApi("/api/claim-provider",{action:"provider_onboarding_start",source:"studio"}).catch(()=>{});
+    $("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>Create your reviewer profile to open your studio. If a profile was already created for your email, starting onboarding will link it to this account automatically.</p><a class="btn" href="/onboarding">Start onboarding</a></div></div>`;return;}
   const myBookings=DB.bookings.filter(b=>b.providerId===p.id||(p.userId&&b.providerUserId===p.userId));
   const myPayouts=DB.payouts.filter(x=>x.providerId===p.id||(p.userId&&x.providerUserId===p.userId));
   const pending=myPayouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.providerCents,0);
