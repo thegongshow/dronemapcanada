@@ -2371,12 +2371,43 @@ document.addEventListener("click",e=>{
 });
 window.addEventListener("popstate",render);
 let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
+/* Backend pages (Admin panel, Province desk, Studio, My bookings, Account,
+   onboarding) must never jump back to the top on re-render: actions, tab
+   switches within the same section, and async data reloads all keep the
+   reader's scroll position. Only arriving on a different page starts at top. */
+const BACKEND_PATHS=new Set(["/platform","/admin","/provider","/bookings","/account","/onboarding"]);
+let _lastRenderPath=null,_lastRenderUrl=null,_backendScroll={},_scrollGuard=null;
+window.addEventListener("scroll",()=>{
+  if(!BACKEND_PATHS.has(location.pathname))return;
+  const url=location.pathname+location.search;
+  /* Ignore the browser clamping scroll while a preserved position is being
+     restored into not-yet-full-height content; the stored target must win
+     when the async reload re-renders at full height. */
+  if(_scrollGuard&&_scrollGuard.url===url&&Date.now()<_scrollGuard.until&&window.scrollY<_scrollGuard.y)return;
+  _backendScroll[url]=window.scrollY;
+},{passive:true});
 function destroyMap(){if(map){map.remove();map=null;}_userMarker=null;}
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 function render(){
-  const preserve=_preserveScrollY!=null||_scrollToTraining;
+  const path=location.pathname,url=path+location.search;
+  const sameBackend=BACKEND_PATHS.has(path)&&_lastRenderPath===path;
+  let keepY=_preserveScrollY;
+  if(keepY==null&&sameBackend)
+    keepY=url===_lastRenderUrl?Math.max(window.scrollY,_backendScroll[url]||0):window.scrollY;
+  const toTraining=_scrollToTraining;
+  _preserveScrollY=keepY;
   const r=renderRoute();
-  if(!preserve){window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));setTimeout(()=>window.scrollTo(0,0),50);}
+  if(location.pathname===path){
+    _lastRenderPath=path;_lastRenderUrl=location.pathname+location.search;
+    if(keepY!=null){
+      _backendScroll[url]=keepY;
+      _scrollGuard={url,y:keepY,until:Date.now()+400};
+      window.scrollTo(0,keepY);
+      requestAnimationFrame(()=>{if(location.pathname===path)window.scrollTo(0,keepY);});
+    }else if(!toTraining){
+      window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));setTimeout(()=>window.scrollTo(0,0),50);
+    }
+  }
   return r;
 }
 function renderRoute(){
@@ -2385,7 +2416,7 @@ function renderRoute(){
   if(isAuthCallback()){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Signing you in…</h3><p>One moment while we finish your Google sign-in.</p></div></div>';return;}
   const {parts,params}=parseRoute();
   const keepY=_preserveScrollY;_preserveScrollY=null;
-  if(keepY==null)window.scrollTo(0,0);else requestAnimationFrame(()=>window.scrollTo(0,keepY));
+  if(keepY==null)window.scrollTo(0,0);/* else render() restores keepY after the DOM swap */
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||((parts[0]==="login"||parts[0]==="account")&&a.dataset.nav==="account")));
   if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
