@@ -4480,20 +4480,32 @@ function viewStudio(params){
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
     const price=+$("#svcPrice").value;
     if(!(price>0)){toast("Enter your own price for "+o.title+" — services are added at the price you set.");$("#svcPrice").focus();return;}
-    if(SERVICES.some(x=>x.providerId===p.id&&x.offeringKey===o.key&&x.available))
+    const existingSvc=SERVICES.find(x=>x.providerId===p.id&&x.offeringKey===o.key);
+    if(existingSvc&&existingSvc.available)
       return toast("You already offer "+o.title+". Pause or delete the existing one first.");
     if(SB_LIVE){
       add.disabled=true;add.textContent="Adding…";
       const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
-      const {data,error}=await sb.from("services").insert({
-        provider_id:p.id,provider_user_id:p.userId||currentUser().id,provider_name:p.name,
-        title:o.title,description:o.desc,includes:o.includes,service_type:typeMap[o.key],
-        offering_key:o.key,price_cents:Math.round(price*100),price_unit:o.unit,duration_min:o.durationMin,
-        is_active:!!p.verified,province:p.province,city:p.city,lat:p.lat,lng:p.lng}).select("id,display_name,city").single();
+      /* services has no display_name column (that's provider_profiles) —
+         asking PostgREST to return it failed the whole insert. Return the
+         real service columns mapServiceRow needs. A paused copy of the
+         same offering is reactivated at the entered price, not duplicated. */
+      const svcCols="id,provider_id,provider_user_id,provider_name,title,description,includes,service_type,offering_key,price_cents,price_unit,duration_min,is_active,province,city,lat,lng,image_url,sort_order,rating,review_count";
+      const {data,error}=existingSvc
+        ? await sb.from("services").update({price_cents:Math.round(price*100),
+            is_active:!!p.verified}).eq("id",existingSvc.id).select(svcCols).single()
+        : await sb.from("services").insert({
+            provider_id:p.id,provider_user_id:p.userId||currentUser().id,provider_name:p.name,
+            title:o.title,description:o.desc,includes:o.includes,service_type:typeMap[o.key],
+            offering_key:o.key,price_cents:Math.round(price*100),price_unit:o.unit,duration_min:o.durationMin,
+            is_active:!!p.verified,province:p.province,city:p.city,lat:p.lat,lng:p.lng}).select(svcCols).single();
       if(error){add.disabled=false;add.textContent="Add service";
         return toast("Service couldn't be added: "+error.message);}
       const byId={};PROVIDERS.forEach(x=>byId[x.id]=x);
-      SERVICES.push(mapServiceRow(data,byId));
+      if(existingSvc)Object.assign(existingSvc,mapServiceRow(data,byId));
+      else SERVICES.push(mapServiceRow(data,byId));
+    }else if(existingSvc){
+      existingSvc.price=price;existingSvc.priceCents=Math.round(price*100);existingSvc.available=true;
     }else{
       SERVICES.push({id:p.id+"-"+o.key+"-"+uid(),providerId:p.id,offeringKey:o.key,...o,price,city:p.city,province:p.province,lat:p.lat,lng:p.lng,rating:0,reviews:0,verified:p.verified,available:true});
     }
