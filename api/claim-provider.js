@@ -398,6 +398,18 @@ function parseCityProvince(rawCity, fallbackProvince) {
 const compareServiceAreas = (a, b) =>
   a.city.localeCompare(b.city, undefined, { sensitivity: "base" }) ||
   a.province.localeCompare(b.province);
+// Exact town coordinates for small eastern-Ontario places whose
+// stored pins came from township/county centroids (kilometres off).
+// Server override self-heals stored service_areas on read/save,
+// matching the client known-city table.
+const KNOWN_AREA_COORDS = {
+  "gananoque|ON": [44.3334, -76.1661], "perth|ON": [44.9001, -76.2494],
+  "smiths falls|ON": [44.9045, -76.0233], "smith falls|ON": [44.9045, -76.0233],
+  "westport|ON": [44.6795, -76.3965], "sharbot lake|ON": [44.7739, -76.6872],
+  "napanee|ON": [44.2501, -76.9494], "greater napanee|ON": [44.2501, -76.9494],
+  "picton|ON": [43.9638, -77.1425], "kingston|ON": [44.2312, -76.486],
+  "belleville|ON": [44.1628, -77.3832], "brockville|ON": [44.5895, -75.6843],
+  "cornwall|ON": [45.0213, -74.73]};
 function sanitizeServiceAreas(input, onlyProvince = null, cap = ADMIN_AREA_CAP) {
   const out = [], seen = new Set();
   for (const a of Array.isArray(input) ? input.slice(0, 40) : []) {
@@ -410,9 +422,11 @@ function sanitizeServiceAreas(input, onlyProvince = null, cap = ADMIN_AREA_CAP) 
     const key = city.toLowerCase() + "|" + province;
     if (seen.has(key)) continue;
     seen.add(key);
+    const known = KNOWN_AREA_COORDS[normPlace(city) + "|" + province];
     const ok = validCityCoords(a.lat, a.lng, province);
     out.push({ city, province,
-      lat: ok ? +a.lat : null, lng: ok ? +a.lng : null });
+      lat: known ? known[0] : ok ? +a.lat : null,
+      lng: known ? known[1] : ok ? +a.lng : null });
   }
   return out.sort(compareServiceAreas).slice(0, cap);
 }
