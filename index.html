@@ -1077,6 +1077,39 @@ td .btn,td .btn-sm{vertical-align:middle}
  .prov-row>input[type=email]{flex:1 1 100%;max-width:none}
 }
 </style>
+<style>
+/* Maps load higher: less top space on home + Admin (nothing removed).
+   Home hero no longer forces a full screen before the map; Admin
+   header/stat/tab stack is compact so its map sits higher too. */
+.hero{min-height:0;padding-top:18px;padding-bottom:0}
+.hero-grid{flex:none;gap:28px}
+.hero .search-card{margin-top:18px}
+.trust-strip{margin-top:12px}
+.trust-item{padding:11px 13px}
+.hero-map{margin-top:22px;scroll-margin-top:76px}
+.hero-map .map-shell{margin-top:10px}
+.platform-page{padding-top:14px}
+.platform-page>.eyebrow{margin:0 0 2px}
+.platform-page h1{font-size:26px;margin:0 0 4px}
+.platform-page .stat-cards{margin-top:10px;gap:10px}
+.platform-page .stat-card{padding:10px 14px}
+.platform-page .admin-groups{margin-top:10px}
+.platform-page .admin-groups a{min-height:40px;padding:8px 12px}
+.platform-page .admin-subtabs{margin-top:8px}
+.platform-page .admin-group-note{margin-top:8px}
+.platform-page .hero-map{margin-top:10px!important}
+.platform-page .hero-map-head h2{font-size:26px}
+@media(max-width:1023px){
+ .hero-grid{gap:20px}
+ .hero .search-card{margin-top:16px}
+}
+@media(max-width:640px){
+ .hero{padding-top:14px}
+ .hero-map{margin-top:18px}
+ .platform-page{padding-top:12px}
+ .platform-page .stat-card{padding:10px}
+}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
