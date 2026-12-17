@@ -377,6 +377,7 @@ const PROVINCE_NAME_TO_CODE = {
   "territoires du nord ouest":"NT","nu":"NU","nunavut":"NU"};
 const normPlace = (v) => String(v || "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/\b(st|saint|ste)\b/g, "saint")
   .replace(/[^a-z0-9]+/g, " ").trim();
 function parseCityProvince(rawCity, fallbackProvince) {
   const text = String(rawCity || "").trim().replace(/\s+/g, " ")
@@ -409,7 +410,16 @@ const KNOWN_AREA_COORDS = {
   "napanee|ON": [44.2501, -76.9494], "greater napanee|ON": [44.2501, -76.9494],
   "picton|ON": [43.9638, -77.1425], "kingston|ON": [44.2312, -76.486],
   "belleville|ON": [44.1628, -77.3832], "brockville|ON": [44.5895, -75.6843],
-  "cornwall|ON": [45.0213, -74.73]};
+  "cornwall|ON": [45.0213, -74.73],
+  "saint thomas|ON": [42.774, -81.193], "pickering|ON": [43.8384, -79.0868],
+  "toronto|ON": [43.6532, -79.3832], "vaughan|ON": [43.8361, -79.4983],
+  "vancouver|BC": [49.2827, -123.1207], "kelowna|BC": [49.888, -119.496],
+  "maple ridge|BC": [49.2193, -122.5984], "pitt meadows|BC": [49.2217, -122.6895],
+  "port coquitlam|BC": [49.2624, -122.7811], "coquitlam|BC": [49.2838, -122.7932],
+  "langley|BC": [49.1044, -122.6604], "surrey|BC": [49.1913, -122.849],
+  "burnaby|BC": [49.2488, -122.9805], "delta|BC": [49.0847, -123.0587],
+  "richmond|BC": [49.1666, -123.1336], "white rock|BC": [49.0253, -122.8026],
+  "abbotsford|BC": [49.0504, -122.3045], "mission|BC": [49.1337, -122.3103]};
 function sanitizeServiceAreas(input, onlyProvince = null, cap = ADMIN_AREA_CAP) {
   const out = [], seen = new Set();
   for (const a of Array.isArray(input) ? input.slice(0, 40) : []) {
