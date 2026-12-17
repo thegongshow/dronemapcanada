@@ -406,10 +406,27 @@ export function payoutSetupEmail({ name, role, province, url }) {
   return { subject, html, text };
 }
 
-export function providerInviteEmail({ name, city, province }) {
-  const subject = "You're invited to Drone Map Canada — claim your reviewer profile / Vous êtes invité à Drone Map Canada — réclamez votre profil d'examinateur";
+function inviteGreeting(name, companyName) {
+  const clean = (v) => String(v || "").trim().replace(/\s+/g, " ").slice(0, 160);
+  const first = clean(name).split(" ")[0] || "";
+  const company = clean(companyName);
+  return {
+    first, company,
+    en: first && company ? `Hi ${first} from ${company}`
+      : first ? `Hi ${first}`
+      : company ? `Hi ${company} team` : "Hi there",
+    fr: first && company ? `Bonjour ${first} de ${company}`
+      : first ? `Bonjour ${first}`
+      : company ? `Bonjour à l'équipe de ${company}` : "Bonjour",
+    subjectName: first || company || "",
+  };
+}
+
+export function providerInviteEmail({ name, companyName, city, province }) {
+  const greet = inviteGreeting(name, companyName);
+  const subject = `${greet.subjectName ? `${greet.subjectName}, you're` : "You're"} invited to Drone Map Canada — claim your reviewer profile / ${greet.subjectName ? `${greet.subjectName}, vous êtes` : "Vous êtes"} invité à Drone Map Canada — réclamez votre profil d'examinateur`;
   const html = layout("Your reviewer profile is ready to claim", `
-    <p>Hi${name ? ` ${esc(name)}` : ""} — a reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""}
+    <p>${esc(greet.en)} — a reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""}
     has been created for you on Drone Map Canada. Pilots can find you on the
     map, book a session, and pay securely into escrow.</p>
     <p><strong>To claim it:</strong> create your account with this email address,
@@ -418,7 +435,7 @@ export function providerInviteEmail({ name, city, province }) {
     payout share (including its share of any tax collected) can be paid to you.</p>
     ${btn("Create my account", "/register")}`,
   "Votre profil d'examinateur est prêt à être réclamé", `
-    <p>Bonjour${name ? ` ${esc(name)}` : ""} — un profil d'examinateur${city ? ` à ${esc(city)}, ${esc(province || "")}` : ""}
+    <p>${esc(greet.fr)} — un profil d'examinateur${city ? ` à ${esc(city)}, ${esc(province || "")}` : ""}
     a été créé pour vous sur Drone Map Canada. Les pilotes peuvent vous trouver sur la
     carte, réserver une séance et payer en toute sécurité, les fonds étant conservés en fiducie.</p>
     <p><strong>Pour le réclamer :</strong> créez votre compte avec cette adresse courriel,
@@ -426,11 +443,12 @@ export function providerInviteEmail({ name, city, province }) {
     vous enverrons ensuite par courriel un lien sécurisé pour lier votre compte bancaire afin que votre part de versement de 70 %
     (y compris sa part de toute taxe perçue) puisse vous être payée.</p>
     ${btn("Créer mon compte", "/register")}`);
-  const text = `Claim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/register — then we'll send a secure link to connect your bank account for payouts.\n\n--- Français ---\nRéclamez votre profil d'examinateur Drone Map Canada en vous inscrivant avec cette adresse courriel : ${siteUrl()}/register — nous vous enverrons ensuite un lien sécurisé pour lier votre compte bancaire aux fins des versements.`;
+  const text = `${greet.en},\n\nClaim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/register — then we'll send a secure link to connect your bank account for payouts.\n\n--- Français ---\n${greet.fr},\n\nRéclamez votre profil d'examinateur Drone Map Canada en vous inscrivant avec cette adresse courriel : ${siteUrl()}/register — nous vous enverrons ensuite un lien sécurisé pour lier votre compte bancaire aux fins des versements.`;
   return { subject, html, text };
 }
 
-export function inviteEmail({ name, role, province, url, existing }) {
+export function inviteEmail({ name, companyName, role, province, url, existing }) {
+  const greet = inviteGreeting(name, companyName);
   const what = role === "province_admin"
     ? `provincial admin${province ? ` for ${province}` : ""}`
     : role === "platform_admin" ? "platform admin"
@@ -439,7 +457,7 @@ export function inviteEmail({ name, role, province, url, existing }) {
     ? `administrateur provincial${province ? ` pour ${province}` : ""}`
     : role === "platform_admin" ? "administrateur de la plateforme"
     : role === "provider" ? "examinateur" : "pilote";
-  const subject = `You're invited to join Drone Map Canada as a ${what} / Vous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}`;
+  const subject = `${greet.subjectName ? `${greet.subjectName}, you're` : "You're"} invited to join Drone Map Canada as a ${what} / ${greet.subjectName ? `${greet.subjectName}, vous êtes` : "Vous êtes"} invité à vous joindre à Drone Map Canada — rôle : ${whatFr}`;
   const next = role === "platform_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
     : role === "province_admin"
@@ -454,17 +472,19 @@ export function inviteEmail({ name, role, province, url, existing }) {
     : role === "provider"
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous serez guidé dans la configuration de votre profil d'examinateur, de vos services et de vos prix. Les pilotes pourront ensuite vous trouver sur la carte, réserver et payer en toute sécurité, les fonds étant conservés en fiducie — vous recevez 70 % du total de chaque réservation (y compris 70 % de toute taxe perçue) une fois la séance terminée.</p>`
     : `<p>${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel pour trouver un examinateur canadien vérifié en revue de vol de drone près de chez vous, réserver un moment et payer en toute sécurité — votre paiement est conservé en fiducie jusqu'à la fin de votre séance.</p>`;
-  const html = layout(`You're invited${name ? `, ${name}` : ""}`, `
+  const html = layout(`You're invited${greet.subjectName ? `, ${greet.subjectName}` : ""}`, `
+    <p>${esc(greet.en)},</p>
     <p>You've been invited to join <strong>Drone Map Canada</strong> as a <strong>${esc(what)}</strong>.</p>
     ${next}
     <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Sign in to Drone Map Canada" : "Accept invite & create account"}</a></p>
     <p style="color:${MUTED}">Use this email address when you sign up so your invite is applied automatically. If you weren't expecting this invitation, you can ignore this email.</p>`,
-  `Vous êtes invité${name ? `, ${name}` : ""}`, `
+  `Vous êtes invité${greet.subjectName ? `, ${greet.subjectName}` : ""}`, `
+    <p>${esc(greet.fr)},</p>
     <p>Vous avez été invité à vous joindre à <strong>Drone Map Canada</strong> — rôle : <strong>${esc(whatFr)}</strong>.</p>
     ${nextFr}
     <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Se connecter à Drone Map Canada" : "Accepter l'invitation et créer un compte"}</a></p>
     <p style="color:${MUTED}">Utilisez cette adresse courriel lorsque vous vous inscrirez afin que votre invitation soit appliquée automatiquement. Si vous ne vous attendiez pas à cette invitation, vous pouvez ignorer ce courriel.</p>`);
-  const text = `You're invited to join Drone Map Canada as a ${what}. ${existing ? "Sign in" : "Create your account"} with this email address: ${url}\n\n--- Français ---\nVous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}. ${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel : ${url}`;
+  const text = `${greet.en},\n\nYou're invited to join Drone Map Canada as a ${what}. ${existing ? "Sign in" : "Create your account"} with this email address: ${url}\n\n--- Français ---\n${greet.fr},\n\nVous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}. ${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel : ${url}`;
   return { subject, html, text };
 }
 

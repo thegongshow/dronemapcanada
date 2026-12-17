@@ -3821,6 +3821,7 @@ Object.assign(FR,{
 "Send an email invitation with a sign-up link to anyone in your province — a pilot (candidate), a reviewer, or a provincial admin for your province. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.":"Envoyez une invitation par courriel avec un lien d’inscription à toute personne de votre province — un pilote (candidat), un évaluateur ou un administrateur provincial pour votre province. Son rôle s’applique automatiquement lorsqu’il s’inscrit avec cette adresse courriel. Les administrateurs provinciaux reçoivent aussi le courriel sécurisé de liaison bancaire pour leur part de 25 %.",
 " This hands your province desk — including the 25% provincial share — over to them.":" Cela leur transfère votre bureau provincial, y compris la part provinciale de 25 %."});
 FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Dossiers en $1"]);
+Object.assign(FR,{"First name":"Prénom","Their first name":"Leur prénom","Company name (if applicable)":"Nom de l’entreprise (s’il y a lieu)","Their company name":"Le nom de leur entreprise","Enter their first name and/or company name — the invitation email will greet them personally.":"Entrez leur prénom et/ou le nom de leur entreprise — le courriel d’invitation les saluera personnellement.","Enter the recipient's first name and/or company name so the invitation can greet them personally.":"Entrez le prénom du destinataire et/ou le nom de son entreprise afin que l’invitation le salue personnellement."});
 Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entreprise pour les factures", "Legal / company name": "Nom légal / de l’entreprise", "Desk tax profile": "Profil fiscal du bureau", "Save desk tax profile": "Enregistrer le profil fiscal du bureau", "Desk tax profile saved.": "Profil fiscal du bureau enregistré.", "Enter the legal / company name that must appear on customer invoices to charge taxes.": "Entrez le nom légal / de l’entreprise qui doit figurer sur les factures des clients pour facturer des taxes.", "Enter the legal / company name for this desk's tax profile.": "Entrez le nom légal / de l’entreprise pour le profil fiscal de ce bureau.", "Supplier name on receipts": "Nom du fournisseur sur les reçus"});
 function inviteFormHTML(scopeProv){
   return `<form class="panel" id="inviteForm" style="max-width:640px">
@@ -3828,7 +3829,9 @@ function inviteFormHTML(scopeProv){
       <p class="fine" style="margin-bottom:14px">${scopeProv?"Send an email invitation with a sign-up link to anyone in your province — a pilot (candidate), a reviewer, or a provincial admin for your province. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.":"Send an email invitation with a sign-up link to anyone — a pilot (candidate), a reviewer, a provincial admin, or a platform admin with full access. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share."}</p>
       <div class="form-grid">
         <div class="field"><label for="invEmail">Email address</label><input id="invEmail" type="email" required placeholder="name@example.ca"></div>
-        <div class="field"><label for="invName">Name (optional)</label><input id="invName" type="text" placeholder="Their name"></div>
+        <div class="field"><label for="invName">First name</label><input id="invName" type="text" maxlength="120" autocomplete="off" placeholder="Their first name"></div>
+        <div class="field"><label for="invCompany">Company name (if applicable)</label><input id="invCompany" type="text" maxlength="160" autocomplete="organization" placeholder="Their company name"></div>
+        <p class="fine" style="grid-column:1/-1;margin:0">Enter their first name and/or company name — the invitation email will greet them personally.</p>
         <div class="field"><label for="invRole">Invite as</label><select id="invRole">
           <option value="candidate">Pilot / candidate</option>
           <option value="provider">Reviewer / provider</option>
@@ -3848,15 +3851,17 @@ function wireInviteForm(scopeProv){
   if(invForm)invForm.addEventListener("submit",async e=>{
     e.preventDefault();
     const email=$("#invEmail").value.trim().toLowerCase(),name=$("#invName").value.trim(),
+          companyName=$("#invCompany").value.trim(),
           role=$("#invRole").value,province=$("#invProv").value;
+    if(!name&&!companyName){toast("Enter the recipient's first name and/or company name so the invitation can greet them personally.");$("#invName").focus();return;}
     const roleLabel=role==="province_admin"?("provincial admin for "+provName(province)):role==="platform_admin"?"platform admin with FULL access to everything (all provinces, bookings, payouts, providers, and settings)":role==="provider"?"reviewer / provider":"pilot / candidate";
     if(!await confirmAction({title:role==="platform_admin"?"Grant admin panel access?":"Send this invitation?",danger:role==="platform_admin",
-      body:`Invite <b>${esc(email)}</b> to join Drone Map Canada as <b>${esc(roleLabel)}</b>?${role==="province_admin"?" They will receive the secure bank-link setup for the 25% provincial share.":""}${scopeProv&&role==="province_admin"?" This hands your province desk — including the 25% provincial share — over to them.":""}`,
+      body:`Invite <b>${esc([name,companyName].filter(Boolean).join(" — "))}</b> (${esc(email)}) to join Drone Map Canada as <b>${esc(roleLabel)}</b>?${role==="province_admin"?" They will receive the secure bank-link setup for the 25% provincial share.":""}${scopeProv&&role==="province_admin"?" This hands your province desk — including the 25% provincial share — over to them.":""}`,
       confirmLabel:"Yes, send invitation"}))return;
     const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
     try{
       if(!SB_LIVE)throw new Error("Invites need the live site.");
-      const res=await sbApi("/api/invite",{email,name,role,province:role==="province_admin"?province:undefined});
+      const res=await sbApi("/api/invite",{email,name,company_name:companyName,role,province:role==="province_admin"?province:undefined});
       if(role==="province_admin"){DB.provinceAdmins[province]=email;saveDB();}
       const what=role==="province_admin"?("provincial admin for "+province):role==="platform_admin"?"platform admin (full access)":role==="provider"?"reviewer":"pilot";
       $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✓ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${res.existing_account?`<br><span class="meta">They already have an account${res.assigned?" — role assigned now, effective on their next refresh":""}; the link takes them to sign in.</span>`:`<br><span class="meta">When they sign up with this email, their role is applied automatically.</span>`}</div>`;

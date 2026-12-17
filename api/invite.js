@@ -4,7 +4,7 @@
 // reviewer, or provincial admin for that province only. No platform
 // admin invites and no admin actions (list/interim/desk-viewer/remove)
 // for province desks; enforced here, not just hidden in the UI.
-// { email, name?, role: "candidate"|"provider"|"province_admin", province? }
+// { email, name?, company_name?, role: "candidate"|"provider"|"province_admin", province? }
 // Invites anyone to join Drone Map Canada by email with a sign-up link
 // (email prefilled, intended role carried in the link):
 //  - candidate: just the invite email; default role on sign-up.
@@ -32,6 +32,8 @@ export default async function handler(req, res) {
 
   const email = String(req.body?.email || "").trim().toLowerCase();
   const name = String(req.body?.name || "").trim().slice(0, 120);
+  const companyName = String(req.body?.company_name ||
+    req.body?.companyName || "").trim().slice(0, 160);
   const role = ROLES.includes(req.body?.role) ? req.body.role : "candidate";
   const province = PROVINCES.includes(req.body?.province) ? req.body.province : null;
   const providerId = /^[0-9a-f-]{36}$/i.test(req.body?.provider_id || "")
@@ -177,6 +179,20 @@ export default async function handler(req, res) {
     const [existing] = await db(
       `profiles?email=eq.${encodeURIComponent(email)}&select=id,role,display_name`);
     let assigned = false;
+    // Greeting fallback: supplied first/company name wins; otherwise
+    // use the existing account display name and, for providers, the
+    // linked/unclaimed profile's display/legal company name below.
+    let inviteName = name || existing?.display_name || "";
+    let inviteCompanyName = companyName;
+    if (existing && !inviteCompanyName) {
+      const [ownProvider] = await db(
+        `provider_profiles?user_id=eq.${existing.id}&select=display_name,legal_name`)
+        .catch(() => []);
+      if (ownProvider) {
+        inviteName ||= ownProvider.display_name || "";
+        inviteCompanyName = ownProvider.legal_name || "";
+      }
+    }
 
     // Desk-viewer grant: an existing personal/provider login may VIEW
     // a province desk (bookings/payouts/reviews for that province)
@@ -271,21 +287,23 @@ export default async function handler(req, res) {
       let target = null;
       if (providerId) {
         [target] = await db(
-          `provider_profiles?id=eq.${providerId}&user_id=is.null${provFilter}&select=id,display_name`);
+          `provider_profiles?id=eq.${providerId}&user_id=is.null${provFilter}&select=id,display_name,legal_name`);
       }
       if (!target) {
         [target] = await db(
           `provider_profiles?invited_email=eq.${encodeURIComponent(email)}` +
-          `&user_id=is.null${provFilter}&select=id,display_name`).catch(() => []);
+          `&user_id=is.null${provFilter}&select=id,display_name,legal_name`).catch(() => []);
       }
       if (!target && name) {
         const rows = await db(
-          `provider_profiles?user_id=is.null${provFilter}&select=id,display_name`).catch(() => []);
+          `provider_profiles?user_id=is.null${provFilter}&select=id,display_name,legal_name`).catch(() => []);
         const norm = (x) => String(x || "").trim().toLowerCase();
         const matches = (rows || []).filter((r) => norm(r.display_name) === norm(name));
         if (matches.length === 1) target = matches[0];
       }
       if (target) {
+        inviteName ||= target.display_name || "";
+        inviteCompanyName ||= target.legal_name || "";
         if (existing) {
           await db(`provider_profiles?id=eq.${target.id}`, { method: "PATCH",
             body: { user_id: existing.id, invited_email: null } });
@@ -341,12 +359,17 @@ export default async function handler(req, res) {
       }
     }
 
+    if (role === "provider" && !inviteName && !inviteCompanyName)
+      return res.status(400).json({ error: "recipient_name_required",
+        message: "Enter the recipient's first name and/or company name so the invitation can greet them personally." });
+
     const invite_url = `${siteUrl()}/register?invite=${role}` +
       (role === "province_admin" && province ? `&province=${province}` : "") +
       `&email=${encodeURIComponent(email)}` +
       (name ? `&name=${encodeURIComponent(name)}` : "");
     const mail = await sendEmail({ to: email,
-      ...inviteEmail({ name, role, province, url: invite_url,
+      ...inviteEmail({ name: inviteName, companyName: inviteCompanyName,
+        role, province, url: invite_url,
         existing: Boolean(existing) }) });
     return res.status(200).json({ ...mail, invite_url, role, province,
       existing_account: Boolean(existing), assigned,
