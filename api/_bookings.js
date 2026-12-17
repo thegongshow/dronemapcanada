@@ -16,6 +16,7 @@
 // "assign" a booking — it routes automatically by provider + province.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, bookingReassignedEmail } from "./_email.js";
+import { logAudit } from "./_audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = /^[A-Z]{2}$/;
@@ -190,6 +191,7 @@ export async function adminClearBookings(req, res) {
       } catch (e) { console.warn(`${table} clear skipped:`, e.message); }
     }
     await db(`bookings?id=${inList}`, { method: "DELETE" });
+    await logAudit({user,action:"clear_bookings",target:bookingId||providerId,details:ids.length+" booking(s) cleared"});
     return res.status(200).json({ cleared: ids.length, booking_ids: ids });
   } catch (e) {
     console.error(e);
@@ -306,6 +308,7 @@ export async function adminReassignBooking(req, res) {
     await send(booking.candidate_email, "candidate");
     await send(await emailFor(newProv), "new_provider");
     await send(await emailFor(oldProv), "old_provider");
+    await logAudit({user,province,action:"reassign_booking",target:bookingId,details:"to "+(newProv.display_name||newProviderId)+(reason?" — "+reason:"")});
     return res.status(200).json({ ok: true, booking_id: bookingId,
       provider_id: newProv.id, provider_name: newProv.display_name,
       province, city: updated.city, payout_repointed: !!payout, notices });

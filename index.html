@@ -1579,6 +1579,49 @@ async function sbLoadProviderOnboarding(force){
     }
   }catch(e){ console.warn("Provider onboarding load failed",e); }
 }
+let ADMIN_AUDIT=null,auditFetchedAt=0;
+async function sbLoadAuditLog(force){
+  if(!SB_LIVE||!sbUser||!sbProfile)return;
+  const role=sbProfile.role;
+  if(role!=="platform_admin"&&role!=="province_admin"&&
+     !sbProfile.province_admin_code)return;
+  if(!force&&Date.now()-auditFetchedAt<15000)return;
+  auditFetchedAt=Date.now();
+  try{
+    const r=await sbApi("/api/claim-provider",{action:"admin_audit_list",limit:300});
+    if(r&&Array.isArray(r.entries)){
+      const before=JSON.stringify(ADMIN_AUDIT);ADMIN_AUDIT=r;
+      if(JSON.stringify(ADMIN_AUDIT)!==before&&
+         /^\/(platform|admin)/.test(location.pathname))render();
+    }
+  }catch(e){ console.warn("Audit log load failed",e); }
+}
+function auditReport(action,target,details){
+  if(SB_LIVE)sbApi("/api/claim-provider",{action:"admin_audit_log",
+    audit_action:action,target:target||"",details:details||""}).catch(()=>{});
+}
+const auditActionLabel=a=>String(a||"").replace(/_/g," ");
+function auditLogHTML(){
+  const data=ADMIN_AUDIT;
+  if(!data)return `<div class="panel"><h3 style="margin-bottom:6px">Activity log</h3><p class="fine">Loading admin activity…</p></div>`;
+  const rows=data.entries||[];
+  const head=`<h3 style="margin-bottom:6px">Activity log (${rows.length})</h3>
+    <p class="fine" style="margin-bottom:12px">Who did what — every platform and provincial admin change, newest first.${data.migration_pending?" <b>Activity logging is being installed</b> — run the admin-audit-log migration to start recording.":""}</p>
+    <div class="field" style="max-width:420px;margin-bottom:10px"><label for="auditSearch">Search activity</label><input id="auditSearch" type="search" placeholder="Admin, action, target, province…"></div>`;
+  if(!rows.length)return `<div class="panel">${head}<p class="fine">No admin activity recorded yet.</p></div>`;
+  return `<div class="panel">${head}<div id="auditList">`+rows.map(r=>{
+    const when=r.created_at?new Date(r.created_at).toLocaleString():"";
+    const search=esc([r.actor_email,r.actor_role,r.province,r.action,r.target,r.details].filter(Boolean).join(" ").toLowerCase());
+    return `<div class="svc-row" data-audit-row data-search="${search}">
+      <span class="grow"><b>${esc(auditActionLabel(r.action))}</b>${r.target?" — "+esc(r.target):""}<br>
+      <span class="meta">${esc(r.actor_email||"Unknown admin")} (${esc(r.actor_role||"admin")}${r.province?", "+esc(r.province):""}) · ${esc(when)}${r.details?"<br>"+esc(r.details):""}</span></span></div>`;}).join("")+"</div></div>";
+}
+function wireAuditSearch(){
+  const inp=document.querySelector("#auditSearch");if(!inp)return;
+  inp.addEventListener("input",()=>{const q=inp.value.toLowerCase();
+    document.querySelectorAll("[data-audit-row]").forEach(r=>
+      r.style.display=r.dataset.search.includes(q)?"":"none");});
+}
 const onboardingMissingLabel=m=>({
   profile:"Profile not created yet",claim:"Profile not claimed yet",
   verify:"Not verified yet",suspended:"Suspended",
@@ -2041,7 +2084,7 @@ let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(
 const FR={
 "Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
 
-"Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","My bookings":"Mes réservations","Account":"Compte","Studio":"Studio","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","Provider studio":"Studio du fournisseur",
+"Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","My bookings":"Mes réservations","Account":"Compte","Studio":"Studio","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","Provider studio":"Studio du fournisseur",
 "Verified Canadian drone flight reviewers":"Évaluateurs de vol de drone canadiens vérifiés","Drone flight reviews and training,":"Évaluations de vol et formation en drone,","mapped across Canada":"partout au Canada","Find a verified reviewer near you, pick a time, and pay once. No account needed — book as a guest.":"Trouvez un évaluateur vérifié près de chez vous, choisissez un moment et payez une seule fois. Aucun compte requis — réservez comme invité.","Verified reviewers":"Évaluateurs vérifiés","Escrow":"Fiducie","Protected payments":"Paiements protégés","Provinces with reviewers":"Provinces avec évaluateurs","Province":"Province","All provinces":"Toutes les provinces","City or aerodrome":"Ville ou aérodrome","Service":"Service","All services":"Tous les services","Search":"Rechercher",
 "Credentials checked":"Titres vérifiés","Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.":"Drone Map Canada est une plateforme privée. Elle n’est pas Transports Canada et n’est ni affiliée à Transports Canada, ni cautionnée ou approuvée par Transports Canada. Les évaluateurs indépendants offrent leurs services conformément aux exigences de Transports Canada et au Règlement de l’aviation canadien.","Transport Canada disclaimer":"Avis concernant Transports Canada","Secure checkout":"Paiement sécurisé","Pay by card, Apple Pay, or Google Pay through Stripe. We never see or store your card number.":"Payez par carte, Apple Pay ou Google Pay via Stripe. Nous ne voyons ni ne conservons jamais votre numéro de carte.","Paid after your session":"Payé après votre séance","Your payment is held until the reviewer confirms the session is complete.":"Votre paiement est conservé jusqu’à ce que l’évaluateur confirme que la séance est terminée.","Real, screened reviews":"Avis réels et vérifiés","Only completed bookings can be reviewed, and every review is screened before it appears.":"Seules les réservations terminées peuvent être évaluées, et chaque avis est vérifié avant sa publication.",
 "Drone reviewers across Canada":"Évaluateurs de drone partout au Canada","Reviewers & training providers":"Évaluateurs et fournisseurs de formation","Filters":"Filtres","All provinces & territories":"Toutes les provinces et tous les territoires","All Canada":"Tout le Canada","No reviewers here yet":"Aucun évaluateur ici pour l’instant","No reviewers match your search. Try another province or clear the filters to see every reviewer.":"Aucun évaluateur ne correspond à votre recherche. Essayez une autre province ou effacez les filtres.","Clear filters":"Effacer les filtres","Verified":"Vérifié","No reviews yet":"Aucun avis pour l’instant","View profile & services":"Voir le profil et les services","From":"À partir de",
@@ -4316,6 +4359,7 @@ function viewProvinceDesk(){
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
     ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
     <h2 style="margin-top:28px">Records in ${esc(provName(prov))}</h2>${recordsPanel(bookings,{id:"provinceRecords",showProvider:true})}
+    <h2 style="margin-top:28px">Activity log</h2>${auditLogHTML()}
     <form class="panel" id="deskTaxForm" style="margin-top:28px;max-width:680px"><h3 style="margin-bottom:6px">Desk tax profile</h3>
     <p class="fine" style="margin-bottom:12px">Legal/company name and tax number for the school/company behind this desk. Your 25% share includes 25% of any tax collected on ${esc(provName(prov))} bookings, and you are responsible for remitting that tax. Customer receipts show the provider/school as supplier; this profile is your desk's tax record.</p>
     <div class="form-grid">
@@ -4337,6 +4381,7 @@ function viewProvinceDesk(){
   if(SB_LIVE)sbApi("/api/claim-provider",{action:"desk_tax_get",province:prov})
     .then(r=>{const ln=$("#deskLegalName"),tn=$("#deskTaxNumber");
       if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";}).catch(()=>{});
+  sbLoadAuditLog();wireAuditSearch();
   const dtf=$("#deskTaxForm");if(dtf)dtf.addEventListener("submit",async e=>{e.preventDefault();
     const legal_name=$("#deskLegalName").value.trim(),tax_number=$("#deskTaxNumber").value.trim();
     if(tax_number&&!legal_name)return toast("Enter the legal / company name for this desk's tax profile.");
@@ -4500,6 +4545,7 @@ function viewPlatform(params){
       <button class="btn btn-ghost btn-sm" data-clear-bookings="${p.id}">Clear bookings${DB.bookings.some(b=>b.providerId===p.id)?" ("+DB.bookings.filter(b=>b.providerId===p.id).length+")":""}</button>
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
+  if(tab==="activity"){sbLoadAuditLog();body=auditLogHTML();}
   if(tab==="reviews"){
     const rf=["pending","approved","rejected","all"].includes(params.get("revStatus"))?params.get("revStatus"):"pending";
     const counts={pending:0,approved:0,rejected:0,all:DB.reviews.length};
@@ -4517,7 +4563,7 @@ function viewPlatform(params){
     {label:"Overview",note:"Where your reviewers and trainers are.",tabs:[["map","Map"]]},
     {label:"People",note:"Invite people, assign provincial admins, and manage reviewer profiles.",badge:(ADMIN_ONBOARDING&&ADMIN_ONBOARDING.counts?ADMIN_ONBOARDING.counts.incomplete:0),tabs:[["invite","Invite"],["provinces","Provinces"],["providers","Providers"+(ADMIN_ONBOARDING&&ADMIN_ONBOARDING.counts&&ADMIN_ONBOARDING.counts.incomplete?" ("+ADMIN_ONBOARDING.counts.incomplete+" incomplete)":"")],["schools","Flight schools"]]},
     {label:"Bookings & money",note:"Bookings, completion records, and the 70/25/5 payouts.",badge:DB.bookings.filter(b=>b.status==="disputed").length,tabs:[["transactions","Transactions"+(DB.bookings.some(b=>b.status==="disputed")?" ("+DB.bookings.filter(b=>b.status==="disputed").length+" disputed)":"")],["records","Records"],["payouts","Payouts"]]},
-    {label:"Quality",note:"Screen reviews before they go public.",badge:pendingReviews,tabs:[["reviews","Reviews"+(pendingReviews?" ("+pendingReviews+" pending)":"")]]}];
+    {label:"Quality",note:"Screen reviews and see who did what.",badge:pendingReviews,tabs:[["reviews","Reviews"+(pendingReviews?" ("+pendingReviews+" pending)":"")],["activity","Activity log"]]}];
   const activeGroup=adminGroups.find(g=>g.tabs.some(t=>t[0]===tab))||adminGroups[0];
   $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1><p class="sub">Pick a group, then a tab. Everything is still here — just sorted.</p>
     <div class="stat-cards">
@@ -4532,6 +4578,7 @@ function viewPlatform(params){
     ${DB.bookings.some(b=>b.status==="disputed")?`<div class="auth-note" style="margin:0 0 16px;border-color:#fca5a5;background:#fef2f2;color:#7f1d1d"><b>${DB.bookings.filter(b=>b.status==="disputed").length} disputed booking(s) need your attention.</b> Payout release is held while disputed. <a href="/platform?tab=transactions" style="font-weight:700;text-decoration:underline">Review in Transactions</a></div>`:""}
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true});
+  if(tab==="activity")wireAuditSearch();
   const schoolForm=$("#schoolForm");
   if(schoolForm)schoolForm.addEventListener("submit",async e=>{
     e.preventDefault();
@@ -4901,6 +4948,7 @@ function viewPlatform(params){
         if(btn.dataset.provAct==="delete"){
           const {error}=await sb.from("provider_profiles").delete().eq("id",p.id);
           if(error)throw error;}
+        auditReport(btn.dataset.provAct==="verify"?(p.verified?"unverify_provider":"verify_provider"):btn.dataset.provAct==="suspend"?(p.suspended?"unsuspend_provider":"suspend_provider"):"delete_provider",p.name,p.city+", "+p.province);
         await sbLoadCatalog();render();
       }catch(err){toast(err.message||"Action failed.");}
       return;
@@ -4924,6 +4972,7 @@ function viewPlatform(params){
       if(error){toast(/status|moderated|column/.test(error.message)
         ?"Reviews are screened before they appear publicly."
         :error.message);return false;}
+      auditReport("review_"+(patch.status||"edit"),r.providerName||r.id,(r.candidateName||"")+" "+(r.rating||"")+"-star");
       await sbLoadReviews();await sbLoadCatalog();
     }else{Object.assign(r,full);recomputeApprovedRatings();saveDB();}
     return true;

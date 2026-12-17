@@ -25,6 +25,7 @@
 // Everything degrades gracefully before the tc_schools migration runs:
 // list returns [] with migration_pending, writes explain the migration.
 import { db } from "./_lib.js";
+import { logAudit } from "./_audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
@@ -271,6 +272,7 @@ export async function adminSchoolSave(req, res, user) {
       await db(`provider_profiles?tc_school_id=eq.${b.id}`, {
         method: "PATCH", body: { tc_school_name: name } }).catch(() => {});
     }
+    await logAudit({user,action:"admin_school_save",target:name});
     return res.status(200).json({ ok: true,
       school: Array.isArray(saved) ? saved[0] : saved });
   } catch (e) {
@@ -307,10 +309,12 @@ export async function adminSchoolDelete(req, res, user) {
     if ((affiliated || []).length || (recorded || []).length) {
       await db(`tc_schools?id=eq.${id}`, { method: "PATCH",
         body: { active: false, updated_at: new Date().toISOString() } });
+      await logAudit({user,action:"admin_school_deactivate",target:school.name||id});
       return res.status(200).json({ ok: true, deactivated: true,
         message: "This school has providers or records attached, so it was deactivated instead of deleted. Past records keep showing it." });
     }
     await db(`tc_schools?id=eq.${id}`, { method: "DELETE" });
+    await logAudit({user,action:"admin_school_delete",target:school.name||id});
     return res.status(200).json({ ok: true, deleted: true });
   } catch (e) {
     console.error("school delete failed", e);
@@ -383,6 +387,7 @@ export async function providerSchoolUpdate(req, res, user) {
         message: MIGRATION_MSG });
     throw e;
   }
+  await logAudit({user,province:prov.province,action:"assign_provider_schools",target:prov.id,details:schools.map(x=>x.name).join("; ")||"none"});
   return res.status(200).json({ ok: true, provider_id: prov.id,
     tc_school_ids: schools.map((s) => s.id),
     tc_school_names: schools.map((s) => s.name),

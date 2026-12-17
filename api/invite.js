@@ -20,6 +20,7 @@ import { configured, notConfigured, db, requireUser, siteUrl,
   isPlatformAdminEmail, enforcePlatformAdminAllowlist } from "./_lib.js";
 import { sendEmail, inviteEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
+import { logAudit } from "./_audit.js";
 
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 const ROLES = ["candidate", "provider", "province_admin", "platform_admin"];
@@ -173,6 +174,7 @@ export default async function handler(req, res) {
           assigned.push({ code, email: who });
         }
       }
+      await logAudit({user,action:"assign_interim_provinces",details:JSON.stringify({assigned,skipped})});
       return res.status(200).json({ ok: true, assigned, skipped });
     }
 
@@ -223,6 +225,7 @@ export default async function handler(req, res) {
       // non-allowlisted platform_admin to provider/candidate, code kept.
       const demoted = await enforcePlatformAdminAllowlist(existing.id, email)
         .catch(() => false);
+      await logAudit({user,province,action:"grant_desk_viewer",target:email});
       return res.status(200).json({ granted: true, province, email,
         desk_email: deskEmail, demoted_platform_admin: demoted,
         role: demoted ? "provider" : (target?.role || existing.role) });
@@ -245,6 +248,7 @@ export default async function handler(req, res) {
           await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
             body: { province_admin_code: null } });
       }
+      await logAudit({user,province,action:"remove_province_admin",target:province});
       return res.status(200).json({ removed: true, province });
     }
 
@@ -371,6 +375,7 @@ export default async function handler(req, res) {
       ...inviteEmail({ name: inviteName, companyName: inviteCompanyName,
         role, province, url: invite_url,
         existing: Boolean(existing) }) });
+    await logAudit({user,province,action:"invite_"+role,target:email,details:[name,companyName].filter(Boolean).join(" / ")});
     return res.status(200).json({ ...mail, invite_url, role, province,
       existing_account: Boolean(existing), assigned,
       linked_provider: linkedProvider });

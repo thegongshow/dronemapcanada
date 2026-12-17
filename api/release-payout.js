@@ -7,6 +7,7 @@
 // dispute-window wait.
 import { configured, notConfigured, env, db, requireUser } from "./_lib.js";
 import { releaseOne } from "./_release.js";
+import { logAudit } from "./_audit.js";
 
 async function authorize(req) {
   const secret = env("CRON_SECRET");
@@ -50,6 +51,7 @@ export default async function handler(req, res) {
           detail: e.message || String(e) });
       }
     }
+    if(actor.id)await logAudit({user:actor,action:"release_payouts",target:payout_id||"all pending",details:results.length+" payout(s)"});
     return res.status(200).json({ results });
   } catch (e) {
     console.error(e);

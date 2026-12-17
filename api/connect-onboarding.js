@@ -16,6 +16,7 @@ import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { ensureConnectAccount, connectOnboardingLink, emailPayoutSetup,
   getConnectStatus, unlinkConnectAccount, sharePayoutAccount }
   from "./_connect.js";
+import { logAudit } from "./_audit.js";
 
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
@@ -51,7 +52,9 @@ export default async function handler(req, res) {
       }
       if (!targetId)
         return res.status(404).json({ error: "user_not_found" });
-      return res.status(200).json(await unlinkConnectAccount(targetId));
+      const out=await unlinkConnectAccount(targetId);
+      await logAudit({user,action:"admin_unlink_stripe",target:req.body.email||targetId});
+      return res.status(200).json(out);
     }
     if (req.body?.action === "admin_share_payout_account") {
       if (profile?.role !== "platform_admin")
@@ -116,6 +119,7 @@ export default async function handler(req, res) {
         sourceProvider.display_name || source.display_name);
       const shared = await sharePayoutAccount(source.id, desk.id,
         { force: Boolean(req.body.force) });
+      await logAudit({user,province,action:"desk_reuse_provider_stripe",target:deskEmail,details:"source "+sourceEmail});
       return res.status(200).json({ ok: true, province,
         desk_email: deskEmail, source_email: sourceEmail,
         provider_name: sourceProvider.display_name || null,

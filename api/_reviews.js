@@ -4,6 +4,7 @@
 // also tolerates live schema drift (body vs comment, candidate_name).
 import { db, env } from "./_lib.js";
 import { verifyReviewToken } from "./_email.js";
+import { logAudit } from "./_audit.js";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const PHOTO_BUCKET = "review-photos";
@@ -197,5 +198,6 @@ export async function deleteReview(req, res, user) {
     message: "That review could not be found." });
   await db(`reviews?id=eq.${id}`, { method: "DELETE" });
   await deleteReviewPhoto(review.photo_url);
+  await logAudit({user,action:"delete_review",target:id});
   return res.status(200).json({ ok: true });
 }

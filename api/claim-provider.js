@@ -18,6 +18,7 @@ import { deleteAccount } from "./_account.js";
 import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
 import { listSchools, adminSchoolSave, adminSchoolDelete,
   providerSchoolUpdate, mySchools } from "./_schools.js";
+import { logAudit, handleAudit } from "./_audit.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated } from "./_onboarding.js";
 
@@ -286,6 +287,7 @@ async function adminAddOrRelinkProvider(req, res, user) {
     const patch = { ...fields, bio: fields.bio || existing.bio || null };
     if (account) {
       await relinkProfile(existing, account, patch);
+      await logAudit({user,province,action:"admin_relink_provider",target:email,details:name});
       return res.status(200).json({ ok: true, relinked: true,
         provider_id: existing.id, email });
     }
@@ -294,6 +296,7 @@ async function adminAddOrRelinkProvider(req, res, user) {
         message: `${name} already has a claimed profile. Use Relink account on their provider card with an existing account email.` });
     await db(`provider_profiles?id=eq.${existing.id}`, { method: "PATCH",
       body: { ...patch, invited_email: email } });
+    await logAudit({user,province,action:"admin_update_provider",target:email,details:name});
     return res.status(200).json({ ok: true, existing: true,
       provider_id: existing.id, email });
   }
@@ -326,6 +329,7 @@ async function adminAddOrRelinkProvider(req, res, user) {
       .catch(() => {});
     throw e;
   }
+  await logAudit({user,province,action:"admin_add_provider",target:email,details:name+", "+city});
   return res.status(200).json({ ok: true, created: true,
     provider_id: prof.id, email, linked: !!account });
 }
@@ -351,6 +355,7 @@ async function adminRelinkProvider(req, res, user) {
       ...(provider.roc_a_examiner ? ["ROC-A Examiner"] : [])];
   }
   await relinkProfile(provider, account, patch);
+  await logAudit({user,province:provider.province,action:"admin_relink_provider",target:email,details:provider.display_name});
   return res.status(200).json({ ok: true, relinked: true,
     provider_id: provider.id, email });
 }
@@ -464,6 +469,7 @@ async function providerServiceAreasUpdate(req, res, user) {
         message: "Service area pins are being installed — please try again shortly." });
     throw e;
   }
+  if(!isOwn)await logAudit({user,province:deskProvince||prov.province,action:"service_area_pins_update",target:prov.id,details:areas.map(a=>a.city+", "+a.province).join("; ")});
   return res.status(200).json({ ok: true, provider_id: prov.id,
     service_areas: areas });
 }
@@ -607,6 +613,7 @@ export default async function handler(req, res) {
           message: "Enter the legal / company name for this desk's tax profile." });
       await db(`provinces?code=eq.${code}`, { method: "PATCH",
         body: { legal_name: legalName || null, tax_number: taxNumber || null } });
+      await logAudit({user,province:code,action:"desk_tax_update",target:legalName});
       return res.status(200).json({ ok: true, province: code });
     } catch (e) {
       console.error("desk tax failed", e);
@@ -680,6 +687,11 @@ export default async function handler(req, res) {
       console.error("provider onboarding failed", e);
       return res.status(500).json({ error: "onboarding_failed" });
     }
+  }
+  if (["admin_audit_list","admin_audit_log"].includes(req.body?.action)) {
+    try { return await handleAudit(req, res, user); }
+    catch (e) { console.error("audit failed", e);
+      return res.status(500).json({ error: "audit_failed" }); }
   }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
   if (req.body?.action === "admin_reassign_booking") return adminReassignBooking(req, res);
