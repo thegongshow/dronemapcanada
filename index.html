@@ -4086,7 +4086,7 @@ function wireDeskServiceAreas(prov){
         const mine=(r.service_areas||[]).filter(a=>a.province===prov);
         return `<div class="svc-row prov-row" data-desk-area-row data-search="${esc((r.name+" "+r.city+" "+r.province).toLowerCase())}">
           <span class="grow"><b>${esc(r.name)}</b>${r.verified?' <span class="badge good">Verified</span>':' <span class="badge warn">Unverified</span>'}<br>
-          <span class="meta">Home: ${esc(r.city)}, ${esc(r.province)}${mine.length?" · "+esc(prov)+" pins: <b>"+mine.map(a=>esc(a.city)).join(", ")+"</b>":" · No "+esc(prov)+" pins yet"}</span>
+          <span class="meta">Home: ${esc(r.city)}, ${esc(r.province)}${mine.length?" · "+esc(prov)+" pins: <b>"+mine.map(a=>esc(a.city)).join(", ")+"</b>":""}</span>
           ${mine.map((a,i)=>`<button type="button" class="btn btn-ghost btn-sm" data-desk-area-remove="${esc(r.id)}" data-city="${esc(a.city)}" style="margin:4px 4px 0 0">Remove ${esc(a.city)} pin</button>`).join("")}</span>
           <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <input type="text" placeholder="e.g. ${esc(EXAMPLE_CITY[prov]||prov)}, ${esc(prov)}" data-desk-area-city="${esc(r.id)}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;max-width:170px">
