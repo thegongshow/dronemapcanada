@@ -4458,10 +4458,11 @@ function viewPlatform(params){
   if(tab==="schools"){
     const editingId=params.get("edit")||"";
     const editing=SCHOOLS.find(x=>x.id===editingId)||null;
+    const editPending=!!editingId&&!editing;
     body=`<p class="sub"><b>Private — platform admin only.</b> Transport Canada self-declared flight schools across Canada. School names, locations, managers, notes and affiliations are not shown to candidates, provincial admins, or the public; a reviewer only sees the names of schools assigned to them, at completion. You assign each reviewer one or more schools in Admin → Providers; at flight-review completion the reviewer chooses among their assigned schools only, and the chosen school's company notification email plus the platform admin get a private completion notice with the school and TC reference number. A review in one province may be submitted under a school in another province.</p>
     ${schoolsMigrationPending?`<div class="auth-note" style="margin:0 0 16px">The flight-schools table isn't set up yet — run the <b>2026-12-16-tc-schools.sql</b> migration in Supabase, then refresh this page.</div>`:""}
     <form class="panel" id="schoolForm" style="max-width:680px;margin-bottom:18px">
-      <h3 style="margin-bottom:14px">${editing?"Edit flight school":"Add a flight school"}</h3>
+      <h3 style="margin-bottom:14px">${editing||editPending?"Edit flight school":"Add a flight school"}</h3>${editPending?'<p class="fine">Loading this school… edits save to the same record.</p>':""}
       <input type="hidden" id="scId" value="${editing?esc(editing.id):""}">
       <div class="form-grid">
         <div class="field"><label for="scName">School name</label><input id="scName" type="text" required maxlength="160" value="${editing?esc(editing.name):""}" placeholder="e.g. West Coast RPAS Flight School"></div>
@@ -4471,7 +4472,7 @@ function viewPlatform(params){
         <div class="field"><label><input type="checkbox" id="scActive" style="width:auto" ${!editing||editing.active!==false?"checked":""}> Active</label></div>
         <div class="field full"><label for="scNotes">Private notes — location / people (admin only)</label><input id="scNotes" type="text" maxlength="500" value="${editing?esc(editing.notes||""):""}" placeholder="City, province — names and roles"></div>
       </div>
-      <div class="row-actions"><button class="btn" type="submit" id="scSave">${editing?"Save school":"Add flight school"}</button>
+      <div class="row-actions"><button class="btn" type="submit" id="scSave" ${editPending?"disabled":""}>${editing||editPending?"Save school":"Add flight school"}</button>
       ${editing?'<a class="btn btn-ghost" href="/platform?tab=schools">Cancel edit</a>':""}</div>
     </form>
     ${SCHOOLS.length?`<div class="panel table-wrap"><table><thead><tr><th>Flight school</th><th>Province</th><th>Manager (province admin)</th><th>Affiliated reviewers</th><th>Status</th><th></th></tr></thead><tbody>
@@ -4582,7 +4583,9 @@ function viewPlatform(params){
   const schoolForm=$("#schoolForm");
   if(schoolForm)schoolForm.addEventListener("submit",async e=>{
     e.preventDefault();
-    const btn=$("#scSave");btn.disabled=true;
+    const btn=$("#scSave");
+    if(new URLSearchParams(location.search).get("edit")&&!$("#scId").value){toast("Still loading this school — wait a moment, then save.");return;}
+    btn.disabled=true;
     try{
       await sbApi("/api/claim-provider",{action:"admin_school_save",
         id:$("#scId").value||undefined,name:$("#scName").value.trim(),
@@ -4606,7 +4609,7 @@ function viewPlatform(params){
     btn.addEventListener("click",async()=>{
       const x=SCHOOLS.find(y=>y.id===btn.dataset.schoolDelete);if(!x)return;
       if(!await confirmAction({title:"Delete this flight school?",danger:true,
-        body:`Delete <b>${esc(x.name)}</b> (${esc(x.province)})? If reviewers or completed records are attached, it will be deactivated instead so past records keep showing it.`,
+        body:`Delete <b>${esc(x.name)}</b> (${esc(x.province)})? Reviewer affiliations to it are removed; past records keep the school name they were completed under. This cannot be undone.`,
         confirmLabel:"Yes, delete"}))return;
       try{const r=await sbApi("/api/claim-provider",
           {action:"admin_school_delete",id:x.id});

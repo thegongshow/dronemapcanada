@@ -15,9 +15,9 @@
 //  { action:"list_schools" }            platform admin only
 //  { action:"admin_school_save", id?, name, province, manager_email?,
 //    notify_email?, active?, notes? }                   platform admin only
-//  { action:"admin_school_delete", id }  platform admin only; schools
-//                                        with history are deactivated
-//                                        instead of deleted
+//  { action:"admin_school_delete", id }  platform admin only; actually
+//                                        deletes (detaches affiliations,
+//                                        keeps booking name snapshots)
 //  { action:"provider_school_update", provider_id, tc_school_ids[] }
 //                                        platform admin only (multiple)
 //  { action:"my_schools" }  signed-in provider: own assigned schools
@@ -52,9 +52,7 @@ export function parseNotifyEmails(value) {
 }
 export function schoolNotifyEmails(school) {
   if (!school) return [];
-  const seed = SEED_SCHOOLS.find((x) =>
-    x.name.toLowerCase() === String(school.name || "").toLowerCase() &&
-    x.province === school.province);
+  const seed = SEED_SCHOOLS.find((x) => isSeedSchool(school, x));
   return parseNotifyEmails(
     [school.notify_email, seed?.notify_email].filter(Boolean).join(","));
 }
@@ -92,22 +90,91 @@ const SEED_SCHOOLS = [
     manager_email: "bc@dronemapcanada.ca",
     notify_email: "robin.bloch@precisionrpas.ca, info@precisionrpas.ca",
     notes: "Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO",
-    provider_name: "Robin Bloch" },
+    provider_name: "Robin Bloch", match: "precision rpas" },
   { name: "Stren Aviation Services", province: "ON",
     manager_email: "on@dronemapcanada.ca",
     notify_email: "strenaviationservices@gmail.com",
     notes: "Vaughan, Ontario — Scott Stren, Chief Pilot",
-    provider_name: "Scott Stren" },
+    provider_name: "Scott Stren", match: "stren aviation" },
 ];
+
+// Normalize a school name for identity matching: case, punctuation
+// and corporate suffixes don't make a different school. Renaming
+// "Precision RPAS Thermal Ltd" to "Precision RPAS Thermal" (or any
+// edit keeping the core name) must EDIT that record — the seeder
+// must never resurrect the original seeded name as a duplicate.
+export function normalizeSchoolName(name) {
+  return String(name || "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\b(ltd|limited|inc|incorporated|corp|corporation|llc|co|company)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function isSeedSchool(school, seed) {
+  if (!school || school.province !== seed.province) return false;
+  const n = normalizeSchoolName(school.name);
+  if (n === normalizeSchoolName(seed.name)) return true;
+  if (seed.match && n.includes(seed.match)) return true;
+  // Renamed beyond recognition: same desk manager + a seeded company
+  // notify address still identifies the seeded school.
+  const notify = parseNotifyEmails(school.notify_email);
+  const seedNotify = parseNotifyEmails(seed.notify_email);
+  return String(school.manager_email || "").toLowerCase() ===
+      seed.manager_email &&
+    notify.some((e) => seedNotify.includes(e));
+}
+// Merge duplicate rows of the same seeded school (created when a
+// rename fooled the old exact-name seeder) into one keeper: the
+// admin-edited name wins over the resurrected seed name. Affiliations
+// and completion history are repointed, then duplicates deleted.
+async function mergeSeedDuplicates(matches, seed) {
+  if (matches.length < 2) return matches[0] || null;
+  const exact = normalizeSchoolName(seed.name);
+  const keeper = [...matches].sort((a, b) =>
+    (normalizeSchoolName(a.name) === exact ? 1 : 0) -
+    (normalizeSchoolName(b.name) === exact ? 1 : 0) ||
+    String(b.updated_at || "").localeCompare(String(a.updated_at || "")))[0];
+  for (const dup of matches) {
+    if (dup.id === keeper.id) continue;
+    const joins = await db(
+      `provider_schools?tc_school_id=eq.${dup.id}&select=provider_id`)
+      .catch(() => []);
+    for (const j of joins || [])
+      await db("provider_schools", { method: "POST",
+        prefer: "resolution=ignore-duplicates",
+        body: { provider_id: j.provider_id, tc_school_id: keeper.id } })
+        .catch(() => {});
+    await db(`provider_schools?tc_school_id=eq.${dup.id}`,
+      { method: "DELETE" }).catch(() => {});
+    await db(`provider_profiles?tc_school_id=eq.${dup.id}`, {
+      method: "PATCH",
+      body: { tc_school_id: keeper.id, tc_school_name: keeper.name } })
+      .catch(() => {});
+    await db(`bookings?completion_school_id=eq.${dup.id}`, {
+      method: "PATCH",
+      body: { completion_school_id: keeper.id,
+        completion_school_name: keeper.name } }).catch(() => {});
+    await db(`tc_schools?id=eq.${dup.id}`, { method: "DELETE" })
+      .catch(() => {});
+    console.warn("merged duplicate flight school", dup.name, "into", keeper.name);
+  }
+  return keeper;
+}
 let seedCheckedAt = 0;
 export async function ensureSeedSchools() {
   if (Date.now() - seedCheckedAt < 5 * 60 * 1000) return;
   seedCheckedAt = Date.now();
+  // Seeding is one-time: only insert seeded schools into an EMPTY
+  // table. Once schools exist, a renamed or deleted seeded school
+  // must never be resurrected as a duplicate.
+  const all = await fetchSchools("").catch(() => null);
+  const tableEmpty = Array.isArray(all) && all.length === 0;
   for (const seed of SEED_SCHOOLS) {
     const existing = await fetchSchools(`province=eq.${seed.province}&`);
-    let school = (existing || []).find((s) =>
-      String(s.name || "").toLowerCase() === seed.name.toLowerCase());
-    if (!school) {
+    let school = await mergeSeedDuplicates(
+      (existing || []).filter((s) => isSeedSchool(s, seed)), seed);
+    if (!school && !tableEmpty) {
+      continue;
+    } else if (!school) {
       const seedRow = { name: seed.name, province: seed.province,
         manager_email: seed.manager_email, notify_email: seed.notify_email,
         notes: seed.notes, active: true };
@@ -251,10 +318,21 @@ export async function adminSchoolSave(req, res, user) {
     notes: String(b.notes || "").trim().slice(0, 500) || null,
     updated_at: new Date().toISOString(),
   };
+  // An edit must update the same record, never duplicate it: if the
+  // form lost its id (stale page) but a school with this name already
+  // exists in the province, update that row instead of inserting.
+  let editId = (b.id && UUID.test(b.id)) ? b.id : null;
+  if (!editId) {
+    const existing = await fetchSchools(`province=eq.${province}&`)
+      .catch(() => []);
+    const match = (existing || []).find((x) =>
+      normalizeSchoolName(x.name) === normalizeSchoolName(name));
+    if (match) editId = match.id;
+  }
   try {
     let saved;
-    const write = async (body) => (b.id && UUID.test(b.id))
-      ? db(`tc_schools?id=eq.${b.id}`, {
+    const write = async (body) => editId
+      ? db(`tc_schools?id=eq.${editId}`, {
           method: "PATCH", prefer: "return=representation", body })
       : db("tc_schools", {
           method: "POST", prefer: "return=representation", body });
@@ -265,11 +343,11 @@ export async function adminSchoolSave(req, res, user) {
       const { notify_email: _n, ...legacyRow } = row;
       saved = await write(legacyRow);
     }
-    if (b.id && UUID.test(b.id)) {
+    if (editId) {
       if (!saved?.length)
         return res.status(404).json({ error: "school_not_found" });
       // Keep denormalized affiliation names in step with a rename.
-      await db(`provider_profiles?tc_school_id=eq.${b.id}`, {
+      await db(`provider_profiles?tc_school_id=eq.${editId}`, {
         method: "PATCH", body: { tc_school_name: name } }).catch(() => {});
     }
     await logAudit({user,action:"admin_school_save",target:name});
@@ -297,25 +375,22 @@ export async function adminSchoolDelete(req, res, user) {
   try {
     const [school] = await fetchSchools(`id=eq.${id}&`);
     if (!school) return res.status(404).json({ error: "school_not_found" });
-    // History (affiliated providers or completed records) must survive:
-    // deactivate instead of deleting so past records keep their school.
-    const affiliated = await db(
-      `provider_profiles?tc_school_id=eq.${id}&select=id&limit=1`).catch(() => []);
-    const joined = await db(
-      `provider_schools?tc_school_id=eq.${id}&select=provider_id&limit=1`).catch(() => []);
-    if ((joined || []).length) affiliated.push(...joined);
-    const recorded = await db(
-      `bookings?completion_school_id=eq.${id}&select=id&limit=1`).catch(() => []);
-    if ((affiliated || []).length || (recorded || []).length) {
-      await db(`tc_schools?id=eq.${id}`, { method: "PATCH",
-        body: { active: false, updated_at: new Date().toISOString() } });
-      await logAudit({user,action:"admin_school_deactivate",target:school.name||id});
-      return res.status(200).json({ ok: true, deactivated: true,
-        message: "This school has providers or records attached, so it was deactivated instead of deleted. Past records keep showing it." });
-    }
+    // Delete means delete (e.g. removing a duplicate). Detach first so
+    // foreign keys don't block it: affiliations are removed, provider
+    // legacy pointers cleared, and completed bookings keep their
+    // school NAME snapshot with the id cleared.
+    await db(`provider_schools?tc_school_id=eq.${id}`,
+      { method: "DELETE" }).catch(() => {});
+    await db(`provider_profiles?tc_school_id=eq.${id}`, {
+      method: "PATCH", body: { tc_school_id: null, tc_school_name: null } })
+      .catch(() => {});
+    await db(`bookings?completion_school_id=eq.${id}`, {
+      method: "PATCH", body: { completion_school_id: null } })
+      .catch(() => {});
     await db(`tc_schools?id=eq.${id}`, { method: "DELETE" });
     await logAudit({user,action:"admin_school_delete",target:school.name||id});
-    return res.status(200).json({ ok: true, deleted: true });
+    return res.status(200).json({ ok: true, deleted: true,
+      message: "Flight school deleted." });
   } catch (e) {
     console.error("school delete failed", e);
     if (/tc_schools|does not exist|schema cache/i.test(e.message || ""))
