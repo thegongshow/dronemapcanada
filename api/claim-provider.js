@@ -371,11 +371,48 @@ async function adminRelinkProvider(req, res, user) {
 // 2026-12-16-provider-service-areas.sql; before it runs, saves
 // return migration_pending and lists return empty areas.
 const AREA_PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
+// "Vaughan", "Vaughan, Ontario" and "Vaughan ON" all mean Vaughan, ON:
+// an explicit province typed with the city wins over the submitted
+// province, so a pin never saves under the wrong province (which
+// left it with no coordinates and invisible on the map).
+const PROVINCE_NAME_TO_CODE = {
+  "bc":"BC","british columbia":"BC","colombie britannique":"BC",
+  "ab":"AB","alberta":"AB","sk":"SK","saskatchewan":"SK",
+  "mb":"MB","manitoba":"MB","on":"ON","ontario":"ON",
+  "qc":"QC","quebec":"QC","nb":"NB","new brunswick":"NB",
+  "nouveau brunswick":"NB","ns":"NS","nova scotia":"NS",
+  "nouvelle ecosse":"NS","pe":"PE","prince edward island":"PE",
+  "pei":"PE","ile du prince edouard":"PE","nl":"NL",
+  "newfoundland and labrador":"NL","newfoundland":"NL",
+  "terre neuve et labrador":"NL","yt":"YT","yukon":"YT",
+  "nt":"NT","northwest territories":"NT","nwt":"NT",
+  "territoires du nord ouest":"NT","nu":"NU","nunavut":"NU"};
+const normPlace = (v) => String(v || "").normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ").trim();
+function parseCityProvince(rawCity, fallbackProvince) {
+  const text = String(rawCity || "").trim().replace(/\s+/g, " ")
+    .replace(/,\s*(canada|ca)$/i, "");
+  const parts = text.split(",").map((x) => x.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    const code = PROVINCE_NAME_TO_CODE[normPlace(parts[parts.length - 1])];
+    if (code) return { city: parts.slice(0, -1).join(", "), province: code };
+  }
+  const words = text.split(" ");
+  for (let n = Math.min(4, words.length - 1); n >= 1; n--) {
+    const code = PROVINCE_NAME_TO_CODE[normPlace(words.slice(-n).join(" "))];
+    if (code) return { city: words.slice(0, -n).join(" "), province: code };
+  }
+  return { city: text,
+    province: String(fallbackProvince || "").trim().toUpperCase() };
+}
 function sanitizeServiceAreas(input, onlyProvince = null) {
   const out = [], seen = new Set();
   for (const a of Array.isArray(input) ? input.slice(0, 24) : []) {
-    const city = String(a?.city || "").trim().slice(0, 120);
-    const province = String(a?.province || "").trim().toUpperCase();
+    const parsed = parseCityProvince(
+      String(a?.city || "").trim().slice(0, 120), a?.province);
+    const city = parsed.city;
+    const province = parsed.province;
     if (!city || !AREA_PROVINCES.includes(province)) continue;
     if (onlyProvince && province !== onlyProvince) continue;
     const key = city.toLowerCase() + "|" + province;
@@ -438,28 +475,48 @@ async function providerServiceAreasUpdate(req, res, user) {
   const isOwn = prov.user_id === user.id;
   const deskProvince = String(req.body.province || "").trim().toUpperCase();
   let areas;
-  if (isAdmin || isOwn) {
+  if (AREA_PROVINCES.includes(deskProvince)) {
+    // Desk context (province desk, or platform admin / the provider
+    // working from a desk): the submission replaces this desk's
+    // province pins and may add explicit other-province pins, but
+    // pins in other provinces are merged back in server-side — a
+    // desk save must never wipe them. A provincial admin who is
+    // neither platform admin nor the provider is still limited to
+    // their own province.
+    let submitted;
+    if (isAdmin || isOwn) {
+      submitted = sanitizeServiceAreas(req.body.areas);
+    } else {
+      const scope = await onboardingScope(user);
+      if (!scope || scope.all || scope.province !== deskProvince)
+        return res.status(403).json({ error: "desk_only",
+          message: "Service area pins can only be managed for your own province." });
+      const current0 = await fetchServiceAreas(prov.id);
+      const eligible = prov.province === deskProvince ||
+        current0.areas.some((a) => a.province === deskProvince) ||
+        (prov.verified && !prov.suspended);
+      if (!eligible)
+        return res.status(403).json({ error: "provider_not_in_province",
+          message: "That provider is not in your province yet." });
+      submitted = sanitizeServiceAreas(req.body.areas, deskProvince);
+    }
+    const current = await fetchServiceAreas(prov.id);
+    const samePin = (a, b) => a.province === b.province &&
+      a.city.toLowerCase() === b.city.toLowerCase();
+    areas = [...current.areas.filter((a) =>
+        a.province !== deskProvince &&
+        !submitted.some((x) => samePin(x, a))),
+      ...submitted].slice(0, 12);
+  } else if (isAdmin || isOwn) {
     areas = sanitizeServiceAreas(req.body.areas);
   } else {
-    // Province desk: own-province pins only, merged server-side so
-    // pins in other provinces (and the home city) are untouched.
-    const scope = await onboardingScope(user);
-    if (!scope || scope.all || scope.province !== deskProvince)
-      return res.status(403).json({ error: "desk_only",
-        message: "Service area pins can only be managed for your own province." });
-    const current = await fetchServiceAreas(prov.id);
-    const eligible = prov.province === deskProvince ||
-      current.areas.some((a) => a.province === deskProvince) ||
-      (prov.verified && !prov.suspended);
-    if (!eligible)
-      return res.status(403).json({ error: "provider_not_in_province",
-        message: "That provider is not in your province yet." });
-    areas = [...current.areas.filter((a) => a.province !== deskProvince),
-      ...sanitizeServiceAreas(req.body.areas, deskProvince)].slice(0, 12);
+    return res.status(403).json({ error: "desk_only",
+      message: "Service area pins can only be managed for your own province." });
   }
   // Home city is already a pin; never duplicate it as an extra area.
-  areas = areas.filter((a) => !(a.province === prov.province &&
-    a.city.toLowerCase() === String(prov.city || "").trim().toLowerCase()));
+  const homePlace = parseCityProvince(prov.city, prov.province);
+  areas = areas.filter((a) => !(a.province === homePlace.province &&
+    normPlace(a.city) === normPlace(homePlace.city)));
   try {
     await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
       body: { service_areas: areas } });

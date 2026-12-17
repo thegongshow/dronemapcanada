@@ -1158,6 +1158,8 @@ function resolveCoords(city,prov,lat,lng){
 }
 const geocodeCache={};
 async function geocodeCity(city,prov){
+  const parsed=parseCityProvince(city,prov);
+  city=parsed.city;prov=parsed.province;
   const known=knownCityCoords(city,prov);
   if(known)return {lat:known[0],lng:known[1]};
   const key=cityKey(city,prov);
@@ -1194,10 +1196,70 @@ async function geocodeCity(city,prov){
    serviceAreas holds additional cities served, each with its own
    pin. Providers manage theirs in Studio; a province desk may
    add/remove pins in its own province from the Province desk. */
+/* City/province parsing for pin inputs and stored areas. People
+   type "Vaughan", "Vaughan, Ontario" and "Vaughan ON" — all mean
+   Vaughan, ON, and nobody should have to add the province for a
+   pin to show. A bare city that is a known city in exactly one
+   other province (Vaughan added from the BC desk, saved as
+   Vaughan, BC with no coordinates) is corrected to that province
+   so the pin renders instead of silently vanishing; stored
+   coordinates far from the known city are trusted instead, so a
+   real same-name small town is never moved. */
+const PROVINCE_ALIASES={"colombie britannique":"BC","newfoundland":"NL",
+  "pei":"PE","nwt":"NT","nouveau brunswick":"NB",
+  "nouvelle ecosse":"NS","ile du prince edouard":"PE",
+  "terre neuve et labrador":"NL","territoires du nord ouest":"NT"};
+const provinceFromToken=t=>{const n=normCityName(t);if(!n)return "";
+  if(PROVINCE_ALIASES[n])return PROVINCE_ALIASES[n];
+  const f=PROVINCES.find(x=>normCityName(x[0])===n||
+    normCityName(x[1])===n||normCityName(x[1].replace(" and "," "))===n);
+  return f?f[0]:"";};
+function parseCityProvince(raw,fallback){
+  let text=String(raw||"").trim().replace(/\s+/g," ")
+    .replace(/,\s*(canada|ca)$/i,"");
+  const parts=text.split(",").map(x=>x.trim()).filter(Boolean);
+  if(parts.length>1){
+    const prov=provinceFromToken(parts[parts.length-1]);
+    if(prov)return {city:parts.slice(0,-1).join(", "),
+      province:prov,explicit:true};
+  }
+  const words=text.split(" ");
+  for(let n=Math.min(4,words.length-1);n>=1;n--){
+    const prov=provinceFromToken(words.slice(-n).join(" "));
+    if(prov)return {city:words.slice(0,-n).join(" "),
+      province:prov,explicit:true};
+  }
+  return {city:text,explicit:false,
+    province:provinceFromToken(fallback)||
+      String(fallback||"").trim().toUpperCase()};
+}
+const knownCityProvinces=city=>{const n=normCityName(city);
+  return PROVINCES.map(x=>x[0]).filter(c=>CITY_COORDS[n+"|"+c]);};
+function correctedAreaProvince(city,province,lat,lng){
+  const prov=provinceFromToken(province)||
+    String(province||"").trim().toUpperCase();
+  if(knownCityCoords(city,prov))return prov;
+  const known=knownCityProvinces(city);
+  if(known.length!==1)return prov;
+  const k=knownCityCoords(city,known[0]);
+  const near=validCanadaCoords(lat,lng)&&
+    Math.abs(+lat-k[0])<0.6&&Math.abs(+lng-k[1])<0.6;
+  return (!validCanadaCoords(lat,lng)||
+    isProvinceCentre(lat,lng,prov)||near)?known[0]:prov;
+}
+function resolveCityProvinceInput(raw,fallback){
+  const parsed=parseCityProvince(raw,fallback);
+  if(!parsed.explicit)
+    parsed.province=correctedAreaProvince(parsed.city,parsed.province);
+  return parsed;
+}
 function normalizeServiceAreas(list){
   const out=[],seen=new Set();
   (Array.isArray(list)?list:[]).forEach(a=>{
-    const city=String(a&&a.city||"").trim(),province=provCode(a&&a.province);
+    const parsed=parseCityProvince(a&&a.city,a&&a.province);
+    const city=parsed.city;
+    const province=parsed.explicit?parsed.province:
+      correctedAreaProvince(city,parsed.province,a&&a.lat,a&&a.lng);
     if(!city||!PROVINCES.some(x=>x[0]===province))return;
     const key=cityKey(city,province);
     if(seen.has(key))return;seen.add(key);
@@ -1208,8 +1270,10 @@ function normalizeServiceAreas(list){
 }
 function providerAreas(p){
   if(!p)return [];
-  const home={city:p.city,province:provCode(p.province),
-    ...resolveCoords(p.city,p.province,p.lat,p.lng),primary:true};
+  const homeParsed=parseCityProvince(p.city,p.province);
+  const home={city:homeParsed.city,province:homeParsed.province,
+    ...resolveCoords(homeParsed.city,homeParsed.province,p.lat,p.lng),
+    primary:true};
   const seen=new Set([cityKey(home.city,home.province)]);
   const extra=normalizeServiceAreas(p.serviceAreas).filter(a=>{
     const key=cityKey(a.city,a.province);
@@ -3900,7 +3964,7 @@ Object.assign(FR,{"Start onboarding":"Commencer l’inscription",
 function serviceAreasPanelHTML(p){
   const extra=providerAreas(p).filter(a=>!a.primary);
   return `<div class="panel" id="serviceAreasPanel"><h3 style="margin-bottom:6px">Service area pins</h3>
-    <p class="fine" style="margin-bottom:12px">Your home pin is <b>${esc(p.city)}, ${esc(p.province)}</b> (change it with City below). Add every other city you serve — each gets its own pin on the map, and pilots filtering by that province or city will find you. Your provincial admin can also add pins for you in their province.</p>
+    <p class="fine" style="margin-bottom:12px">Your home pin is <b>${esc(p.city)}, ${esc(p.province)}</b> (change it with City below). Add every other city you serve (just the city, or city + province like Vaughan, Ontario) — each gets its own pin on the map, and pilots filtering by that province or city will find you. Your provincial admin can also add pins for you in their province.</p>
     <div id="saList">${extra.length?extra.map((a,i)=>`<div class="svc-row"><span class="grow"><b>${esc(a.city)}, ${esc(provName(a.province))}</b> <span class="meta">(${esc(a.province)})</span></span><button type="button" class="btn btn-ghost btn-sm" data-sa-remove="${i}">Remove pin</button></div>`).join(""):'<p class="fine">No additional service areas yet.</p>'}</div>
     <div class="form-grid" style="margin-top:12px">
       <div class="field"><label for="saCity">Add a city you serve</label><input id="saCity" type="text" placeholder="${exampleCityPlaceholder(p.province)}"></div>
@@ -3933,7 +3997,8 @@ function wireServiceAreasPanel(p){
   };
   const add=$("#saAdd");
   if(add)add.addEventListener("click",async()=>{
-    const city=$("#saCity").value.trim(),province=$("#saProv").value;
+    const parsed=resolveCityProvinceInput($("#saCity").value,$("#saProv").value);
+    const city=parsed.city,province=parsed.province;
     if(!city)return toast("Enter the city you serve.");
     if(cityKey(city,province)===cityKey(p.city,p.province))
       return toast("That is already your home pin.");
@@ -3956,13 +4021,14 @@ function wireServiceAreasPanel(p){
    (so a desk can pin an outside reviewer who serves their province). */
 function deskServiceAreasHTML(prov){
   return `<h2 style="margin-top:28px">Service area pins in ${esc(provName(prov))}</h2>
-  <p class="sub">Add a map pin in ${esc(provName(prov))} for any reviewer who serves a city here — including reviewers based in another province. You can only add or remove ${esc(prov)} pins; their home pin and pins in other provinces are untouched. Providers can also manage their own pins in Studio.</p>
+  <p class="sub">Add a map pin in ${esc(provName(prov))} for any reviewer who serves a city here — including reviewers based in another province. Type just the city (Vaughan) or city + province (Vaughan, Ontario). ${isPlatformAdminUser()?"As platform admin you can add a pin in any province from here; it is saved under its real province.":"You can only add or remove "+esc(prov)+" pins;"} their home pin and pins in other provinces are untouched. Providers can also manage their own pins in Studio.</p>
   <div class="field" style="max-width:360px;margin:10px 0"><label for="deskAreaSearch">Search providers</label><input id="deskAreaSearch" type="search" placeholder="Reviewer name or city…"></div>
   <div class="panel" id="deskAreasPanel"><p class="fine">Loading providers…</p></div>`;
 }
 function wireDeskServiceAreas(prov){
   const panel=$("#deskAreasPanel");if(!panel)return;
   const renderRows=(providers,migrationPending)=>{
+    providers.forEach(r=>{r.service_areas=normalizeServiceAreas(r.service_areas);});
     panel.innerHTML=(migrationPending?`<p class="fine" style="margin-bottom:12px"><b>Service area pins are being installed</b> — run the provider-service-areas migration, then refresh.</p>`:"")+
       (providers.length?providers.map(r=>{
         const mine=(r.service_areas||[]).filter(a=>a.province===prov);
@@ -3971,34 +4037,49 @@ function wireDeskServiceAreas(prov){
           <span class="meta">Home: ${esc(r.city)}, ${esc(r.province)}${mine.length?" · "+esc(prov)+" pins: <b>"+mine.map(a=>esc(a.city)).join(", ")+"</b>":" · No "+esc(prov)+" pins yet"}</span>
           ${mine.map((a,i)=>`<button type="button" class="btn btn-ghost btn-sm" data-desk-area-remove="${esc(r.id)}" data-city="${esc(a.city)}" style="margin:4px 4px 0 0">Remove ${esc(a.city)} pin</button>`).join("")}</span>
           <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-            <input type="text" placeholder="e.g. ${esc(EXAMPLE_CITY[prov]||prov)}" data-desk-area-city="${esc(r.id)}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;max-width:170px">
+            <input type="text" placeholder="e.g. ${esc(EXAMPLE_CITY[prov]||prov)}, ${esc(prov)}" data-desk-area-city="${esc(r.id)}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;max-width:170px">
             <button type="button" class="btn btn-sm" data-desk-area-add="${esc(r.id)}">Add pin</button>
           </span></div>`;}).join("")
       :'<p class="fine">No providers yet for this province.</p>');
     const byId={};providers.forEach(r=>byId[r.id]=r);
     const save=async(r,areas)=>{
-      const saved=await saveServiceAreas({id:r.id},areas,prov,r.service_areas);
+      /* Send the provider's full pin list (other provinces kept),
+         never just this desk's pins — a platform admin saving from
+         a desk must not wipe pins in other provinces. */
+      const full=normalizeServiceAreas([
+        ...(r.service_areas||[]).filter(a=>a.province!==prov),...areas]);
+      const saved=await saveServiceAreas({id:r.id},full,prov,r.service_areas);
       r.service_areas=saved;
       const local=providerById(r.id);
       if(local)local.serviceAreas=saved;
-      saveDB();toast("Service area pins saved for "+r.name+". ✓");
+      saveDB();
+      const other=areas.find(a=>a.province!==prov);
+      toast(other?"Pin saved for "+r.name+" in "+other.city+", "+
+        other.province+" — it now shows on the map. ✓"
+        :"Service area pins saved for "+r.name+". ✓");
       renderRows(providers,migrationPending);
     };
     panel.querySelectorAll("[data-desk-area-add]").forEach(btn=>
       btn.addEventListener("click",async()=>{
         const r=byId[btn.dataset.deskAreaAdd];
         const input=panel.querySelector(`[data-desk-area-city="${r.id}"]`);
-        const city=(input?input.value:"").trim();
+        const parsed=resolveCityProvinceInput(input?input.value:"",prov);
+        const city=parsed.city,targetProv=parsed.province;
         if(!city)return toast("Enter the city in "+prov+" they serve.");
-        if(cityKey(city,prov)===cityKey(r.city,r.province))
+        if(targetProv!==prov&&!isPlatformAdminUser())
+          return toast(city+" is in "+provName(targetProv)+
+            " — this desk can only add "+prov+" pins. Ask the "+
+            provName(targetProv)+" desk or the platform admin to add it.");
+        if(cityKey(city,targetProv)===cityKey(r.city,r.province))
           return toast("That is already their home pin.");
         const mine=(r.service_areas||[]).filter(a=>a.province===prov);
-        if(mine.some(a=>cityKey(a.city,a.province)===cityKey(city,prov)))
+        if((r.service_areas||[]).some(a=>
+            cityKey(a.city,a.province)===cityKey(city,targetProv)))
           return toast("That pin already exists.");
         btn.disabled=true;btn.textContent="Adding…";
         try{
-          const coords=await geocodeCity(city,prov);
-          await save(r,[...mine,{city,province:prov,
+          const coords=await geocodeCity(city,targetProv);
+          await save(r,[...mine,{city,province:targetProv,
             lat:coords?coords.lat:null,lng:coords?coords.lng:null}]);
         }catch(err){btn.disabled=false;btn.textContent="Add pin";
           toast(err.message||"Pin couldn't be added.");}
