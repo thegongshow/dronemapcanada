@@ -2894,12 +2894,11 @@ function initMap(results,province,opts={}){
   }
   try{
   destroyMap();
-  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[48.8,-92.8],zoom:5,
+  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[49.3,-97.8],zoom:5.3,
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
     bounceAtZoomLimits:false,worldCopyJump:true,
-    /* Generous pan limits only: Robin's chosen load view (southern/
-       mid provinces, ~zoom 5) includes a band of the northern USA
-       below the border, so no hard southern clamp at 41.7. */
+    /* Generous pan limits only — no hard southern clamp, so users
+       can pan/zoom freely from the load view. */
     maxBounds:[[28,-170],[85,-25]],maxBoundsViscosity:1});
   /* Resolution: street view and the satellite roads/labels are
      OpenFreeMap vector tiles rendered by MapLibre GL, so text is
@@ -3094,27 +3093,27 @@ function initMap(results,province,opts={}){
     specs.forEach(area=>pinArea(p,list,area));
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
-  /* Initial view — Robin's chosen framing (screenshot 2026-12-16):
-     southern/mid provinces filling the frame at about zoom 5 on
-     desktop, centred near [48.8,-92.8]: Vancouver Island/BC pins at
-     the left edge, Edmonton/Calgary/Regina/Winnipeg across the top
-     half, Ontario whole with its pin cluster centre-right, Quebec
-     and Halifax at the right, Hudson Bay cropped at the top, far
-     north/Arctic out of frame, and a band of northern USA below
-     the border. Zoom is set from the map WIDTH for a ~72-degree
-     longitude span (-128.8..-56.8) so the same framing holds at
-     any window size (~zoom 4.9 at 1450px wide, ~3.0 on a phone);
-     centre stays fixed. Same path for home and Admin maps. */
+  /* Initial view — zoomed in on the populated/provider extent
+     (Robin, 2026-12-16: previous ~72-degree span still too far
+     out). Zoom is set from the map WIDTH for a 53-degree longitude
+     span (-124.3..-71.3, centred -97.8): BC pins just inside the
+     left edge, Prairies across the top half, Ontario whole with
+     its pin cluster right of centre, Ottawa/Montreal at the right
+     edge; Atlantic Canada, Yukon and the far north crop on load
+     (a pan or province filter away). ~zoom 5.27 at 1450px wide,
+     ~3.37 on a 390px phone. Same path for home and Admin maps. */
   const fitCanada=()=>{
     const size=map.getSize();
     if(!size.x||!size.y)return;
-    const zoom=Math.max(2,Math.log2(size.x/(256*72/360)));
-    /* Anchor the bottom edge at ~37.6 (as in Robin's screenshot) so
-       tall/phone screens don't spill far into the USA; on desktop
-       this lands the centre at ~48.8. */
-    const bottom=map.project([37.6,-92.8],zoom);
+    const zoom=Math.max(2,Math.log2(size.x/(256*53/360)));
+    /* Anchor the bottom edge at 41.5 so southern Ontario's tip
+       (41.7) sits just inside the frame with little/no USA below
+       the border; on desktop this lands the centre at ~49.3 and
+       the top edge near 56. The 52 clamp keeps tall/phone screens
+       from spilling into the Arctic. */
+    const bottom=map.project([41.5,-97.8],zoom);
     const center=map.unproject([bottom.x,bottom.y-size.y/2],zoom);
-    map.setView([Math.min(center.lat,52),-92.8],zoom,{animate:false});
+    map.setView([Math.min(center.lat,52),-97.8],zoom,{animate:false});
   };
   if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
   else fitCanada();
