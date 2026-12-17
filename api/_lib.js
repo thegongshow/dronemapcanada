@@ -147,13 +147,17 @@ export async function bookingRequiresTc(booking) {
   return /flight review/i.test(title) && !/prep/i.test(title);
 }
 
-// Only Robin may hold full platform-admin access: the desk identity
-// plus the backup Google account. Everyone else (province admins,
-// desk viewers, providers) must never be (re)granted platform_admin
-// by an invite, a stale role_invites row, or an old manual grant.
+// Full platform-admin access is allowlisted to Robin's admin identity,
+// the backup Google account, and Scott's Ontario desk identity
+// (on@dronemapcanada.ca, granted by Robin 2026-12-16; the ON desk row
+// and its Stripe stay authoritative). Everyone else (other province
+// admins, desk viewers incl. Scott's personal login, providers) must
+// never be (re)granted platform_admin by an invite, a stale
+// role_invites row, or an old manual grant.
 export const PLATFORM_ADMIN_EMAILS = new Set([
   "admin@dronemapcanada.ca",
   "dronemapcanada@gmail.com",
+  "on@dronemapcanada.ca",
 ]);
 export const isPlatformAdminEmail = (email) =>
   PLATFORM_ADMIN_EMAILS.has(String(email || "").trim().toLowerCase());

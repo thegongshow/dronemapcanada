@@ -255,7 +255,7 @@ export default async function handler(req, res) {
     if (role === "platform_admin") {
       if (!isPlatformAdminEmail(email))
         return res.status(403).json({ error: "platform_admin_allowlist",
-          message: "Full Admin panel access is limited to admin@dronemapcanada.ca and the backup dronemapcanada@gmail.com. Province admins get Province desk only." });
+          message: "Full Admin panel access is limited to admin@dronemapcanada.ca, the backup dronemapcanada@gmail.com, and on@dronemapcanada.ca. Other province admins get Province desk only." });
       if (existing) {
         await db(`profiles?id=eq.${existing.id}`, { method: "PATCH",
           body: { role: "platform_admin" } });
