@@ -151,7 +151,7 @@ export default async function handler(req, res) {
       if (service.seed) throw new Error("seed service: no tax profile");
       [prov] = await db(
         `provider_profiles?id=eq.${service.provider_id}` +
-          `&select=charge_taxes,tax_number,tax_rates,availability,verified,suspended`
+          `&select=display_name,city,province,legal_name,charge_taxes,tax_number,tax_rates,availability,verified,suspended`
       );
     } catch { /* tax migration not run yet: charge no tax */ }
     // Availability is a hard rule: only days the reviewer ticked in
@@ -184,6 +184,18 @@ export default async function handler(req, res) {
     // On completion that total splits 70% provider / 25% province /
     // 5% platform; the platform share covers Stripe processing and
     // any remainder accrues to the platform.
+    // Supplier snapshot for the customer invoice/receipt: the
+    // provider (or their school/company) is the supplier of the
+    // service; Drone Map Canada is the booking marketplace only.
+    // Snapshot at booking time so later profile edits never rewrite
+    // an issued receipt. Tax number shown only when tax is charged.
+    const supplier = {
+      supplier_name: (prov?.legal_name || prov?.display_name ||
+        service.provider_name || "").trim().slice(0, 160) || null,
+      supplier_tax_number: taxLines.length ? (prov?.tax_number || null) : null,
+      supplier_city: prov?.city || service.city || null,
+      supplier_province: service.province || prov?.province || null,
+    };
     const split_base_cents = subtotal_cents + tax_cents;
     const platform_fee_cents = 0;
     const total_cents = split_base_cents;
@@ -211,6 +223,7 @@ export default async function handler(req, res) {
         candidate_name: candidateName || null,
         candidate_email: candidateEmail,
         candidate_phone: candidatePhone,
+        ...supplier,
     };
     let booking = null;
     const attempts = [bookingBody];
@@ -234,7 +247,11 @@ export default async function handler(req, res) {
     // the provider/admin notification path once the column exists).
     const allAttempts = attempts.flatMap((body) => {
       const { candidate_phone: _cp, ...noPhone } = body;
-      return [body, noPhone];
+      const { supplier_name: _sn, supplier_tax_number: _stn,
+        supplier_city: _sc, supplier_province: _sp, ...noSupplier } = noPhone;
+      // Full snapshot first; fall back without it only if the
+      // supplier-invoicing migration has not run yet.
+      return [body, noPhone, noSupplier];
     });
     for (const body of allAttempts) {
       try {

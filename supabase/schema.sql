@@ -127,6 +127,7 @@ create table if not exists public.provider_profiles (
   lng double precision,
   years_experience int,
   availability jsonb not null default '[]'::jsonb, -- [{day:0-6,start:"09:00",end:"17:00"}]
+  legal_name text, -- supplier legal/company name shown on customer invoices
   tax_number text,
   charge_taxes boolean not null default false,
   tax_rates jsonb not null default '[]'::jsonb, -- [{"label":"GST","rate":5}]
@@ -198,6 +199,10 @@ create table if not exists public.bookings (
   subtotal_cents int not null check (subtotal_cents >= 0),
   tax_cents int not null default 0 check (tax_cents >= 0),
   tax_breakdown jsonb not null default '[]'::jsonb, -- [{"label":"GST","rate":5,"cents":1250}]
+  supplier_name text, -- snapshot: provider/school legal name at booking time
+  supplier_tax_number text, -- snapshot; only when tax charged
+  supplier_city text,
+  supplier_province text,
   platform_fee_cents int not null default 0 check (platform_fee_cents >= 0), -- legacy customer fee; 0 = no customer fee
   total_cents int not null check (total_cents >= 0), -- subtotal + tax (+ legacy platform fee)
   status text not null default 'pending_payment'
@@ -332,6 +337,7 @@ alter table public.provider_profiles add column if not exists lat double precisi
 alter table public.provider_profiles add column if not exists lng double precision;
 alter table public.provider_profiles add column if not exists years_experience int;
 alter table public.provider_profiles add column if not exists availability jsonb not null default '[]'::jsonb;
+alter table public.provider_profiles add column if not exists legal_name text;
 alter table public.provider_profiles add column if not exists tax_number text;
 alter table public.provider_profiles add column if not exists charge_taxes boolean not null default false;
 alter table public.provider_profiles add column if not exists tax_rates jsonb not null default '[]'::jsonb;
@@ -342,6 +348,12 @@ alter table public.provider_profiles add column if not exists rating numeric(2,1
 alter table public.provider_profiles add column if not exists review_count int not null default 0;
 alter table public.provider_profiles add column if not exists created_at timestamptz not null default now();
 alter table public.provider_profiles add column if not exists updated_at timestamptz not null default now();
+alter table public.provinces add column if not exists legal_name text;
+alter table public.provinces add column if not exists tax_number text;
+alter table public.bookings add column if not exists supplier_name text;
+alter table public.bookings add column if not exists supplier_tax_number text;
+alter table public.bookings add column if not exists supplier_city text;
+alter table public.bookings add column if not exists supplier_province text;
 alter table public.provider_payout_accounts add column if not exists stripe_account_id text;
 alter table public.provider_payout_accounts add column if not exists stripe_onboarding_complete boolean not null default false;
 alter table public.provider_payout_accounts add column if not exists updated_at timestamptz not null default now();

@@ -238,6 +238,7 @@ async function adminAddOrRelinkProvider(req, res, user) {
     reviewer_since_year: +b.reviewer_since_year || null,
     pilot_certificate: cert, roc_a_examiner: !!b.roc_a_examiner,
     verified: true,
+    legal_name: String(b.legal_name || "").trim().slice(0, 160) || null,
     tax_number: String(b.tax_number || "").trim().slice(0, 32) || null,
     charge_taxes: !!b.charge_taxes,
     tax_rates: (Array.isArray(b.tax_rates) ? b.tax_rates : []).slice(0, 4),
@@ -281,9 +282,10 @@ async function adminAddOrRelinkProvider(req, res, user) {
       body: { ...fields, user_id: account?.id || null,
         invited_email: account ? null : email } });
   } catch (e) {
-    if (!/industry_since_year|reviewer_since_year/.test(e.message || "")) throw e;
+    if (!/industry_since_year|reviewer_since_year|legal_name/.test(e.message || "")) throw e;
     const retry = { ...fields };
     delete retry.industry_since_year; delete retry.reviewer_since_year;
+    delete retry.legal_name;
     [prof] = await db("provider_profiles", { method: "POST",
       prefer: "return=representation",
       body: { ...retry, user_id: account?.id || null,
@@ -399,16 +401,21 @@ export default async function handler(req, res) {
       const pid = /^[0-9a-f-]{36}$/i.test(req.body.provider_id || "")
         ? req.body.provider_id : null;
       const [prov] = pid
-        ? await db(`provider_profiles?id=eq.${pid}&select=id,user_id,tax_number,charge_taxes,tax_rates`)
-        : await db(`provider_profiles?user_id=eq.${user.id}&select=id,user_id,tax_number,charge_taxes,tax_rates`);
+        ? await db(`provider_profiles?id=eq.${pid}&select=id,user_id,legal_name,tax_number,charge_taxes,tax_rates`)
+        : await db(`provider_profiles?user_id=eq.${user.id}&select=id,user_id,legal_name,tax_number,charge_taxes,tax_rates`);
       if (!prov) return res.status(404).json({ error: "provider_not_found" });
       if (!isAdmin && prov.user_id !== user.id)
         return res.status(403).json({ error: "provider_only" });
       if (req.body.action === "provider_tax_get")
-        return res.status(200).json({ tax_number: prov.tax_number || "",
+        return res.status(200).json({ legal_name: prov.legal_name || "",
+          tax_number: prov.tax_number || "",
           charge_taxes: !!prov.charge_taxes, tax_rates: prov.tax_rates || [] });
+      const legalName = String(req.body.legal_name || "").trim().slice(0, 160);
       const taxNumber = String(req.body.tax_number || "").trim().slice(0, 32);
       const chargeTaxes = !!req.body.charge_taxes;
+      if (chargeTaxes && !legalName)
+        return res.status(400).json({ error: "legal_name_required",
+          message: "Enter the legal / company name that must appear on customer invoices to charge taxes." });
       if (chargeTaxes && !taxNumber)
         return res.status(400).json({ error: "tax_number_required",
           message: "Enter your tax number to charge taxes." });
@@ -417,13 +424,55 @@ export default async function handler(req, res) {
         .map((x) => ({ label: String(x.label || "").slice(0, 16),
           rate: Math.min(30, Math.max(0, Number(x.rate) || 0)) }))
         .filter((x) => x.label);
-      await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
-        body: { tax_number: taxNumber || null, charge_taxes: chargeTaxes,
-          tax_rates: rates } });
+      try {
+        await db(`provider_profiles?id=eq.${prov.id}`, { method: "PATCH",
+          body: { legal_name: legalName || null, tax_number: taxNumber || null,
+            charge_taxes: chargeTaxes, tax_rates: rates } });
+      } catch (e) {
+        if (!/legal_name/.test(e.message || "")) throw e;
+        return res.status(503).json({ error: "migration_pending",
+          message: "Tax invoicing update is being installed — please try again shortly." });
+      }
       return res.status(200).json({ ok: true });
     } catch (e) {
       console.error("provider tax failed", e);
       return res.status(500).json({ error: "tax_failed" });
+    }
+  }
+  // Province-desk tax profile: the legal/company name + tax number
+  // behind the desk's 25% share (e.g. the school/company that must
+  // remit the tax in that share). Desk identity (bc@/on@), an interim
+  // holder named on the provinces row, or platform admin may edit.
+  if (["desk_tax_get", "desk_tax_update"].includes(req.body?.action)) {
+    try {
+      const code = String(req.body.province || "").trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(code))
+        return res.status(400).json({ error: "invalid_province" });
+      const [me] = await db(`profiles?id=eq.${user.id}&select=role,email,province_admin_code`);
+      const [row] = await db(
+        `provinces?code=eq.${code}&select=code,admin_user_id,admin_email,legal_name,tax_number`);
+      if (!row) return res.status(404).json({ error: "province_not_found" });
+      const mine = me?.role === "platform_admin" || row.admin_user_id === user.id ||
+        String(row.admin_email || "").toLowerCase() === String(user.email || "").toLowerCase() ||
+        me?.province_admin_code === code;
+      if (!mine) return res.status(403).json({ error: "desk_only" });
+      if (req.body.action === "desk_tax_get")
+        return res.status(200).json({ province: code,
+          legal_name: row.legal_name || "", tax_number: row.tax_number || "" });
+      const legalName = String(req.body.legal_name || "").trim().slice(0, 160);
+      const taxNumber = String(req.body.tax_number || "").trim().slice(0, 32);
+      if (taxNumber && !legalName)
+        return res.status(400).json({ error: "legal_name_required",
+          message: "Enter the legal / company name for this desk's tax profile." });
+      await db(`provinces?code=eq.${code}`, { method: "PATCH",
+        body: { legal_name: legalName || null, tax_number: taxNumber || null } });
+      return res.status(200).json({ ok: true, province: code });
+    } catch (e) {
+      console.error("desk tax failed", e);
+      return res.status(500).json({ error: "desk_tax_failed",
+        message: /legal_name|tax_number/.test(e.message || "")
+          ? "Tax invoicing update is being installed — please try again shortly."
+          : "Desk tax profile couldn't be saved. Please try again." });
     }
   }
   if (["admin_add_provider","admin_relink_provider"].includes(req.body?.action)) {

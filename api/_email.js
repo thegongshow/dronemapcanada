@@ -106,6 +106,17 @@ export function welcomeProviderEmail({ name, city, province }) {
   return { subject, html, text };
 }
 
+// Supplier of the service for invoicing: provider/school legal name
+// + tax number snapshotted on the booking. Drone Map Canada is the
+// booking marketplace, not the seller, and has no tax number shown.
+function supplierOf(b) {
+  return {
+    name: b.supplier_name || b.provider_name || "—",
+    taxNumber: b.supplier_tax_number || "",
+    place: [b.supplier_city || b.city, b.supplier_province || b.province]
+      .filter(Boolean).join(", "),
+  };
+}
 function taxRows(booking) {
   const lines = Array.isArray(booking.tax_breakdown) ? booking.tax_breakdown : [];
   return lines.map((l) => [`${l.label} (${l.rate}%)`, money(l.cents)]);
@@ -115,7 +126,10 @@ function taxRows(booking) {
 function receiptPdf(b){
   const clean=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e]/g,"-").replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
   // PDF labels are bilingual; clean() strips accents for the Type1 font.
+  const sup=supplierOf(b);
   const lines=[
+    ["Supplier / Fournisseur",sup.name],
+    ...(sup.taxNumber?[["Tax number / No de taxe",sup.taxNumber]]:[]),
     ["Service / Service",b.service_title||"-"],["Reviewer / Examinateur",b.provider_name||"-"],
     ["Location / Lieu",[b.city,b.province].filter(Boolean).join(", ")||"-"],
     ["Date / Date",b.scheduled_date||"-"],["Start time / Heure de debut",String(b.scheduled_time||"").slice(0,5)],
@@ -126,7 +140,7 @@ function receiptPdf(b){
   let y=690; let content=`0.043 0.106 0.180 rg 0 742 612 50 re f\n0.008 0.518 0.780 rg 48 756 34 24 re f\n1 1 1 rg BT /F2 11 Tf 58 764 Td (D) Tj ET\nBT /F2 20 Tf 96 762 Td (Drone Map Canada) Tj ET\n0.063 0.137 0.227 rg BT /F2 22 Tf 48 712 Td (Booking receipt / Recu de reservation) Tj ET\n0.322 0.420 0.502 rg BT /F1 11 Tf 48 ${y} Td (Payment held in escrow until your session is completed.) Tj ET\nBT /F1 11 Tf 48 ${y-18} Td (Paiement conserve en fiducie jusqu'a la fin de votre seance.) Tj ET\n`;
   y-=46;
   for(const [k,v] of lines){content+=`0.835 0.886 0.937 RG 48 ${y-8} m 564 ${y-8} l S\n0.322 0.420 0.502 rg BT /F1 11 Tf 48 ${y} Td (${clean(k)}) Tj ET\n0.063 0.137 0.227 rg BT /F2 11 Tf 390 ${y} Td (${clean(v).slice(0,42)}) Tj ET\n`;y-=30;}
-  content+=`0.322 0.420 0.502 rg BT /F1 10 Tf 48 ${y-10} Td (Drone Map Canada - dronemapcanada.ca - hello@dronemapcanada.ca) Tj ET\n`;
+  content+=`0.322 0.420 0.502 rg BT /F1 10 Tf 48 ${y-10} Td (Booked and paid through Drone Map Canada (marketplace) - dronemapcanada.ca) Tj ET\nBT /F1 10 Tf 48 ${y-26} Td (Reserve et paye via Drone Map Canada (place de marche) - hello@dronemapcanada.ca) Tj ET\n`;
   const objs=[
    `<< /Type /Catalog /Pages 2 0 R >>`,
    `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,
@@ -145,8 +159,10 @@ export function bookingReceiptEmail({ booking }) {
   const b = booking;
   const subject = `Receipt / Reçu: ${b.service_title || "Drone Map Canada booking / réservation Drone Map Canada"}`;
   const html = layout("Booking confirmed — receipt", `
-    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed. A branded PDF receipt is attached.</p>
+    <p>Thanks${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Your payment is received and held in escrow until your review is completed. A PDF receipt/invoice is attached. The supplier of your service is shown below; Drone Map Canada is the booking marketplace through which you booked and paid.</p>
     ${rows([
+      ["Supplier", supplierOf(b).name],
+      ...(supplierOf(b).taxNumber ? [["Supplier tax number (GST/HST)", supplierOf(b).taxNumber]] : []),
       ["Service", b.service_title || "—"],
       ["Reviewer", b.provider_name || "—"],
       ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
@@ -163,8 +179,10 @@ export function bookingReceiptEmail({ booking }) {
       : `<p style="color:${MUTED}">You booked as a guest — no account needed. If you'd like to track this booking or leave a review later, you can optionally create an account using this same email address and the booking will appear in My bookings.</p>
     ${btn("Create an account (optional)", "/register")}`}`,
   "Réservation confirmée — reçu", `
-    <p>Merci${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Votre paiement a été reçu et est conservé en fiducie jusqu'à la fin de votre revue. Un reçu PDF aux couleurs de Drone Map Canada est joint à ce courriel.</p>
+    <p>Merci${b.candidate_name ? `, ${esc(b.candidate_name)}` : ""}. Votre paiement a été reçu et est conservé en fiducie jusqu'à la fin de votre revue. Un reçu/facture PDF est joint à ce courriel. Le fournisseur de votre service est indiqué ci-dessous; Drone Map Canada est la place de marché par laquelle vous avez réservé et payé.</p>
     ${rows([
+      ["Fournisseur", supplierOf(b).name],
+      ...(supplierOf(b).taxNumber ? [["Numéro de taxe du fournisseur (TPS/TVH)", supplierOf(b).taxNumber]] : []),
       ["Service", b.service_title || "—"],
       ["Examinateur", b.provider_name || "—"],
       ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
@@ -180,7 +198,8 @@ export function bookingReceiptEmail({ booking }) {
     ${b.candidate_id ? btn("Voir mes réservations", "/bookings")
       : `<p style="color:${MUTED}">Vous avez réservé à titre d'invité — aucun compte n'est requis. Si vous souhaitez suivre cette réservation ou laisser un avis plus tard, vous pouvez, si vous le voulez, créer un compte avec cette même adresse courriel et la réservation apparaîtra dans Mes réservations.</p>
     ${btn("Créer un compte (facultatif)", "/register")}`}`);
-  const text = `Receipt — ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings\n\n--- Français ---\nReçu — ${b.service_title} avec ${b.provider_name}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}. Total payé : ${money(b.total_cents)} (conservé en fiducie jusqu'à la fin de la séance). ${siteUrl()}/bookings`;
+  const supT = supplierOf(b);
+  const text = `Receipt/invoice — Supplier: ${supT.name}${supT.taxNumber ? ` (tax number ${supT.taxNumber})` : ""}. ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings\n\n--- Français ---\nReçu — ${b.service_title} avec ${b.provider_name}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}. Total payé : ${money(b.total_cents)} (conservé en fiducie jusqu'à la fin de la séance). ${siteUrl()}/bookings`;
   return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)}] };
 }
 

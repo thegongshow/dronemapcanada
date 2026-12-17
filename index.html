@@ -1132,7 +1132,7 @@ let DB;
 try{DB=JSON.parse(localStorage.getItem(DB_KEY))||initialDB();}catch(e){DB=initialDB();}
 PROVIDERS=DB.providers;SERVICES=DB.services;
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;
-  try{const cleanProviders=PROVIDERS.map(({taxNumber,invitedEmail,pilotCertificate,...rest})=>rest);
+  try{const cleanProviders=PROVIDERS.map(({taxNumber,legalName,invitedEmail,pilotCertificate,...rest})=>rest);
     const copy=SB_LIVE?{...DB,providers:cleanProviders,users:[],sessionEmail:null,bookings:[],payouts:[],reviews:[]}:DB;
     localStorage.setItem(DB_KEY,JSON.stringify(copy));}catch(e){}}
 saveDB();
@@ -1266,7 +1266,7 @@ function mapProviderRow(r){return {id:r.id,userId:r.user_id||null,invitedEmail:r
   verified:!!r.verified,suspended:!!r.suspended,rating:Number(r.rating)||0,reviews:r.review_count||0,
   avatarUrl:r.avatar_url||"",credentials:r.credentials||[],languages:r.languages||["English"],serviceArea:r.service_area||"",
   availability:normalizeAvailability(r.availability),pilotCertificate:r.pilot_certificate||"",rocAExaminer:!!r.roc_a_examiner,
-  taxNumber:r.tax_number||"",chargeTaxes:!!r.charge_taxes,taxRates:r.tax_rates||[]};}
+  taxNumber:r.tax_number||"",legalName:r.legal_name||"",chargeTaxes:!!r.charge_taxes,taxRates:r.tax_rates||[]};}
 function mapServiceRow(r,provById){const p=provById[r.provider_id]||{};
   return {id:r.id,providerId:r.provider_id,providerUserId:r.provider_user_id||null,title:r.title,
   category:CAT_LABEL[r.service_type]||r.service_type,price:Math.round(r.price_cents/100),priceCents:r.price_cents,
@@ -3580,9 +3580,10 @@ function viewStudio(params){
       <div class="field full"><label for="pfBio">Bio</label><textarea id="pfBio">${esc(p.bio)}</textarea></div>
     </div>
     <h3 style="margin:22px 0 6px">Taxes</h3>
-    <p class="fine" style="margin-bottom:12px">If you have a GST/HST (or PST/QST) number and must collect tax, turn this on. Rates default for ${esc(provName(p.province))} — edit them if yours differ. Tax shows in checkout and receipts. The 70/25/5 split applies to your price plus tax, with no platform booking fee charged to the candidate: your 70% share includes 70% of the tax collected, the provincial admin's 25% share includes 25% of the tax, and the platform retains 5% (covering Stripe processing fees, with any remainder accruing to the platform); you and the provincial admin are each responsible for remitting the tax in your share.</p>
+    <p class="fine" style="margin-bottom:12px">If you have a GST/HST (or PST/QST) number and must collect tax, turn this on. Rates default for ${esc(provName(p.province))} — edit them if yours differ. Your legal/company name and tax number below are the supplier shown on the candidate's receipt/invoice — Drone Map Canada is the booking marketplace, not the seller. Tax shows in checkout and receipts. The 70/25/5 split applies to your price plus tax, with no platform booking fee charged to the candidate: your 70% share includes 70% of the tax collected, the provincial admin's 25% share includes 25% of the tax, and the platform retains 5% (covering Stripe processing fees, with any remainder accruing to the platform); you and the provincial admin are each responsible for remitting the tax in your share.</p>
     <div class="form-grid">
       <div class="field"><label><input type="checkbox" id="pfChargeTax" style="width:auto" ${p.chargeTaxes?"checked":""}> Charge taxes on my services</label></div>
+      <div class="field"><label for="pfLegalName">Legal / company name for invoices</label><input id="pfLegalName" type="text" maxlength="160" value="${esc(p.legalName||"")}" placeholder="e.g. Precision RPAS Thermal Ltd."></div>
       <div class="field"><label for="pfTaxNumber">Tax number (GST/HST)</label><input id="pfTaxNumber" type="text" value="${esc(p.taxNumber||"")}" placeholder="e.g. 123456789RT0001"></div>
       ${providerTaxRates(p).map((t,i)=>`<div class="field"><label>${esc(t.label)} rate %</label>
         <input class="pfTaxRate" data-label="${esc(t.label)}" type="number" step="0.001" min="0" value="${t.rate}"></div>`).join("")}
@@ -3596,10 +3597,10 @@ function viewStudio(params){
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();if(tab==="records")wireRecords(myBookings,{id:"studioRecords",privateContact:true});
   if(tab==="profile"&&SB_LIVE)sbApi("/api/claim-provider",{action:"provider_tax_get",provider_id:p.id})
-    .then(r=>{if(!r)return;p.taxNumber=r.tax_number||"";p.chargeTaxes=!!r.charge_taxes;
+    .then(r=>{if(!r)return;p.legalName=r.legal_name||"";p.taxNumber=r.tax_number||"";p.chargeTaxes=!!r.charge_taxes;
       if(r.tax_rates&&r.tax_rates.length)p.taxRates=r.tax_rates;
-      const tn=$("#pfTaxNumber"),ct=$("#pfChargeTax");
-      if(tn)tn.value=p.taxNumber;if(ct)ct.checked=p.chargeTaxes;})
+      const tn=$("#pfTaxNumber"),ct=$("#pfChargeTax"),ln=$("#pfLegalName");
+      if(ln)ln.value=p.legalName;if(tn)tn.value=p.taxNumber;if(ct)ct.checked=p.chargeTaxes;})
     .catch(()=>{});
   const add=$("#svcAdd");if(add)add.addEventListener("click",async()=>{
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
@@ -3764,8 +3765,9 @@ function viewStudio(params){
   }
   const pf=$("#profileForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();
     p.name=$("#pfName").value.trim();p.city=$("#pfCity").value.trim();p.industrySince=+$("#pfIndustrySince").value||null;p.reviewerSince=+$("#pfReviewerSince").value||null;p.years=yearsSince(p.reviewerSince)||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();p.pilotCertificate=$("#pfCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";p.credentials=["Transport Canada Flight Reviewer",$("#pfCert").value,...(p.rocAExaminer?["ROC-A Examiner"]:[])];
-    p.chargeTaxes=$("#pfChargeTax").checked;p.taxNumber=$("#pfTaxNumber").value.trim();
+    p.chargeTaxes=$("#pfChargeTax").checked;p.legalName=$("#pfLegalName").value.trim();p.taxNumber=$("#pfTaxNumber").value.trim();
     p.taxRates=[...document.querySelectorAll(".pfTaxRate")].map(i=>({label:i.dataset.label,rate:+i.value||0}));
+    if(p.chargeTaxes&&!p.legalName)return toast("Enter the legal / company name that must appear on customer invoices to charge taxes.");
     if(p.chargeTaxes&&!p.taxNumber)return toast("Enter your tax number to charge taxes.");
     SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.city=p.city);
     if(SB_LIVE){
@@ -3777,7 +3779,7 @@ function viewStudio(params){
           years_experience:p.years,service_area:p.serviceArea,bio:p.bio}).eq("id",p.id));
       if(error)return toast(error.message);
       try{await sbApi("/api/claim-provider",{action:"provider_tax_update",provider_id:p.id,
-        tax_number:p.taxNumber,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates});}
+        legal_name:p.legalName,tax_number:p.taxNumber,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates});}
       catch(e){return toast(e.message||"Tax settings couldn't be saved. Please try again.");}
     }
     saveDB();toast("Profile & tax settings saved.");render();});
@@ -3792,6 +3794,7 @@ Object.assign(FR,{
 "Send an email invitation with a sign-up link to anyone in your province — a pilot (candidate), a reviewer, or a provincial admin for your province. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.":"Envoyez une invitation par courriel avec un lien d’inscription à toute personne de votre province — un pilote (candidat), un évaluateur ou un administrateur provincial pour votre province. Son rôle s’applique automatiquement lorsqu’il s’inscrit avec cette adresse courriel. Les administrateurs provinciaux reçoivent aussi le courriel sécurisé de liaison bancaire pour leur part de 25 %.",
 " This hands your province desk — including the 25% provincial share — over to them.":" Cela leur transfère votre bureau provincial, y compris la part provinciale de 25 %."});
 FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Dossiers en $1"]);
+Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entreprise pour les factures", "Legal / company name": "Nom légal / de l’entreprise", "Desk tax profile": "Profil fiscal du bureau", "Save desk tax profile": "Enregistrer le profil fiscal du bureau", "Desk tax profile saved.": "Profil fiscal du bureau enregistré.", "Enter the legal / company name that must appear on customer invoices to charge taxes.": "Entrez le nom légal / de l’entreprise qui doit figurer sur les factures des clients pour facturer des taxes.", "Enter the legal / company name for this desk's tax profile.": "Entrez le nom légal / de l’entreprise pour le profil fiscal de ce bureau.", "Supplier name on receipts": "Nom du fournisseur sur les reçus"});
 function inviteFormHTML(scopeProv){
   return `<form class="panel" id="inviteForm" style="max-width:640px">
       <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>
@@ -3854,6 +3857,13 @@ function viewProvinceDesk(){
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
     ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
     <h2 style="margin-top:28px">Records in ${esc(provName(prov))}</h2>${recordsPanel(bookings,{id:"provinceRecords",showProvider:true})}
+    <form class="panel" id="deskTaxForm" style="margin-top:28px;max-width:680px"><h3 style="margin-bottom:6px">Desk tax profile</h3>
+    <p class="fine" style="margin-bottom:12px">Legal/company name and tax number for the school/company behind this desk. Your 25% share includes 25% of any tax collected on ${esc(provName(prov))} bookings, and you are responsible for remitting that tax. Customer receipts show the provider/school as supplier; this profile is your desk's tax record.</p>
+    <div class="form-grid">
+      <div class="field"><label for="deskLegalName">Legal / company name</label><input id="deskLegalName" type="text" maxlength="160" placeholder="e.g. Precision RPAS Thermal Ltd."></div>
+      <div class="field"><label for="deskTaxNumber">Tax number (GST/HST)</label><input id="deskTaxNumber" type="text" placeholder="e.g. 123456789RT0001"></div>
+    </div>
+    <div class="row-actions"><button class="btn" type="submit">Save desk tax profile</button></div></form>
     ${payoutSetupPanel("province_admin")}
     <h2 style="margin-top:28px">Payouts</h2>${payoutTable(payouts)}
     <h2 style="margin-top:28px">Reviews in ${esc(provName(prov))}</h2>
@@ -3862,6 +3872,15 @@ function viewProvinceDesk(){
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
     </div>`;
   wirePayoutSetup();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  if(SB_LIVE)sbApi("/api/claim-provider",{action:"desk_tax_get",province:prov})
+    .then(r=>{const ln=$("#deskLegalName"),tn=$("#deskTaxNumber");
+      if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";}).catch(()=>{});
+  const dtf=$("#deskTaxForm");if(dtf)dtf.addEventListener("submit",async e=>{e.preventDefault();
+    const legal_name=$("#deskLegalName").value.trim(),tax_number=$("#deskTaxNumber").value.trim();
+    if(tax_number&&!legal_name)return toast("Enter the legal / company name for this desk's tax profile.");
+    try{if(SB_LIVE)await sbApi("/api/claim-provider",{action:"desk_tax_update",province:prov,legal_name,tax_number});
+      toast("Desk tax profile saved.");}
+    catch(err){toast(err.message||"Desk tax profile couldn't be saved.");}});
   if(SB_LIVE&&sbProfile&&sbProfile.role==="province_admin")wireInviteForm(prov);
   const ds=$("#deskSearch");if(ds)ds.addEventListener("input",()=>{
     const q=ds.value.toLowerCase();
@@ -4001,6 +4020,7 @@ function viewPlatform(params){
         <div class="field"><label for="apCert">Pilot Certificate</label><select id="apCert"><option>Advanced Operations with Flight Reviewer Rating</option><option>Level 1 Complex with Flight Reviewer Rating</option></select></div>
         <div class="field"><label for="apIndustrySince">In industry since (year)</label><input id="apIndustrySince" type="number" min="1950" max="2100" placeholder="e.g. 2015"></div>
         <div class="field"><label for="apReviewerSince">Reviewing / training since (year)</label><input id="apReviewerSince" type="number" min="1950" max="2100" placeholder="e.g. 2020"></div>
+        <div class="field"><label for="apLegalName">Legal / company name for invoices</label><input id="apLegalName" type="text" maxlength="160" placeholder="Supplier name on receipts"></div>
         <div class="field"><label for="apTaxNumber">Tax number (optional)</label><input id="apTaxNumber" type="text" placeholder="GST/HST number"></div>
         <div class="field"><label><input type="checkbox" id="apChargeTax" style="width:auto"> Charges taxes</label></div>
         <div class="field full"><label><input type="checkbox" id="apRoca" style="width:auto"> Authorized ROC-A examiner</label></div>
@@ -4226,6 +4246,7 @@ function viewPlatform(params){
           industry_since_year:+$("#apIndustrySince").value||null,
           reviewer_since_year:+$("#apReviewerSince").value||null,
           pilot_certificate:cert,roc_a_examiner:$("#apRoca").checked,
+          legal_name:$("#apLegalName").value.trim(),
           tax_number:$("#apTaxNumber").value.trim(),
           charge_taxes:$("#apChargeTax").checked,
           tax_rates:defaultTaxRates(prov)});
@@ -4245,6 +4266,7 @@ function viewPlatform(params){
     const prof={id:uid(),name,city,province:prov,lat:pp[2],lng:pp[3],
       bio:$("#apBio").value.trim()||"Transport Canada flight reviewer.",
       years:+$("#apYears").value||0,verified:true,rating:0,reviews:0,invitedEmail:email,userId:null,
+      legalName:$("#apLegalName").value.trim(),
       taxNumber:$("#apTaxNumber").value.trim(),chargeTaxes:$("#apChargeTax").checked,taxRates:defaultTaxRates(prov),
       credentials:["Transport Canada Flight Reviewer",$("#apCert").value,...($("#apRoca").checked?["ROC-A Examiner"]:[])],
       languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))};
