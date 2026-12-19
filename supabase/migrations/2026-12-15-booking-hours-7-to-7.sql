@@ -6,7 +6,7 @@ update public.provider_profiles
 set availability = (
   select coalesce(jsonb_agg(
     jsonb_build_object('day', (x->>'day')::int,
-                       'start', '09:00', 'end', '21:00')
+                       'start', '07:00', 'end', '19:00')
     order by (x->>'day')::int), '[]'::jsonb)
   from jsonb_array_elements(availability) as x
   where (x->>'day') ~ '^[0-6]$'
