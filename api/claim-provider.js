@@ -19,6 +19,7 @@ import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_
 import { listSchools, adminSchoolSave, adminSchoolDelete,
   providerSchoolUpdate, mySchools } from "./_schools.js";
 import { logAudit, handleAudit } from "./_audit.js";
+import { handleMessages } from "./_messages.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
   confirmAvailability } from "./_onboarding.js";
@@ -974,6 +975,8 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "onboarding_failed" });
     }
   }
+  if (String(req.body?.action || "").startsWith("msg_"))
+    return handleMessages(req, res, user);
   if (["admin_audit_list","admin_audit_log"].includes(req.body?.action)) {
     try { return await handleAudit(req, res, user); }
     catch (e) { console.error("audit failed", e);

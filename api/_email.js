@@ -846,3 +846,22 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
   const text = `${subject}. ${b.service_title || "Session"} with ${newProviderName}, ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total paid unchanged: ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}\n\n--- Français ---\n${titleFr} : ${b.service_title || "Séance"} avec ${newProviderName}, le ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total payé inchangé : ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}`;
   return { subject, html, text };
 }
+
+// New in-account message notification: no message body in email,
+// just who it's from and a link to the inbox (bell icon).
+export function newMessageEmail({ name, fromLabel, conversationId }) {
+  const path = `/messages${conversationId ? `?c=${conversationId}` : ""}`;
+  const subject = "New message on Drone Map Canada / Nouveau message sur Drone Map Canada";
+  const html = layout("You have a new message", `
+    <p>Hi${name ? ` ${esc(name)}` : ""},</p>
+    <p><strong>${esc(fromLabel || "Drone Map Canada")}</strong> sent you a message in your Drone Map Canada account. Sign in and tap the bell icon to read and reply.</p>
+    ${btn("Read your message", path)}
+    <p style="color:${MUTED}">For your privacy, the message itself stays in your account — it isn't included in this email.</p>`,
+  "Vous avez un nouveau message", `
+    <p>Bonjour${name ? ` ${esc(name)}` : ""},</p>
+    <p><strong>${esc(fromLabel || "Drone Map Canada")}</strong> vous a envoyé un message dans votre compte Drone Map Canada. Connectez-vous et touchez l'icône de cloche pour le lire et répondre.</p>
+    ${btn("Lire votre message", path)}
+    <p style="color:${MUTED}">Pour votre confidentialité, le message reste dans votre compte — il n'est pas inclus dans ce courriel.</p>`);
+  const text = `You have a new message from ${fromLabel || "Drone Map Canada"} in your Drone Map Canada account: ${siteUrl()}${path}\n\n--- Français ---\nVous avez un nouveau message de ${fromLabel || "Drone Map Canada"} dans votre compte Drone Map Canada : ${siteUrl()}${path}`;
+  return { subject, html, text };
+}
