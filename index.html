@@ -1860,6 +1860,15 @@ function normalizeServiceAreas(list,cap=ADMIN_AREA_CAP){
    does not mean they already have a pin there (universal rule), so
    home is never treated as an existing service pin. */
 const storedServiceAreas=p=>normalizeServiceAreas(p&&p.serviceAreas);
+/* Single source of truth for pins: union every known copy of a
+   provider's service areas (public catalogue, own-profile row, desk
+   list) so no view can shrink the list. Scott's reviewer sign-in
+   merged an own-profile row whose service_areas came back empty and
+   wiped his 21 public pins from the homepage/panel, while the
+   province desk (server list) still showed them. Union + alphabetical,
+   never overwrite with a shorter list. */
+const unionServiceAreas=(...lists)=>normalizeServiceAreas(
+  lists.flatMap(l=>Array.isArray(l)?l:[]),ADMIN_AREA_CAP);
 function providerAreas(p){
   if(!p)return [];
   const homeParsed=parseCityProvince(p.city,p.province);
@@ -2148,7 +2157,9 @@ function mergeMyProvider(){
   if(i>=0){PROVIDERS[i].verified=MY_PROVIDER.verified;
     PROVIDERS[i].suspended=MY_PROVIDER.suspended;
     if(MY_PROVIDER.avatarUrl)PROVIDERS[i].avatarUrl=MY_PROVIDER.avatarUrl;
-    if(MY_PROVIDER.serviceAreas)PROVIDERS[i].serviceAreas=MY_PROVIDER.serviceAreas;}
+    const union=unionServiceAreas(PROVIDERS[i].serviceAreas,
+      MY_PROVIDER.serviceAreas);
+    PROVIDERS[i].serviceAreas=union;MY_PROVIDER.serviceAreas=union;}
   else PROVIDERS.push(MY_PROVIDER);
   if(Array.isArray(MY_SERVICES)){
     const byId={};PROVIDERS.forEach(x=>byId[x.id]=x);
@@ -5152,7 +5163,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bb"});
+      customAttribution:"Build 2026-12-20bc"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6816,7 +6827,7 @@ function serviceAreasPanelHTML(p){
     </div>
     <div class="row-actions"><button type="button" class="btn" id="saAdd">Add service area pin</button></div></div>`;
 }
-async function saveServiceAreas(p,areas,deskProvince,existingAreas){
+async function saveServiceAreas(p,areas,deskProvince,existingAreas,removedAreas){
   /* Desk saves (provincial/platform admin) cap at 30; My Dashboard
      self-service caps at 12 (30 for provincial admins). A
      removal-only list longer than the cap is kept whole so
@@ -6827,7 +6838,8 @@ async function saveServiceAreas(p,areas,deskProvince,existingAreas){
   if(SB_LIVE){
     const res=await sbApi("/api/claim-provider",
       {action:"provider_service_areas_update",provider_id:p.id,
-       areas:clean,...(deskProvince?{province:deskProvince}:{})});
+       areas:clean,removed:normalizeServiceAreas(removedAreas||[],ADMIN_AREA_CAP),
+       ...(deskProvince?{province:deskProvince}:{})});
     return normalizeServiceAreas(res.service_areas,ADMIN_AREA_CAP);
   }
   if(deskProvince)return normalizeServiceAreas([
@@ -6838,10 +6850,12 @@ async function saveServiceAreas(p,areas,deskProvince,existingAreas){
 function wireServiceAreasPanel(p){
   const panel=$("#serviceAreasPanel");if(!panel)return;
   wireCityPlaceholder($("#saProv"),$("#saCity"));
-  const apply=async areas=>{
+  const apply=async (areas,removed)=>{
     try{
-      p.serviceAreas=await saveServiceAreas(p,areas);
+      p.serviceAreas=await saveServiceAreas(p,areas,null,null,removed||[]);
       if(MY_PROVIDER&&MY_PROVIDER.id===p.id)MY_PROVIDER.serviceAreas=p.serviceAreas;
+      const local=providerById(p.id);
+      if(local&&local!==p)local.serviceAreas=p.serviceAreas;
       saveDB();markSaved("pins");toast("Saved ✓ Service area pins saved.");render();
     }catch(err){toast(err.message||"Service area pins couldn't be saved.");}
   };
@@ -6864,8 +6878,8 @@ function wireServiceAreasPanel(p){
   panel.querySelectorAll("[data-sa-remove]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       const extra=storedServiceAreas(p);
-      extra.splice(+btn.dataset.saRemove,1);
-      btn.disabled=true;await apply(extra);
+      const removed=extra.splice(+btn.dataset.saRemove,1);
+      btn.disabled=true;await apply(extra,removed);
     }));
 }
 /* Province desk: add/remove service-area pins in this province for
@@ -6904,6 +6918,7 @@ function wireDeskServiceAreas(prov){
       r.service_areas=saved;
       const local=providerById(r.id);
       if(local)local.serviceAreas=saved;
+      if(MY_PROVIDER&&MY_PROVIDER.id===r.id)MY_PROVIDER.serviceAreas=saved;
       saveDB();
       const other=areas.find(a=>a.province!==prov);
       toast(other?"Pin saved for "+r.name+" in "+other.city+", "+
@@ -7067,7 +7082,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bb"});
+      customAttribution:"Build 2026-12-20bc"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

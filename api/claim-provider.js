@@ -547,7 +547,21 @@ async function providerServiceAreasUpdate(req, res, user) {
         !submitted.some((x) => samePin(x, a))),
       ...submitted];
   } else if (isAdmin || isOwn) {
-    areas = sanitizeServiceAreas(req.body.areas);
+    // Merge, never blindly replace: a stale/empty panel copy must not
+    // wipe pins added from the province desk or another session.
+    // Only pins the client explicitly lists in `removed` come off.
+    const current = await fetchServiceAreas(prov.id);
+    const removed = sanitizeServiceAreas(req.body.removed);
+    const isRemoved = (a) => removed.some((x) =>
+      x.province === a.province &&
+      x.city.toLowerCase() === a.city.toLowerCase());
+    const submitted = sanitizeServiceAreas(req.body.areas)
+      .filter((a) => !isRemoved(a));
+    const seen = new Set(submitted.map((a) =>
+      a.city.toLowerCase() + "|" + a.province));
+    areas = [...submitted, ...current.areas.filter((a) =>
+      !isRemoved(a) &&
+      !seen.has(a.city.toLowerCase() + "|" + a.province))];
   } else {
     return res.status(403).json({ error: "desk_only",
       message: "Service area pins can only be managed for your own province." });
