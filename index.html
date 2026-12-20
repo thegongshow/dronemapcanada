@@ -1507,6 +1507,7 @@ header{overflow:visible}
 .cal-nav:hover:not(:disabled){background:#16324f;color:#fff}
 .cal-nav:disabled{opacity:.3;cursor:not-allowed}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal-days{grid-template-rows:repeat(6,40px)}
 .cal-dows{margin-bottom:5px}
 .cal-dows span{text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;color:#8fb3cc;padding:2px 0}
 .cal-day{height:40px;border-radius:8px;border:1px solid #284763;background:#102a44;color:#eef7ff;font:inherit;font-weight:600;font-size:14px;cursor:pointer;padding:0}
@@ -1517,7 +1518,7 @@ header{overflow:visible}
 .cal-day.unavail{text-decoration:line-through}
 .cal-blank{height:40px}
 .cal-horizon{margin-top:8px}
-@media(max-width:420px){.booking-cal{padding:10px}.cal-day,.cal-blank{height:38px}.cal-grid{gap:4px}}
+@media(max-width:420px){.booking-cal{padding:10px}.cal-day,.cal-blank{height:38px}.cal-grid{gap:4px}.cal-days{grid-template-rows:repeat(6,38px)}}
 </style>
 </head>
 <body>
@@ -4546,7 +4547,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ao"});
+      customAttribution:"Build 2026-12-20ap"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4936,7 +4937,8 @@ function viewService(id,params){
       const isToday=localDateISO(d)===localDateISO(today);
       cells+=`<button type="button" class="cal-day${active?" active":""}${isToday?" today":""}${!avail&&!past&&!beyond?" unavail":""}" data-day="${day}" aria-pressed="${active}" aria-label="${d.toLocaleDateString(locale,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}"${disabled?` disabled title="${past?"That date has passed":"Reviewer not available this day"}"`:""}>${day}</button>`;
     }
-    box.innerHTML=`<div class="cal-head"><button type="button" class="cal-nav" id="calPrev" aria-label="Previous month"${canPrev?"":" disabled"}>\u2039</button><b class="cal-month">${esc(monthName)}</b><button type="button" class="cal-nav" id="calNext" aria-label="Next month"${canNext?"":" disabled"}>\u203a</button></div><div class="cal-grid cal-dows" aria-hidden="true">${dows.map(x=>`<span>${esc(x)}</span>`).join("")}</div><div class="cal-grid">${cells}</div>`;
+    for(let i=first.getDay()+dim;i<42;i++)cells+='<span class="cal-blank" aria-hidden="true"></span>';
+    box.innerHTML=`<div class="cal-head"><button type="button" class="cal-nav" id="calPrev" aria-label="Previous month"${canPrev?"":" disabled"}>\u2039</button><b class="cal-month">${esc(monthName)}</b><button type="button" class="cal-nav" id="calNext" aria-label="Next month"${canNext?"":" disabled"}>\u203a</button></div><div class="cal-grid cal-dows" aria-hidden="true">${dows.map(x=>`<span>${esc(x)}</span>`).join("")}</div><div class="cal-grid cal-days">${cells}</div>`;
     const prev=$("#calPrev"),next=$("#calNext");
     if(prev)prev.addEventListener("click",()=>{calCursor=new Date(y,m-1,1);renderCalendar();});
     if(next)next.addEventListener("click",()=>{calCursor=new Date(y,m+1,1);renderCalendar();});
