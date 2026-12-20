@@ -20,6 +20,7 @@ import { listSchools, adminSchoolSave, adminSchoolDelete,
   providerSchoolUpdate, mySchools } from "./_schools.js";
 import { logAudit, handleAudit } from "./_audit.js";
 import { handleMessages } from "./_messages.js";
+import { handleReferrals } from "./_referrals.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
   confirmAvailability } from "./_onboarding.js";
@@ -979,6 +980,9 @@ export default async function handler(req, res) {
   }
   if (String(req.body?.action || "").startsWith("msg_"))
     return handleMessages(req, res, user);
+  if (["my_referrals", "referral_send", "referral_claim",
+       "admin_invites_list"].includes(req.body?.action))
+    return handleReferrals(req, res, user);
   if (["admin_audit_list","admin_audit_log"].includes(req.body?.action)) {
     try { return await handleAudit(req, res, user); }
     catch (e) { console.error("audit failed", e);

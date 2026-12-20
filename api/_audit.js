@@ -18,9 +18,11 @@ export async function logAudit({ user, role, province, action, target, details }
       actorRole = me?.role || null;
       actorProvince = actorProvince || me?.province_admin_code || null;
     }
-    // Only admins are logged; provider/candidate self-service is not.
+    // Only admins are logged; provider/candidate self-service is
+    // not — except referral invites/signups, which admins track.
     if (!["platform_admin", "province_admin"].includes(actorRole) &&
-        !actorProvince) return;
+        !actorProvince && !String(action).startsWith("referral_"))
+      return;
     await db("admin_audit_log", { method: "POST", body: {
       actor_user_id: user.id,
       actor_email: clean(user.email, 200),

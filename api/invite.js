@@ -195,9 +195,20 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: "no_pending_invite",
           message: "No pending invite for that email — send a new invitation instead. (If the invite was sent before the account-type update, the database migration may still need to run.)" });
       if (deskProvince && pending.province &&
-          pending.province !== deskProvince)
-        return res.status(403).json({ error: "own_province_only",
-          message: `That invite is for ${pending.province}, not your province (${deskProvince}).` });
+          pending.province !== deskProvince) {
+        // Referral from a provider in the desk's province: the
+        // desk may still resend/copy it for tracking follow-up.
+        let referrerProvince = null;
+        if (pending.invited_by) {
+          const [ref] = await db(
+            `provider_profiles?user_id=eq.${pending.invited_by}&select=province`)
+            .catch(() => []);
+          referrerProvince = ref?.province || null;
+        }
+        if (referrerProvince !== deskProvince)
+          return res.status(403).json({ error: "own_province_only",
+            message: `That invite is for ${pending.province}, not your province (${deskProvince}).` });
+      }
       if (deskProvince && pending.role === "platform_admin")
         return res.status(403).json({ error: "platform_admin_only" });
       const { invite_url } = await rotateInviteToken(pending,

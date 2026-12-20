@@ -1400,6 +1400,23 @@ footer{background:linear-gradient(180deg,transparent,#050f1d 18%);border-top:1px
 @media(max-width:1020px){.trust-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.trust-item:nth-child(3){border-left:0}.trust-item:nth-child(n+3){border-top:1px solid rgba(96,150,196,.22)}}
 @media(max-width:560px){.trust-strip{grid-template-columns:minmax(0,1fr);padding:4px 8px}.trust-item{padding:11px 10px}.trust-item+.trust-item{border-left:0;border-top:1px solid rgba(96,150,196,.22)}.trust-item b{white-space:normal}}
 </style>
+<style>/* Single compact search bar above the map (2026-12-20) */
+.search-card{margin:18px 0 14px;border-radius:16px}
+.search-card .field{padding:7px 14px}
+.search-card .field label{font-size:11px;margin-bottom:1px}
+.search-card .field select,.search-card .field input{height:24px;padding:2px 0;font-size:15px}
+.search-btn{min-height:48px;padding:0 26px}
+@media(max-width:640px){.search-card{grid-template-columns:1fr 1fr}.search-card .field{padding:9px 14px}.search-btn{grid-column:1/-1;min-height:48px}}
+</style>
+<style>/* How-it-works + similar boxes: text fully inside (2026-12-20) */
+.steps{align-items:stretch;gap:20px}
+.step{padding:24px;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}
+.step .num{line-height:1}
+.step h3{margin:14px 0 8px}
+.step p{margin:0;line-height:1.55}
+.prep-card,.trust-item,.faq-section .step{height:auto;min-height:0;overflow:hidden;box-sizing:border-box}
+@media(max-width:640px){.steps{grid-template-columns:minmax(0,1fr);gap:14px}.step{padding:20px}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -2330,7 +2347,7 @@ let ADMIN_ACCOUNTS=null,accountsFetchedAt=0,accountTypeSearch="";
 /* Back-end searches persist across re-renders (async panel loads, tab
    switches) like account search already did; each filters only its
    own rows — Providers search must not hide onboarding/account rows. */
-let backendSearch={prov:"",pay:"",rev:"",audit:"",desk:""};
+let backendSearch={prov:"",pay:"",rev:"",audit:"",desk:"",invites:""};
 function wireBackendSearch(sel,key){
   const inp=document.querySelector(sel);if(!inp)return;
   const rowSel={prov:"#provList .prov-row",pay:"[data-payout-row]",rev:".rev-row",
@@ -2475,6 +2492,136 @@ const onboardingMissingLabel=m=>({
   verify:"Not verified yet",suspended:"Suspended",
   services:"No services yet",services_active:"Services paused",
   stripe:"Stripe not linked",tax:"Tax details incomplete"}[m]||m);
+
+/* Refer a friend (My Dashboard -> Profile) + invite tracking
+   (Admin / province desk -> People & onboarding). Server records
+   every invite in role_invites with invited_by = sender, so a
+   referral is attributed to the referring reviewer. */
+let ADMIN_INVITES=null,invitesFetchedAt=0,inviteStatusFilter="all";
+async function sbLoadInvites(force){
+  if(!SB_LIVE||!sbUser||!sbProfile)return;
+  const role=sbProfile.role;
+  if(role!=="platform_admin"&&role!=="province_admin"&&
+     !sbProfile.province_admin_code)return;
+  if(!force&&Date.now()-invitesFetchedAt<30000)return;
+  invitesFetchedAt=Date.now();
+  try{
+    const r=await sbApi("/api/claim-provider",{action:"admin_invites_list"});
+    if(r&&Array.isArray(r.invites)){
+      const before=JSON.stringify(ADMIN_INVITES);ADMIN_INVITES=r;
+      if(JSON.stringify(ADMIN_INVITES)!==before&&
+         /^\/(platform|admin)/.test(location.pathname))render();
+    }
+  }catch(e){console.warn("Invites load failed",e);}
+}
+const inviteStatusBadge=st=>st==="accepted"?'<span class="badge good">Accepted</span>'
+  :st==="expired"?'<span class="badge bad">Expired</span>'
+  :st==="pending"?'<span class="badge warn">Pending</span>'
+  :'<span class="badge">Sent</span>';
+const inviteRoleLabel=r=>({provider:"Reviewer",candidate:"Pilot",
+  province_admin:"Provincial admin",platform_admin:"Platform admin"}[r]||r);
+function invitesTrackingHTML(){
+  const data=ADMIN_INVITES;
+  if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">Invites &amp; referrals</h3><p class="fine">Loading invites…</p></div>`;
+  const rows=data.invites||[],c=data.counts||{};
+  const head=`<h3 style="margin-bottom:6px">Invites &amp; referrals (${rows.length})</h3>
+    <p class="fine" style="margin-bottom:12px">Every invite sent so far — by admins, province desks, and reviewers referring a friend — with who sent it and where it stands.${data.scope&&data.scope!=="all"?" You see your province's invites and referrals from reviewers in your province.":""}${data.migration_pending?" <b>Invite tracking is being installed</b> — historical invites from the activity log still show.":""}</p>
+    <div class="stat-cards stat-cards--4" style="margin-bottom:14px">
+      <div class="stat-card"><b>${c.pending||0}</b><span>Pending</span></div>
+      <div class="stat-card"><b>${c.accepted||0}</b><span>Accepted</span></div>
+      <div class="stat-card"><b>${c.expired||0}</b><span>Expired</span></div>
+      <div class="stat-card"><b>${c.referrals||0}</b><span>Reviewer referrals</span></div></div>
+    <div class="form-grid" style="margin-bottom:12px">
+      <div class="field"><label for="inviteSearch">Search invites</label><input id="inviteSearch" type="search" placeholder="Recipient, sender, province…" value="${esc(backendSearch.invites)}"></div>
+      <div class="field"><label for="inviteStatus">Status</label><select id="inviteStatus">${[["all","All statuses"],["pending","Pending"],["accepted","Accepted"],["expired","Expired"],["referral","Reviewer referrals"]].map(t=>`<option value="${t[0]}" ${inviteStatusFilter===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div>
+    </div>`;
+  if(!rows.length)return `<div class="panel" style="margin-bottom:18px">${head}<p class="fine">No invites sent yet.</p></div>`;
+  return `<div class="panel" style="margin-bottom:18px">${head}<div id="inviteList">`+
+    rows.map(r=>{
+      const when=r.sent_at?new Date(r.sent_at).toLocaleDateString():"";
+      const search=esc([r.email,r.name,r.sent_by_name,r.sent_by_email,r.province,r.role,r.status].filter(Boolean).join(" ").toLowerCase());
+      return `<div class="svc-row prov-row" data-invite-row data-status="${esc(r.status)}" data-referral="${r.is_referral?"1":""}" data-search="${search}">
+      <span class="grow"><b>${esc(r.name||r.email)}</b> ${inviteStatusBadge(r.status)}
+      ${r.is_referral?'<span class="badge good">Referral</span>':""}
+      <span class="badge">${esc(inviteRoleLabel(r.role))}${r.province?" · "+esc(r.province):""}</span><br>
+      <span class="meta">${esc(r.email)} · Sent by <b>${esc(r.sent_by_name||"Drone Map Canada")}</b>${r.sent_by_email&&r.sent_by_name!==r.sent_by_email?" ("+esc(r.sent_by_email)+")":""}${when?" · "+esc(when):""}${r.resent_count?" · resent "+r.resent_count+"×":""}${r.claimed_at?" · accepted "+esc(new Date(r.claimed_at).toLocaleDateString()):""}</span></span>
+      ${r.status==="pending"||r.status==="expired"?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name||r.email)}">Resend invite</button>
+      <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
+      ${isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-invite-remove="${esc(r.email)}" data-onboard-name="${esc(r.name||r.email)}">Remove invite</button>`:""}`:""}
+      </div>`;}).join("")+"</div></div>";
+}
+function wireInvitesTracking(){
+  const apply=()=>{
+    const q=backendSearch.invites.trim().toLowerCase();
+    document.querySelectorAll("[data-invite-row]").forEach(row=>{
+      const okQ=!q||(row.dataset.search||"").includes(q);
+      const okS=inviteStatusFilter==="all"||
+        (inviteStatusFilter==="referral"?row.dataset.referral==="1"
+          :row.dataset.status===inviteStatusFilter);
+      row.style.display=okQ&&okS?"":"none";});
+  };
+  wireBackendSearch("#inviteSearch","invites");
+  const si=$("#inviteSearch");if(si)si.addEventListener("input",apply);
+  const ss=$("#inviteStatus");
+  if(ss)ss.addEventListener("change",()=>{inviteStatusFilter=ss.value;apply();});
+  apply();
+}
+function referPanelHTML(){
+  return `<div class="panel" id="referPanel"><h3 style="margin-bottom:6px">Refer a friend</h3>
+    <p class="fine" style="margin-bottom:12px">Know another flight reviewer or trainer? Send them your personal referral link, or email them an invite from Drone Map Canada — it will say you referred them, and the admins can see they joined through you. They create their account, set their own prices, and get paid after each completed session.</p>
+    <div id="referBody"><p class="fine">Loading your referral link…</p></div></div>`;
+}
+async function wireReferPanel(){
+  const body=$("#referBody");if(!body)return;
+  if(!SB_LIVE){body.innerHTML=`<p class="fine">Referrals are available on the live site once you are signed in.</p>`;return;}
+  let data;
+  try{data=await sbApi("/api/claim-provider",{action:"my_referrals"});}
+  catch(err){body.innerHTML=`<p class="fine">${esc(err.message||"Referrals couldn't be loaded — please try again shortly.")}</p>`;return;}
+  const statusLabel=st=>st==="accepted"?"Accepted ✓":st==="expired"?"Expired":"Pending";
+  body.innerHTML=`
+    <div class="form-grid">
+      <div class="field"><label for="referCode">Your referral code</label><input id="referCode" readonly value="${esc(data.code)}" onclick="this.select()"></div>
+      <div class="field"><label for="referLink">Your referral link</label><input id="referLink" readonly value="${esc(data.link)}" onclick="this.select()"></div>
+    </div>
+    <div class="row-actions"><button type="button" class="btn" id="referCopy">Copy referral link</button>
+    <span class="save-status" id="referCopyStatus"></span></div>
+    <h4 style="margin:20px 0 8px">Email an invite to a friend</h4>
+    <form id="referForm"><div class="form-grid">
+      <div class="field"><label for="referName">Friend's first name</label><input id="referName" type="text" placeholder="e.g. Alex"></div>
+      <div class="field"><label for="referEmail">Friend's email</label><input id="referEmail" type="email" required placeholder="friend@example.ca"></div>
+      <div class="field"><label for="referProv">Their province (optional)</label><select id="referProv"><option value="">Not sure</option>${PROVINCES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select></div>
+    </div>
+    <div class="row-actions"><button class="btn" type="submit" id="referSend">Send referral invite</button>
+    <span class="save-status" id="referSendStatus"></span></div></form>
+    ${data.referrals&&data.referrals.length?`<h4 style="margin:20px 0 8px">Your referrals (${data.referrals.length})</h4>`+
+      data.referrals.map(r=>`<div class="svc-row"><span class="grow"><b>${esc(r.name||r.email)}</b><br><span class="meta">${esc(r.email)}${r.province?" · "+esc(r.province):""}${r.sent_at?" · sent "+esc(new Date(r.sent_at).toLocaleDateString()):""}</span></span><span class="badge ${r.status==="accepted"?"good":r.status==="expired"?"bad":"warn"}">${statusLabel(r.status)}</span></div>`).join("")
+      :`<p class="fine" style="margin-top:16px">No referrals sent yet — your first invite will show here with its status.</p>`}`;
+  applyLanguage();
+  $("#referCopy").addEventListener("click",async()=>{
+    const ok=await copyTextToClipboard(data.link);
+    const st=$("#referCopyStatus");
+    if(st)st.textContent=ok?"Copied ✓":"Copy failed — tap the link box and copy it manually.";
+    toast(ok?"Referral link copied ✓":"Copy failed — tap the link box and copy it manually.");
+  });
+  $("#referForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const btn=$("#referSend"),st=$("#referSendStatus");
+    btn.disabled=true;btn.textContent="Sending…";if(st)st.textContent="";
+    try{
+      const r=await sbApi("/api/claim-provider",{action:"referral_send",
+        name:$("#referName").value.trim(),
+        email:$("#referEmail").value.trim(),
+        province:$("#referProv").value||null});
+      if(st)st.textContent="Sent ✓";
+      toast(r&&r.sent?"Referral invite sent from hello@dronemapcanada.ca ✓":"Referral recorded — the email couldn't be sent, share your referral link instead.",8000);
+      wireReferPanel();
+    }catch(err){
+      if(st)st.textContent=err.message||"Couldn't send — please try again.";
+      toast(err.message||"Couldn't send referral invite.",9000);
+      btn.disabled=false;btn.textContent="Send referral invite";
+    }
+  });
+}
 function incompleteOnboardingHTML(provFilter){
   const data=ADMIN_ONBOARDING;
   if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">New / incomplete provider onboarding</h3><p class="fine">Loading new provider sign-ups…</p></div>`;
@@ -2494,7 +2641,7 @@ function incompleteOnboardingHTML(provFilter){
       ${r.kind==="invite"?"":r.stripe_complete?'<span class="badge good">✓ Stripe linked successfully</span>':'<span class="badge warn">Stripe not linked yet</span>'}
       ${r.stuck_days!=null&&r.stuck_days>=3?`<span class="badge warn">Stuck ${r.stuck_days} days</span>`:""}<br>
       <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.kind==="invite"&&r.invite_sent_at?" · Invite sent "+esc(String(r.invite_sent_at).slice(0,10))+(r.resent_count?" · resent "+r.resent_count+"×":""):r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
-      ${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
+      ${r.referred_by_name?`Referred by <b>${esc(r.referred_by_name)}</b> · `:""}${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
       ${r.kind==="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Resend invite</button>
       <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
       ${isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-invite-remove="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Remove invite</button>`:""}`:""}
@@ -2791,6 +2938,18 @@ async function sbSyncProfile(){
       }
     }
   }catch(e){ /* invite stays claimable on next sign-in */ }
+  /* Referral link attribution: record who referred this account
+     (once; server keeps the first attribution). */
+  try{ const ref=localStorage.getItem("dmc_ref");
+    if(ref){try{const rc=await sbApi("/api/claim-provider",
+        {action:"referral_claim",code:ref});
+        localStorage.removeItem("dmc_ref");
+        if(rc&&rc.referrer_name)toast("Welcome — referred by "+rc.referrer_name+". Your account type is Reviewer / provider.");
+        const pr=await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
+        if(pr.data)sbProfile=pr.data;
+      }catch(e){if(e.code==="unknown_code"||e.code==="invalid_code")
+        localStorage.removeItem("dmc_ref");}}
+  }catch(e){}
   /* Drop a stale invite hint for a different account. */
   try{ const inv=JSON.parse(localStorage.getItem("dmc_invite")||"null");
     if(inv&&inv.email&&sbUser.email&&
@@ -3372,6 +3531,35 @@ Object.assign(FR,{
 "Admin → People & onboarding → Account types":"Administration → Personnes et inscription → Types de compte",
 "resend any time from Admin → People & onboarding → Onboarding":"renvoyez-la en tout temps depuis Administration → Personnes et inscription → Inscription",
 "Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.":"Invitez des gens, suivez les inscriptions incomplètes et gérez les profils d’évaluateurs et les types de compte.",
+"Invites & referrals":"Invitations et recommandations",
+"Refer a friend":"Recommander un ami",
+"Your referral code":"Votre code de recommandation",
+"Your referral link":"Votre lien de recommandation",
+"Copy referral link":"Copier le lien de recommandation",
+"Email an invite to a friend":"Envoyer une invitation à un ami",
+"Friend's first name":"Prénom de l’ami",
+"Friend's email":"Courriel de l’ami",
+"Their province (optional)":"Sa province (facultatif)",
+"Not sure":"Je ne sais pas",
+"Send referral invite":"Envoyer l’invitation",
+"Search invites":"Rechercher les invitations",
+"All statuses":"Tous les statuts",
+"Pending":"En attente",
+"Accepted":"Acceptée",
+"Expired":"Expirée",
+"Reviewer referrals":"Recommandations d’évaluateurs",
+"Referral":"Recommandation",
+"Sent by":"Envoyée par",
+"Referred by":"Recommandé par",
+"No invites sent yet.":"Aucune invitation envoyée pour le moment.",
+"Loading invites…":"Chargement des invitations…",
+"Loading your referral link…":"Chargement de votre lien de recommandation…",
+"Referral link copied ✓":"Lien de recommandation copié ✓",
+"Know another flight reviewer or trainer? Send them your personal referral link, or email them an invite from Drone Map Canada — it will say you referred them, and the admins can see they joined through you. They create their account, set their own prices, and get paid after each completed session.":"Vous connaissez un autre examinateur ou formateur? Envoyez-lui votre lien de recommandation personnel, ou une invitation par courriel de Drone Map Canada — elle indiquera que vous l’avez recommandé, et les administrateurs verront qu’il s’est joint grâce à vous. Il crée son compte, fixe ses propres prix et est payé après chaque séance terminée.",
+"Every invite sent so far — by admins, province desks, and reviewers referring a friend — with who sent it and where it stands.":"Chaque invitation envoyée jusqu’ici — par les administrateurs, les bureaux provinciaux et les évaluateurs qui recommandent un ami — avec l’expéditeur et son statut.",
+"You see your province's invites and referrals from reviewers in your province.":"Vous voyez les invitations de votre province et les recommandations des évaluateurs de votre province.",
+"No referrals sent yet — your first invite will show here with its status.":"Aucune recommandation envoyée pour le moment — votre première invitation apparaîtra ici avec son statut.",
+
 "Configuration you touch rarely: provincial desks and flight schools.":"Configuration rarement modifiée : bureaux provinciaux et écoles de pilotage.",
 "Where your reviewers and trainers are — and what needs you first.":"Où se trouvent vos évaluateurs et formateurs — et ce qui demande votre attention d’abord.",
 "Screen reviews and see who did what.":"Examinez les avis et voyez qui a fait quoi."
@@ -3728,6 +3916,13 @@ function viewHome(params){
       </div>
       <div class="hero-img"><img src="${IMG.hero}" alt="Drone flight reviewer with a clipboard in front of a map of Canada" onerror="this.remove()"></div>
      </div>
+      <ul class="trust-strip" aria-label="How booking is protected">
+        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><div><b>Credentials checked</b><span>Independent reviewers with verified credentials.</span></div></li>
+        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><div><b>Secure checkout</b><span>Card, Apple Pay or Google Pay via Stripe.</span></div></li>
+        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>Paid after your session</b><span>Payment held until your session is complete.</span></div></li>
+        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg><div><b>Real, screened reviews</b><span>Completed bookings only, screened first.</span></div></li>
+      </ul><p class="trust-disclaimer">Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.</p>
+    </div>
       <form class="search-card" id="searchForm">
         <div class="field"><label for="fProvince">Province</label>
           <select id="fProvince"><option value="">All provinces</option>${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===province?"selected":""}>${p[1]}</option>`).join("")}</select></div>
@@ -3737,13 +3932,6 @@ function viewHome(params){
           <select id="fService"><option value="">All services</option>${serviceOptions.map(t=>`<option value="${esc(t)}" ${t===service?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
         <button class="btn search-btn" type="submit">Search</button>
       </form>
-      <ul class="trust-strip" aria-label="How booking is protected">
-        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><div><b>Credentials checked</b><span>Independent reviewers with verified credentials.</span></div></li>
-        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><div><b>Secure checkout</b><span>Card, Apple Pay or Google Pay via Stripe.</span></div></li>
-        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>Paid after your session</b><span>Payment held until your session is complete.</span></div></li>
-        <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg><div><b>Real, screened reviews</b><span>Completed bookings only, screened first.</span></div></li>
-      </ul><p class="trust-disclaimer">Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.</p>
-    </div>
       <div class="hero-map">
         <div class="hero-map-head">
           <div><h2>Drone reviewers across Canada</h2>
@@ -3758,13 +3946,6 @@ function viewHome(params){
       <div class="list-head">
         <div><h2>Reviewers &amp; training providers</h2><p class="count-line">${reviewerCount} reviewer${reviewerCount===1?"":"s"} · ${results.length} service${results.length===1?"":"s"} — choose a reviewer to see their profile and services</p></div>
         <button type="button" class="filters-btn" id="openFilters" aria-haspopup="dialog">Filters${nFilters?`<span class="badge">${nFilters}</span>`:""}</button>
-      </div>
-      <div class="filter-bar" aria-label="Filter reviewers">
-        <div class="field"><label for="barProvince">Province</label>
-          <select id="barProvince"><option value="">All provinces &amp; territories</option>${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===province?"selected":""}>${p[1]}</option>`).join("")}</select></div>
-        <div class="field"><label for="barService">Service</label>
-          <select id="barService"><option value="">All services</option>${serviceOptions.map(t=>`<option value="${esc(t)}" ${t===service?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
-        <button type="button" class="clear-filters" id="barClear">All Canada</button>
       </div>
       ${providerResults.length?`<div class="grid">${providerResults.map(providerCardHTML).join("")}</div>`
         :`<div class="empty"><h3>No reviewers here yet</h3><p>No reviewers match your search. Try another province or clear the filters to see every reviewer.</p><a class="btn" href="/">Clear filters</a></div>`}
@@ -3851,24 +4032,15 @@ function viewHome(params){
   /* Search */
   $("#searchForm").addEventListener("submit",e=>{
     e.preventDefault();
-    const q=new URLSearchParams();
+    const q=new URLSearchParams(params);
     const pv=$("#fProvince").value,ct=$("#fCity").value.trim(),sv=$("#fService").value;
-    if(pv)q.set("province",pv); if(ct)q.set("city",ct); if(sv)q.set("service",sv);
+    if(pv)q.set("province",pv);else q.delete("province");
+    if(ct)q.set("city",ct);else q.delete("city");
+    if(sv)q.set("service",sv);else q.delete("service");
     navigateTo("/"+(q.toString()?"?"+q:""));
     if(!q.toString())render();
     setTimeout(()=>document.getElementById("listings")?.scrollIntoView({behavior:"smooth"}),60);
   });
-  const goFilter=(key,val)=>{
-    const q=new URLSearchParams(params);
-    if(val)q.set(key,val);else q.delete(key);
-    _preserveScrollY=window.scrollY;
-    const target="/"+(q.toString()?"?"+q:"");
-    navigateTo(target);
-  };
-  $("#barProvince").addEventListener("change",e=>goFilter("province",e.target.value));
-  $("#barService").addEventListener("change",e=>goFilter("service",e.target.value));
-  const barClear=$("#barClear");
-  if(barClear)barClear.addEventListener("click",()=>{_preserveScrollY=window.scrollY;navigateTo("/");});
   wireFindMe();
   /* Filters sheet */
   const state={province,maxPrice:+(params.get("maxPrice")||900),minRating:+(params.get("minRating")||0),available:params.get("available")==="true"};
@@ -4174,7 +4346,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ac"});
+      customAttribution:"Build 2026-12-20ad"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4650,6 +4822,8 @@ function viewProvider(id,params){
 function viewAuth(mode,params){
   const inviteToken=params&&params.get("invite_token")||"";
   if(inviteToken)try{localStorage.setItem("dmc_invite_token",inviteToken);}catch(e){}
+  const refCode=params&&params.get("ref")||"";
+  if(/^[A-Za-z2-9]{10}$/.test(refCode))try{localStorage.setItem("dmc_ref",refCode.toUpperCase());}catch(e){}
   const inviteRole=params&&["candidate","provider","province_admin"].includes(params.get("invite"))?params.get("invite"):null;
   const inviteProvRaw=params&&params.get("province")||"";const inviteProv=PROVINCES.some(pr=>pr[0]===inviteProvRaw.toUpperCase())?inviteProvRaw.toUpperCase():"";
   const inviteEmailHint=params&&params.get("email")?params.get("email").trim().toLowerCase():"";
@@ -4668,7 +4842,7 @@ function viewAuth(mode,params){
    <form class="auth-card" id="authForm">
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
-    ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>. Use the email address this invite was issued for so it's applied automatically.</div>`:""}
+    ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>.${refCode?" A reviewer referred you — create your account and your reviewer onboarding will be set up automatically.":" Use the email address this invite was issued for so it's applied automatically."}</div>`:""}
     ${inviteToken&&mode!=="forgot"?`<div class="auth-note" id="inviteTokenNote" style="margin:0 0 16px">Checking your invite link…</div>`:""}
     ${mode!=="forgot"&&mode!=="reset"?`<div id="gisBtn" style="display:flex;justify-content:center"></div><button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
     <p class="fine" style="text-align:center;margin:8px 0 0">Created your account with Google? Use <b>Continue with Google</b> — email/password sign-in won't work for a Google account unless you first use Forgot password to set a password.</p>
@@ -5933,7 +6107,7 @@ function viewStudio(params){
     <div class="row-actions"><button class="btn" type="submit">Save availability</button>
     <button class="btn btn-ghost" type="button" id="availConfirmBtn">These days look good</button></div></form>`;
   }
-  if(tab==="profile")body=`<nav class="profile-jump" aria-label="Profile sections"><a href="#pfPhotoPanel" data-profile-jump="pfPhotoPanel">Photo</a><a href="#certPanel" data-profile-jump="certPanel">Certificate</a><a href="#pfPinsPanel" data-profile-jump="pfPinsPanel">Service pins</a><a href="#profileForm" data-profile-jump="profileForm">Details</a><a href="#pfTaxes" data-profile-jump="pfTaxes">Taxes</a></nav><div class="panel photo-panel" id="pfPhotoPanel">${avatarHTML(p)}
+  if(tab==="profile")body=`<nav class="profile-jump" aria-label="Profile sections"><a href="#pfPhotoPanel" data-profile-jump="pfPhotoPanel">Photo</a><a href="#certPanel" data-profile-jump="certPanel">Certificate</a><a href="#pfPinsPanel" data-profile-jump="pfPinsPanel">Service pins</a><a href="#profileForm" data-profile-jump="profileForm">Details</a><a href="#pfTaxes" data-profile-jump="pfTaxes">Taxes</a><a href="#referPanel" data-profile-jump="referPanel">Refer a friend</a></nav><div class="panel photo-panel" id="pfPhotoPanel">${avatarHTML(p)}
       <div><h3>Profile photo</h3><p>This photo shows on your service cards, your public profile and the map, so pilots can put a face to your name. A clear, square headshot works best — we crop and resize it for you.</p>
       <div class="photo-actions"><label class="btn btn-sm photo-choose">${p.avatarUrl?"Change photo":"Choose photo"}<input type="file" id="pfPhoto" accept="image/jpeg,image/png,image/webp"></label>
       ${p.avatarUrl?'<button type="button" class="btn btn-ghost btn-sm" id="pfPhotoRemove">Remove photo</button>':""}
@@ -5969,7 +6143,7 @@ function viewStudio(params){
       ${providerTaxRates(p).map((t,i)=>`<div class="field"><label>${esc(t.label)} rate %</label>
         <input class="pfTaxRate" data-label="${esc(t.label)}" type="number" step="0.001" min="0" value="${t.rate}"></div>`).join("")}
     </div>
-    <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button><a class="btn btn-ghost" href="${providerUrl(p)}">View public profile</a></div></form>`;
+    <div class="row-actions"><button class="btn" type="submit">Save profile &amp; tax settings</button><a class="btn btn-ghost" href="${providerUrl(p)}">View public profile</a></div></form>${referPanelHTML()}`;
   document.title="My Dashboard — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">My Dashboard</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
@@ -5977,7 +6151,7 @@ function viewStudio(params){
     <div class="tabs tabs--6">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["records","Records"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${tab==="overview"?"":onboardingProgressHTML()}
     ${body}</div>`;
-  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();wireDurationPicker("svcDur");wireAvailTimes();
+  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();wireDurationPicker("svcDur");wireAvailTimes();wireReferPanel();
   document.querySelectorAll("[data-profile-jump]").forEach(a=>a.addEventListener("click",e=>{
     e.preventDefault();const el=document.getElementById(a.dataset.profileJump);
     if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}));
@@ -6432,10 +6606,11 @@ function viewProvinceDesk(params){
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share paid</span></div></div>
     <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
     ${pendingReviews?`<p class="fine" style="margin-top:14px"><a href="/admin?tab=quality" style="font-weight:700;text-decoration:underline">Reviews pending: ${pendingReviews}</a> — screening decisions are made by the platform admin.</p>`:""}`;
-  if(tab==="people")body=`    <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
+  if(tab==="people"){sbLoadInvites();body=`    <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
+    ${invitesTrackingHTML()}
     ${accountTypesHTML()}
     ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
-    ${deskServiceAreasHTML(prov)}`;
+    ${deskServiceAreasHTML(prov)}`;}
   if(tab==="bookings")body=`    <h2 style="margin-top:28px">Provincial bookings</h2>
     <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…" value="${esc(backendSearch.desk)}"></div>
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
@@ -6461,7 +6636,7 @@ function viewProvinceDesk(params){
     <p class="sub">Your province at a glance: bookings, completed-session records, reviews, and your 25% payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
     <nav class="admin-groups admin-groups--4" aria-label="Province desk sections">${deskTabs.map(t=>`<a href="/admin?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>
     ${body}</div>`;
-  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireDeskServiceAreas(prov);wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();wireDeskServiceAreas(prov);wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
@@ -6527,7 +6702,7 @@ function sbRefreshAdminMapCatalog(){
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
-  if(!["map","onboarding","providers","invite","accounts","transactions","records","payouts","reviews","activity","provinces","schools"].includes(tab))tab="map";
+  if(!["map","onboarding","providers","messages","invite","invites","accounts","transactions","records","payouts","reviews","activity","provinces","schools"].includes(tab))tab="map";
   if(tab==="provinces"||tab==="providers"||tab==="payouts"||tab==="map"){sbLoadProvinceAdmins();sbLoadAdminStripe();}
   sbLoadProviderOnboarding();
   if(tab==="schools"||tab==="providers"){sbLoadSchools();sbLoadProvinceAdmins();}
@@ -6621,6 +6796,7 @@ function viewPlatform(params){
     <div id="payList">${payoutTable(filtered,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"",true)}</div>`+adminStripePanel();
   }
   if(tab==="onboarding"){body=incompleteOnboardingHTML();}
+  if(tab==="invites"){sbLoadInvites();body=invitesTrackingHTML();}
   if(tab==="accounts"){body=accountTypesHTML();}
   if(tab==="providers"){body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add provider — copy link, no email sent</h3>
@@ -6688,7 +6864,7 @@ function viewPlatform(params){
   const stripeUnlinked=stripeSummary?Math.max(0,(stripeSummary.providers_total||0)-(stripeSummary.providers_linked||0))+Math.max(0,(stripeSummary.provinces_assigned||0)-(stripeSummary.provinces_linked||0)):null;
   const adminGroups=[
     {label:"Overview",note:"Where your reviewers and trainers are — and what needs you first.",tabs:[["map","Map"]]},
-    {label:"People & onboarding",note:"Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.",badge:incompleteCount,tabs:[["onboarding","Onboarding"],["providers","Providers"],["messages","Messages"],["invite","Invite by email"],["accounts","Account types"]]},
+    {label:"People & onboarding",note:"Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.",badge:incompleteCount,tabs:[["onboarding","Onboarding"],["providers","Providers"],["messages","Messages"],["invite","Invite by email"],["invites","Invites & referrals"],["accounts","Account types"]]},
     {label:"Bookings & money",note:"Bookings, completion records, and the 70/25/5 payouts.",badge:disputedCount,tabs:[["transactions","Bookings"],["records","Records"],["payouts","Payouts"]]},
     {label:"Quality",note:"Screen reviews and see who did what.",badge:pendingReviews,tabs:[["reviews","Reviews"],["activity","Activity log"]]},
     {label:"Settings",note:"Configuration you touch rarely: provincial desks and flight schools.",tabs:[["provinces","Provinces & desks"],["schools","Flight schools"]]}];
@@ -6852,7 +7028,7 @@ function viewPlatform(params){
       render();
     }catch(err){btn.disabled=false;btn.textContent=label;
       toast(err.message||"Could not give desk view.");}}));
-  wireIncompleteOnboarding();wireAccountTypes();
+  wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();
   wireBackendSearch("#provSearch","prov");
   if(tab==="providers"&&SB_LIVE){
     sbApi("/api/provider-photo",{action:"cert_admin_list"}).then(r=>{

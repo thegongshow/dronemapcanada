@@ -94,10 +94,28 @@ export async function listProviderOnboarding(scope) {
       safe("services?select=id,provider_id,is_active"),
       safe("provider_payout_accounts?select=user_id,stripe_account_id,stripe_onboarding_complete"),
       safe("provider_onboarding?select=user_id,province,source,started_at,profile_created_at,alerted_at,created_alerted_at&order=started_at.desc"),
-      safe("role_invites?claimed_at=is.null&select=id,email,role,province,display_name,company_name,provider_id,expires_at,sent_at,resent_count,created_at&order=created_at.desc"),
+      safe("role_invites?select=id,email,role,province,display_name,company_name,provider_id,invited_by,claimed_at,expires_at,sent_at,resent_count,created_at&order=created_at.desc"),
     ]);
   const providers = providersRaw;
   const profileById = new Map((profiles || []).map((x) => [x.id, x]));
+  const providerNameByUser = new Map((providers || [])
+    .filter((x) => x.user_id)
+    .map((x) => [x.user_id, x.display_name]));
+  const senderName = (uid) => uid
+    ? (providerNameByUser.get(uid) ||
+       profileById.get(uid)?.display_name ||
+       profileById.get(uid)?.email || null) : null;
+  // Latest invite per email (any status) -> who referred/invited them.
+  const inviteByEmail = new Map();
+  for (const inv of invites || []) {
+    const key = String(inv.email || "").toLowerCase();
+    if (key && !inviteByEmail.has(key)) inviteByEmail.set(key, inv);
+  }
+  const referredByFor = (email) => {
+    const inv = email ? inviteByEmail.get(String(email).toLowerCase())
+      : null;
+    return inv?.invited_by ? senderName(inv.invited_by) : null;
+  };
   const acctByUser = new Map((accounts || []).map((x) => [x.user_id, x]));
   const svcByProvider = new Map();
   for (const s of services || []) {
@@ -131,6 +149,7 @@ export async function listProviderOnboarding(scope) {
         p.pilot_certificate_path),
       type_mismatch: Boolean(prof && prof.role === "candidate"),
       avatar_url: p.avatar_url || null,
+      referred_by_name: referredByFor(prof?.email || p.invited_email),
       started_at: p.created_at || null, created_at: p.created_at || null,
     };
     row.missing = missingFor(row);
@@ -162,6 +181,7 @@ export async function listProviderOnboarding(scope) {
       charge_taxes: false, legal_name: null, tax_number: null,
       pilot_certificate: null, certificate_complete: false,
       type_mismatch: false, avatar_url: null,
+      referred_by_name: referredByFor(prof.email),
       source: intent?.source || "provider_role",
       started_at: intent?.started_at || prof.created_at || null,
       created_at: prof.created_at || null,
@@ -188,7 +208,7 @@ export async function listProviderOnboarding(scope) {
   const profileByEmail = new Map((profiles || []).map((x) =>
     [String(x.email || "").toLowerCase(), x]));
   for (const inv of invites || []) {
-    if (inv.role !== "provider") continue;
+    if (inv.role !== "provider" || inv.claimed_at) continue;
     const email = String(inv.email || "").toLowerCase();
     const acct = profileByEmail.get(email);
     if (acct && !profileUserIds.has(acct.id))
@@ -213,6 +233,7 @@ export async function listProviderOnboarding(scope) {
       invite_expires_at: inv.expires_at || null,
       invite_expired: inviteExpired(inv),
       resent_count: inv.resent_count || 0,
+      referred_by_name: senderName(inv.invited_by),
       started_at: inv.sent_at || inv.created_at || null,
       created_at: inv.created_at || null,
     };
