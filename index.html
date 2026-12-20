@@ -261,7 +261,7 @@ footer ul a:hover{color:#fff}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--teal);color:#fff;padding:13px 22px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:1500;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media(max-width:860px){
-  .hbar nav a{display:none}
+  .hbar nav a,.hbar nav .nav-soon{display:none}
   .search-card{grid-template-columns:1fr}
   .detail-grid{grid-template-columns:1fr}
   .booking{position:static}
@@ -1273,6 +1273,9 @@ td .btn,td .btn-sm{vertical-align:middle}
 .hbar nav a,.hbar nav button,.lang-toggle{min-height:42px}
 .lang-toggle{min-width:42px;display:inline-flex;align-items:center;justify-content:center}
 @media(max-width:640px){.grid{grid-template-columns:1fr;gap:12px}.provider-list-card .card-body{padding:13px 14px 12px}.provider-list-avatar{width:40px;height:40px}.provider-list-head{min-height:0}}
+.hbar nav .nav-soon{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:500;color:var(--muted);cursor:default;white-space:nowrap}
+.foot-soon{cursor:default;color:var(--muted)}
+@media(max-width:1240px){.hbar nav .nav-soon{padding:8px 8px;font-size:13.5px}}
 .soon-badge{display:inline-block;margin-left:5px;background:var(--secondary,#e0eef8);color:var(--teal-text,#075985);border-radius:999px;padding:1px 7px;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;vertical-align:2px}
 @media(max-width:1240px){.hbar nav{gap:2px}.hbar nav a{padding:8px 8px;font-size:13.5px}}
 </style>
@@ -1284,7 +1287,7 @@ td .btn,td .btn-sm{vertical-align:middle}
     <a class="logo" href="/"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
     <nav id="mainNav" aria-label="Main">
       <a href="/" data-find-training>Find training</a>
-      <a href="/faq">FAQ</a><a href="/hire-a-pilot">Hire a Pilot<span class="soon-badge">Coming soon</span></a>
+      <a href="/faq">FAQ</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>
       <a href="/onboarding">Become a reviewer</a>
       <a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>
     </nav>
@@ -1304,7 +1307,7 @@ td .btn,td .btn-sm{vertical-align:middle}
       <div><h4>Explore</h4><ul>
         <li><a href="/" data-find-training>Find training</a></li>
         <li><a href="/faq">FAQ</a></li>
-        <li><a href="/hire-a-pilot">Hire a Pilot <span class="soon-badge">Coming soon</span></a></li>
+        <li><span class="foot-soon" aria-disabled="true">Hire a Pilot <span class="soon-badge">Coming soon</span></span></li>
         <li id="footBookings" hidden><a href="/bookings">My bookings</a></li>
         <li id="footAccount" hidden><a href="/account">Account</a></li>
         <li id="footBecome" hidden><a href="/onboarding">Become a reviewer</a></li>
@@ -2778,8 +2781,8 @@ function navAccess(){
 function updateChrome(){
   const {u,restoring,hasStudio,isProvinceAdmin,isPlatformAdmin,canBecomeReviewer}=navAccess();
   const nav=$("#mainNav"),bar=$("#accountBar");
-  if(nav&&restoring)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><a href="/hire-a-pilot">Hire a Pilot<span class="soon-badge">Coming soon</span></a><button class="btn btn-ghost" disabled aria-busy="true" style="padding:9px 18px">Loading…</button>`;
-  else if(nav)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><a href="/hire-a-pilot">Hire a Pilot<span class="soon-badge">Coming soon</span></a>`+
+  if(nav&&restoring)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span><button class="btn btn-ghost" disabled aria-busy="true" style="padding:9px 18px">Loading…</button>`;
+  else if(nav)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>`+
     (u?'<a href="/bookings">My bookings</a>':"")+
     (canBecomeReviewer?'<a href="/onboarding">Become a reviewer</a>':"")+
     (u?(hasStudio?'<a href="/provider">My Dashboard</a>':"")+
@@ -4017,7 +4020,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20u"});
+      customAttribution:"Build 2026-12-20v"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
