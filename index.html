@@ -2767,7 +2767,7 @@ function invitesTrackingHTML(){
   if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">Invites &amp; referrals</h3><p class="fine">Loading invites…</p></div>`;
   const rows=data.invites||[],c=data.counts||{};
   const head=`<h3 style="margin-bottom:6px">Invites &amp; referrals (${rows.length})</h3>
-    <p class="fine" style="margin-bottom:12px">Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead.${data.scope&&data.scope!=="all"?" You see your province's invites and referrals from reviewers in your province.":""}${data.migration_pending?" <b>Invite tracking is being installed</b> — historical invites from the activity log still show.":""}</p>
+    <p class="fine" style="margin-bottom:12px">Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead. Removed invites are hidden from this list.${data.scope&&data.scope!=="all"?" You see your province's invites and referrals from reviewers in your province.":""}${data.migration_pending?" <b>Invite tracking is being installed</b> — historical invites from the activity log still show.":""}</p>
     <div class="stat-cards stat-cards--4" style="margin-bottom:14px">
       <div class="stat-card"><b>${c.pending||0}</b><span>Pending</span></div>
       <div class="stat-card"><b>${c.accepted||0}</b><span>Accepted</span></div>
@@ -4035,7 +4035,7 @@ Object.assign(FR,{
 "Sent (historical)":"Envoyée (historique)",
 "Joined before invite tracking":"Inscrit avant le suivi des invitations","This account was created before invite tracking began, so there is no invite record to show — no invite is missing.":"Ce compte a été créé avant le début du suivi des invitations, donc il n’y a aucune invitation à afficher — aucune invitation n’est manquante.","Account created before invite tracking began — no invite is missing.":"Compte créé avant le début du suivi des invitations — aucune invitation n’est manquante.",
 "History:":"Historique :",
-"Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead.":"Toutes les personnes invitées depuis le début de la plateforme — par les administrateurs, les bureaux provinciaux et les évaluateurs recommandant un ami — ainsi que toutes celles qui se sont inscrites, dédupliquées par courriel et type de compte, avec leur historique complet. Les invitations en double au même courriel sont bloquées; renvoyez plutôt l'invitation existante.",
+"Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead. Removed invites are hidden from this list.":"Toutes les personnes invitées depuis le début de la plateforme — par les administrateurs, les bureaux provinciaux et les évaluateurs recommandant un ami — ainsi que toutes celles qui se sont inscrites, dédupliquées par courriel et type de compte, avec leur historique complet. Les invitations en double au même courriel sont bloquées; renvoyez plutôt l'invitation existante. Les invitations retirées sont masquées de cette liste.",
 "Help":"Aide",
 "Help & flight review preparation":"Aide et préparation à l’évaluation de vol",
 "Everything to sort out before your flight review — documents, exam steps, and what to bring. Looking for booking answers instead?":"Tout ce qu’il faut préparer avant votre évaluation de vol — documents, étapes d’examen et quoi apporter. Vous cherchez plutôt des réponses sur les réservations?",
@@ -4065,7 +4065,7 @@ Object.assign(FR,{
 "Loading your referral link…":"Chargement de votre lien de recommandation…",
 "Referral link copied ✓":"Lien de recommandation copié ✓",
 "Know another flight reviewer or trainer? Send them your personal referral link, or email them an invite from Drone Map Canada — it will say you referred them, and the admins can see they joined through you. They create their account, set their own prices, and get paid after each completed session.":"Vous connaissez un autre examinateur ou formateur? Envoyez-lui votre lien de recommandation personnel, ou une invitation par courriel de Drone Map Canada — elle indiquera que vous l’avez recommandé, et les administrateurs verront qu’il s’est joint grâce à vous. Il crée son compte, fixe ses propres prix et est payé après chaque séance terminée.",
-"Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead.":"Chaque invitation envoyée jusqu’ici — par les administrateurs, les bureaux provinciaux et les évaluateurs qui recommandent un ami — avec l’expéditeur et son statut.",
+"Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead. Removed invites are hidden from this list.":"Chaque invitation envoyée jusqu’ici — par les administrateurs, les bureaux provinciaux et les évaluateurs qui recommandent un ami — avec l’expéditeur et son statut. Les invitations retirées sont masquées de cette liste.",
 "You see your province's invites and referrals from reviewers in your province.":"Vous voyez les invitations de votre province et les recommandations des évaluateurs de votre province.",
 "No referrals sent yet — your first invite will show here with its status.":"Aucune recommandation envoyée pour le moment — votre première invitation apparaîtra ici avec son statut.",
 
@@ -5700,7 +5700,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bx"});
+      customAttribution:"Build 2026-12-20by"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7846,7 +7846,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bx"});
+      customAttribution:"Build 2026-12-20by"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

@@ -99,7 +99,8 @@ export async function listProviderOnboarding(scope) {
       // Historical provider invites from before invite records
       // existed, so early invitees are not missing here either.
       safe("admin_audit_log?or=(action.eq.invite_provider," +
-        "action.eq.referral_invite_provider,action.eq.admin_add_provider)" +
+        "action.eq.referral_invite_provider,action.eq.admin_add_provider," +
+        "action.eq.admin_remove_invite,action.eq.referral_remove)" +
         "&select=created_at,actor_email,province,action,target,details" +
         "&order=created_at.asc&limit=1000"),
     ]);
@@ -231,9 +232,24 @@ export async function listProviderOnboarding(scope) {
     .map((x) => String(x.invited_email).toLowerCase()));
   const profileByEmail = new Map((profiles || []).map((x) =>
     [String(x.email || "").toLowerCase(), x]));
+  // Latest manual invite removal per email: removed invites stay
+  // out of onboarding (and its counts) unless re-invited later.
+  const removedInviteAt = new Map();
+  for (const a of auditInvites || []) {
+    if (a.action !== "admin_remove_invite" &&
+        a.action !== "referral_remove") continue;
+    const email = String(a.target || "").trim().toLowerCase();
+    if (!email.includes("@") || !a.created_at) continue;
+    if (!removedInviteAt.has(email) ||
+        a.created_at > removedInviteAt.get(email))
+      removedInviteAt.set(email, a.created_at);
+  }
   for (const inv of invites || []) {
     if (inv.role !== "provider" || inv.claimed_at) continue;
     const email = String(inv.email || "").toLowerCase();
+    const removedAt = removedInviteAt.get(email);
+    if (removedAt && removedAt >=
+        String(inv.sent_at || inv.created_at || "")) continue;
     const acct = profileByEmail.get(email);
     if (acct && !profileUserIds.has(acct.id))
       addAccountRow(acct, intentByUser.get(acct.id) ||
@@ -273,7 +289,12 @@ export async function listProviderOnboarding(scope) {
   const knownInviteEmails = new Set(rows.map((r) =>
     String(r.email || "").toLowerCase()));
   for (const a of auditInvites || []) {
+    if (a.action === "admin_remove_invite" ||
+        a.action === "referral_remove") continue;
     const email = String(a.target || "").trim().toLowerCase();
+    const removedAt = removedInviteAt.get(email);
+    if (removedAt && removedAt >= String(a.created_at || ""))
+      continue;
     if (!email.includes("@") || knownInviteEmails.has(email) ||
         accountEmails.has(email) || invitedProfileEmails.has(email))
       continue;

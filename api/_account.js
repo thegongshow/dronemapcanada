@@ -198,8 +198,33 @@ export async function adminRemoveInvite(req, res, user) {
     .catch(() => null);
   if (!rows) return blocked(res,
     "Invite tracking isn't available right now — try again shortly.");
-  if (!rows.length) return res.status(404).json(
-    { error: "invite_not_found", message: "No pending invite for that email." });
+  if (!rows.length) {
+    // Historical invite (audit/manual-profile sighting, no invite
+    // row): record a removal tombstone so it leaves the lists
+    // instead of resurrecting from the activity log.
+    const [sightings, manual] = await Promise.all([
+      db("admin_audit_log?or=(action.like.invite_*," +
+        "action.in.(referral_invite_provider,admin_add_provider))" +
+        `&target=eq.${encodeURIComponent(email)}` +
+        "&select=province,action&order=created_at.desc&limit=5")
+        .catch(() => []),
+      db(`provider_profiles?invited_email=eq.${encodeURIComponent(email)}` +
+        "&user_id=is.null&select=province").catch(() => []),
+    ]);
+    const provinces = [...(sightings || []), ...(manual || [])]
+      .map((x) => x.province).filter(Boolean);
+    if (!(sightings || []).length && !(manual || []).length)
+      return res.status(404).json({ error: "invite_not_found",
+        message: "No pending invite for that email." });
+    if (!scope.all && !provinces.includes(scope.province))
+      return res.status(403).json({ error: "own_province_only",
+        message: `Province desks can only remove invites in their own province (${scope.province}).` });
+    await logAudit({ user, province: scope.province,
+      action: "admin_remove_invite", target: email,
+      details: "provider" });
+    return res.status(200).json({ ok: true, removed_invites: 0,
+      historical: true });
+  }
   if (!scope.all && rows.some((r) => r.province !== scope.province))
     return res.status(403).json({ error: "own_province_only",
       message: `Province desks can only remove invites in their own province (${scope.province}).` });

@@ -302,7 +302,8 @@ async function adminInvitesList(req, res, user) {
     await Promise.all([
       fetchAll("admin_audit_log?or=(action.like.invite_*," +
         "action.in.(referral_invite_provider,referral_signup," +
-        "admin_add_provider,admin_update_provider,grant_desk_viewer))" +
+        "admin_add_provider,admin_update_provider,grant_desk_viewer," +
+        "admin_remove_invite,referral_remove))" +
         "&select=created_at,actor_user_id,actor_email,actor_role," +
         "province,action,target,details&order=created_at.asc")
         .catch(() => []),
@@ -339,9 +340,25 @@ async function adminInvitesList(req, res, user) {
       .test(a.action) ? a.action.replace("invite_", "")
     : a.action === "grant_desk_viewer" ? "province_admin"
     : "provider";
+  // Manually removed invites are tombstoned by their removal audit
+  // event: the invite row is deleted, so without this the original
+  // audit sighting resurrects it in the list forever.
+  const removals = [];
+  for (const a of audit || []) {
+    if (a.action !== "admin_remove_invite" &&
+        a.action !== "referral_remove") continue;
+    const email = norm(a.target);
+    if (!email.includes("@") || !a.created_at) continue;
+    const roles = a.action === "referral_remove" ? ["provider"]
+      : String(a.details || "").split(",").map((x) => x.trim())
+          .filter(Boolean);
+    removals.push({ email, at: a.created_at, roles });
+  }
   for (const a of audit || []) {
     const email = norm(a.target);
     if (!email.includes("@")) continue;
+    if (a.action === "admin_remove_invite" ||
+        a.action === "referral_remove") continue;
     if (a.action === "invite_resend" || a.action === "invite_link_copied") {
       entries.push({ email, role: auditRole(a) === "provider" &&
           /candidate|province_admin|platform_admin/.test(a.details || "")
@@ -490,6 +507,21 @@ async function adminInvitesList(req, res, user) {
     joined_without_record: g.sources.length === 1 &&
       g.sources[0] === "account",
   }));
+  // Hide removed/cancelled invites from the default list + counts.
+  // A later re-invite (invite activity after the removal) or an
+  // accepted/joined account brings the person back.
+  rows = rows.filter((r) => {
+    const gone = removals.filter((x) => x.email === r.email &&
+      (!x.roles.length || x.roles.includes(r.role)));
+    if (!gone.length) return true;
+    const removedAt = gone.map((x) => x.at).sort().pop();
+    if (r.status === "accepted") return true;
+    const reinvited = (r.history || []).some((h) => h.at &&
+      h.at > removedAt &&
+      ["pending", "expired", "sent", "resent", "link_copied"]
+        .includes(h.status));
+    return reinvited;
+  });
   rows.sort((a, b) => String(b.last_activity_at || b.sent_at || "")
     .localeCompare(String(a.last_activity_at || a.sent_at || "")));
 
