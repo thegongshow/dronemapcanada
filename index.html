@@ -3504,72 +3504,110 @@ function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.clas
    highlighting, Saving…, Saved ✓ with time, persistent error, and a
    leave-without-saving warning. */
 const _dmcDirty=new Set();
+const _saveSections=new Map();
 const _saveClock=()=>new Date().toLocaleTimeString(LANG==="fr"?"fr-CA":"en-CA",{hour:"numeric",minute:"2-digit"});
-function markSaved(key){_dmcDirty.delete(key);
-  try{sessionStorage.setItem("dmc-saved-"+key,_saveClock());}catch(e){}
+function _fieldSnapshot(root){
+  const counts={};
+  return [...root.querySelectorAll("input,select,textarea")].map(el=>{
+    const base=el.id||el.name||el.className||el.tagName;
+    counts[base]=(counts[base]||0)+1;
+    let value;
+    if(el.type==="checkbox"||el.type==="radio")value=el.checked?"1":"0";
+    else if(el.type==="file")value=[...(el.files||[])].map(f=>f.name+":"+f.size).join(",");
+    else if(el.type==="number"&&el.value!==""&&Number.isFinite(+el.value))value=String(+el.value);
+    else value=String(el.value??"").trim();
+    return base+"#"+counts[base]+"="+value;
+  }).join("\u0001");
+}
+function markSaved(key){
+  const sec=_saveSections.get(key);
+  const clock=_saveClock();
+  try{sessionStorage.setItem("dmc-saved-"+key,clock);}catch(e){}
+  if(sec&&sec.root.isConnected){
+    sec.savedAt=clock;
+    // Baseline is exactly what was submitted. Edits made while the
+    // save was in flight stay dirty instead of being silently cleared.
+    sec.baseline=sec.pendingSnap!=null?sec.pendingSnap:_fieldSnapshot(sec.root);
+    sec.pendingSnap=null;
+    sec.refresh();
+    if(!_dmcDirty.has(key))return;
+  }
+  _dmcDirty.delete(key);
   document.querySelectorAll('[data-save-status="'+key+'"]').forEach(el=>{
-    el.textContent="Saved ✓ "+_saveClock();el.className="save-status saved";});
+    el.textContent="Saved ✓ "+clock;el.className="save-status saved";});
   document.querySelectorAll('[data-save-btn="'+key+'"]').forEach(b=>{
     b.classList.remove("save-dirty");if(b.dataset.saveLabel)b.textContent=b.dataset.saveLabel;});
   if(typeof applyLanguage==="function")applyLanguage();}
-function markSaveError(key,msg){_dmcDirty.add(key);
+function markSaveError(key,msg){
+  const sec=_saveSections.get(key);if(sec)sec.pendingSnap=null;
+  _dmcDirty.add(key);
   document.querySelectorAll('[data-save-status="'+key+'"]').forEach(el=>{
     el.textContent=msg||"Couldn't save — please try again.";el.className="save-status error";});
   document.querySelectorAll('[data-save-btn="'+key+'"]').forEach(b=>{
     b.disabled=false;b.classList.add("save-dirty");
     if(b.dataset.saveLabel)b.textContent=b.dataset.saveLabel;});
   if(typeof applyLanguage==="function")applyLanguage();}
-function _fieldSnapshot(root){return [...root.querySelectorAll("input,select,textarea")]
-  .filter(el=>el.type!=="file").map(el=>el.type==="checkbox"||el.type==="radio"
-    ?el.checked:el.value).join("\u0001");}
 function wireSaveSection(root,btn,key,label,opts){
-  if(!root||!btn||btn.dataset.saveWired)return;btn.dataset.saveWired="1";
-  btn.dataset.saveBtn=key;btn.dataset.saveLabel=label;
+  if(!root||!btn)return null;
+  if(btn.dataset.saveWired&&_saveSections.get(key)?.btn===btn)
+    return _saveSections.get(key).refresh;
+  btn.dataset.saveWired="1";btn.dataset.saveBtn=key;btn.dataset.saveLabel=label;
   if(!btn.textContent.trim())btn.textContent=label;
   let status=root.querySelector('[data-save-status="'+key+'"]');
   if(!status){status=document.createElement("span");
     status.dataset.saveStatus=key;status.className="save-status";
     btn.insertAdjacentElement("afterend",status);}
-  let snap=_fieldSnapshot(root);
-  const savedAt=(()=>{try{return sessionStorage.getItem("dmc-saved-"+key);}catch(e){return null;}})();
-  const refresh=(forceSnap)=>{
-    if(forceSnap)snap=_fieldSnapshot(root);
-    const dirty=_fieldSnapshot(root)!==snap;
+  const sec={root,btn,status,baseline:_fieldSnapshot(root),pendingSnap:null,
+    savedAt:(()=>{try{return sessionStorage.getItem("dmc-saved-"+key);}catch(e){return null;}})(),
+    refresh:null};
+  sec.refresh=(forceSnap)=>{
+    if(forceSnap){sec.baseline=_fieldSnapshot(root);sec.pendingSnap=null;}
+    const dirty=_fieldSnapshot(root)!==sec.baseline;
     if(dirty){_dmcDirty.add(key);btn.disabled=false;btn.classList.add("save-dirty");
-      status.textContent="Unsaved changes — click Save to keep them.";
-      status.className="save-status dirty";}
+      if(btn.textContent!=="Saving…"){
+        status.textContent="Unsaved changes — click Save to keep them.";
+        status.className="save-status dirty";}}
     else{_dmcDirty.delete(key);btn.classList.remove("save-dirty");
-      if(opts&&opts.disableUntilDirty)btn.disabled=true;
-      status.textContent=savedAt?("Saved ✓ "+savedAt):"No unsaved changes.";
-      status.className="save-status"+(savedAt?" saved":"");}
-    if(typeof applyLanguage==="function")applyLanguage();};
-  root.addEventListener("input",()=>refresh());
-  root.addEventListener("change",()=>refresh());
+      if(opts&&opts.disableUntilDirty)btn.disabled=true;else btn.disabled=false;
+      if(btn.textContent==="Saving…")btn.textContent=label;
+      status.textContent=sec.savedAt?("Saved ✓ "+sec.savedAt):"No unsaved changes.";
+      status.className="save-status"+(sec.savedAt?" saved":"");}
+    if(typeof applyLanguage==="function")applyLanguage();
+    return dirty;};
+  _saveSections.set(key,sec);
+  root.addEventListener("input",()=>sec.refresh());
+  root.addEventListener("change",()=>sec.refresh());
   btn.addEventListener("click",()=>{
-    if(_fieldSnapshot(root)!==snap||!(opts&&opts.disableUntilDirty)){
+    if(_fieldSnapshot(root)!==sec.baseline||!(opts&&opts.disableUntilDirty)){
+      sec.pendingSnap=_fieldSnapshot(root);
       btn.disabled=true;btn.textContent="Saving…";
       status.textContent="Saving…";status.className="save-status";
       if(typeof applyLanguage==="function")applyLanguage();
-      /* If handler errors without re-render, restore after grace period
-         only when still dirty and no markSaved/markSaveError fired. */
       setTimeout(()=>{if(_dmcDirty.has(key)&&btn.isConnected&&btn.disabled
-        &&btn.textContent==="Saving…"){btn.disabled=false;
-        btn.textContent=label;refresh();}},12000);
+        &&btn.textContent==="Saving…"){sec.pendingSnap=null;btn.disabled=false;
+        btn.textContent=label;sec.refresh();}},12000);
     }});
-  refresh();
-  return refresh;}
+  sec.refresh();
+  return sec.refresh;}
 const _saveRefreshers=[];
 function wireSaveStates(){
+  _saveRefreshers.length=0;
+  // Drop sections from the previous render so async fills can never
+  // force a baseline on a detached/stale form.
+  for(const [key,sec] of _saveSections)
+    if(!sec.root.isConnected){_saveSections.delete(key);_dmcDirty.delete(key);}
   const cfg=[
     ["profileForm","profile","Save profile & tax settings",1],
     ["availForm","availability","Save availability",1],
+    ["locForm","locations","Save location",0],
     ["deskTaxForm","deskTax","Save desk tax profile",1],
     ["onboardForm","onboard","Create reviewer profile",0],
     ["schoolForm","school","Save school",0],
     ["inviteForm","invite","Send invitation",0],
     ["addProviderForm","addProvider","Add provider & get invite link",0]];
   cfg.forEach(([id,key,label,dis])=>{const f=document.getElementById(id);
-    if(f){const btn=f.querySelector('button[type="submit"],button:not([type])');
+    if(f){const btn=id==="locForm"?document.getElementById("locSave")
+        :f.querySelector('button[type="submit"],button:not([type])');
       const r=wireSaveSection(f,btn,key,label,{disableUntilDirty:!!dis});
       if(r)_saveRefreshers.push(r);}});
   const cert=document.getElementById("certPanel");
@@ -3586,7 +3624,12 @@ function wireSaveStates(){
   if(acct){const r=wireSaveSection(acct.closest(".panel"),acct,"account",
     "Update account",{disableUntilDirty:true});if(r)_saveRefreshers.push(r);}
 }
-window._dmcRefreshSaveStates=()=>_saveRefreshers.forEach(r=>r(true));
+window._dmcRefreshSaveStates=(key)=>{
+  if(key){const sec=_saveSections.get(key);
+    if(sec&&sec.root.isConnected)sec.refresh(true);return;}
+  [..._saveSections.values()].filter(sec=>sec.root.isConnected)
+    .forEach(sec=>sec.refresh(true));};
+window._dmcResetSaveBaseline=window._dmcRefreshSaveStates;
 window.addEventListener("beforeunload",e=>{
   if(_dmcDirty.size){e.preventDefault();e.returnValue="";}});
 function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" aria-hidden="true">★</span> ${(Number(s.rating)||0).toFixed(1)} (${n} review${n===1?"":"s"})`:"No reviews yet";}
@@ -5068,11 +5111,12 @@ function viewPilotEditor(){
     const wireRows=()=>document.querySelectorAll(".ps-remove").forEach(b=>{
       b.onclick=()=>{const rows=document.querySelectorAll(".pilot-svc-row");
         if(rows.length<=1)return toast("Keep at least one service.");
-        b.closest(".pilot-svc-row").remove();};});
+        b.closest(".pilot-svc-row").remove();
+      $("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));};});
     wireRows();
     $("#ppAddService").addEventListener("click",()=>{
       $("#pilotServices").insertAdjacentHTML("beforeend",pilotServiceRowHTML({}));
-      wireRows();applyLanguage();});
+      wireRows();$("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));applyLanguage();});
     wireSaveSection($("#pilotForm"),$("#ppSave"),"pilotProfile",
       pilot?"Save pilot profile":"Create pilot profile");
     document.querySelectorAll("[data-inq-status]").forEach(b=>
@@ -5618,7 +5662,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bk"});
+      customAttribution:"Build 2026-12-20bl"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6925,7 +6969,7 @@ function viewAccount(){
       <div class="row-actions"><button class="btn btn-danger" id="deleteAccountBtn">Delete my account</button></div>
     </div>
   </div>`;
-  if(SB_LIVE){sbApi("/api/claim-provider",{action:"msg_settings_get"}).then(r=>{const c=$("#acceptProviderMsgs");if(c)c.checked=!!r.accept_provider_messages;if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();}).catch(()=>{});
+  if(SB_LIVE){sbApi("/api/claim-provider",{action:"msg_settings_get"}).then(r=>{const c=$("#acceptProviderMsgs");if(c&&!_dmcDirty.has("account")){c.checked=!!r.accept_provider_messages;window._dmcResetSaveBaseline("account");}}).catch(()=>{});
     const c=$("#acceptProviderMsgs"),saveBtn=$("#acceptMsgsSave");
     if(saveBtn)saveBtn.addEventListener("click",async()=>{try{await sbApi("/api/claim-provider",{action:"msg_settings_set",accept:c.checked});markSaved("account");toast(c.checked?"Saved ✓ You will accept messages from other providers.":"Saved ✓ Provider messages off.");}catch(err){markSaveError("account",err.message||"Couldn't save — please try again.");toast(err.message||"Couldn't save message settings.");}});}
   $("#deleteAccountBtn").addEventListener("click",async()=>{
@@ -7570,7 +7614,7 @@ function locationsPanelHTML(p){
       <button type="button" class="btn btn-ghost" id="locGps">Use my location (GPS)</button>
       <button type="submit" class="btn" id="locSave">Save location</button>
       <button type="button" class="btn btn-ghost" id="locClear">New location</button>
-      <span class="save-status" id="locStatus"></span>
+      <span class="save-status" id="locStatus" data-save-status="locations"></span>
     </div>
   </form>`;
 }
@@ -7582,6 +7626,8 @@ function locSetCoords(lat,lng,fly){
   if(coords&&document.activeElement!==coords)
     coords.value=Number(lat).toFixed(6)+", "+Number(lng).toFixed(6);
   if(_locMarker)_locMarker.setLngLat([lng,lat]);
+  const form=document.getElementById("locForm");
+  if(form)form.dispatchEvent(new Event("input",{bubbles:true}));
   if(_locMap&&fly)_locMap.easeTo({center:[lng,lat],zoom:Math.max(_locMap.getZoom(),13),duration:500});
 }
 async function locReverse(lat,lng){
@@ -7629,6 +7675,7 @@ function wireLocations(p){
       $("#locPrecision").value=l.precision||"area";
       $("#locDefault").checked=!!l.isDefault;
       if(l.lat!=null)locSetCoords(l.lat,l.lng,true);
+      window._dmcResetSaveBaseline("locations");
       $("#locForm").scrollIntoView({behavior:"smooth",block:"start"});
     }));
     list.querySelectorAll("[data-loc-del]").forEach(b=>b.addEventListener("click",async()=>{
@@ -7655,7 +7702,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bk"});
+      customAttribution:"Build 2026-12-20bl"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -7741,15 +7788,16 @@ function wireLocations(p){
       toast("Couldn't get your GPS location — click the map or search an address instead.");},
       {enableHighAccuracy:true,timeout:10000});
   });
-  const clear=()=>{
+  const clear=(keepSaved)=>{
     _locEditId=null;_locDirtyFields=new Set();$("#locFormTitle").textContent="Add a location";
     ["locName","locSearch","locAddress","locPostal","locLat","locLng","locCoords","locNotes"]
       .forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
     $("#locCity").value=p.city||"";$("#locProv").value=p.province;
     $("#locPrecision").value="area";$("#locDefault").checked=false;
-    $("#locStatus").textContent="";
+    window._dmcResetSaveBaseline("locations");
+    if(keepSaved)markSaved("locations");
   };
-  const clearBtn=$("#locClear");if(clearBtn)clearBtn.addEventListener("click",clear);
+  const clearBtn=$("#locClear");if(clearBtn)clearBtn.addEventListener("click",()=>clear(false));
   const form=$("#locForm");
   if(form)form.addEventListener("submit",async e=>{
     e.preventDefault();
@@ -7765,9 +7813,9 @@ function wireLocations(p){
     if(!body.name){toast("Give this location a name pilots will recognize.");$("#locName").focus();return;}
     btn.disabled=true;btn.textContent="Saving…";
     try{await sbApi("/api/claim-provider",body);
-      status.textContent="Saved ✓";toast("Saved ✓ Location saved.");
-      clear();load();}
-    catch(err){status.textContent="";toast(err.message||"Location couldn't be saved.");}
+      toast("Saved ✓ Location saved.");
+      clear(true);load();}
+    catch(err){markSaveError("locations",err.message||"Location couldn't be saved.");toast(err.message||"Location couldn't be saved.");}
     btn.disabled=false;btn.textContent="Save location";
   });
 }
@@ -7782,18 +7830,19 @@ function droneRentalPanelHTML(){
       <div class="field"><label for="rentUnit">Price is</label><select id="rentUnit"><option value="flat_booking">Flat per booking</option><option value="hour">Per hour</option></select></div>
       <div class="field full"><label for="rentNotes">Notes / conditions for the pilot</label><textarea id="rentNotes" maxlength="1000" placeholder="e.g. Batteries and controller included. You are responsible for any damage."></textarea></div>
     </div>
-    <div class="row-actions"><button type="button" class="btn" id="rentSave">Save drone rental settings</button><span class="save-status" id="rentSaveStatus"></span></div></div>`;
+    <div class="row-actions"><button type="button" class="btn" id="rentSave">Save drone rental settings</button><span class="save-status" id="rentSaveStatus" data-save-status="droneRental"></span></div></div>`;
 }
 function wireDroneRental(p){
   const panel=$("#droneRentalPanel");if(!panel)return;
   const status=$("#rentStatus"),saveStatus=$("#rentSaveStatus");
+  wireSaveSection(panel,$("#rentSave"),"droneRental","Save drone rental settings",{});
   if(SB_LIVE)sbApi("/api/claim-provider",{action:"rent_mine"}).then(r=>{
     const x=r.rental||{};$("#rentEnabled").checked=!!x.enabled;
     $("#rentType").value=x.type||"";$("#rentPrice").value=x.priceCents?(x.priceCents/100):"";
     $("#rentUnit").value=x.unit==="hour"?"hour":"flat_booking";$("#rentNotes").value=x.notes||"";
-    status.textContent="";
+    status.textContent="";window._dmcResetSaveBaseline("droneRental");
   }).catch(e=>{status.textContent=e.message||"Drone rentals are being installed.";});
-  else status.textContent="";
+  else{status.textContent="";window._dmcResetSaveBaseline("droneRental");}
   $("#rentSave").addEventListener("click",async()=>{
     const enabled=$("#rentEnabled").checked,type=$("#rentType").value.trim(),
       price=Number($("#rentPrice").value);
@@ -7804,8 +7853,8 @@ function wireDroneRental(p){
       if(SB_LIVE)await sbApi("/api/claim-provider",{action:"rent_save",enabled,type,
         price_cents:Math.round(price*100)||0,unit:$("#rentUnit").value,
         notes:$("#rentNotes").value.trim()});
-      saveStatus.textContent="Saved ✓";toast("Saved ✓ Drone rental settings saved.");
-    }catch(err){saveStatus.textContent="";toast(err.message||"Drone rental settings couldn't be saved.");}
+      markSaved("droneRental");toast("Saved ✓ Drone rental settings saved.");
+    }catch(err){markSaveError("droneRental",err.message||"Drone rental settings couldn't be saved.");toast(err.message||"Drone rental settings couldn't be saved.");}
     btn.disabled=false;btn.textContent="Save drone rental settings";
     if(typeof applyLanguage==="function")applyLanguage();
   });
@@ -7954,7 +8003,7 @@ function viewStudio(params){
     .then(r=>{if(!r)return;p.legalName=r.legal_name||"";p.taxNumber=r.tax_number||"";p.chargeTaxes=!!r.charge_taxes;
       if(r.tax_rates&&r.tax_rates.length)p.taxRates=r.tax_rates;
       const tn=$("#pfTaxNumber"),ct=$("#pfChargeTax"),ln=$("#pfLegalName");
-      if(ln)ln.value=p.legalName;if(tn)tn.value=p.taxNumber;if(ct)ct.checked=p.chargeTaxes;if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();})
+      if(!_dmcDirty.has("profile")){if(ln)ln.value=p.legalName;if(tn)tn.value=p.taxNumber;if(ct)ct.checked=p.chargeTaxes;window._dmcResetSaveBaseline("profile");}})
     .catch(()=>{});
   const rocaCb=$("#svcRoca");const rocaSave=$("#svcRocaSave");if(rocaCb&&rocaSave)rocaSave.addEventListener("click",async()=>{
     const on=rocaCb.checked;
@@ -8209,7 +8258,7 @@ function viewStudio(params){
       const v=$("#pfCertView"),r=$("#pfCertRemove");
       if(v)v.style.display=c?.has_certificate?"":"none";
       if(r)r.style.display=c?.has_certificate?"":"none";
-      if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();certStatus(c?.has_certificate
+      window._dmcResetSaveBaseline("certificate");certStatus(c?.has_certificate
         ?"✓ Certificate PDF on file"+(c.file_name?" ("+c.file_name+")":"")+(c.uploaded_at?" · uploaded "+String(c.uploaded_at).slice(0,10):"")+". Choose a new PDF to replace it."
         :"No certificate PDF uploaded yet.");};
     if(SB_LIVE)sbApi("/api/provider-photo",{action:"cert_get",provider_id:p.id})
@@ -8428,7 +8477,7 @@ function viewProvinceDesk(params){
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
   if(SB_LIVE&&$("#deskTaxForm"))sbApi("/api/claim-provider",{action:"desk_tax_get",province:prov})
     .then(r=>{const ln=$("#deskLegalName"),tn=$("#deskTaxNumber");
-      if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();}).catch(()=>{});
+      if(!_dmcDirty.has("deskTax")){if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";window._dmcResetSaveBaseline("deskTax");}}).catch(()=>{});
   sbLoadAuditLog();wireBackendSearch("#auditSearch","audit");
   const dtf=$("#deskTaxForm");if(dtf)dtf.addEventListener("submit",async e=>{e.preventDefault();
     const legal_name=$("#deskLegalName").value.trim(),tax_number=$("#deskTaxNumber").value.trim();
