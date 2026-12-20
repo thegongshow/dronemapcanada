@@ -23,6 +23,7 @@ import { handleMessages } from "./_messages.js";
 import { handleReferrals } from "./_referrals.js";
 import { handlePilots } from "./_pilots.js";
 import { handleLocations } from "./_locations.js";
+import { handleRentals } from "./_rentals.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
   confirmAvailability, saveAvailability } from "./_onboarding.js";
@@ -814,6 +815,11 @@ export default async function handler(req, res) {
     catch (e) { console.error("location action failed", e);
       return res.status(500).json({ error: "locations_failed" }); }
   }
+  if (req.body?.action === "rent_public") {
+    try { return await handleRentals(req, res, await requireUser(req)); }
+    catch (e) { console.error("rental action failed", e);
+      return res.status(500).json({ error: "rentals_failed" }); }
+  }
   if (["pilot_public", "pilot_inquiry"].includes(req.body?.action)) {
     try { return await handlePilots(req, res, await requireUser(req)); }
     catch (e) { console.error("pilot action failed", e);
@@ -1010,6 +1016,8 @@ export default async function handler(req, res) {
   }
   if (String(req.body?.action || "").startsWith("loc_"))
     return handleLocations(req, res, user);
+  if (String(req.body?.action || "").startsWith("rent_"))
+    return handleRentals(req, res, user);
   if (String(req.body?.action || "").startsWith("pilot_"))
     return handlePilots(req, res, user);
   if (String(req.body?.action || "").startsWith("msg_"))

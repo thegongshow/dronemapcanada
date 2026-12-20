@@ -140,6 +140,25 @@ function locRows(b,fr){
   return [[fr?"Lieu de rencontre":"Meeting location",l.label||"—"],
     ...(l.notes?[[fr?"Notes sur le lieu (stationnement / accès)":"Location notes (parking / access)",l.notes]]:[])];
 }
+function rentalOf(b){
+  if(!b.drone_rental_selected&&!(b.drone_rental_price_cents>0))return null;
+  return {type:b.drone_rental_type||"",cents:b.drone_rental_price_cents||0,
+    unit:b.drone_rental_unit||"flat_booking",notes:b.drone_rental_notes||""};
+}
+function rentalRows(b,fr){
+  const r=rentalOf(b);if(!r)return [];
+  return [[fr?"Location de drone en personne (propriétaire présent)":"In-person drone rental (registered owner present)",
+      `${r.type} — ${money(r.cents)}`],
+    ...(r.notes?[[fr?"Conditions de location du drone":"Drone rental conditions",r.notes]]:[]),
+    [fr?"Conditions de location":"Rental terms",fr
+      ?"Pendant la formation ou l'évaluation seulement, en personne avec le propriétaire enregistré. Pas de location autonome ni à emporter; le candidat est responsable des dommages."
+      :"During training or the flight review only, in person with the registered owner present. Not a standalone or take-home rental; candidate is responsible for damage."]];
+}
+function rentalText(b,fr){
+  const r=rentalOf(b);if(!r)return "";
+  return fr?` Location de drone en personne : ${r.type}, ${money(r.cents)}, pendant la séance seulement avec le propriétaire enregistré présent; pas à emporter; le candidat est responsable des dommages.`
+    :` In-person drone rental: ${r.type}, ${money(r.cents)}, during the session only with the registered owner present; not take-home; candidate is responsible for damage.`;
+}
 function taxRows(booking) {
   const lines = Array.isArray(booking.tax_breakdown) ? booking.tax_breakdown : [];
   return lines.map((l) => [`${l.label} (${l.rate}%)`, money(l.cents)]);
@@ -160,6 +179,8 @@ function receiptPdf(b){
     ["Service / Service",b.service_title||"-"],["Reviewer / Examinateur",b.provider_name||"-"],
     ["Meeting location / Lieu de rencontre",locOf(b).label||"-"],
     ...(locOf(b).notes?[["Location notes / Notes sur le lieu",locOf(b).notes]]:[]),
+    ...(rentalOf(b)?[["Drone rental / Location de drone",`${rentalOf(b).type} - ${money(rentalOf(b).cents)}`],
+      ["Rental terms / Conditions","In person with registered owner only; not take-home; candidate responsible for damage / En personne avec le proprietaire seulement; pas a emporter; candidat responsable des dommages"]]:[]),
     ["Date / Date",b.scheduled_date||"-"],["Start time / Heure de debut",String(b.scheduled_time||"").slice(0,5)],
     ["Subtotal / Sous-total",money(b.subtotal_cents ?? (splitBaseCents(b)-(b.tax_cents||0)))],
     ...taxRows(b),
@@ -207,6 +228,7 @@ export function bookingIcs(b,{providerView=false}={}){
     providerView?`Candidate: ${b.candidate_name||""}${b.candidate_email?` (${b.candidate_email})`:""}${b.candidate_phone?` ${b.candidate_phone}`:""}`:`Reviewer: ${b.provider_name||""}`,
     ...(providerView&&b.notes?[`Candidate notes: ${b.notes}`]:[]),
     ...(locOf(b).notes?[`Location notes: ${locOf(b).notes}`]:[]),
+    ...(rentalOf(b)?[`Drone rental: ${rentalOf(b).type} (${money(rentalOf(b).cents)}) — in person with the registered owner present, during the session only, not take-home. Candidate is responsible for damage.`]:[]),
     ...(b.location_name?[]:["Exact meeting location is provided by the reviewer after booking."]),
     `Manage: ${siteUrl()}${providerView?"/provider":"/bookings"}`,
     "Booked through Drone Map Canada (private marketplace, not Transport Canada)."].join("\n");
@@ -234,6 +256,7 @@ export function bookingReceiptEmail({ booking }) {
       ["Service", b.service_title || "—"],
       ["Reviewer", b.provider_name || "—"],
       ...locRows(b,false),
+      ...rentalRows(b,false),
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
       ["Subtotal", money(b.subtotal_cents ?? (splitBaseCents(b) - (b.tax_cents || 0)))],
@@ -257,6 +280,7 @@ export function bookingReceiptEmail({ booking }) {
       ["Service", b.service_title || "—"],
       ["Examinateur", b.provider_name || "—"],
       ...locRows(b,true),
+      ...rentalRows(b,true),
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
       ["Sous-total", money(b.subtotal_cents ?? (splitBaseCents(b) - (b.tax_cents || 0)))],
@@ -270,7 +294,7 @@ export function bookingReceiptEmail({ booking }) {
       : `<p style="color:${MUTED}">Vous avez réservé à titre d'invité — aucun compte n'est requis. Si vous souhaitez suivre cette réservation ou laisser un avis plus tard, vous pouvez, si vous le voulez, créer un compte avec cette même adresse courriel et la réservation apparaîtra dans Mes réservations.</p>
     ${btn("Créer un compte (facultatif)", "/register")}`}`);
   const supT = supplierOf(b);
-  const text = `Receipt/invoice — Supplier: ${supT.name}${supT.taxNumber ? ` (tax number ${supT.taxNumber})` : ""}. ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion). ${siteUrl()}/bookings\n\n--- Français ---\nReçu — ${b.service_title} avec ${b.provider_name}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}. Total payé : ${money(b.total_cents)} (conservé en fiducie jusqu'à la fin de la séance). ${siteUrl()}/bookings`;
+  const text = `Receipt/invoice — Supplier: ${supT.name}${supT.taxNumber ? ` (tax number ${supT.taxNumber})` : ""}. ${b.service_title} with ${b.provider_name}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}. Total paid ${money(b.total_cents)} (held in escrow until completion).${rentalText(b,false)} ${siteUrl()}/bookings\n\n--- Français ---\nReçu — ${b.service_title} avec ${b.provider_name}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}. Total payé : ${money(b.total_cents)} (conservé en fiducie jusqu'à la fin de la séance).${rentalText(b,true)} ${siteUrl()}/bookings`;
   return { subject, html, text, attachments:[{filename:"Drone-Map-Canada-receipt.pdf",content:receiptPdf(b)},...(bookingIcs(b)?[bookingIcs(b)]:[])] };
 }
 
@@ -287,6 +311,7 @@ export function providerBookingEmail({ booking }) {
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
       ...locRows(b,false),
+      ...rentalRows(b,false),
       ...(b.aircraft ? [["Aircraft", b.aircraft]] : []),
       ["Total paid by candidate", money(b.total_cents)],
       ...(platformFeeOf(b) > 0
@@ -307,6 +332,7 @@ export function providerBookingEmail({ booking }) {
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
       ...locRows(b,true),
+      ...rentalRows(b,true),
       ...(b.aircraft ? [["Aéronef", b.aircraft]] : []),
       ["Total payé par le candidat", money(b.total_cents)],
       ...(platformFeeOf(b) > 0
@@ -317,7 +343,7 @@ export function providerBookingEmail({ booking }) {
     ])}
     ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Ouvrir votre tableau de bord", "/provider")}`);
-  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""} ${siteUrl()}/provider\n\n--- Français ---\nNouvelle réservation : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""} ${siteUrl()}/provider`;
+  const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""}${rentalText(b,false)} ${siteUrl()}/provider\n\n--- Français ---\nNouvelle réservation : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""}${rentalText(b,true)} ${siteUrl()}/provider`;
   return { subject, html, text, ...(bookingIcs(b,{providerView:true})?{attachments:[bookingIcs(b,{providerView:true})]}:{}) };
 }
 
@@ -335,6 +361,7 @@ export function adminBookingEmail({ booking }) {
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
       ...locRows(b,false),
+      ...rentalRows(b,false),
       ["Total paid by candidate", money(b.total_cents)],
     ])}
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
@@ -350,11 +377,12 @@ export function adminBookingEmail({ booking }) {
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
       ...locRows(b,true),
+      ...rentalRows(b,true),
       ["Total payé par le candidat", money(b.total_cents)],
     ])}
     ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
     ${btn("Ouvrir le panneau d'administration", "/platform?tab=transactions")}`);
-  const text = `New booking (admin): ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, reviewer ${b.provider_name || ""}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""} ${siteUrl()}/platform?tab=transactions\n\n--- Français ---\nNouvelle réservation (admin) : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, examinateur : ${b.provider_name || ""}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""} ${siteUrl()}/platform?tab=transactions`;
+  const text = `New booking (admin): ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, reviewer ${b.provider_name || ""}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""}${rentalText(b,false)} ${siteUrl()}/platform?tab=transactions\n\n--- Français ---\nNouvelle réservation (admin) : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, examinateur : ${b.provider_name || ""}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""}${rentalText(b,true)} ${siteUrl()}/platform?tab=transactions`;
   return { subject, html, text };
 }
 
@@ -772,6 +800,7 @@ export function schoolCompletionEmail({ booking, value, school }) {
       ...(b.candidate_email ? [["Candidate email", b.candidate_email]] : []),
       ["Reviewer", b.provider_name || "—"],
       ...locRows(b,false),
+      ...rentalRows(b,false),
       ["Date conducted", value.date],
       ["Time", `${value.start} – ${value.end}`],
       ["Result", value.result === "pass" ? "Pass" : "Fail"],
@@ -792,6 +821,7 @@ export function schoolCompletionEmail({ booking, value, school }) {
       ...(b.candidate_email ? [["Courriel du candidat", b.candidate_email]] : []),
       ["Examinateur", b.provider_name || "—"],
       ...locRows(b,true),
+      ...rentalRows(b,true),
       ["Date de la séance", value.date],
       ["Heure", `${value.start} – ${value.end}`],
       ["Résultat", value.result === "pass" ? "Réussite" : "Échec"],
@@ -838,6 +868,7 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
       ...locRows(b,false),
+      ...rentalRows(b,false),
       ["Total paid (unchanged)", money(b.total_cents)],
       ...(reason ? [["Reason", reason]] : []),
     ])}
@@ -858,6 +889,7 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
       ...locRows(b,true),
+      ...rentalRows(b,true),
       ["Total payé (inchangé)", money(b.total_cents)],
       ...(reason ? [["Raison", reason]] : []),
     ])}

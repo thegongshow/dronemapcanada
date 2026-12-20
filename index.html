@@ -2066,13 +2066,15 @@ function calcTax(subtotalCents,p){
     totalCents:splitBaseCents,lines};
 }
 function taxBreakdownHTML(t){
-  return `<div class="kv"><span>Subtotal</span><b>${money(t.subtotalCents)}</b></div>`+
+  return (t.rentalCents?`<div class="kv"><span>Service</span><b>${money(t.subtotalCents-t.rentalCents)}</b></div><div class="kv"><span>Drone rental</span><b>${money(t.rentalCents)}</b></div>`:"")+
+    `<div class="kv"><span>Subtotal</span><b>${money(t.subtotalCents)}</b></div>`+
     t.lines.map(l=>`<div class="kv"><span>${esc(l.label)} (${l.rate}%)</span><b>${money(l.cents)}</b></div>`).join("")+
     (t.lines.length?"":`<p class="fine">No taxes charged by this reviewer.</p>`)+
     (t.platformFeeCents?`<div class="kv"><span>Platform booking fee</span><b>${money(t.platformFeeCents)}</b></div>`:"")+
     `<div class="kv"><span>Total</span><b>${money(t.totalCents)}</b></div>`;
 }
 const bookingTax=b=>({subtotalCents:b.subtotalCents??(b.totalCents-(b.taxCents||0)-feeOf(b)),
+  rentalCents:b.droneRentalCents||0,
   taxCents:b.taxCents||0,platformFeeCents:feeOf(b),totalCents:b.totalCents,lines:b.taxLines||[]});
 const splitOf=b=>{const base=splitBaseOf(b);const legacyFee=feeOf(b);
   if(legacyFee>0){const adminCut=Math.round(base*0.3);
@@ -2247,7 +2249,10 @@ function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.
   disputeReason:r.dispute_reason||"",payoutReleased:!!r.payout_released,
   locationId:r.location_id||null,locationName:r.location_name||"",locationAddress:r.location_address||"",
   locationCity:r.location_city||"",locationProvince:r.location_province||"",
-  locationLat:r.location_lat,locationLng:r.location_lng,locationNotes:r.location_notes||""};}
+  locationLat:r.location_lat,locationLng:r.location_lng,locationNotes:r.location_notes||"",
+  droneRentalSelected:!!r.drone_rental_selected,droneRentalType:r.drone_rental_type||"",
+  droneRentalCents:r.drone_rental_price_cents||0,droneRentalUnit:r.drone_rental_unit||"",
+  droneRentalNotes:r.drone_rental_notes||""};}
 function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
   const prov=PROVIDERS.find(x=>x.id===(r.provider_id||(b&&b.providerId))||(x.userId&&x.userId===r.provider_user_id));
   /* Legacy payouts rows: amount/amount_cents + provider_id + status
@@ -3606,6 +3611,7 @@ const FR={
 };
 Object.assign(FR,{"Your contact details":"Vos coordonnées","Phone number":"Numéro de téléphone","Your account email and this phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Le courriel de votre compte et ce numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Your email and phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Votre courriel et votre numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Notes for your reviewer (optional, private)":"Notes pour votre examinateur (facultatif, privé)","Candidate notes (private):":"Notes du candidat (privé) :","Candidate phone":"Téléphone du candidat","Enter a valid phone number so your reviewer can reach you.":"Entrez un numéro de téléphone valide afin que votre examinateur puisse vous joindre."});
 
+Object.assign(FR,{"Drone rental add-on": "Location de drone en option", "Offer your drone during training or a flight review": "Offrez votre drone pendant une formation ou une évaluation de vol", "Rentals are in person only, with you — the registered owner — present for the whole session. This is never a standalone or take-home rental.": "Les locations se font en personne seulement, avec vous — le propriétaire enregistré — présent pendant toute la séance. Ce n’est jamais une location autonome ni à emporter.", "Offer drone rental": "Offrir la location de drone", "Drone make and model": "Marque et modèle du drone", "e.g. DJI Mini 4 Pro": "p. ex. DJI Mini 4 Pro", "Rental price (CAD)": "Prix de location (CAD)", "Enter your rental price": "Entrez votre prix de location", "Flat per booking": "Forfait par réservation", "Notes / conditions for the pilot": "Notes / conditions pour le pilote", "e.g. Batteries and controller included. You are responsible for any damage.": "p. ex. Batteries et télécommande incluses. Vous êtes responsable de tout dommage.", "Save drone rental settings": "Enregistrer les réglages de location de drone", "Saved ✓ Drone rental settings saved.": "Enregistré ✓ Réglages de location de drone enregistrés.", "Drone rental settings couldn't be saved.": "Les réglages de location de drone n’ont pas pu être enregistrés.", "Drone rentals are being installed": "Les locations de drone sont en cours d’installation", "Loading drone rental settings…": "Chargement des réglages de location de drone…", "Enter the drone make and model pilots would rent.": "Entrez la marque et le modèle du drone que les pilotes loueraient.", "Enter your own drone rental price.": "Entrez votre propre prix de location de drone.", "Add drone rental": "Ajouter la location de drone", "In-person drone rental": "Location de drone en personne", "During this session only, in person with the registered owner present. Not a standalone or take-home rental.": "Pendant cette séance seulement, en personne avec le propriétaire enregistré présent. Pas de location autonome ni à emporter.", "I understand this drone is for use during this training or flight review only, in person with the registered owner present, and I am responsible for any damage to it.": "Je comprends que ce drone sert uniquement pendant cette formation ou évaluation de vol, en personne avec le propriétaire enregistré présent, et que je suis responsable de tout dommage.", "Please acknowledge the in-person drone rental terms, including responsibility for damage.": "Veuillez accepter les conditions de location de drone en personne, y compris la responsabilité en cas de dommage.", "Drone rental": "Location de drone", "per booking": "par réservation", "Drone rentals offered": "Locations de drone offertes", "In-person only with the registered owner present during training or a flight review — never standalone or take-home.": "En personne seulement avec le propriétaire enregistré présent pendant une formation ou une évaluation de vol — jamais autonome ni à emporter.", "No drone rentals offered yet": "Aucune location de drone offerte pour le moment", "Providers offer drone rental in My Dashboard → Services.": "Les fournisseurs offrent la location de drone dans Mon tableau de bord → Services.", "Loading drone rentals…": "Chargement des locations de drone…", "Meeting location:": "Lieu de rencontre :", "Drone rental:": "Location de drone :", "in person with the registered owner present": "en personne avec le propriétaire enregistré présent"});
 Object.assign(FR,{
 "Hire a Pilot":"Embaucher un pilote","Hire a pilot for ":"Embauchez un pilote pour ",
 "drone work":"vos travaux par drone","Experienced Canadian drone pilots":"Pilotes de drone canadiens expérimentés",
@@ -5611,7 +5617,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bi"});
+      customAttribution:"Build 2026-12-20bj"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5915,6 +5921,7 @@ function viewService(id,params){
         <div class="booking-cal" id="bookingCal"></div>
         <p class="fine cal-horizon">You can book up to 6 months ahead.</p>
         <div id="locPicker" style="margin:14px 0"></div>
+        <div id="rentalPicker" style="margin:14px 0"></div>
         <label>Start time</label>
         <div class="time-grid" id="timeGrid"></div>
         <p class="fine" id="availNote"></p>
@@ -5962,11 +5969,20 @@ function viewService(id,params){
   }
   const guestCreate=$("#guestCreateAccount");
   if(guestCreate)guestCreate.addEventListener("change",()=>{$("#guestPasswordWrap").hidden=!guestCreate.checked;});
+  let rentalOffer=null,rentalSelected=false,rentalAck=false;
+  const rentalEligible=["Flight review","Prep training","Training"].includes(s.category)&&
+    (s.offeringKey||"")!=="roc-a";
+  const rentalCents=()=>!rentalSelected||!rentalOffer?0:
+    rentalOffer.unit==="hour"?rentalOffer.priceCents*Math.max(1,Math.ceil((s.durationMin||60)/60))
+      :rentalOffer.priceCents;
+  const currentTax=()=>calcTax(s.price*100+rentalCents(),p);
+  const refreshPay=()=>{if(selTime){payBtn.disabled=rentalSelected&&!rentalAck;
+      payBtn.textContent=`Pay ${money(currentTax().totalCents)} & book`;}};
   const updateSummary=()=>{
     const el=$("#bookingSummary");if(!el)return;
     const d=selDate;
     const when=d?d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"long",month:"long",day:"numeric"}):"";
-    el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(calcTax(s.price*100,p).totalCents)}</b> — held until your session is complete.</span>`
+    el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(currentTax().totalCents)}</b>${rentalCents()?` (includes drone rental ${money(rentalCents())})`:""} — held until your session is complete.</span>`
       :`<b>Your booking</b><span>${d?esc(when)+" — now choose a start time.":"Choose a date and time to see your total."}</span>`;
   };
   const renderTimes=()=>{
@@ -5988,8 +6004,7 @@ function viewService(id,params){
     grid.querySelectorAll(".time-btn:not(:disabled)").forEach(b=>b.addEventListener("click",()=>{
       selTime=b.dataset.t;
       grid.querySelectorAll(".time-btn").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",x===b);});
-      payBtn.disabled=false;updateSummary();
-      payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
+      updateSummary();refreshPay();
     }));
   };
   const renderCalendar=()=>{
@@ -6036,7 +6051,27 @@ function viewService(id,params){
     if(box)box.innerHTML=`<ul class="includes">${locs.map(l=>`<li><b>${esc(l.name)}</b> — ${esc([l.address,[l.city,provName(l.province||s.province)].filter(Boolean).join(", ")].filter(Boolean).join(", "))}${l.precision==="area"?" (exact address sent after booking)":""}</li>`).join("")}</ul>`;
     updateSummary();
   }).catch(()=>{});
+  if(SB_LIVE&&rentalEligible)sbApi("/api/claim-provider",{action:"rent_public",provider_id:p.id}).then(r=>{
+    rentalOffer=r.rental||null;const box=$("#rentalPicker");
+    if(!box||!rentalOffer)return;
+    const priceLabel=rentalOffer.unit==="hour"?money(rentalOffer.priceCents)+" /hr":money(rentalOffer.priceCents)+" per booking";
+    box.innerHTML=`<div class="panel" style="margin:0"><h3 style="margin-bottom:8px">Drone rental add-on</h3>
+      <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;text-transform:none;letter-spacing:0">
+      <input type="checkbox" id="droneRental" style="width:auto;margin-top:3px">
+      <span><b>Add drone rental — ${esc(rentalOffer.type)}</b> · ${esc(priceLabel)}<br>
+      <span class="fine">During this session only, in person with the registered owner present. Not a standalone or take-home rental.</span>
+      ${rentalOffer.notes?`<br><span class="fine">${esc(rentalOffer.notes)}</span>`:""}</span></label>
+      <label id="rentalAckWrap" hidden style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;text-transform:none;letter-spacing:0;margin-top:12px">
+      <input type="checkbox" id="droneRentalAck" style="width:auto;margin-top:3px">
+      <span class="fine">I understand this drone is for use during this training or flight review only, in person with the registered owner present, and I am responsible for any damage to it.</span></label></div>`;
+    $("#droneRental").addEventListener("change",e=>{rentalSelected=e.target.checked;
+      $("#rentalAckWrap").hidden=!rentalSelected;if(!rentalSelected){rentalAck=false;$("#droneRentalAck").checked=false;}
+      updateSummary();refreshPay();if(typeof applyLanguage==="function")applyLanguage();});
+    $("#droneRentalAck").addEventListener("change",e=>{rentalAck=e.target.checked;refreshPay();});
+    if(typeof applyLanguage==="function")applyLanguage();
+  }).catch(()=>{});
   payBtn.addEventListener("click",async()=>{
+    if(rentalSelected&&!rentalAck){toast("Please acknowledge the in-person drone rental terms, including responsibility for damage.");$("#droneRentalAck")?.focus();return;}
     const me=currentUser();
     let guestName="",guestEmail="";
     const candidatePhone=($("#candidatePhone")?.value||"").trim();
@@ -6065,6 +6100,8 @@ function viewService(id,params){
         const res=await sbApi("/api/create-checkout",{
           service_id:s.id,
           location_id:selLocationId||undefined,
+          drone_rental:rentalSelected||undefined,
+          drone_rental_terms_ack:rentalSelected?rentalAck:undefined,
           scheduled_date:localDateISO(selDate),
           scheduled_time:selTime+":00",
           notes:$("#notes").value.trim(),
@@ -6079,9 +6116,9 @@ function viewService(id,params){
         if(res.url){location.href=res.url;return;}
         throw new Error("checkout_unavailable");
       }catch(err){
-        payBtn.disabled=false;payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
+        payBtn.disabled=false;payBtn.textContent=`Pay ${money(currentTax().totalCents)} & book`;
         toast(/verification check|verify this booking|Too many booking attempts|Bookings open up to|That date has passed/.test(err.message||"")?err.message:err.message==="guest_details_required"?"Enter your name and a valid email to book as a guest.":err.message==="candidate_phone_required"?"Enter a valid phone number so your reviewer can reach you.":err.message==="candidate_email_required"?"A valid email address is required to book.":err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
-              err.message==="slot_taken"?"That slot is already booked. Pick another time.":err.message==="provider_unavailable"?"This reviewer is not available at that day/time. Pick a ticked day within their hours.":
+              /drone rental|registered owner|responsibility for damage/i.test(err.message||"")?err.message:err.message==="slot_taken"?"That slot is already booked. Pick another time.":err.message==="provider_unavailable"?"This reviewer is not available at that day/time. Pick a ticked day within their hours.":
               "Checkout isn't available right now. Please try again later.");
       }
       return;
@@ -6090,8 +6127,8 @@ function viewService(id,params){
     const timeLabel=fmtTime(selTime);
     if(DB.bookings.some(b=>b.serviceId===s.id&&b.date===dateIso&&b.time===timeLabel&&["pending_payment","scheduled"].includes(b.status))){toast("That slot is already booked. Pick another time.");return;}
     const u=currentUser()||{id:null,name:guestName,email:guestEmail};
-    const tx=calcTax(s.price*100,p);
-    const bk={id:uid(),serviceId:s.id,serviceTitle:s.title,providerId:p.id,providerName:p.name,candidateId:u.id,candidateName:u.name,candidateEmail:u.email,candidatePhone,province:s.province,city:s.city,date:dateIso,time:timeLabel,duration:s.duration,subtotalCents:tx.subtotalCents,taxCents:tx.taxCents,taxLines:tx.lines,platformFeeCents:tx.platformFeeCents,totalCents:tx.totalCents,status:"pending_payment",notes:$("#notes").value.trim(),candidateConfirmed:false};
+    const tx=currentTax();
+    const bk={id:uid(),serviceId:s.id,serviceTitle:s.title,providerId:p.id,providerName:p.name,candidateId:u.id,candidateName:u.name,candidateEmail:u.email,candidatePhone,province:s.province,city:s.city,date:dateIso,time:timeLabel,duration:s.duration,droneRentalSelected:rentalSelected,droneRentalType:rentalSelected?rentalOffer.type:"",droneRentalCents:rentalCents(),subtotalCents:tx.subtotalCents,taxCents:tx.taxCents,taxLines:tx.lines,platformFeeCents:tx.platformFeeCents,totalCents:tx.totalCents,status:"pending_payment",notes:$("#notes").value.trim(),candidateConfirmed:false};
     DB.bookings.unshift(bk);saveDB();
     payBtn.disabled=true;payBtn.textContent="Processing payment…";
     setTimeout(()=>{bk.status="scheduled";bk.paidAt=new Date().toISOString().slice(0,10);saveDB();toast("Booked — payment held in escrow.");navigateTo(currentUser()?"/bookings":"/booking-confirmed?email="+encodeURIComponent(guestEmail)+"&name="+encodeURIComponent(guestName));},900);
@@ -6343,6 +6380,7 @@ function bookingCard(b,opts={}){
     <div class="meta" style="margin-top:6px">${esc(b.city)}, ${esc(provName(b.province))} · <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> ${esc(b.date)} at ${esc(b.time)} · ${esc(b.duration)}</div>
     <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)}${b.candidateEmail?` · ${esc(b.candidateEmail)}`:""}${b.candidatePhone?` · <a href="tel:${esc(b.candidatePhone.replace(/[^+0-9]/g,""))}">${esc(b.candidatePhone)}</a>`:""}`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${feeOf(b)?` (incl. ${money(feeOf(b))} platform booking fee)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
     ${b.locationName?`<p class="fine"><b>Meeting location:</b> ${esc([b.locationName,[b.locationAddress,[b.locationCity||b.city,b.locationProvince||b.province].filter(Boolean).join(", ")].filter(Boolean).join(", ")].filter(Boolean).join(" — "))}${b.locationNotes?`<br>${esc(b.locationNotes)}`:""}</p>`:""}
+    ${b.droneRentalSelected?`<p class="fine"><b>Drone rental:</b> ${esc(b.droneRentalType)} · ${money(b.droneRentalCents)} · in person with the registered owner present${b.droneRentalNotes?`<br>${esc(b.droneRentalNotes)}`:""}</p>`:""}
     ${b.notes&&(opts.providerView||isCandidate)?`<p class="fine"><b>Candidate notes (private):</b> ${esc(b.notes)}</p>`:""}
     ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
@@ -6369,6 +6407,7 @@ function downloadBookingIcs(b,providerView){
     providerView?("Candidate: "+(b.candidateName||"")+(b.candidateEmail?" ("+b.candidateEmail+")":"")+(b.candidatePhone?" "+b.candidatePhone:"")):("Reviewer: "+(b.providerName||"")),
     ...(providerView&&b.notes?["Candidate notes: "+b.notes]:[]),
     ...(b.locationNotes?["Location notes: "+b.locationNotes]:[]),
+    ...(b.droneRentalSelected?["Drone rental: "+b.droneRentalType+" — in person with the registered owner present, during the session only, not take-home. Candidate is responsible for damage."]:[]),
     ...(b.locationName?[]:["Exact meeting location is provided by the reviewer after booking."]),
     "Booked through Drone Map Canada (private marketplace, not Transport Canada)."].join("\n");
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Drone Map Canada//Booking//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
@@ -7615,7 +7654,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bi"});
+      customAttribution:"Build 2026-12-20bj"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -7731,6 +7770,59 @@ function wireLocations(p){
     btn.disabled=false;btn.textContent="Save location";
   });
 }
+function droneRentalPanelHTML(){
+  return `<div class="panel" id="droneRentalPanel"><h3 style="margin-bottom:8px">Drone rental add-on</h3>
+    <p class="fine" style="margin-bottom:12px">Offer your drone during training or a flight review. Rentals are in person only, with you — the registered owner — present for the whole session. This is never a standalone or take-home rental.</p>
+    <p class="fine" id="rentStatus">Loading drone rental settings…</p>
+    <div class="form-grid">
+      <div class="field full"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="rentEnabled" style="width:auto;margin-top:3px"><span><b>Offer drone rental</b></span></label></div>
+      <div class="field"><label for="rentType">Drone make and model</label><input id="rentType" type="text" maxlength="160" placeholder="e.g. DJI Mini 4 Pro"></div>
+      <div class="field"><label for="rentPrice">Rental price (CAD)</label><input id="rentPrice" type="number" min="0" step="0.01" placeholder="Enter your rental price"></div>
+      <div class="field"><label for="rentUnit">Price is</label><select id="rentUnit"><option value="flat_booking">Flat per booking</option><option value="hour">Per hour</option></select></div>
+      <div class="field full"><label for="rentNotes">Notes / conditions for the pilot</label><textarea id="rentNotes" maxlength="1000" placeholder="e.g. Batteries and controller included. You are responsible for any damage."></textarea></div>
+    </div>
+    <div class="row-actions"><button type="button" class="btn" id="rentSave">Save drone rental settings</button><span class="save-status" id="rentSaveStatus"></span></div></div>`;
+}
+function wireDroneRental(p){
+  const panel=$("#droneRentalPanel");if(!panel)return;
+  const status=$("#rentStatus"),saveStatus=$("#rentSaveStatus");
+  if(SB_LIVE)sbApi("/api/claim-provider",{action:"rent_mine"}).then(r=>{
+    const x=r.rental||{};$("#rentEnabled").checked=!!x.enabled;
+    $("#rentType").value=x.type||"";$("#rentPrice").value=x.priceCents?(x.priceCents/100):"";
+    $("#rentUnit").value=x.unit==="hour"?"hour":"flat_booking";$("#rentNotes").value=x.notes||"";
+    status.textContent="";
+  }).catch(e=>{status.textContent=e.message||"Drone rentals are being installed.";});
+  else status.textContent="";
+  $("#rentSave").addEventListener("click",async()=>{
+    const enabled=$("#rentEnabled").checked,type=$("#rentType").value.trim(),
+      price=Number($("#rentPrice").value);
+    if(enabled&&!type){toast("Enter the drone make and model pilots would rent.");$("#rentType").focus();return;}
+    if(enabled&&!(price>0)){toast("Enter your own drone rental price.");$("#rentPrice").focus();return;}
+    const btn=$("#rentSave");btn.disabled=true;btn.textContent="Saving…";
+    try{
+      if(SB_LIVE)await sbApi("/api/claim-provider",{action:"rent_save",enabled,type,
+        price_cents:Math.round(price*100)||0,unit:$("#rentUnit").value,
+        notes:$("#rentNotes").value.trim()});
+      saveStatus.textContent="Saved ✓";toast("Saved ✓ Drone rental settings saved.");
+    }catch(err){saveStatus.textContent="";toast(err.message||"Drone rental settings couldn't be saved.");}
+    btn.disabled=false;btn.textContent="Save drone rental settings";
+    if(typeof applyLanguage==="function")applyLanguage();
+  });
+}
+function adminRentalsHTML(){
+  return `<h2 style="margin-top:28px">Drone rentals offered</h2>
+  <p class="sub">In-person only with the registered owner present during training or a flight review — never standalone or take-home.</p>
+  <div id="adminRentList"><p class="fine">Loading drone rentals…</p></div>`;
+}
+function wireAdminRentals(){
+  const el=$("#adminRentList");if(!el||!SB_LIVE)return;
+  sbApi("/api/claim-provider",{action:"rent_admin_list"}).then(r=>{
+    const list=r.rentals||[];
+    el.innerHTML=list.length?list.map(x=>`<div class="svc-row"><span class="grow"><b>${esc(x.type)}</b><br><span class="meta">${esc(x.providerName)} · ${esc([x.city,x.province].filter(Boolean).join(", "))} · ${money(x.priceCents)} ${x.unit==="hour"?"/hr":"per booking"}${x.notes?" · "+esc(x.notes):""}</span></span></div>`).join("")
+      :`<div class="empty"><h3>No drone rentals offered yet</h3><p>Providers offer drone rental in My Dashboard → Services.</p></div>`;
+    if(typeof applyLanguage==="function")applyLanguage();
+  }).catch(e=>{el.innerHTML=`<p class="fine">${esc(e.message||"Drone rentals are being installed.")}</p>`;});
+}
 function adminLocationsHTML(){
   return `<h2 style="margin-top:28px">Flight-review locations</h2>
   <p class="sub">Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.</p>
@@ -7774,6 +7866,7 @@ function viewStudio(params){
       <span><b>ROC-A Examiner</b> — enable the ROC-A Exam service on my profile and service card<br>
       <span class="fine">Tick this if you are an authorized ROC-A examiner: “ROC-A Examiner” shows on your profile and service card. If you already added the ROC-A Exam service below, ticking activates it; if not, add it below and set your own price. Unticking removes the credential and pauses the ROC-A Exam service.</span></span></label>
       <div class="row-actions"><button type="button" class="btn" id="svcRocaSave">Save ROC-A setting</button></div></div>
+    ${droneRentalPanelHTML()}
     <div class="panel"><h3 style="margin-bottom:8px">Add a service</h3>
       <p class="fine" style="margin-bottom:12px">Choose an offering, then set your own price and time — nothing is filled in or suggested for you.</p>
       <div class="form-grid"><div class="field"><label for="svcPreset">Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title}</option>`).join("")}</select></div>
@@ -7840,7 +7933,7 @@ function viewStudio(params){
     <div class="tabs tabs--7">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["locations","Locations"],["records","Records"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${tab==="overview"?"":onboardingProgressHTML()}
     ${body}</div>`;
-  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);if(tab==="locations")wireLocations(p);wireOnboardingChecklist();wireDurationPicker("svcDur");wireAvailTimes();wireReferPanel();
+  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);if(tab==="services")wireDroneRental(p);if(tab==="locations")wireLocations(p);wireOnboardingChecklist();wireDurationPicker("svcDur");wireAvailTimes();wireReferPanel();
   document.querySelectorAll("[data-profile-jump]").forEach(a=>a.addEventListener("click",e=>{
     e.preventDefault();const el=document.getElementById(a.dataset.profileJump);
     if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}));
@@ -8301,7 +8394,7 @@ function viewProvinceDesk(params){
     ${accountTypesHTML()}
     ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
     ${deskServiceAreasHTML(prov)}
-    ${adminLocationsHTML()}
+    ${adminLocationsHTML()}${adminRentalsHTML()}
     <h2 style="margin-top:28px">Hire a Pilot in ${esc(provName(prov))}</h2>${pilotAdminHTML()}`;}
   if(tab==="bookings")body=`    <h2 style="margin-top:28px">Provincial bookings</h2>
     <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…" value="${esc(backendSearch.desk)}"></div>
@@ -8328,7 +8421,7 @@ function viewProvinceDesk(params){
     <p class="sub">Your province at a glance: bookings, completed-session records, reviews, and your 25% payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
     <nav class="admin-groups admin-groups--4" aria-label="Province desk sections">${deskTabs.map(t=>`<a href="/admin?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>
     ${body}</div>`;
-  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();wireDeskServiceAreas(prov);wirePilotAdmin();wireAdminLocations();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();wireDeskServiceAreas(prov);wirePilotAdmin();wireAdminLocations();wireAdminRentals();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
@@ -8525,7 +8618,7 @@ function viewPlatform(params){
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-message="${p.id}">Message</button>`:""}
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";}
-  if(tab==="providers")body+=adminLocationsHTML();
+  if(tab==="providers")body+=adminLocationsHTML()+adminRentalsHTML();
   if(tab==="messages"){body=`<p class="sub">Message providers in their account instead of email — they see a notification on the bell and the message in My Messages, plus an email notification with a link.</p><div id="adminMsgList"><p class="fine">Loading…</p></div>
     <h3 style="margin-top:22px">Message reports</h3><div id="adminMsgReports"><p class="fine">Loading…</p></div>`;
     sbApi("/api/claim-provider",{action:"msg_reports"}).then(r=>{const el=$("#adminMsgReports");if(!el)return;
@@ -8582,7 +8675,7 @@ function viewPlatform(params){
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true});
   if(tab==="pilots")wirePilotAdmin();
-  if(tab==="providers")wireAdminLocations();
+  if(tab==="providers"){wireAdminLocations();wireAdminRentals();}
   if(tab==="activity")wireAuditSearch();
   const schoolForm=$("#schoolForm");
   if(schoolForm)schoolForm.addEventListener("submit",async e=>{
