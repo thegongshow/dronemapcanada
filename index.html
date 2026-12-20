@@ -1520,6 +1520,31 @@ header{overflow:visible}
 .cal-horizon{margin-top:8px}
 @media(max-width:420px){.booking-cal{padding:10px}.cal-day,.cal-blank{height:38px}.cal-grid{gap:4px}.cal-days{grid-template-rows:repeat(6,38px)}}
 </style>
+<style>/* Tidy nav: Manage + Name dropdown menus 2026-12-20aq */
+#mainNav{overflow:visible}
+#mainNav a.nav-active{color:#fff;background:rgba(56,189,248,.16)}
+.nav-menu{position:relative;display:inline-flex;flex:none}
+.nav-menu-btn{height:40px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;font-weight:600;line-height:1;border-radius:7px;border:1px solid #31597c;background:#102a44;color:#dbeafe;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;box-sizing:border-box;position:relative}
+.nav-menu-btn:hover{background:#16324f;color:#fff;border-color:#38658c}
+.nav-menu-btn:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+.nav-menu-btn[aria-expanded="true"]{background:#16324f;color:#fff;border-color:#38658c}
+.nav-menu-btn.nav-active{color:#fff;border-color:#38bdf8;background:rgba(2,119,182,.35)}
+.nav-name-btn{background:#0277b6;border-color:#1b8ac4;color:#fff}
+.nav-name-btn:hover,.nav-name-btn[aria-expanded="true"]{background:#0284c7;border-color:#38bdf8}
+.nav-caret{font-size:10px;opacity:.85}
+.nav-unread-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#dc2626;border:2px solid #071423}
+.nav-dropdown{position:absolute;right:0;top:calc(100% + 8px);min-width:224px;max-width:calc(100vw - 24px);background:#0e243c;border:1px solid #31597c;border-radius:8px;box-shadow:0 18px 40px -18px rgba(0,0,0,.9);padding:6px;z-index:1300;display:grid;gap:2px}
+.nav-dropdown[hidden]{display:none}
+#mainNav .nav-dropdown a,#mainNav .nav-dropdown button{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:9px 12px;border:0;border-radius:6px;background:transparent;color:#dbeafe;font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+#mainNav .nav-dropdown a:hover,#mainNav .nav-dropdown button:hover,#mainNav .nav-dropdown a:focus-visible,#mainNav .nav-dropdown button:focus-visible{background:#16324f;color:#fff;outline:none}
+#mainNav .nav-dropdown a.nav-active{background:rgba(2,119,182,.4);color:#fff;font-weight:700}
+.nav-dropdown .nav-sep{height:1px;background:#284763;margin:5px 4px}
+.nav-menu-badge{margin-left:auto;background:#dc2626;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.nav-menu-badge[hidden]{display:none}
+@media(max-width:860px){#mainNav .nav-dropdown a{display:flex!important}.nav-menu-btn{padding:0 11px;font-size:13.5px}}
+.nav-name-label{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){.nav-manage-wrap{display:none}.nav-name-label{max-width:72px}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -3182,17 +3207,21 @@ function updateChrome(){
   const {u,restoring,hasStudio,isProvinceAdmin,isPlatformAdmin,canBecomeReviewer}=navAccess();
   const nav=$("#mainNav"),bar=$("#accountBar");
   if(nav&&restoring)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/help">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span><button class="btn btn-ghost" disabled aria-busy="true" style="padding:9px 18px">Loading…</button>`;
-  else if(nav)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/help">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>`+
-    (u?'<a href="/bookings">My bookings</a>':"")+
+  else if(nav){const path=location.pathname,act=p=>(path===p||path.startsWith(p+"/"))?" nav-active":"";
+    nav.innerHTML=`<a href="/" data-find-training class="${act("/").trim()}">Find training</a><a href="/help" class="${act("/help").trim()}">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>`+
     (canBecomeReviewer?`<a class="btn btn-reviewer" href="${u?"/onboarding":"/register?join=reviewer"}">Become a reviewer</a>`:"")+
-    (u?(hasStudio?'<a href="/provider">My Dashboard</a>':"")+
-       (isProvinceAdmin?'<a href="/admin">Province desk</a>':"")+
-       (isPlatformAdmin?'<a href="/platform">Admin panel</a>':"")+
-       '<a href="/messages">My Messages</a>'+
-       '<span class="msg-bell-wrap"><button type="button" class="msg-bell" id="msgBell" aria-label="Notifications" title="Notifications" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="msg-badge" id="msgBadge" hidden></span></button><span id="notifPanelHost"></span></span>'+
-       '<a href="/account">Account</a>'+
-       `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
-      :`<a class="btn btn-ghost auth-link" href="/login">Sign in</a><a class="btn auth-link" href="/register?join=customer" style="color:#fff">Create customer account</a>`);
+    (u?'<span class="msg-bell-wrap"><button type="button" class="msg-bell" id="msgBell" aria-label="Notifications" title="Notifications" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="msg-badge" id="msgBadge" hidden></span></button><span id="notifPanelHost"></span></span>'+
+       ((isProvinceAdmin||isPlatformAdmin)?`<span class="nav-menu nav-manage-wrap"><button type="button" class="nav-menu-btn${act("/admin")||act("/platform")}" aria-haspopup="true" aria-expanded="false" data-nav-menu="manageMenu">Manage<span class="nav-caret" aria-hidden="true">▾</span></button><span class="nav-dropdown" id="manageMenu" role="menu" hidden>`+
+         (isProvinceAdmin?`<a role="menuitem" class="${act("/admin").trim()}" href="/admin">Province desk</a>`:"")+
+         (isPlatformAdmin?`<a role="menuitem" class="${act("/platform").trim()}" href="/platform">Admin panel</a>`:"")+
+         '</span></span>':"")+
+       `<span class="nav-menu"><button type="button" class="nav-menu-btn nav-name-btn" aria-haspopup="true" aria-expanded="false" data-nav-menu="nameMenu"><span class="nav-name-label">${esc(u.name.split(" ")[0])}</span><span class="nav-caret" aria-hidden="true">▾</span><span class="nav-unread-dot" id="navUnreadDot" hidden></span></button><span class="nav-dropdown" id="nameMenu" role="menu" hidden>`+
+       `<a role="menuitem" class="${act("/bookings").trim()}" href="/bookings">My bookings</a>`+
+       (hasStudio?`<a role="menuitem" class="${act("/provider").trim()}" href="/provider">My Dashboard</a>`:"")+
+       `<a role="menuitem" class="${act("/messages").trim()}" href="/messages">My Messages<span class="nav-menu-badge" id="msgMenuBadge" hidden></span></a>`+
+       `<a role="menuitem" class="${act("/account").trim()}" href="/account">Account</a>`+
+       '<span class="nav-sep" aria-hidden="true"></span><button type="button" role="menuitem" id="logoutBtn">Log out</button></span></span>'
+      :`<a class="btn btn-ghost auth-link" href="/login">Sign in</a><a class="btn auth-link" href="/register?join=customer" style="color:#fff">Create customer account</a>`);}
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{try{localStorage.removeItem("dmc_user_panel");}catch(e){}clearInviteHint();MY_ONBOARDING=null;if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;MY_PROVIDER=null;MY_SERVICES=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");navigateTo("/");render();});
   const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on;};
   const fb=$("#footBecome a");if(fb)fb.href=u?"/onboarding":"/register?join=reviewer";
@@ -3203,7 +3232,35 @@ function updateChrome(){
   show("#bottomProvince",isProvinceAdmin);show("#bottomPlatform",isPlatformAdmin);
   show("#bottomAccount",!u&&!restoring);show("#bottomAccountSettings",!!u);
   if(bar)bar.innerHTML="";
-  wireNotifBell();if(u&&SB_LIVE)refreshMsgBadge();
+  wireNavMenus();wireNotifBell();if(u&&SB_LIVE)refreshMsgBadge();
+}
+function closeNavMenus(except){document.querySelectorAll(".nav-dropdown").forEach(d=>{if(d!==except)d.hidden=true;});
+  document.querySelectorAll("[data-nav-menu]").forEach(b=>{if(!except||b.dataset.navMenu!==except.id)b.setAttribute("aria-expanded","false");});}
+function wireNavMenus(){
+  document.querySelectorAll("[data-nav-menu]").forEach(btn=>{
+    btn.addEventListener("click",e=>{e.stopPropagation();
+      const menu=document.getElementById(btn.dataset.navMenu);if(!menu)return;
+      const open=menu.hidden;closeNavMenus(open?menu:null);closeNotifPanel();
+      menu.hidden=!open;btn.setAttribute("aria-expanded",String(open));});
+    btn.addEventListener("keydown",e=>{
+      const menu=document.getElementById(btn.dataset.navMenu);if(!menu)return;
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();closeNavMenus(menu);menu.hidden=false;
+        btn.setAttribute("aria-expanded","true");
+        const items=[...menu.querySelectorAll("a,button")];
+        if(items.length)(e.key==="ArrowDown"?items[0]:items[items.length-1]).focus();}
+      if(e.key==="Escape"&&!menu.hidden){menu.hidden=true;btn.setAttribute("aria-expanded","false");btn.focus();}});
+    const menu=document.getElementById(btn.dataset.navMenu);
+    if(menu)menu.addEventListener("keydown",e=>{
+      const items=[...menu.querySelectorAll("a,button")],i=items.indexOf(document.activeElement);
+      if(e.key==="Escape"){e.preventDefault();menu.hidden=true;btn.setAttribute("aria-expanded","false");btn.focus();}
+      else if(e.key==="ArrowDown"){e.preventDefault();items[(i+1)%items.length].focus();}
+      else if(e.key==="ArrowUp"){e.preventDefault();items[(i-1+items.length)%items.length].focus();}
+      else if(e.key==="Home"){e.preventDefault();items[0].focus();}
+      else if(e.key==="End"){e.preventDefault();items[items.length-1].focus();}
+      else if(e.key==="Tab"){menu.hidden=true;btn.setAttribute("aria-expanded","false");}});});
+  if(!window._navMenuDocWired){window._navMenuDocWired=true;
+    document.addEventListener("click",e=>{if(!e.target.closest(".nav-menu"))closeNavMenus();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNavMenus();});}
 }
 function requireAuth(route){if(currentUser())return true;sessionStorage.setItem("dmc_return",route);navigateTo("/login");return false;}
 let _modalOnClose=null,_modalReturnFocus=null;
@@ -3429,7 +3486,7 @@ let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(
 const FR={
 "Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
 
-"Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","Create customer account":"Créer un compte client","Join as a reviewer":"Joindre comme évaluateur","Create reviewer account":"Créer un compte évaluateur","Create your reviewer account — then set up your profile, services and your own prices.":"Créez votre compte évaluateur — puis configurez votre profil, vos services et vos propres prix.","Create your customer account to book flight reviews and training.":"Créez votre compte client pour réserver des examens en vol et de la formation.","You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Vous vous joignez comme évaluateur / fournisseur. Après la création de votre compte, vous configurerez votre profil, ajouterez vos services et fixerez vos propres prix.","Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer.":"Compte client — pour réserver des examens en vol et de la formation. Les évaluateurs se joignent séparément avec Devenir évaluateur.","Are you a flight reviewer?":"Êtes-vous un évaluateur de vol?","Join as a reviewer instead":"Joindre plutôt comme évaluateur","Just booking training?":"Vous réservez simplement une formation?","My bookings":"Mes réservations","Account":"Compte","My Dashboard":"Mon tableau de bord","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","My Dashboard":"Mon tableau de bord",
+"Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","Create customer account":"Créer un compte client","Join as a reviewer":"Joindre comme évaluateur","Create reviewer account":"Créer un compte évaluateur","Create your reviewer account — then set up your profile, services and your own prices.":"Créez votre compte évaluateur — puis configurez votre profil, vos services et vos propres prix.","Create your customer account to book flight reviews and training.":"Créez votre compte client pour réserver des examens en vol et de la formation.","You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Vous vous joignez comme évaluateur / fournisseur. Après la création de votre compte, vous configurerez votre profil, ajouterez vos services et fixerez vos propres prix.","Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer.":"Compte client — pour réserver des examens en vol et de la formation. Les évaluateurs se joignent séparément avec Devenir évaluateur.","Are you a flight reviewer?":"Êtes-vous un évaluateur de vol?","Join as a reviewer instead":"Joindre plutôt comme évaluateur","Just booking training?":"Vous réservez simplement une formation?","My bookings":"Mes réservations","Account":"Compte","My Dashboard":"Mon tableau de bord","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Manage":"Gérer","Log out":"Se déconnecter","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","My Dashboard":"Mon tableau de bord",
 "Verified Canadian drone flight reviewers":"Évaluateurs de vol de drone canadiens vérifiés","Drone flight reviews and training,":"Évaluations de vol et formation en drone,","mapped across Canada":"partout au Canada","Find a verified reviewer near you, pick a time, and pay once. No account needed — book as a guest.":"Trouvez un évaluateur vérifié près de chez vous, choisissez un moment et payez une seule fois. Aucun compte requis — réservez comme invité.","Verified reviewers":"Évaluateurs vérifiés","Escrow":"Fiducie","Protected payments":"Paiements protégés","Provinces with reviewers":"Provinces avec évaluateurs","Province":"Province","All provinces":"Toutes les provinces","City or aerodrome":"Ville ou aérodrome","Service":"Service","All services":"Tous les services","Search":"Rechercher",
 "Credentials checked":"Titres vérifiés","Independent reviewers with verified credentials.":"Évaluateurs indépendants aux titres vérifiés.","Card, Apple Pay or Google Pay via Stripe.":"Carte, Apple Pay ou Google Pay via Stripe.","Payment held until your session is complete.":"Paiement conservé jusqu’à la fin de votre séance.","Completed bookings only, screened first.":"Réservations terminées seulement, vérifiées d’abord.","Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.":"Drone Map Canada est une plateforme privée. Elle n’est pas Transports Canada et n’est ni affiliée à Transports Canada, ni cautionnée ou approuvée par Transports Canada. Les évaluateurs indépendants offrent leurs services conformément aux exigences de Transports Canada et au Règlement de l’aviation canadien.","Transport Canada disclaimer":"Avis concernant Transports Canada","Secure checkout":"Paiement sécurisé","Pay by card, Apple Pay, or Google Pay through Stripe. We never see or store your card number.":"Payez par carte, Apple Pay ou Google Pay via Stripe. Nous ne voyons ni ne conservons jamais votre numéro de carte.","Paid after your session":"Payé après votre séance","Your payment is held until the reviewer confirms the session is complete.":"Votre paiement est conservé jusqu’à ce que l’évaluateur confirme que la séance est terminée.","Real, screened reviews":"Avis réels et vérifiés","Only completed bookings can be reviewed, and every review is screened before it appears.":"Seules les réservations terminées peuvent être évaluées, et chaque avis est vérifié avant sa publication.",
 "Drone reviewers across Canada":"Évaluateurs de drone partout au Canada","Reviewers & training providers":"Évaluateurs et fournisseurs de formation","Filters":"Filtres","All provinces & territories":"Toutes les provinces et tous les territoires","All Canada":"Tout le Canada","No reviewers here yet":"Aucun évaluateur ici pour l’instant","No reviewers match your search. Try another province or clear the filters to see every reviewer.":"Aucun évaluateur ne correspond à votre recherche. Essayez une autre province ou effacez les filtres.","Clear filters":"Effacer les filtres","Verified":"Vérifié","No reviews yet":"Aucun avis pour l’instant","View profile & services":"Voir le profil et les services","From":"À partir de",
@@ -4547,7 +4604,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ap"});
+      customAttribution:"Build 2026-12-20aq"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5530,17 +5587,21 @@ function viewBookingConfirmed(params){
 }
 
 /* ---------- In-account messaging (Phase 1: provider <-> admin) ---------- */
-let _msgBadgeAt=0;
+let _msgBadgeAt=0,_msgUnread=0;
+function applyMsgBadge(n){_msgUnread=n;const badge=$("#msgBadge");
+  if(badge){badge.textContent=n>99?"99+":n;badge.hidden=!n;}
+  const dot=$("#navUnreadDot");if(dot)dot.hidden=!n;
+  const mb=$("#msgMenuBadge");if(mb){mb.textContent=n>99?"99+":n;mb.hidden=!n;}
+  const bell=$("#msgBell");if(bell)bell.setAttribute("aria-label",
+    n?`Notifications (${n} unread)`:"Notifications");}
 async function refreshMsgBadge(force){
   const badge=$("#msgBadge");if(!badge||!SB_LIVE||!currentUser())return;
-  if(!force&&Date.now()-_msgBadgeAt<30000)return;
+  if(!force&&Date.now()-_msgBadgeAt<30000){applyMsgBadge(_msgUnread);return;}
   _msgBadgeAt=Date.now();
   try{const r=await sbApi("/api/claim-provider",{action:"msg_unread"});
     const n=(r.notifications_unread!=null?r.notifications_unread:r.unread)||0;
-    badge.textContent=n>99?"99+":n;badge.hidden=!n;
-    const bell=$("#msgBell");if(bell)bell.setAttribute("aria-label",
-      n?`Notifications (${n} unread)`:"Notifications");
-  }catch(e){badge.hidden=true;}
+    applyMsgBadge(n);
+  }catch(e){applyMsgBadge(0);}
 }
 setInterval(()=>{if(document.visibilityState==="visible")refreshMsgBadge();},60000);
 /* Bell = notifications centre; My Messages menu item = inbox. */
