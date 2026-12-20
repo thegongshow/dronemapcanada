@@ -371,10 +371,10 @@ async function adminRelinkProvider(req, res, user) {
 // 2026-12-16-provider-service-areas.sql; before it runs, saves
 // return migration_pending and lists return empty areas.
 // Pin caps: providers add up to 12 extra areas themselves in
-// My Dashboard; provincial admins (and platform admin) can add up to 20
+// My Dashboard; provincial admins (and platform admin) can add up to 30
 // per provider from a province desk — including their own profile.
 const PROVIDER_AREA_CAP = 12;
-const ADMIN_AREA_CAP = 20;
+const ADMIN_AREA_CAP = 30;
 const AREA_PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 // "Vaughan", "Vaughan, Ontario" and "Vaughan ON" all mean Vaughan, ON:
 // an explicit province typed with the city wins over the submitted

@@ -1830,7 +1830,7 @@ function resolveCityProvinceInput(raw,fallback){
 const compareServiceAreas=(a,b)=>
   a.city.localeCompare(b.city,undefined,{sensitivity:"base"})||
   a.province.localeCompare(b.province);
-const PROVIDER_AREA_CAP=12,ADMIN_AREA_CAP=20;
+const PROVIDER_AREA_CAP=12,ADMIN_AREA_CAP=30;
 const isProvincialAdminUser=()=>!!((typeof sbProfile!=="undefined"&&sbProfile&&(sbProfile.role==="platform_admin"||sbProfile.role==="province_admin"||sbProfile.province_admin_code))||(typeof DB!=="undefined"&&DB&&(DB.roleOverride==="platform_admin"||DB.roleOverride==="province_admin")));
 const myAreaCap=()=>isProvincialAdminUser()?ADMIN_AREA_CAP:PROVIDER_AREA_CAP;
 function normalizeServiceAreas(list,cap=ADMIN_AREA_CAP){
@@ -5141,7 +5141,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ax"});
+      customAttribution:"Build 2026-12-20ay"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6774,6 +6774,7 @@ function serviceAreasPanelHTML(p){
   const extra=storedServiceAreas(p);
   return `<div class="panel" id="serviceAreasPanel"><h3 style="margin-bottom:6px">Service area pins</h3>
     <p class="fine" style="margin-bottom:12px">You live in <b>${esc(p.city)}, ${esc(p.province)}</b> (change it with City below) — living there does not already give you a pin there. Add every city you serve, including your home city, (just the city, or city + province like Vaughan, Ontario) — each gets its own pin on the map, and pilots filtering by that province or city will find you. You can add up to ${myAreaCap()} service area pins${isProvincialAdminUser()?" as a provincial admin":""}; your provincial admin can add up to ${ADMIN_AREA_CAP} for you in their province.</p>
+    <p class="fine" style="margin-bottom:12px"><b>${extra.length} / ${myAreaCap()}</b> ${LANG==="fr"?"épingles de zone de service utilisées":"service area pins used"}</p>
     <div id="saList">${extra.length?extra.map((a,i)=>`<div class="svc-row"><span class="grow"><b>${esc(a.city)}, ${esc(provName(a.province))}</b> <span class="meta">(${esc(a.province)}${cityKey(a.city,a.province)===cityKey(p.city,p.province)?" · also your home city":""})</span></span><button type="button" class="btn btn-ghost btn-sm" data-sa-remove="${i}">Remove pin</button></div>`).join(""):'<p class="fine">No additional service areas yet.</p>'}</div>
     <div class="form-grid" style="margin-top:12px">
       <div class="field"><label for="saCity">Add a city you serve</label><input id="saCity" type="text" placeholder="${exampleCityPlaceholder(p.province)}"></div>
@@ -6782,8 +6783,8 @@ function serviceAreasPanelHTML(p){
     <div class="row-actions"><button type="button" class="btn" id="saAdd">Add service area pin</button></div></div>`;
 }
 async function saveServiceAreas(p,areas,deskProvince,existingAreas){
-  /* Desk saves (provincial/platform admin) cap at 20; My Dashboard
-     self-service caps at 12 (20 for provincial admins). A
+  /* Desk saves (provincial/platform admin) cap at 30; My Dashboard
+     self-service caps at 12 (30 for provincial admins). A
      removal-only list longer than the cap is kept whole so
      desk-added pins are never truncated by a My Dashboard edit. */
   const cap=deskProvince?ADMIN_AREA_CAP:
@@ -6851,7 +6852,7 @@ function wireDeskServiceAreas(prov){
         const mine=(r.service_areas||[]).filter(a=>a.province===prov);
         return `<div class="svc-row prov-row" data-desk-area-row data-search="${esc((r.name+" "+r.city+" "+r.province).toLowerCase())}">
           <span class="grow"><b>${esc(r.name)}</b>${r.verified?' <span class="badge good">Verified</span>':' <span class="badge warn">Unverified</span>'}<br>
-          <span class="meta">Home: ${esc(r.city)}, ${esc(r.province)}${mine.length?" · "+esc(prov)+" pins: <b>"+mine.map(a=>esc(a.city)).join(", ")+"</b>":""}</span>
+          <span class="meta">Home: ${esc(r.city)}, ${esc(r.province)}${mine.length?" · "+esc(prov)+" pins: <b>"+mine.map(a=>esc(a.city)).join(", ")+"</b>":""} · <b>${(r.service_areas||[]).length} / ${ADMIN_AREA_CAP}</b> ${LANG==="fr"?"épingles utilisées":"pins used"}</span>
           ${mine.map((a,i)=>`<button type="button" class="btn btn-ghost btn-sm" data-desk-area-remove="${esc(r.id)}" data-city="${esc(a.city)}" style="margin:4px 4px 0 0">Remove ${esc(a.city)} pin</button>`).join("")}</span>
           <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <input type="text" placeholder="e.g. ${esc(EXAMPLE_CITY[prov]||prov)}, ${esc(prov)}" data-desk-area-city="${esc(r.id)}" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit;max-width:170px">
