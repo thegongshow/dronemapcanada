@@ -25,7 +25,7 @@ import { handlePilots } from "./_pilots.js";
 import { handleLocations } from "./_locations.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
-  confirmAvailability } from "./_onboarding.js";
+  confirmAvailability, saveAvailability } from "./_onboarding.js";
 import { recordInvite, promoteToProvider, demoteDeskHolder }
   from "./_invites.js";
 import { isPlatformAdminEmail } from "./_lib.js";
@@ -966,7 +966,7 @@ export default async function handler(req, res) {
   // (all provinces) or province desk/viewer (own province only).
   if (["provider_onboarding_start", "provider_profile_created",
        "admin_provider_onboarding", "my_onboarding_status",
-       "confirm_availability", "admin_list_accounts",
+       "confirm_availability", "save_availability", "admin_list_accounts",
        "admin_set_account_type"].includes(req.body?.action)) {
     try {
       if (req.body.action === "provider_onboarding_start")
@@ -980,6 +980,8 @@ export default async function handler(req, res) {
         return res.status(200).json(await myOnboardingStatus(user));
       if (req.body.action === "confirm_availability")
         return res.status(200).json(await confirmAvailability(user));
+      if (req.body.action === "save_availability")
+        return res.status(200).json(await saveAvailability(user, req.body.availability));
       if (req.body.action === "admin_list_accounts")
         return await adminListAccounts(req, res, user);
       if (req.body.action === "admin_set_account_type")

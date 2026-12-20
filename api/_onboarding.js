@@ -449,7 +449,7 @@ export async function myOnboardingStatus(user) {
       done: (services || []).length >= 1,
       path: "/provider?tab=services" },
     { key: "availability",
-      done: Boolean(intent?.availability_confirmed_at),
+      done: Boolean(intent?.availability_confirmed_at) || avail.length > 0,
       preset: avail.length > 0,
       path: "/provider?tab=availability" },
     { key: "payouts", done: Boolean(acct?.stripe_onboarding_complete),
@@ -501,4 +501,35 @@ export async function confirmAvailability(user) {
     return { ok: false, migration_pending: true,
       message: "Availability confirmation is being installed — please review your days in My Dashboard → Availability and save." };
   }
+}
+
+export function validAvailability(input){
+  if(!Array.isArray(input)||input.length>7)return null;
+  const seen=new Set(),out=[];
+  for(const x of input){const day=Number(x?.day),start=String(x?.start||""),end=String(x?.end||"");
+    if(!Number.isInteger(day)||day<0||day>6||seen.has(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||end<=start)return null;
+    seen.add(day);out.push({day,start,end});}
+  return out.sort((a,b)=>a.day-b.day);
+}
+// Atomic server save: persist hours + confirm onboarding in one awaited
+// call. Old flow updated via browser RLS (silent 0-row possible), then
+// fire-and-forget confirm raced checklist reload -> step stayed open.
+export async function saveAvailability(user,input){
+  const chosen=validAvailability(input);
+  if(!chosen)return {ok:false,message:"Enter valid start and end times, with end after start."};
+  const [provider]=await db(`provider_profiles?user_id=eq.${user.id}&select=id,province`);
+  if(!provider)return {ok:false,message:"Create your reviewer profile first."};
+  const updated=await db(`provider_profiles?id=eq.${provider.id}&user_id=eq.${user.id}&select=id,availability`,
+    {method:"PATCH",body:{availability:chosen},prefer:"return=representation"});
+  if(!updated?.length)throw new Error("availability update matched no provider row");
+  const now=new Date().toISOString();
+  if(chosen.length){
+    const [intent]=await db(`provider_onboarding?user_id=eq.${user.id}&select=user_id`).catch(()=>[]);
+    if(intent)await db(`provider_onboarding?user_id=eq.${user.id}`,
+      {method:"PATCH",body:{availability_confirmed_at:now}});
+    else await db("provider_onboarding",{method:"POST",body:{user_id:user.id,
+      province:provider.province||null,source:"availability_save",availability_confirmed_at:now}});
+  }
+  return {ok:true,availability:chosen,confirmed_at:chosen.length?now:null,
+    onboarding:await myOnboardingStatus(user)};
 }
