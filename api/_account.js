@@ -158,7 +158,7 @@ export async function deleteAccount(req, res, user) {
   return res.status(200).json({ deleted: true });
 }
 
-// ---- Admin account removal (platform admin only) ----
+// ---- Admin account removal (platform admin; province desk own province) ----
 // Robin asked to remove test/duplicate accounts from the back end
 // instead of deleting users by hand in Supabase. Safeguards:
 // caller must be an allowlisted platform admin; target can never be
@@ -170,6 +170,7 @@ export async function deleteAccount(req, res, user) {
 // while preserving booking/payout records for accounting.
 import { isPlatformAdminEmail } from "./_lib.js";
 import { logAudit } from "./_audit.js";
+import { onboardingScope } from "./_onboarding.js";
 
 const MONEY_BOOKING = ["pending_payment", "scheduled", "paid",
   "completed", "disputed"];
@@ -182,9 +183,12 @@ async function callerIsPlatformAdmin(user) {
 }
 
 export async function adminRemoveInvite(req, res, user) {
-  if (!await callerIsPlatformAdmin(user))
-    return res.status(403).json({ error: "platform_admin_only",
-      message: "Only the platform admin can remove accounts." });
+  const isPlatform = await callerIsPlatformAdmin(user);
+  const scope = isPlatform ? { all: true, province: null }
+    : await onboardingScope(user).catch(() => null);
+  if (!scope)
+    return res.status(403).json({ error: "admin_only",
+      message: "Only the platform admin or a province desk can remove invites." });
   const email = String(req.body?.email || "").trim().toLowerCase();
   if (!email) return res.status(400).json({ error: "email_required" });
   if (isPlatformAdminEmail(email))
@@ -196,17 +200,23 @@ export async function adminRemoveInvite(req, res, user) {
     "Invite tracking isn't available right now — try again shortly.");
   if (!rows.length) return res.status(404).json(
     { error: "invite_not_found", message: "No pending invite for that email." });
+  if (!scope.all && rows.some((r) => r.province !== scope.province))
+    return res.status(403).json({ error: "own_province_only",
+      message: `Province desks can only remove invites in their own province (${scope.province}).` });
   await db(`role_invites?email=eq.${encodeURIComponent(email)}&claimed_at=is.null`,
     { method: "DELETE" });
-  await logAudit({ user, action: "admin_remove_invite", target: email,
+  await logAudit({ user, province: scope.province, action: "admin_remove_invite", target: email,
     details: rows.map((r) => r.role).join(",") });
   return res.status(200).json({ ok: true, removed_invites: rows.length });
 }
 
 export async function adminRemoveAccount(req, res, user) {
-  if (!await callerIsPlatformAdmin(user))
-    return res.status(403).json({ error: "platform_admin_only",
-      message: "Only the platform admin can remove accounts." });
+  const isPlatform = await callerIsPlatformAdmin(user);
+  const scope = isPlatform ? { all: true, province: null }
+    : await onboardingScope(user).catch(() => null);
+  if (!scope)
+    return res.status(403).json({ error: "admin_only",
+      message: "Only the platform admin or a province desk can remove accounts." });
   const targetId = /^[0-9a-f-]{36}$/i.test(req.body?.user_id || "")
     ? req.body.user_id : null;
   const confirmEmail = String(req.body?.confirm_email || "")
@@ -239,6 +249,24 @@ export async function adminRemoveAccount(req, res, user) {
       `&select=id,status,candidate_id,provider_user_id`);
     [providerRow] = await db(
       `provider_profiles?user_id=eq.${targetId}&select=id,display_name,province`);
+    if (!scope.all) {
+      // Province desk: own-province candidate/provider accounts only,
+      // never admin/desk holders (checked above/below as well).
+      if (!["candidate", "provider"].includes(target.role))
+        return res.status(403).json({ error: "desk_scope",
+          message: "Province desks can only remove pilot/candidate and reviewer/provider accounts. Ask the platform admin for admin accounts." });
+      const [pending] = await db(
+        `role_invites?email=eq.${encodeURIComponent(String(target.email).toLowerCase())}&claimed_at=is.null&select=province`)
+        .catch(() => []);
+      const [intent] = await db(
+        `provider_onboarding?user_id=eq.${targetId}&select=province`)
+        .catch(() => []);
+      const targetProvince = providerRow?.province || pending?.province ||
+        intent?.province || target.province_admin_code;
+      if (targetProvince !== scope.province)
+        return res.status(403).json({ error: "own_province_only",
+          message: `That account is not in your province (${scope.province}), so your desk can't remove it. Ask the platform admin.` });
+    }
     // Live payouts has no admin_user_id column (see deleteAccount).
     const payoutOrs = [`provider_user_id.eq.${targetId}`];
     if (providerRow?.id) payoutOrs.push(`provider_id.eq.${providerRow.id}`);

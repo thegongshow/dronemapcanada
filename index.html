@@ -2478,7 +2478,7 @@ function accountTypesHTML(){
       <button class="btn btn-ghost btn-sm" data-acct-apply="${esc(a.id)}"
         data-acct-email="${esc(a.email)}" data-acct-current="${esc(a.role)}"
         data-acct-verified="${a.verified?"1":""}">Apply</button>
-      ${isPlatform&&sbUser&&a.id!==sbUser.id&&!["admin@dronemapcanada.ca","dronemapcanada@gmail.com","on@dronemapcanada.ca"].includes(String(a.email||"").toLowerCase())?`<button class="btn btn-ghost btn-sm" data-acct-remove="${esc(a.id)}"
+      ${sbUser&&a.id!==sbUser.id&&!["admin@dronemapcanada.ca","dronemapcanada@gmail.com","on@dronemapcanada.ca"].includes(String(a.email||"").toLowerCase())?`<button class="btn btn-ghost btn-sm" data-acct-remove="${esc(a.id)}"
         data-acct-email="${esc(a.email)}" data-acct-name="${esc(a.name||a.email)}"
         data-acct-role-label="${esc(a.role)}" data-acct-profile="${a.has_provider_profile?"1":""}">Remove account</button>`:""}
     </div>`).join(""):'<p class="fine">No accounts match.</p>'}</div></div>`;
@@ -2524,8 +2524,6 @@ function wireAccountTypes(){
       }catch(err){btn.disabled=false;btn.textContent="Apply";
         toast(err.message||"Could not change account type.",9000);}
     }));
-}
-
   document.querySelectorAll("[data-acct-remove]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       const id=btn.dataset.acctRemove,email=btn.dataset.acctEmail;
@@ -2563,6 +2561,7 @@ function wireAccountTypes(){
         btn.disabled=false;btn.textContent="Remove account";
         toast(err.message||"Could not remove account.",9000);}
     }));
+}
 
 const onboardingMissingLabel=m=>({
   profile:"Profile not created yet",claim:"Profile not claimed yet",
@@ -4458,7 +4457,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ak"});
+      customAttribution:"Build 2026-12-20al"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
