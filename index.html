@@ -1177,6 +1177,10 @@ td .btn,td .btn-sm{vertical-align:middle}
 .loc-suggest{position:absolute;left:0;right:0;top:100%;z-index:30;background:#0e243c;border:1px solid #31597c;border-radius:8px;overflow:hidden;box-shadow:0 12px 28px -12px rgba(0,0,0,.7)}
 .loc-suggest button{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid #284763;color:#e6f0fa;padding:10px 12px;font:inherit;cursor:pointer}
 .loc-suggest button:hover{background:#16324f}
+.loc-coords-row{display:flex;gap:8px;align-items:stretch}
+.loc-coords-row input{flex:1;min-width:0}
+.loc-coords-row .btn{white-space:nowrap}
+@media(max-width:560px){.loc-coords-row{flex-direction:column}.loc-coords-row .btn{width:100%}}
 @media(max-width:860px){.tabs--6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:380px){
  .tabs--6{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -3586,6 +3590,7 @@ function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" a
 let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){}
 const FR={
 "Locations":"Lieux","Add a location":"Ajouter un lieu","Edit location":"Modifier le lieu","Location name":"Nom du lieu","Search address or place":"Rechercher une adresse ou un lieu","Start typing an address…":"Commencez à taper une adresse…","Address":"Adresse","Street address or place description":"Adresse municipale ou description du lieu","City":"Ville","Province":"Province","Postal code":"Code postal","Latitude":"Latitude","Longitude":"Longitude","Public display":"Affichage public","City area only (exact address private until booking)":"Secteur de la ville seulement (adresse exacte privée jusqu'à la réservation)","Exact pin and address public":"Épingle et adresse exactes publiques","Notes for the pilot (parking / access / meeting point)":"Notes pour le pilote (stationnement / accès / point de rencontre)","Default location — pre-selected when pilots book":"Lieu par défaut — présélectionné lors de la réservation","Click the map or drag the pin to set the exact spot. Coordinates update automatically — or type them above.":"Cliquez sur la carte ou déplacez l'épingle pour fixer l'endroit exact. Les coordonnées se mettent à jour automatiquement — ou tapez-les ci-dessus.","Use my location (GPS)":"Utiliser ma position (GPS)","Save location":"Enregistrer le lieu","New location":"Nouveau lieu","No locations yet":"Aucun lieu pour le moment","Loading locations…":"Chargement des lieux…","Delete location":"Supprimer le lieu","Meeting location":"Lieu de rencontre","Flight-review locations":"Lieux d'évaluation de vol","Exact address and parking / access notes are sent to you once your booking is confirmed.":"L'adresse exacte et les notes de stationnement / d'accès vous sont envoyées une fois votre réservation confirmée.","(exact address sent after booking)":"(adresse exacte envoyée après la réservation)","City area public":"Secteur de la ville public","Exact pin public":"Épingle exacte publique","Default":"Par défaut","Locations are being installed":"Les lieux sont en cours d'installation","Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.":"Ajoutez les endroits où vous effectuez vos évaluations de vol. Recherchez une adresse, cliquez ou déplacez l'épingle sur la carte, utilisez votre GPS ou tapez des coordonnées — puis nommez le lieu et ajoutez des notes de stationnement / d'accès / de rencontre. Les pilotes choisissent un lieu lors de la réservation; l'adresse exacte et vos notes ne leur sont envoyées qu'après la confirmation de leur réservation, sauf si vous choisissez l'affichage public exact.","Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.":"Ajoutez votre premier lieu d'évaluation de vol ci-dessous. D'ici là, les pilotes voient votre ville et vos épingles de zone de service, et vous confirmez le lieu de rencontre exact après la réservation.","Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.":"Lieux nommés définis par les fournisseurs pour leurs séances, avec adresse exacte et notes. Les lieux en mode secteur de la ville gardent leur adresse exacte privée jusqu'à la confirmation d'une réservation.","Providers add locations in My Dashboard → Locations.":"Les fournisseurs ajoutent des lieux dans Mon tableau de bord → Lieux.","Give this location a name pilots will recognize.":"Donnez à ce lieu un nom que les pilotes reconnaîtront.","Saved ✓ Location saved.":"Enregistré ✓ Lieu enregistré.","Location deleted.":"Lieu supprimé.","e.g. Kelowna flying field — north gate":"p. ex. Terrain de vol de Kelowna — barrière nord",
+"Coordinates (paste from Google Maps)":"Coordonnées (collez depuis Google Maps)","49.8880, -119.4960 or paste a Google Maps link":"49.8880, -119.4960 ou collez un lien Google Maps","Apply coordinates":"Appliquer les coordonnées","Paste coordinates or a Google Maps link, then Apply coordinates. The pin moves there and the address fills in — then Save location.":"Collez des coordonnées ou un lien Google Maps, puis Appliquer les coordonnées. L’épingle se déplace et l’adresse se remplit — puis Enregistrer le lieu.","Coordinates applied ✓ Pin moved — check the address, then Save location.":"Coordonnées appliquées ✓ Épingle déplacée — vérifiez l’adresse, puis Enregistrez le lieu.","Those coordinates don't look right — paste like 49.8880, -119.4960 or a Google Maps link.":"Ces coordonnées semblent incorrectes — collez par exemple 49.8880, -119.4960 ou un lien Google Maps.","Those coordinates are outside Canada — check the latitude and longitude.":"Ces coordonnées sont hors du Canada — vérifiez la latitude et la longitude.","Paste coordinates first, then Apply coordinates.":"Collez d’abord des coordonnées, puis Appliquer les coordonnées.",
 "Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
 
 "Skip to main content":"Aller au contenu principal","Drone Map Canada respectfully acknowledges that we operate on the traditional and unceded territories of Indigenous Peoples across what is now Canada. We honour their enduring connection to this land, its waters, and skies, and we are grateful for the opportunity to work and fly here.":"Drone Map Canada reconnaît respectueusement que nous exerçons nos activités sur les territoires traditionnels et non cédés des peuples autochtones de ce qui est aujourd’hui le Canada. Nous honorons leur lien durable avec cette terre, ses eaux et son ciel, et nous sommes reconnaissants de pouvoir y travailler et y voler.","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","Create customer account":"Créer un compte client","Join as a reviewer":"Joindre comme évaluateur","Create reviewer account":"Créer un compte évaluateur","Create your reviewer account — then set up your profile, services and your own prices.":"Créez votre compte évaluateur — puis configurez votre profil, vos services et vos propres prix.","Create your customer account to book flight reviews and training.":"Créez votre compte client pour réserver des examens en vol et de la formation.","You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Vous vous joignez comme évaluateur / fournisseur. Après la création de votre compte, vous configurerez votre profil, ajouterez vos services et fixerez vos propres prix.","Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer.":"Compte client — pour réserver des examens en vol et de la formation. Les évaluateurs se joignent séparément avec Devenir évaluateur.","Are you a flight reviewer?":"Êtes-vous un évaluateur de vol?","Join as a reviewer instead":"Joindre plutôt comme évaluateur","Just booking training?":"Vous réservez simplement une formation?","My bookings":"Mes réservations","Account":"Compte","My Dashboard":"Mon tableau de bord","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Manage":"Gérer","Log out":"Se déconnecter","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","My Dashboard":"Mon tableau de bord",
@@ -4556,7 +4561,9 @@ function render(){
       :window.scrollY);
   _scrollTopOnce=false;
   _preserveScrollY=keepY;
+  captureLocDraft();
   const r=renderRoute();
+  restoreLocDraft();
   if(location.pathname===path){
     _lastRenderPath=path;_lastRenderUrl=location.pathname+location.search;
     if(keepY!=null){
@@ -5604,7 +5611,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bh"});
+      customAttribution:"Build 2026-12-20bi"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7426,6 +7433,77 @@ function wireDeskServiceAreas(prov){
    unless the provider chose exact public display. City/service-area
    pins remain the fallback everywhere. */
 let _locMap=null,_locMarker=null,_locEditId=null;
+let _locDirtyFields=new Set(),_locSuggestSeq=0,_locReverseSeq=0,_locDraft=null;
+/* Parse coordinates pasted from Google Maps: "49.8880, -119.4960",
+   a Maps link (/@49.888,-119.496,15z, ?q=…, !3d…!4d…), decimal
+   degrees with N/S/E/W, or DMS 49°53'16.8"N 119°29'45.6"W. */
+function parsePastedCoordinates(raw){
+  const text=String(raw||"").trim();if(!text)return null;
+  const inCanada=(lat,lng)=>lat>=41&&lat<=84&&lng>=-142&&lng<=-52;
+  const finish=(lat,lng)=>{
+    lat=Number(lat);lng=Number(lng);
+    if(!Number.isFinite(lat)||!Number.isFinite(lng))return null;
+    if(Math.abs(lat)>90&&Math.abs(lng)<=90){const t=lat;lat=lng;lng=t;}
+    if(lat<-90||lat>90||lng<-180||lng>180)return null;
+    return {lat,lng,canada:inCanada(lat,lng)};
+  };
+  let m=text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if(m)return finish(m[1],m[2]);
+  m=text.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if(m)return finish(m[1],m[2]);
+  m=text.match(/[?&](?:q|query|ll|center)=(-?\d+(?:\.\d+)?)(?:%2C|,|\s)+(-?\d+(?:\.\d+)?)/i);
+  if(m)return finish(m[1],m[2]);
+  const dms=[...text.matchAll(/(\d{1,3})(?:°|\s)\s*(\d{1,2})?(?:['′]\s*(\d{1,2}(?:\.\d+)?)?(?:["″])?)?\s*([NSEW])/gi)];
+  if(dms.length>=2&&/['′]/.test(text)){
+    const vals=dms.slice(0,2).map(x=>{
+      let v=Number(x[1])+(Number(x[2]||0)/60)+(Number(x[3]||0)/3600);
+      if(/[SW]/i.test(x[4]))v=-v;return v;});
+    const lat=/[NS]/i.test(dms[0][4])?vals[0]:vals[1];
+    const lng=/[EW]/i.test(dms[0][4])?vals[0]:vals[1];
+    return finish(lat,lng);
+  }
+  m=text.match(/(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([NS])?\s*(?:,|\s)\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?/i);
+  if(m){
+    let lat=Number(m[1]),lng=Number(m[3]);
+    if(m[2]&&/S/i.test(m[2]))lat=-Math.abs(lat);
+    if(m[4]&&/W/i.test(m[4]))lng=-Math.abs(lng);
+    return finish(lat,lng);
+  }
+  return null;
+}
+/* Preserve an in-progress Locations draft (values, focus, caret)
+   across background re-renders so typing never glitches/loses text. */
+function captureLocDraft(){
+  const form=document.getElementById("locForm");if(!form){_locDraft=null;return;}
+  const fields={};
+  form.querySelectorAll("input,select,textarea").forEach(el=>{
+    if(el.id)fields[el.id]=el.type==="checkbox"?el.checked:el.value;});
+  const active=document.activeElement;
+  _locDraft={fields,editId:_locEditId,dirty:[..._locDirtyFields],
+    focusId:active&&form.contains(active)?active.id:null,
+    selStart:active&&typeof active.selectionStart==="number"?active.selectionStart:null,
+    selEnd:active&&typeof active.selectionEnd==="number"?active.selectionEnd:null};
+}
+function restoreLocDraft(){
+  const form=document.getElementById("locForm");
+  if(!form||!_locDraft)return;
+  const draft=_locDraft;_locDraft=null;_locEditId=draft.editId;
+  _locDirtyFields=new Set(draft.dirty||[]);
+  Object.entries(draft.fields).forEach(([id,value])=>{
+    const el=document.getElementById(id);if(!el)return;
+    if(el.type==="checkbox")el.checked=!!value;else el.value=value;});
+  const title=document.getElementById("locFormTitle");
+  if(title&&draft.editId)title.textContent="Edit location";
+  const lat=parseFloat((document.getElementById("locLat")||{}).value);
+  const lng=parseFloat((document.getElementById("locLng")||{}).value);
+  if(Number.isFinite(lat)&&Number.isFinite(lng)&&_locMarker)_locMarker.setLngLat([lng,lat]);
+  if(draft.focusId){
+    const el=document.getElementById(draft.focusId);
+    if(el){el.focus({preventScroll:true});
+      if(draft.selStart!=null&&el.setSelectionRange){
+        try{el.setSelectionRange(draft.selStart,draft.selEnd);}catch(e){}}}
+  }
+}
 function locLabel(l){return [l.name,[l.address,[l.city,l.province].filter(Boolean).join(", ")].filter(Boolean).join(", ")].filter(Boolean).join(" — ");}
 function locationsPanelHTML(p){
   return `<p class="sub">Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.</p>
@@ -7441,6 +7519,7 @@ function locationsPanelHTML(p){
       <div class="field"><label for="locPostal">Postal code</label><input id="locPostal" type="text" maxlength="12" placeholder="A1A 1A1"></div>
       <div class="field"><label for="locLat">Latitude</label><input id="locLat" type="number" step="any" placeholder="49.8880"></div>
       <div class="field"><label for="locLng">Longitude</label><input id="locLng" type="number" step="any" placeholder="-119.4960"></div>
+      <div class="field full"><label for="locCoords">Coordinates (paste from Google Maps)</label><div class="loc-coords-row"><input id="locCoords" type="text" autocomplete="off" spellcheck="false" placeholder="49.8880, -119.4960 or paste a Google Maps link"><button type="button" class="btn btn-ghost" id="locApplyCoords">Apply coordinates</button></div><p class="fine" style="margin-top:6px">Paste coordinates or a Google Maps link, then Apply coordinates. The pin moves there and the address fills in — then Save location.</p></div>
       <div class="field"><label for="locPrecision">Public display</label><select id="locPrecision"><option value="area">City area only (exact address private until booking)</option><option value="exact">Exact pin and address public</option></select></div>
       <div class="field full"><label for="locNotes">Notes for the pilot (parking / access / meeting point)</label><textarea id="locNotes" maxlength="1000" placeholder="e.g. Park by the clubhouse, meet at the north gate. Gate code shared after booking."></textarea></div>
       <div class="field full"><label style="display:flex;gap:8px;align-items:flex-start"><input id="locDefault" type="checkbox" style="width:auto;margin-top:3px"> Default location — pre-selected when pilots book</label></div>
@@ -7457,30 +7536,43 @@ function locationsPanelHTML(p){
 }
 function locSetCoords(lat,lng,fly){
   const la=$("#locLat"),ln=$("#locLng");if(!la||!ln)return;
-  la.value=Number(lat).toFixed(6);ln.value=Number(lng).toFixed(6);
+  if(document.activeElement!==la)la.value=Number(lat).toFixed(6);
+  if(document.activeElement!==ln)ln.value=Number(lng).toFixed(6);
+  const coords=$("#locCoords");
+  if(coords&&document.activeElement!==coords)
+    coords.value=Number(lat).toFixed(6)+", "+Number(lng).toFixed(6);
   if(_locMarker)_locMarker.setLngLat([lng,lat]);
-  if(_locMap&&fly)_locMap.flyTo({center:[lng,lat],zoom:Math.max(_locMap.getZoom(),13)});
+  if(_locMap&&fly)_locMap.easeTo({center:[lng,lat],zoom:Math.max(_locMap.getZoom(),13),duration:500});
 }
 async function locReverse(lat,lng){
+  const seq=++_locReverseSeq;
   try{
     const r=await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place&limit=1&language=${LANG}`);
-    const j=await r.json();const f=j.features&&j.features[0];if(!f)return;
+    const j=await r.json();const f=j.features&&j.features[0];
+    if(!f||seq!==_locReverseSeq)return;
     locFillFromFeature(f,false);
   }catch(e){}
 }
-function locFillFromFeature(f,setCoords=true){
+function locFillFromFeature(f,setCoords=true,force=false){
   const ctx=f.context||[];
   const get=(pre)=>{const c=ctx.find(x=>x.id&&x.id.startsWith(pre));return c?(c.short_code||c.text||""):"";};
   const addr=$("#locAddress"),city=$("#locCity"),prov=$("#locProv"),postal=$("#locPostal");
-  if(addr)addr.value=f.place_name||f.text||"";
-  const place=get("place");if(city&&place)city.value=place;
+  const canFill=el=>el&&(force||(!_locDirtyFields.has(el.id)&&document.activeElement!==el));
+  if(canFill(addr))addr.value=f.place_name||f.text||"";
+  const place=get("place");if(canFill(city)&&place)city.value=place;
   const region=get("region");const code=region.includes("-")?region.split("-")[1].toUpperCase():region.toUpperCase();
-  if(prov&&PROVINCES.some(pr=>pr[0]===code))prov.value=code;
-  const pc=get("postcode");if(postal&&pc)postal.value=pc.toUpperCase();
+  if(canFill(prov)&&PROVINCES.some(pr=>pr[0]===code))prov.value=code;
+  const pc=get("postcode");if(canFill(postal)&&pc)postal.value=pc.toUpperCase();
   if(setCoords&&f.center)locSetCoords(f.center[1],f.center[0],true);
 }
 function wireLocations(p){
   const list=$("#locList");if(!list)return;
+  const formEl=$("#locForm");
+  if(formEl&&!formEl.dataset.locWired){formEl.dataset.locWired="1";
+    formEl.addEventListener("input",e=>{
+      if(e.target&&e.target.id)_locDirtyFields.add(e.target.id);});
+    formEl.addEventListener("change",e=>{
+      if(e.target&&e.target.id)_locDirtyFields.add(e.target.id);});}
   let mine=[];
   const renderList=()=>{
     list.innerHTML=mine.length?mine.map(l=>`<div class="svc-row"><span class="grow"><b>${esc(l.name)}</b>${l.isDefault?' <span class="badge good">Default</span>':""}<br><span class="meta">${esc([l.address,[l.city,l.province].filter(Boolean).join(", ")].filter(Boolean).join(", ")||"No address")}${l.lat!=null?` · ${Number(l.lat).toFixed(5)}, ${Number(l.lng).toFixed(5)}`:""} · ${l.precision==="exact"?"Exact pin public":"City area public"}</span>${l.notes?`<br><span class="meta">${esc(l.notes)}</span>`:""}</span>
@@ -7489,7 +7581,7 @@ function wireLocations(p){
       :`<div class="empty"><h3>No locations yet</h3><p>Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.</p></div>`;
     list.querySelectorAll("[data-loc-edit]").forEach(b=>b.addEventListener("click",()=>{
       const l=mine.find(x=>x.id===b.dataset.locEdit);if(!l)return;
-      _locEditId=l.id;
+      _locEditId=l.id;_locDirtyFields=new Set();
       $("#locFormTitle").textContent="Edit location";
       $("#locName").value=l.name||"";$("#locAddress").value=l.address||"";
       $("#locCity").value=l.city||"";$("#locProv").value=l.province||p.province;
@@ -7523,7 +7615,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bh"});
+      customAttribution:"Build 2026-12-20bi"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -7539,29 +7631,63 @@ function wireLocations(p){
   if(typeof mapboxgl!=="undefined")initLocMap();
   else loadMapboxFallback(()=>{if($("#locMap"))initLocMap();});
   /* Address autocomplete (Mapbox geocoding, Canada only). */
-  const search=$("#locSearch"),suggest=$("#locSuggest");let timer=null;
+  const search=$("#locSearch"),suggest=$("#locSuggest");let timer=null,searchAbort=null;
   if(search)search.addEventListener("input",()=>{
-    clearTimeout(timer);const q=search.value.trim();
-    if(q.length<3){suggest.hidden=true;return;}
+    clearTimeout(timer);
+    const q=search.value.trim();const seq=++_locSuggestSeq;
+    if(searchAbort)searchAbort.abort();
+    if(q.length<3){suggest.hidden=true;suggest.innerHTML="";return;}
     timer=setTimeout(async()=>{
+      if(seq!==_locSuggestSeq||document.activeElement!==search)return;
       try{
+        searchAbort=new AbortController();
         const near=(p.lat!=null)?`&proximity=${p.lng},${p.lat}`:"";
-        const r=await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place,poi&limit=5&language=${LANG}${near}`);
+        const r=await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place,poi&limit=5&language=${LANG}${near}`,{signal:searchAbort.signal});
         const j=await r.json();const feats=j.features||[];
-        if(!feats.length){suggest.hidden=true;return;}
+        /* Ignore stale responses: never replace suggestions or steal
+           focus while the provider is still typing. */
+        if(seq!==_locSuggestSeq||search.value.trim()!==q||document.activeElement!==search)return;
+        if(!feats.length){suggest.hidden=true;suggest.innerHTML="";return;}
         suggest.innerHTML=feats.map((f,i)=>`<button type="button" data-loc-sug="${i}">${esc(f.place_name||f.text)}</button>`).join("");
         suggest.hidden=false;
-        suggest.querySelectorAll("[data-loc-sug]").forEach(b=>b.addEventListener("click",()=>{
-          const f=feats[+b.dataset.locSug];suggest.hidden=true;
-          search.value=f.place_name||f.text||"";
-          if(!$("#locName").value.trim())$("#locName").value=f.text||"";
-          locFillFromFeature(f,true);
-        }));
-      }catch(e){suggest.hidden=true;}
-    },300);
+        suggest.querySelectorAll("[data-loc-sug]").forEach(b=>{
+          b.addEventListener("mousedown",e=>e.preventDefault());
+          b.addEventListener("click",()=>{
+            const f=feats[+b.dataset.locSug];suggest.hidden=true;
+            search.value=f.place_name||f.text||"";
+            if(!$("#locName").value.trim())$("#locName").value=f.text||"";
+            _locDirtyFields.delete("locAddress");_locDirtyFields.delete("locCity");
+            _locDirtyFields.delete("locProv");_locDirtyFields.delete("locPostal");
+            locFillFromFeature(f,true,true);
+            search.focus({preventScroll:true});
+          });});
+      }catch(e){if(e.name!=="AbortError"&&seq===_locSuggestSeq)suggest.hidden=true;}
+    },450);
   });
+  if(search)search.addEventListener("blur",()=>{
+    setTimeout(()=>{if(suggest)suggest.hidden=true;},180);});
   document.addEventListener("click",e=>{
     if(suggest&&!suggest.contains(e.target)&&e.target!==search)suggest.hidden=true;});
+  /* Single paste box for Google Maps coordinates. */
+  const coordsInput=$("#locCoords"),applyCoordsBtn=$("#locApplyCoords");
+  const applyCoords=()=>{
+    if(!coordsInput)return;
+    const raw=coordsInput.value.trim();
+    if(!raw){toast("Paste coordinates first, then Apply coordinates.");coordsInput.focus();return;}
+    const parsed=parsePastedCoordinates(raw);
+    if(!parsed){toast("Those coordinates don't look right — paste like 49.8880, -119.4960 or a Google Maps link.");coordsInput.focus();return;}
+    if(!parsed.canada){toast("Those coordinates are outside Canada — check the latitude and longitude.");coordsInput.focus();return;}
+    _locDirtyFields.add("locLat");_locDirtyFields.add("locLng");
+    locSetCoords(parsed.lat,parsed.lng,true);
+    coordsInput.value=parsed.lat.toFixed(6)+", "+parsed.lng.toFixed(6);
+    locReverse(parsed.lat,parsed.lng);
+    const status=$("#locStatus");
+    if(status)status.textContent="Coordinates applied ✓ Pin moved — check the address, then Save location.";
+    toast("Coordinates applied ✓ Pin moved — check the address, then Save location.");
+  };
+  if(applyCoordsBtn)applyCoordsBtn.addEventListener("click",applyCoords);
+  if(coordsInput)coordsInput.addEventListener("keydown",e=>{
+    if(e.key==="Enter"){e.preventDefault();applyCoords();}});
   const gps=$("#locGps");
   if(gps)gps.addEventListener("click",()=>{
     if(!navigator.geolocation)return toast("GPS is not available on this device — click the map instead.");
@@ -7576,8 +7702,8 @@ function wireLocations(p){
       {enableHighAccuracy:true,timeout:10000});
   });
   const clear=()=>{
-    _locEditId=null;$("#locFormTitle").textContent="Add a location";
-    ["locName","locSearch","locAddress","locPostal","locLat","locLng","locNotes"]
+    _locEditId=null;_locDirtyFields=new Set();$("#locFormTitle").textContent="Add a location";
+    ["locName","locSearch","locAddress","locPostal","locLat","locLng","locCoords","locNotes"]
       .forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
     $("#locCity").value=p.city||"";$("#locProv").value=p.province;
     $("#locPrecision").value="area";$("#locDefault").checked=false;
