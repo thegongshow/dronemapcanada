@@ -4,7 +4,7 @@
 // Pilot profiles are separate from reviewer provider_profiles; an
 // account may hold either or both. Request-quote only: no payment
 // is taken for pilot work in this phase.
-import { db, siteUrl } from "./_lib.js";
+import { db, env, siteUrl } from "./_lib.js";
 import { sendEmail } from "./_email.js";
 import { logAudit } from "./_audit.js";
 
@@ -26,6 +26,51 @@ const escH = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<"
 const slugify = (s) => clean(s, 80).toLowerCase()
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "pilot";
+
+
+const PILOT_PHOTO_BUCKET = "pilot-photos";
+const PILOT_PHOTO_MAX = 2_500_000;
+const pilotStorageHeaders = (extra = {}) => ({
+  apikey: env("SUPABASE_SERVICE_ROLE_KEY"),
+  Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`, ...extra });
+function parsePilotPhoto(dataUrl) {
+  if (!dataUrl) return null;
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/
+    .exec(String(dataUrl));
+  if (!m) return { error: "Please choose a JPG, PNG or WebP photo." };
+  const bytes = Buffer.from(m[2], "base64");
+  if (!bytes.length || bytes.length > PILOT_PHOTO_MAX)
+    return { error: "That photo is too large — please choose one under 2.5 MB after cropping." };
+  const ok = (m[1] === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8) ||
+    (m[1] === "image/png" && bytes[0] === 0x89 && bytes[1] === 0x50) ||
+    (m[1] === "image/webp" && bytes.toString("ascii", 0, 4) === "RIFF" &&
+      bytes.toString("ascii", 8, 12) === "WEBP");
+  return ok ? { mime: m[1], bytes,
+    ext: m[1] === "image/png" ? "png" : m[1] === "image/webp" ? "webp" : "jpg" }
+    : { error: "That file doesn't look like a photo." };
+}
+async function ensurePilotPhotoBucket() {
+  const r = await fetch(`${env("SUPABASE_URL")}/storage/v1/bucket`, {
+    method: "POST",
+    headers: pilotStorageHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ id: PILOT_PHOTO_BUCKET, name: PILOT_PHOTO_BUCKET,
+      public: true, file_size_limit: PILOT_PHOTO_MAX,
+      allowed_mime_types: ["image/jpeg", "image/png", "image/webp"] }) });
+  if (r.ok) return;
+  const text = await r.text().catch(() => "");
+  if (/already exists|duplicate|BucketAlreadyExists/i.test(text)) return;
+  throw new Error(`pilot photo bucket: ${r.status} ${text.slice(0, 200)}`);
+}
+async function deletePilotPhoto(publicUrl, userId) {
+  const marker = `/storage/v1/object/public/${PILOT_PHOTO_BUCKET}/`;
+  const i = String(publicUrl || "").indexOf(marker);
+  if (i < 0) return;
+  const path = decodeURIComponent(
+    String(publicUrl).slice(i + marker.length).split("?")[0]);
+  if (!path.startsWith(userId + "/") || path.includes("..")) return;
+  await fetch(`${env("SUPABASE_URL")}/storage/v1/object/${PILOT_PHOTO_BUCKET}/${path}`,
+    { method: "DELETE", headers: pilotStorageHeaders() }).catch(() => {});
+}
 
 function publicPilot(p, services) {
   return {
@@ -248,6 +293,12 @@ async function pilotSave(req, res, user) {
   if (!services.length)
     return res.status(400).json({ error: "service_required",
       message: "Add at least one service you offer." });
+  if (services.some((x) => x.price_unit !== "quote" && !(x.price_cents > 0)))
+    return res.status(400).json({ error: "price_required",
+      message: "Enter a price for flat-rate or hourly services, or choose Request quote." });
+  const photo = parsePilotPhoto(b.photo_data_url);
+  if (photo?.error)
+    return res.status(400).json({ error: "invalid_photo", message: photo.error });
   const areas = (Array.isArray(b.service_areas) ? b.service_areas : [])
     .slice(0, 12).map((a) => ({
       city: clean(a.city, 80),
@@ -264,12 +315,30 @@ async function pilotSave(req, res, user) {
         const clash = await db(
           `pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=id`);
         if (!clash?.length) break;
-        slug = `${base}-${i}`;
+        slug = i === 49 ? `${base}-${String(user.id).slice(0, 8)}`
+          : `${base}-${i}`;
       }
     }
     const trusted = await trustedReviewerMatches(
       [{ id: existing?.id, user_id: user.id, display_name: name,
          city, province }]);
+    let uploadedPhotoUrl = null;
+    if (photo) {
+      stage = "upload_photo";
+      await ensurePilotPhotoBucket();
+      const path = `${user.id}/avatar-${Date.now()}.${photo.ext}`;
+      const up = await fetch(
+        `${env("SUPABASE_URL")}/storage/v1/object/${PILOT_PHOTO_BUCKET}/${path}`,
+        { method: "POST", headers: pilotStorageHeaders({
+            "Content-Type": photo.mime, "x-upsert": "true",
+            "cache-control": "31536000" }), body: photo.bytes });
+      if (!up.ok) {
+        const text = await up.text().catch(() => "");
+        throw new Error(`pilot photo upload: ${up.status} ${text.slice(0, 200)}`);
+      }
+      uploadedPhotoUrl =
+        `${env("SUPABASE_URL")}/storage/v1/object/public/${PILOT_PHOTO_BUCKET}/${path}`;
+    }
     const lat = Number.isFinite(+b.lat) && b.lat !== "" ? +b.lat : null;
     const lng = Number.isFinite(+b.lng) && b.lng !== "" ? +b.lng : null;
     const payload = {
@@ -279,8 +348,10 @@ async function pilotSave(req, res, user) {
       lat: lat != null && lat >= 41 && lat <= 84 ? lat : null,
       lng: lng != null && lng >= -142 && lng <= -52 ? lng : null,
       bio: clean(b.bio, 3000) || null,
-      photo_url: /^https:\/\//.test(clean(b.photo_url, 500))
-        ? clean(b.photo_url, 500) : null,
+      // Upload-only: photo_url input is ignored. Preserve an existing
+      // stored photo unless replaced by an upload or explicitly removed.
+      photo_url: uploadedPhotoUrl || (b.photo_remove ? null
+        : existing?.photo_url || null),
       credentials: clean(b.credentials, 600) || null,
       insurance_status: clean(b.insurance_status, 200) || null,
       experience_years: b.experience_years === "" || b.experience_years == null
@@ -297,12 +368,21 @@ async function pilotSave(req, res, user) {
     };
     let row;
     stage = existing ? "update_profile" : "insert_profile";
-    if (existing) {
-      [row] = await db(`pilot_profiles?id=eq.${existing.id}`, {
-        method: "PATCH", prefer: "return=representation", body: payload });
-    } else {
-      [row] = await db("pilot_profiles", {
-        method: "POST", prefer: "return=representation", body: payload });
+    try {
+      if (existing) {
+        [row] = await db(`pilot_profiles?id=eq.${existing.id}`, {
+          method: "PATCH", prefer: "return=representation", body: payload });
+      } else {
+        // Upsert on user_id: a row created by a double-submit/race is
+        // updated instead of failing the whole save on the unique key.
+        [row] = await db("pilot_profiles?on_conflict=user_id", {
+          method: "POST", prefer: "return=representation,resolution=merge-duplicates",
+          body: payload });
+      }
+      if (!row?.id) throw new Error("pilot profile write returned no row");
+    } catch (e) {
+      if (uploadedPhotoUrl) await deletePilotPhoto(uploadedPhotoUrl, user.id);
+      throw e;
     }
     // Replace services insert-first: if the insert fails the old
     // services stay intact instead of being deleted first.
@@ -313,23 +393,43 @@ async function pilotSave(req, res, user) {
     await db("pilot_services", { method: "POST",
       body: services.map((s) => ({ ...s, pilot_id: row.id })) });
     const oldIds = (oldServices || []).map((x) => x.id).filter(Boolean);
+    let cleanupWarning = null;
     if (oldIds.length) {
       stage = "remove_old_services";
-      await db(`pilot_services?id=in.(${oldIds.join(",")})`,
-        { method: "DELETE" });
+      try {
+        await db(`pilot_services?id=in.(${oldIds.join(",")})`,
+          { method: "DELETE" });
+      } catch {
+        // Profile + new services are already saved. A cleanup hiccup
+        // must not report "couldn't save" (that caused duplicate
+        // retries); retry once, then surface a warning only.
+        try {
+          await db(`pilot_services?id=in.(${oldIds.join(",")})`,
+            { method: "DELETE" });
+        } catch { cleanupWarning = "old_services_cleanup_pending"; }
+      }
     }
     // Pilot is its own account type: only a plain candidate is
     // re-typed; reviewer/admin/desk hats are never removed.
-    const { me } = await scopeOf(user);
-    if (me?.role === "candidate")
-      await db(`profiles?id=eq.${user.id}`, {
-        method: "PATCH", body: { role: "pilot" } }).catch(() => {});
+    let me = null;
+    try {
+      ({ me } = await scopeOf(user));
+      if (me?.role === "candidate")
+        await db(`profiles?id=eq.${user.id}`, {
+          method: "PATCH", body: { role: "pilot" } }).catch(() => {});
+    } catch { /* saved already; account-type sync is best effort */ }
     stage = "readback";
-    const [pilot] = await loadPilots([row]);
-    if (!pilot || (pilot.services || []).length !== services.length)
-      throw new Error("pilot services readback mismatch");
+    let pilot = null;
+    try { [pilot] = await loadPilots([row]); } catch { pilot = null; }
+    if (!pilot || !(pilot.services || []).length)
+      pilot = publicPilot(row, services.map((x, i) => ({
+        id: `saved-${i}`, ...x })));
     pilot.trustedReviewer = !!row.verified && !existing?.verified;
+    if ((uploadedPhotoUrl || b.photo_remove) && existing?.photo_url &&
+        existing.photo_url !== uploadedPhotoUrl)
+      await deletePilotPhoto(existing.photo_url, user.id);
     return res.status(200).json({ ok: true, pilot,
+      ...(cleanupWarning ? { warning: cleanupWarning } : {}),
       account_type: me?.role === "candidate" ? "pilot" : me?.role });
   } catch (e) {
     if (isMissingTable(e)) return installing(res);

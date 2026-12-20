@@ -3159,7 +3159,8 @@ async function sbApi(path, body){
     throw new Error(e&&e.name==="TimeoutError"?"request timed out — please try again":(e.message||"network error"));
   }
   const j = await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.message||j.error||("HTTP "+r.status));
+  if(!r.ok){const extra=[j.stage,j.detail].filter(Boolean).join(" — ");
+    const e=new Error((j.message||j.error||("HTTP "+r.status))+(extra?" ("+extra+")":""));
     e.code=j.error||null;e.status=r.status;e.data=j;throw e;}
   return j;
 }
@@ -3641,7 +3642,10 @@ function wireSaveSection(root,btn,key,label,opts){
   btn.addEventListener("click",()=>{
     if(_fieldSnapshot(root)!==sec.baseline||!(opts&&opts.disableUntilDirty)){
       sec.pendingSnap=_fieldSnapshot(root);
-      btn.disabled=true;btn.textContent="Saving…";
+      // Defer disabling: disabling a submit button inside its click
+      // handler can cancel the form submission in some browsers.
+      setTimeout(()=>{if(sec.pendingSnap!=null)btn.disabled=true;},0);
+      btn.textContent="Saving…";
       status.textContent="Saving…";status.className="save-status";
       if(typeof applyLanguage==="function")applyLanguage();
       setTimeout(()=>{if(sec.pendingSnap!=null&&btn.isConnected&&btn.disabled
@@ -3716,6 +3720,7 @@ Object.assign(FR,{"Your contact details":"Vos coordonnées","Phone number":"Num�
 
 Object.assign(FR,{"Drone rental add-on": "Location de drone en option", "Offer your drone during training or a flight review": "Offrez votre drone pendant une formation ou une évaluation de vol", "Rentals are in person only, with you — the registered owner — present for the whole session. This is never a standalone or take-home rental.": "Les locations se font en personne seulement, avec vous — le propriétaire enregistré — présent pendant toute la séance. Ce n’est jamais une location autonome ni à emporter.", "Offer drone rental": "Offrir la location de drone", "Drone make and model": "Marque et modèle du drone", "e.g. DJI Mini 4 Pro": "p. ex. DJI Mini 4 Pro", "Rental price (CAD)": "Prix de location (CAD)", "Enter your rental price": "Entrez votre prix de location", "Flat per booking": "Forfait par réservation", "Notes / conditions for the pilot": "Notes / conditions pour le pilote", "e.g. Batteries and controller included. You are responsible for any damage.": "p. ex. Batteries et télécommande incluses. Vous êtes responsable de tout dommage.", "Save drone rental settings": "Enregistrer les réglages de location de drone", "Saved ✓ Drone rental settings saved.": "Enregistré ✓ Réglages de location de drone enregistrés.", "Drone rental settings couldn't be saved.": "Les réglages de location de drone n’ont pas pu être enregistrés.", "Drone rentals are being installed": "Les locations de drone sont en cours d’installation", "Loading drone rental settings…": "Chargement des réglages de location de drone…", "Enter the drone make and model pilots would rent.": "Entrez la marque et le modèle du drone que les pilotes loueraient.", "Enter your own drone rental price.": "Entrez votre propre prix de location de drone.", "Add drone rental": "Ajouter la location de drone", "In-person drone rental": "Location de drone en personne", "During this session only, in person with the registered owner present. Not a standalone or take-home rental.": "Pendant cette séance seulement, en personne avec le propriétaire enregistré présent. Pas de location autonome ni à emporter.", "I understand this drone is for use during this training or flight review only, in person with the registered owner present, and I am responsible for any damage to it.": "Je comprends que ce drone sert uniquement pendant cette formation ou évaluation de vol, en personne avec le propriétaire enregistré présent, et que je suis responsable de tout dommage.", "Please acknowledge the in-person drone rental terms, including responsibility for damage.": "Veuillez accepter les conditions de location de drone en personne, y compris la responsabilité en cas de dommage.", "Drone rental": "Location de drone", "per booking": "par réservation", "Drone rentals offered": "Locations de drone offertes", "In-person only with the registered owner present during training or a flight review — never standalone or take-home.": "En personne seulement avec le propriétaire enregistré présent pendant une formation ou une évaluation de vol — jamais autonome ni à emporter.", "No drone rentals offered yet": "Aucune location de drone offerte pour le moment", "Providers offer drone rental in My Dashboard → Services.": "Les fournisseurs offrent la location de drone dans Mon tableau de bord → Services.", "Loading drone rentals…": "Chargement des locations de drone…", "Meeting location:": "Lieu de rencontre :", "Drone rental:": "Location de drone :", "in person with the registered owner present": "en personne avec le propriétaire enregistré présent"});
 Object.assign(FR,{"Your pilot profile is saved and awaiting verification — it will not appear on the public map or directory until Drone Map Canada verifies it. No action is needed unless we contact you.": "Votre profil de pilote est enregistré et en attente de vérification — il n’apparaîtra pas sur la carte ni dans l’annuaire public tant que Drone Map Canada ne l’aura pas vérifié. Aucune action n’est requise, sauf si nous communiquons avec vous.", "New pilot profiles appear here after verification. If you just created a profile, it is awaiting verification and is not on the public map yet.": "Les nouveaux profils de pilote apparaissent ici après vérification. Si vous venez de créer un profil, il est en attente de vérification et n’est pas encore sur la carte publique."});
+Object.assign(FR,{"Pilot profile photo":"Photo de profil du pilote","This photo shows on your pilot cards, your public pilot profile and the Hire a Pilot map. A clear, square headshot works best — we crop and resize it for you. Upload only.":"Cette photo apparaît sur vos cartes de pilote, votre profil public et la carte Embaucher un pilote. Un portrait carré et clair fonctionne le mieux — nous la recadrons et la redimensionnons pour vous. Téléversement seulement.","Choose photo":"Choisir une photo","Change photo":"Changer la photo","Remove photo":"Retirer la photo","Photo ready — click Save pilot profile to keep it.":"Photo prête — cliquez sur Enregistrer le profil de pilote pour la conserver.","Photo ready — click Create pilot profile to keep it.":"Photo prête — cliquez sur Créer le profil de pilote pour la conserver.","Photo will be removed when you save.":"La photo sera retirée lorsque vous enregistrerez.","Please choose a JPG, PNG or WebP photo.":"Veuillez choisir une photo JPG, PNG ou WebP.","That photo is too large — please choose one under 10 MB.":"Cette photo est trop grande — veuillez en choisir une de moins de 10 Mo.","That photo couldn't be read. Please try another.":"Cette photo n’a pas pu être lue. Veuillez en essayer une autre.","Enter your display name.":"Entrez votre nom d’affichage.","Enter your home city.":"Entrez votre ville de résidence.","Add at least one service with a title.":"Ajoutez au moins un service avec un titre.","Enter a price for flat-rate or hourly services, or choose Request quote.":"Entrez un prix pour les services à forfait ou à l’heure, ou choisissez Demander un devis.","Save pilot profile":"Enregistrer le profil de pilote","Create pilot profile":"Créer le profil de pilote"});
 Object.assign(FR,{"pilots": "pilotes", "pins": "épingles", "Verified reviewer — pilot profile live": "Évaluateur vérifié — profil de pilote en ligne"});
 Object.assign(FR,{
 "Hire a Pilot":"Embaucher un pilote","Hire a pilot for ":"Embauchez un pilote pour ",
@@ -3753,7 +3758,7 @@ Object.assign(FR,{
 "Display name":"Nom affiché","Business name (optional)":"Nom d'entreprise (facultatif)",
 "Home city":"Ville de résidence","Service areas — one per line, City, Province":"Zones de service — une par ligne, Ville, Province",
 "Credentials":"Titres et certificats","Insurance":"Assurance","Aircraft":"Aéronefs",
-"Photo URL (optional)":"URL de la photo (facultatif)","Accept quote requests":"Accepter les demandes de devis",
+"Accept quote requests":"Accepter les demandes de devis",
 "Your services":"Vos services","Add a service":"Ajouter un service","Remove service":"Retirer le service",
 "Category":"Catégorie","Service title":"Titre du service","Your price (CAD)":"Votre prix (CAD)",
 "Pricing":"Tarification","Flat rate":"Tarif forfaitaire","Per hour":"Par heure",
@@ -5179,7 +5184,13 @@ function viewPilotEditor(){
           :`<p class="fine" style="margin-top:10px">Everything is saved. Verification is the last step — the platform team reviews your profile before it goes live.</p>`)
           :`<p class="fine" style="margin-top:10px">All done — your pilot profile is live.</p>`}
       </div>`;})()}
-    <form class="panel" id="pilotForm">
+    <form class="panel" id="pilotForm" novalidate>
+      <div class="photo-panel" style="margin-bottom:18px"><span id="ppPhotoPreview">${avatarHTML({...p,avatarUrl:p.photoUrl})}</span>
+        <div><h3>Pilot profile photo</h3><p>This photo shows on your pilot cards, your public pilot profile and the Hire a Pilot map. A clear, square headshot works best — we crop and resize it for you. Upload only.</p>
+        <div class="photo-actions"><label class="btn btn-sm photo-choose"><span id="ppPhotoChooseLabel">${p.photoUrl?"Change photo":"Choose photo"}</span><input type="file" id="ppPhotoFile" accept="image/jpeg,image/png,image/webp"></label>
+        <button type="button" class="btn btn-ghost btn-sm" id="ppPhotoRemove" ${p.photoUrl?"":"hidden"}>Remove photo</button>
+        <span class="photo-status" id="ppPhotoStatus"></span></div></div>
+        <input type="hidden" id="ppPhotoState" value="keep"></div>
       <div class="form-grid">
         <div class="field"><label for="ppName">Display name</label><input id="ppName" required value="${esc(p.name||"")}"></div>
         <div class="field"><label for="ppBusiness">Business name (optional)</label><input id="ppBusiness" value="${esc(p.businessName||"")}"></div>
@@ -5194,7 +5205,6 @@ function viewPilotEditor(){
         <div class="field"><label for="ppYears">Years of experience</label><input id="ppYears" type="number" min="0" max="80" value="${p.experienceYears??""}"></div>
         <div class="field"><label for="ppAircraft">Aircraft</label><input id="ppAircraft" value="${esc(p.aircraft||"")}" placeholder="e.g. DJI Mavic 3 Thermal"></div>
         <div class="field"><label for="ppLang">Languages</label><input id="ppLang" value="${esc((p.languages||["English"]).join(", "))}" placeholder="English, French"></div>
-        <div class="field"><label for="ppPhoto">Photo URL (optional)</label><input id="ppPhoto" type="url" value="${esc(p.photoUrl||"")}" placeholder="https://…"></div>
         <div class="field full"><label for="ppAvail">Availability</label><input id="ppAvail" value="${esc(p.availabilityNote||"")}" placeholder="e.g. Weekdays and weekends, Okanagan-wide"></div>
         <label class="field full" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="ppAccept" style="width:auto;margin-top:3px" ${p.acceptInquiries===false?"":"checked"}><span><b>Accept quote requests</b><br><span class="fine">Companies can send you job inquiries from your profile. Turn off any time.</span></span></label>
       </div>
@@ -5235,6 +5245,43 @@ function viewPilotEditor(){
     $("#ppAddService").addEventListener("click",()=>{
       $("#pilotServices").insertAdjacentHTML("beforeend",pilotServiceRowHTML({}));
       wireRows();$("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));applyLanguage();});
+    let pendingPilotPhoto=null,removePilotPhoto=false;
+    const ppFile=$("#ppPhotoFile"),ppRemove=$("#ppPhotoRemove"),
+      ppStatus=$("#ppPhotoStatus"),ppState=$("#ppPhotoState");
+    const setPilotPhotoPreview=(url,label)=>{
+      $("#ppPhotoPreview").innerHTML=avatarHTML({...p,avatarUrl:url||""});
+      $("#ppPhotoChooseLabel").textContent=url?"Change photo":"Choose photo";
+      ppRemove.hidden=!url;if(ppStatus)ppStatus.textContent=label||"";
+      ppState.value=pendingPilotPhoto?"pending":removePilotPhoto?"remove":"keep";
+      $("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));
+      applyLanguage();};
+    if(ppFile)ppFile.addEventListener("change",async()=>{
+      const file=ppFile.files&&ppFile.files[0];ppFile.value="";if(!file)return;
+      if(!/^image\/(jpeg|png|webp)$/.test(file.type))
+        return toast("Please choose a JPG, PNG or WebP photo.");
+      if(file.size>10*1024*1024)
+        return toast("That photo is too large — please choose one under 10 MB.");
+      try{
+        pendingPilotPhoto=await new Promise((resolve,reject)=>{
+          const img=new Image(),url=URL.createObjectURL(file);
+          img.onload=()=>{try{const side=Math.min(img.naturalWidth,img.naturalHeight);
+            if(!side)throw new Error("unreadable");
+            const c=document.createElement("canvas");c.width=c.height=512;
+            c.getContext("2d").drawImage(img,(img.naturalWidth-side)/2,
+              (img.naturalHeight-side)/2,side,side,0,0,512,512);
+            URL.revokeObjectURL(url);resolve(c.toDataURL("image/jpeg",0.88));
+          }catch(err){reject(err);}};
+          img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("unreadable"));};
+          img.src=url;});
+        removePilotPhoto=false;
+        setPilotPhotoPreview(pendingPilotPhoto,pilot
+          ?"Photo ready — click Save pilot profile to keep it."
+          :"Photo ready — click Create pilot profile to keep it.");
+      }catch(err){toast("That photo couldn't be read. Please try another.");}
+    });
+    if(ppRemove)ppRemove.addEventListener("click",()=>{
+      pendingPilotPhoto=null;removePilotPhoto=true;
+      setPilotPhotoPreview("","Photo will be removed when you save.");});
     wireSaveSection($("#pilotForm"),$("#ppSave"),"pilotProfile",
       pilot?"Save pilot profile":"Create pilot profile",
       {neutralDirty:true,
@@ -5253,8 +5300,14 @@ function viewPilotEditor(){
       e.preventDefault();
       const btn=$("#ppSave");btn.disabled=true;btn.textContent="Saving…";
       try{
+        const fail=(el,msg)=>{if(el){el.scrollIntoView({behavior:"smooth",block:"center"});
+          setTimeout(()=>el.focus({preventScroll:true}),250);}throw new Error(msg);};
+        if(!$("#ppName").value.trim())fail($("#ppName"),"Enter your display name.");
         const prov=$("#ppProv").value,city=$("#ppCity").value.trim();
-        const coords=await geocodeCity(city,prov).catch(()=>null);
+        if(!city)fail($("#ppCity"),"Enter your home city.");
+        const coords=await Promise.race([
+          geocodeCity(city,prov).catch(()=>null),
+          new Promise(r=>setTimeout(()=>r(null),2500))]);
         const areas=$("#ppAreas").value.split(/\n+/).map(line=>{
           const parsed=resolveCityProvinceInput(line.trim(),prov);
           return {city:parsed.city,province:parsed.province};})
@@ -5268,10 +5321,11 @@ function viewPilotEditor(){
             :Math.round(+r.querySelector(".ps-price").value*100),
           active:r.querySelector(".ps-active").checked}))
           .filter(s=>s.title);
-        if(!services.length)throw new Error("Add at least one service with a title.");
+        if(!services.length)fail(document.querySelector(".ps-title"),
+          "Add at least one service with a title.");
         const badPrice=services.find(s=>s.price_unit!=="quote"&&
           !(s.price_cents>0));
-        if(badPrice)throw new Error(
+        if(badPrice)fail(document.querySelector(".ps-price"),
           "Enter a price for flat-rate or hourly services, or choose Request quote.");
         const r=await sbApi("/api/claim-provider",{action:"pilot_save",
           display_name:$("#ppName").value.trim(),
@@ -5282,7 +5336,8 @@ function viewPilotEditor(){
           experience_years:$("#ppYears").value,
           aircraft:$("#ppAircraft").value.trim(),
           languages:$("#ppLang").value.split(",").map(x=>x.trim()).filter(Boolean),
-          photo_url:$("#ppPhoto").value.trim(),
+          photo_data_url:pendingPilotPhoto||undefined,
+          photo_remove:removePilotPhoto,
           availability_note:$("#ppAvail").value.trim(),
           service_areas:areas,accept_inquiries:$("#ppAccept").checked,services});
         if(!r.pilot||!(r.pilot.services||[]).length)
@@ -5795,7 +5850,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20cf"});
+      customAttribution:"Build 2026-12-20cg"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7988,7 +8043,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20cf"});
+      customAttribution:"Build 2026-12-20cg"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
