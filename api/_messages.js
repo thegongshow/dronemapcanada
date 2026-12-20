@@ -18,7 +18,7 @@ const cleanBody = (v) => String(v ?? "")
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
   .trim().slice(0, 4000);
 const migrationPending = (e) =>
-  /message_conversations|message_participants|public\.messages|message_blocks|message_reports|public\.notifications|accept_provider_messages|schema cache|does not exist/i
+  /message_conversations|message_participants|public\.messages|message_blocks|message_reports|notifications|accept_provider_messages|schema cache|does not exist|permission denied|duplicate key/i
     .test(e?.message || "");
 const httpErr = (status, message) => {
   const e = new Error(message); e.status = status; return e;
@@ -78,7 +78,7 @@ function senderRole(conv, p) {
 }
 
 async function ensureParticipant(convId, userId, roleLabel) {
-  await db("message_participants", { method: "POST",
+  await db("message_participants?on_conflict=conversation_id,user_id", { method: "POST",
     prefer: "resolution=ignore-duplicates",
     body: { conversation_id: convId, user_id: userId, role_label: roleLabel } })
     .catch(() => {});
@@ -376,7 +376,11 @@ async function notificationsFor(p) {
   let stored = null;
   try {
     if (items.length) {
-      await db("notifications", { method: "POST",
+      // on_conflict target is required: without it PostgREST
+      // dedupes on the PK only and re-inserting an existing
+      // dedupe_key violates the unique constraint, which made
+      // the bell fail on every load after the first.
+      await db("notifications?on_conflict=user_id,dedupe_key", { method: "POST",
         prefer: "resolution=ignore-duplicates",
         body: items.map((n) => ({ user_id: p.id, kind: n.kind,
           title: n.title, body: n.body, link: n.link,
@@ -385,8 +389,10 @@ async function notificationsFor(p) {
     stored = await db(
       `notifications?user_id=eq.${p.id}&select=id,kind,title,body,link,read_at,created_at&order=created_at.desc&limit=50`);
   } catch (e) {
-    if (!migrationPending(e)) throw e;
-    // Table not installed: derived, read-only.
+    // Never break the bell: fall back to the derived list
+    // read-only on any storage error (missing table, grants,
+    // dedupe conflict) and log the real cause server-side.
+    console.warn("notifications storage fallback:", e.message);
     return { notifications: items.slice(0, 50).map((n) => ({ ...n, id: null, read_at: null })),
       unread: items.length, migration_pending: true };
   }
@@ -503,7 +509,14 @@ export async function handleMessages(req, res, user) {
         migration_pending: pending || undefined });
     }
     if (action === "msg_list") {
-      return res.status(200).json(await threadSummaries(p));
+      try {
+        return res.status(200).json(await threadSummaries(p));
+      } catch (e) {
+        console.warn("msg_list fallback:", e.message);
+        return res.status(200).json({ conversations: [], unread: 0,
+          migration_pending: migrationPending(e) || undefined,
+          load_error: true });
+      }
     }
     if (action === "msg_directory") {
       return res.status(200).json(await directory(p));
@@ -591,7 +604,7 @@ export async function handleMessages(req, res, user) {
       if (!targetId || targetId === p.id)
         return res.status(400).json({ error: "target_required" });
       if (action === "msg_block") {
-        await db("message_blocks", { method: "POST",
+        await db("message_blocks?on_conflict=blocker_id,blocked_id", { method: "POST",
           prefer: "resolution=ignore-duplicates",
           body: { blocker_id: p.id, blocked_id: targetId } });
       } else {
