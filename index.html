@@ -2758,7 +2758,7 @@ function invitesTrackingHTML(){
   if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">Invites &amp; referrals</h3><p class="fine">Loading invites…</p></div>`;
   const rows=data.invites||[],c=data.counts||{};
   const head=`<h3 style="margin-bottom:6px">Invites &amp; referrals (${rows.length})</h3>
-    <p class="fine" style="margin-bottom:12px">Every invite sent so far — by admins, province desks, and reviewers referring a friend — with who sent it and where it stands.${data.scope&&data.scope!=="all"?" You see your province's invites and referrals from reviewers in your province.":""}${data.migration_pending?" <b>Invite tracking is being installed</b> — historical invites from the activity log still show.":""}</p>
+    <p class="fine" style="margin-bottom:12px">Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead.${data.scope&&data.scope!=="all"?" You see your province's invites and referrals from reviewers in your province.":""}${data.migration_pending?" <b>Invite tracking is being installed</b> — historical invites from the activity log still show.":""}</p>
     <div class="stat-cards stat-cards--4" style="margin-bottom:14px">
       <div class="stat-card"><b>${c.pending||0}</b><span>Pending</span></div>
       <div class="stat-card"><b>${c.accepted||0}</b><span>Accepted</span></div>
@@ -2766,7 +2766,7 @@ function invitesTrackingHTML(){
       <div class="stat-card"><b>${c.referrals||0}</b><span>Reviewer referrals</span></div></div>
     <div class="form-grid" style="margin-bottom:12px">
       <div class="field"><label for="inviteSearch">Search invites</label><input id="inviteSearch" type="search" placeholder="Recipient, sender, province…" value="${esc(backendSearch.invites)}"></div>
-      <div class="field"><label for="inviteStatus">Status</label><select id="inviteStatus">${[["all","All statuses"],["pending","Pending"],["accepted","Accepted"],["expired","Expired"],["referral","Reviewer referrals"]].map(t=>`<option value="${t[0]}" ${inviteStatusFilter===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div>
+      <div class="field"><label for="inviteStatus">Status</label><select id="inviteStatus">${[["all","All statuses"],["pending","Pending"],["accepted","Accepted"],["expired","Expired"],["sent","Sent (historical)"],["referral","Reviewer referrals"]].map(t=>`<option value="${t[0]}" ${inviteStatusFilter===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div>
     </div>`;
   if(!rows.length)return `<div class="panel" style="margin-bottom:18px">${head}<p class="fine">No invites sent yet.</p></div>`;
   return `<div class="panel" style="margin-bottom:18px">${head}<div id="inviteList">`+
@@ -2776,9 +2776,11 @@ function invitesTrackingHTML(){
       return `<div class="svc-row prov-row" data-invite-row data-status="${esc(r.status)}" data-referral="${r.is_referral?"1":""}" data-search="${search}">
       <span class="grow"><b>${esc(r.name||r.email)}</b> ${inviteStatusBadge(r.status)}
       ${r.is_referral?'<span class="badge good">Referral</span>':""}
+      ${r.joined_without_record?'<span class="badge">Joined — no invite record</span>':""}
       <span class="badge">${esc(inviteRoleLabel(r.role))}${r.province?" · "+esc(r.province):""}</span><br>
-      <span class="meta">${esc(r.email)} · Sent by <b>${esc(r.sent_by_name||"Drone Map Canada")}</b>${r.sent_by_email&&r.sent_by_name!==r.sent_by_email?" ("+esc(r.sent_by_email)+")":""}${when?" · "+esc(when):""}${r.resent_count?" · resent "+r.resent_count+"×":""}${r.claimed_at?" · accepted "+esc(new Date(r.claimed_at).toLocaleDateString()):""}</span></span>
-      ${r.status==="pending"||r.status==="expired"?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name||r.email)}">Resend invite</button>
+      <span class="meta">${esc(r.email)} · Sent by <b>${esc(r.sent_by_name||"Drone Map Canada")}</b>${r.sent_by_email&&r.sent_by_name!==r.sent_by_email?" ("+esc(r.sent_by_email)+")":""}${when?" · "+esc(when):""}${r.resent_count?" · resent "+r.resent_count+"×":""}${r.claimed_at?" · accepted "+esc(new Date(r.claimed_at).toLocaleDateString()):""}</span>
+      ${(r.history&&r.history.length>1)?`<br><span class="meta">History: ${r.history.map(h=>esc(h.status)+(h.at?" "+esc(String(h.at).slice(0,10)):"")).join(" → ")}</span>`:""}</span>
+      ${r.resendable&&(r.status==="pending"||r.status==="expired")?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name||r.email)}">Resend invite</button>
       <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
       ${isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-invite-remove="${esc(r.email)}" data-onboard-name="${esc(r.name||r.email)}">Remove invite</button>`:""}`:""}
       </div>`;}).join("")+"</div></div>";
@@ -2886,7 +2888,7 @@ function incompleteOnboardingHTML(provFilter){
       </div>
       <div class="need-row"><span class="meta-label">Still needed</span><span class="need-chips">${(r.missing||[]).length?(r.missing||[]).map(m=>`<span class="need-chip">${esc(onboardingMissingLabel(m))}</span>`).join(""):'<span class="need-chip">—</span>'}</span></div>
       </div>
-      <div class="row-actions onboard-actions">${r.kind==="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Resend invite</button>
+      <div class="row-actions onboard-actions">${r.kind==="invite"&&r.email&&r.resendable!==false?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Resend invite</button>
       <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
       ${isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-invite-remove="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Remove invite</button>`:""}`:""}${r.kind!=="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-onboard-email="${esc(r.email)}" data-onboard-name="${esc(r.name)}" data-onboard-missing="${esc((r.missing||[]).map(m=>onboardingMissingLabel(m)).join(" · "))}">Send next-step link</button>`:""}${r.kind!=="invite"&&r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(location.origin+(r.next_path||"/onboarding"))}">Copy next-step link</button>`:""}${r.kind!=="invite"&&r.email&&r.has_profile&&!r.claimed?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}${r.provider_id&&isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-onboard-verify="${esc(r.provider_id)}" data-verified="${r.verified?"1":""}">${r.verified?"Unverify":"Verify"}</button>`:""}</div>
     </div>`).join("")+"</div></div>";
@@ -3923,6 +3925,10 @@ Object.assign(FR,{
 "resend any time from Admin → People & onboarding → Onboarding":"renvoyez-la en tout temps depuis Administration → Personnes et inscription → Inscription",
 "Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.":"Invitez des gens, suivez les inscriptions incomplètes et gérez les profils d’évaluateurs et les types de compte.",
 "Invites & referrals":"Invitations et recommandations",
+"Sent (historical)":"Envoyée (historique)",
+"Joined — no invite record":"Inscrit — aucune invitation consignée",
+"History:":"Historique :",
+"Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead.":"Toutes les personnes invitées depuis le début de la plateforme — par les administrateurs, les bureaux provinciaux et les évaluateurs recommandant un ami — ainsi que toutes celles qui se sont inscrites, dédupliquées par courriel et type de compte, avec leur historique complet. Les invitations en double au même courriel sont bloquées; renvoyez plutôt l'invitation existante.",
 "Help":"Aide",
 "Help & flight review preparation":"Aide et préparation à l’évaluation de vol",
 "Everything to sort out before your flight review — documents, exam steps, and what to bring. Looking for booking answers instead?":"Tout ce qu’il faut préparer avant votre évaluation de vol — documents, étapes d’examen et quoi apporter. Vous cherchez plutôt des réponses sur les réservations?",
@@ -3952,7 +3958,7 @@ Object.assign(FR,{
 "Loading your referral link…":"Chargement de votre lien de recommandation…",
 "Referral link copied ✓":"Lien de recommandation copié ✓",
 "Know another flight reviewer or trainer? Send them your personal referral link, or email them an invite from Drone Map Canada — it will say you referred them, and the admins can see they joined through you. They create their account, set their own prices, and get paid after each completed session.":"Vous connaissez un autre examinateur ou formateur? Envoyez-lui votre lien de recommandation personnel, ou une invitation par courriel de Drone Map Canada — elle indiquera que vous l’avez recommandé, et les administrateurs verront qu’il s’est joint grâce à vous. Il crée son compte, fixe ses propres prix et est payé après chaque séance terminée.",
-"Every invite sent so far — by admins, province desks, and reviewers referring a friend — with who sent it and where it stands.":"Chaque invitation envoyée jusqu’ici — par les administrateurs, les bureaux provinciaux et les évaluateurs qui recommandent un ami — avec l’expéditeur et son statut.",
+"Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead.":"Chaque invitation envoyée jusqu’ici — par les administrateurs, les bureaux provinciaux et les évaluateurs qui recommandent un ami — avec l’expéditeur et son statut.",
 "You see your province's invites and referrals from reviewers in your province.":"Vous voyez les invitations de votre province et les recommandations des évaluateurs de votre province.",
 "No referrals sent yet — your first invite will show here with its status.":"Aucune recommandation envoyée pour le moment — votre première invitation apparaîtra ici avec son statut.",
 
@@ -5221,7 +5227,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bd"});
+      customAttribution:"Build 2026-12-20be"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7140,7 +7146,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bd"});
+      customAttribution:"Build 2026-12-20be"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

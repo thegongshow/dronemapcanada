@@ -248,6 +248,48 @@ export default async function handler(req, res) {
       }
     }
 
+    // No duplicate invites to the same email, and no re-inviting
+    // someone who already holds the account type. A pending invite
+    // is resent (Resend invite rotates its link), never replaced,
+    // so the original invite stays in the tracking list.
+    if (!action) {
+      const pending = await pendingInviteFor(email);
+      if (pending) {
+        const inScope = !deskProvince ||
+          !pending.province || pending.province === deskProvince;
+        return res.status(409).json({ error: "already_invited",
+          can_resend: inScope,
+          existing_role: inScope ? pending.role : null,
+          existing_province: inScope ? pending.province : null,
+          sent_at: inScope ? (pending.sent_at || pending.created_at) : null,
+          expires_at: inScope ? pending.expires_at : null,
+          message: inScope
+            ? `${email} already has a pending ${pending.role} invite${pending.province ? " (" + pending.province + ")" : ""} sent ${String(pending.sent_at || pending.created_at || "").slice(0, 10)}. No duplicate was created — use Resend invite on the Invites & referrals list to send a fresh link, or Remove invite first if the account type must change.`
+            : `${email} already has a pending invite. No duplicate was created — ask the platform admin to resend it from Invites & referrals.`,
+          message_fr: `${email} a déjà une invitation en attente. Aucun doublon n'a été créé — utilisez « Renvoyer l'invitation » dans la liste Invitations et recommandations.` });
+      }
+      if (existing) {
+        const rank = ROLE_RANK[existing.role] ?? 0;
+        let already = false;
+        if (role === "candidate") already = true;
+        else if (role === "provider" && rank >= 1 && !providerId)
+          already = true;
+        else if (role === "platform_admin" &&
+          existing.role === "platform_admin") already = true;
+        else if (role === "province_admin") {
+          const [desk] = await db(
+            `provinces?code=eq.${province}&select=admin_email`)
+            .catch(() => []);
+          already = String(desk?.admin_email || "").toLowerCase() === email;
+        }
+        if (already)
+          return res.status(409).json({ error: "already_member",
+            existing_role: existing.role,
+            message: `${email} already has a Drone Map Canada account (${existing.role}), so no invite was sent. They can sign in at dronemapcanada.ca/login.`,
+            message_fr: `${email} a déjà un compte Drone Map Canada (${existing.role}); aucune invitation n'a été envoyée.` });
+      }
+    }
+
     // Desk-viewer grant: an existing personal/provider login may VIEW
     // a province desk (bookings/payouts/reviews for that province)
     // without becoming the desk identity. provinces.admin_email (e.g.
@@ -430,6 +472,11 @@ export default async function handler(req, res) {
       companyName: inviteCompanyName, providerId: linkedProvider,
       invitedBy: user.id,
       claimedBy: existing && !conflict ? existing.id : null });
+    if (record.duplicate)
+      return res.status(409).json({ error: "already_invited",
+        can_resend: true, existing_role: record.existing?.role || null,
+        message: `${email} already has a pending invite. No duplicate was created — use Resend invite instead.`,
+        message_fr: `${email} a déjà une invitation en attente. Aucun doublon n'a été créé.` });
     if (role === "platform_admin" && !existing && !record.stored)
       return res.status(503).json({ error: "invite_storage_missing",
         message: "Platform-admin invites for new accounts need the one-time database update (2026-12-20-account-type-invites.sql) run in Supabase. Granting an existing account works now." });

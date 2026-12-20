@@ -15,7 +15,7 @@ import { sendEmail, welcomeProviderEmail, providerInviteEmail,
 import { onboardingScope, listProviderOnboarding } from "./_onboarding.js";
 import { logAudit } from "./_audit.js";
 import { emailPayoutSetup } from "./_connect.js";
-import { recordInvite, legacyInviteUrl } from "./_invites.js";
+import { recordInvite, legacyInviteUrl, rotateInviteToken } from "./_invites.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
@@ -81,7 +81,12 @@ export default async function handler(req, res) {
           province: province || null, name: inviteName,
           companyName: inviteCompanyName,
           providerId: invitedProfile?.id || null, invitedBy: user.id });
-        const url = record.invite_url || legacyInviteUrl({
+        // Already invited: resend the existing invite with a fresh
+        // link instead of creating a duplicate record.
+        const resentExisting = Boolean(record.duplicate && record.existing);
+        const url = resentExisting
+          ? (await rotateInviteToken(record.existing)).invite_url
+          : record.invite_url || legacyInviteUrl({
           role: "provider", province, email, name: inviteName });
         const mail = await sendEmail({ to: email,
           ...providerInviteEmail({ name: inviteName,
@@ -89,6 +94,7 @@ export default async function handler(req, res) {
         await logAudit({ user, province, action: "invite_provider",
           target: email, details: inviteName || inviteCompanyName });
         return res.status(200).json({ ...mail, invite_url: url,
+          resent_existing: resentExisting,
           migration_pending: record.migration_pending });
       }
       const [target] = await db(

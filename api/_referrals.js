@@ -159,6 +159,11 @@ async function referralSend(req, res, user) {
     return res.status(429).json({ error: "rate_limited",
       message: `You've sent ${REFERRAL_DAILY_LIMIT} referrals in the last day — please try again tomorrow. Your referral link still works for sharing.` });
 
+  const pendingDup = await pendingInviteFor(email);
+  if (pendingDup)
+    return res.status(409).json({ error: "already_invited",
+      message: "That email already has a pending Drone Map Canada invite, so no duplicate was sent. The admins can resend the existing invite from Invites & referrals.",
+      message_fr: "Ce courriel a déjà une invitation en attente; aucun doublon n'a été envoyé." });
   const [existing] = await db(
     `profiles?email=eq.${encodeURIComponent(email)}&select=id,role,display_name`)
     .catch(() => []);
@@ -170,6 +175,9 @@ async function referralSend(req, res, user) {
     province, name: name || existing?.display_name || null,
     invitedBy: user.id,
     claimedBy: existing ? existing.id : null });
+  if (record.duplicate)
+    return res.status(409).json({ error: "already_invited",
+      message: "That email already has a pending Drone Map Canada invite, so no duplicate was sent." });
   if (!record.stored || record.migration_pending)
     return res.status(503).json({ error: "migration_pending",
       message: "Referrals are being installed — please try again shortly." });
@@ -237,64 +245,236 @@ async function referralClaim(req, res, user) {
     referrer_name: referrer.display_name });
 }
 
+// Fetch every row (PostgREST caps a page at 1000) so the list
+// really covers everyone since the platform began.
+async function fetchAll(query) {
+  const out = [];
+  for (let offset = 0; offset < 20000; offset += 1000) {
+    const page = await db(`${query}&limit=1000&offset=${offset}`);
+    out.push(...(page || []));
+    if (!page || page.length < 1000) break;
+  }
+  return out;
+}
+
 async function adminInvitesList(req, res, user) {
   const scope = await onboardingScope(user);
   if (!scope) return res.status(403).json({ error: "admin_only" });
+  const norm = (e) => String(e || "").trim().toLowerCase();
   let invites = null;
   try {
-    invites = await db(
+    invites = await fetchAll(
       "role_invites?select=id,email,role,province,display_name," +
       "company_name,invited_by,claimed_by,claimed_at,expires_at," +
-      "sent_at,resent_count,created_at&order=created_at.desc&limit=500");
+      "sent_at,resent_count,created_at&order=created_at.asc");
   } catch (e) { invites = null; }
+  const [audit, accounts, providerProfiles, provinceRows] =
+    await Promise.all([
+      fetchAll("admin_audit_log?or=(action.like.invite_*," +
+        "action.in.(referral_invite_provider,referral_signup," +
+        "admin_add_provider,admin_update_provider,grant_desk_viewer))" +
+        "&select=created_at,actor_user_id,actor_email,actor_role," +
+        "province,action,target,details&order=created_at.asc")
+        .catch(() => []),
+      fetchAll("profiles?select=id,email,display_name,role," +
+        "province_admin_code,created_at&order=created_at.asc")
+        .catch(() => []),
+      fetchAll("provider_profiles?select=id,user_id,invited_email," +
+        "display_name,province,created_at&order=created_at.asc")
+        .catch(() => []),
+      db("provinces?select=code,admin_email,admin_name").catch(() => []),
+    ]);
   const senders = await senderMap(invites || []);
-  let rows = (invites || []).map((r) => {
-    const sender = r.invited_by ? senders.get(r.invited_by) : null;
-    return publicInviteRow(r, sender, sender?.province);
-  });
+  const accountByEmail = new Map((accounts || [])
+    .filter((a) => norm(a.email)).map((a) => [norm(a.email), a]));
+  const providerByUser = new Map((providerProfiles || [])
+    .filter((x) => x.user_id).map((x) => [x.user_id, x]));
 
-  // Historical invites sent before role_invites records existed:
-  // surface them from the audit log so tracking covers "so far",
-  // skipping emails that already have a real invite record.
-  const knownEmails = new Set(rows.map((r) =>
-    String(r.email || "").toLowerCase()));
-  const audit = await db(
-    "admin_audit_log?action=like.invite_*&select=created_at," +
-    "actor_email,actor_role,province,action,target,details" +
-    "&order=created_at.desc&limit=500").catch(() => []);
+  // One entry per source sighting, then dedupe by normalized
+  // email + account type + province, retaining earliest invite,
+  // latest status, and the full status history.
+  const entries = [];
+  for (const r of invites || []) {
+    const sender = r.invited_by ? senders.get(r.invited_by) : null;
+    entries.push({ ...publicInviteRow(r, sender, sender?.province),
+      history_at: r.sent_at || r.created_at });
+    if (r.claimed_at) entries.push({
+      email: norm(r.email), role: r.role, province: r.province || null,
+      status: "accepted", sent_at: r.claimed_at,
+      claimed_at: r.claimed_at, source: "invite_claimed",
+      history_at: r.claimed_at });
+  }
+  const auditRole = (a) =>
+    /^invite_(candidate|provider|province_admin|platform_admin)$/
+      .test(a.action) ? a.action.replace("invite_", "")
+    : a.action === "grant_desk_viewer" ? "province_admin"
+    : "provider";
   for (const a of audit || []) {
-    const email = String(a.target || "").toLowerCase();
-    if (!email.includes("@") || knownEmails.has(email)) continue;
-    if (!/^invite_(candidate|provider|province_admin|platform_admin)$/
-      .test(a.action)) continue;
-    knownEmails.add(email);
-    rows.push({
-      id: null, email, name: null, company_name: null,
-      role: a.action.replace("invite_", ""),
+    const email = norm(a.target);
+    if (!email.includes("@")) continue;
+    if (a.action === "invite_resend" || a.action === "invite_link_copied") {
+      entries.push({ email, role: auditRole(a) === "provider" &&
+          /candidate|province_admin|platform_admin/.test(a.details || "")
+          ? a.details : null, province: a.province || null,
+        status: a.action === "invite_resend" ? "resent" : "link_copied",
+        sent_at: a.created_at, source: "audit",
+        history_at: a.created_at, history_only: true });
+      continue;
+    }
+    entries.push({
+      id: null, email, name: a.details?.split(" / ")[0] || null,
+      company_name: null, role: auditRole(a),
       province: a.province || null,
       sent_by_name: a.actor_email || null,
       sent_by_email: a.actor_email || null,
       sent_by_role: a.actor_role || null,
-      is_referral: false, referrer_province: null,
-      status: "sent", sent_at: a.created_at,
-      created_at: a.created_at, claimed_at: null,
+      is_referral: a.action.startsWith("referral_"),
+      referrer_province: null,
+      status: a.action === "referral_signup" ? "accepted" : "sent",
+      sent_at: a.created_at, created_at: a.created_at,
+      claimed_at: a.action === "referral_signup" ? a.created_at : null,
       expires_at: null, resent_count: 0, source: "audit",
-    });
+      history_at: a.created_at });
   }
-  rows.sort((a, b) => String(b.sent_at || "")
-    .localeCompare(String(a.sent_at || "")));
+  // Manually added reviewer profiles awaiting claim (invited_email)
+  // predate invite records for early providers.
+  for (const pp of providerProfiles || []) {
+    if (pp.user_id || !norm(pp.invited_email)) continue;
+    entries.push({ id: null, email: norm(pp.invited_email),
+      name: pp.display_name || null, company_name: null,
+      role: "provider", province: pp.province || null,
+      sent_by_name: null, sent_by_email: null, sent_by_role: null,
+      is_referral: false, referrer_province: null, status: "sent",
+      sent_at: pp.created_at, created_at: pp.created_at,
+      claimed_at: null, expires_at: null, resent_count: 0,
+      source: "manual_profile", history_at: pp.created_at });
+  }
+  // Province desk reservations (provinces.admin_email) with no
+  // account yet are pending provincial-admin invites.
+  for (const pr of provinceRows || []) {
+    const email = norm(pr.admin_email);
+    if (!email || accountByEmail.has(email)) continue;
+    entries.push({ id: null, email, name: pr.admin_name || null,
+      company_name: null, role: "province_admin", province: pr.code,
+      sent_by_name: null, sent_by_email: null, sent_by_role: null,
+      is_referral: false, referrer_province: null, status: "pending",
+      sent_at: null, created_at: null, claimed_at: null,
+      expires_at: null, resent_count: 0, source: "province_desk",
+      history_at: null });
+  }
+  // Every account ever created: an early invitee who joined before
+  // invite records existed still shows, as joined/accepted.
+  for (const a of accounts || []) {
+    const email = norm(a.email);
+    if (!email) continue;
+    const pp = providerByUser.get(a.id);
+    entries.push({ id: null, email,
+      name: pp?.display_name || a.display_name || null,
+      company_name: null,
+      role: a.role === "candidate" && pp ? "provider" : a.role,
+      province: pp?.province || a.province_admin_code || null,
+      sent_by_name: null, sent_by_email: null, sent_by_role: null,
+      is_referral: false, referrer_province: null, status: "joined",
+      sent_at: a.created_at, created_at: a.created_at,
+      claimed_at: a.created_at, expires_at: null, resent_count: 0,
+      source: "account", history_at: a.created_at });
+  }
+
+  const STATUS_RANK = { joined: 5, accepted: 5, pending: 4,
+    expired: 3, sent: 2, resent: 1, link_copied: 1 };
+  const groups = new Map();
+  const groupFor = (e) => {
+    // A province-less sighting joins the known-province group for
+    // the same email + type instead of splitting the person.
+    let key = `${norm(e.email)}|${e.role || ""}|${e.province || ""}`;
+    if (!e.province) {
+      for (const k of groups.keys())
+        if (k.startsWith(`${norm(e.email)}|${e.role || ""}|`) &&
+            k !== key) { key = k; break; }
+    } else {
+      const bare = `${norm(e.email)}|${e.role || ""}|`;
+      if (groups.has(bare) && !groups.has(key)) {
+        groups.set(key, groups.get(bare)); groups.delete(bare);
+        groups.get(key).province = e.province;
+      }
+    }
+    if (!groups.has(key)) groups.set(key, null);
+    return key;
+  };
+  // Oldest first so earliest invite details win; status/history
+  // accumulate from every later sighting.
+  entries.sort((a, b) => String(a.history_at || "9999")
+    .localeCompare(String(b.history_at || "9999")));
+  for (const e of entries) {
+    if (!norm(e.email)) continue;
+    if (e.history_only) {
+      // Attach resend/copy events to any group for that email.
+      for (const g of groups.values())
+        if (g && g.email === norm(e.email)) {
+          g.history.push({ status: e.status, at: e.history_at,
+            source: e.source });
+          if (e.status === "resent") g.resent_count += 1;
+        }
+      continue;
+    }
+    const key = groupFor(e);
+    let g = groups.get(key);
+    if (!g) {
+      g = { ...e, email: norm(e.email), history: [],
+        first_invited_at: e.sent_at || e.created_at || null,
+        last_activity_at: e.history_at || null, sources: [] };
+      groups.set(key, g);
+    }
+    g.history.push({ status: e.status, at: e.history_at,
+      source: e.source });
+    if (!g.sources.includes(e.source)) g.sources.push(e.source);
+    if ((STATUS_RANK[e.status] || 0) >= (STATUS_RANK[g.status] || 0))
+      g.status = e.status;
+    if (e.id && !g.id) g.id = e.id;
+    g.name ||= e.name; g.company_name ||= e.company_name;
+    g.province ||= e.province;
+    g.sent_by_name ||= e.sent_by_name;
+    g.sent_by_email ||= e.sent_by_email;
+    g.sent_by_role ||= e.sent_by_role;
+    g.is_referral = g.is_referral || e.is_referral;
+    g.referrer_province ||= e.referrer_province;
+    g.claimed_at ||= e.claimed_at;
+    g.expires_at = e.expires_at || g.expires_at;
+    g.resent_count = Math.max(g.resent_count || 0, e.resent_count || 0);
+    const at = e.sent_at || e.created_at;
+    if (at && (!g.first_invited_at || at < g.first_invited_at) &&
+        e.source !== "account") g.first_invited_at = at;
+    if (e.history_at && (!g.last_activity_at ||
+        e.history_at > g.last_activity_at))
+      g.last_activity_at = e.history_at;
+    // A pending record with a live token is resendable; expired
+    // historical sightings without one are not.
+    if (e.source === "invite" &&
+        (e.status === "pending" || e.status === "expired"))
+      g.resendable = true;
+  }
+  let rows = [...groups.values()].filter(Boolean).map((g) => ({
+    ...g,
+    sent_at: g.first_invited_at || g.sent_at || g.created_at || null,
+    status: g.status === "joined" ? "accepted" : g.status,
+    joined_without_record: g.sources.length === 1 &&
+      g.sources[0] === "account",
+  }));
+  rows.sort((a, b) => String(b.last_activity_at || b.sent_at || "")
+    .localeCompare(String(a.last_activity_at || a.sent_at || "")));
 
   if (!scope.all) {
-    const deskEmail = String(user.email || "").toLowerCase();
+    const deskEmail = norm(user.email);
     rows = rows.filter((r) =>
       r.province === scope.province ||
       r.referrer_province === scope.province ||
-      String(r.sent_by_email || "").toLowerCase() === deskEmail);
+      norm(r.sent_by_email) === deskEmail);
   }
   const counts = { total: rows.length,
     pending: rows.filter((r) => r.status === "pending").length,
     accepted: rows.filter((r) => r.status === "accepted").length,
     expired: rows.filter((r) => r.status === "expired").length,
+    sent: rows.filter((r) => r.status === "sent").length,
     referrals: rows.filter((r) => r.is_referral).length };
   return res.status(200).json({ invites: rows, counts,
     scope: scope.all ? "all" : scope.province,

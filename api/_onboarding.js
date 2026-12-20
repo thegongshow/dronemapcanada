@@ -86,7 +86,8 @@ const stuckDays = (since) => {
 // not suspended + at least one active service + Stripe complete.
 export async function listProviderOnboarding(scope) {
   const providerCols = "id,user_id,invited_email,display_name,city,province,verified,suspended,charge_taxes,legal_name,tax_number,pilot_certificate,roc_a_examiner,avatar_url,created_at";
-  const [providersRaw, profiles, services, accounts, intents, invites] =
+  const [providersRaw, profiles, services, accounts, intents, invites,
+    auditInvites] =
     await Promise.all([
       safe(`provider_profiles?select=${providerCols},pilot_certificate_number,pilot_certificate_path&order=created_at.desc`)
         .then((r) => r || safe(`provider_profiles?select=${providerCols}&order=created_at.desc`)),
@@ -95,6 +96,12 @@ export async function listProviderOnboarding(scope) {
       safe("provider_payout_accounts?select=user_id,stripe_account_id,stripe_onboarding_complete"),
       safe("provider_onboarding?select=user_id,province,source,started_at,profile_created_at,alerted_at,created_alerted_at&order=started_at.desc"),
       safe("role_invites?select=id,email,role,province,display_name,company_name,provider_id,invited_by,claimed_at,expires_at,sent_at,resent_count,created_at&order=created_at.desc"),
+      // Historical provider invites from before invite records
+      // existed, so early invitees are not missing here either.
+      safe("admin_audit_log?or=(action.eq.invite_provider," +
+        "action.eq.referral_invite_provider,action.eq.admin_add_provider)" +
+        "&select=created_at,actor_email,province,action,target,details" +
+        "&order=created_at.asc&limit=1000"),
     ]);
   const providers = providersRaw;
   // Self-heal legacy reviewer signups (e.g. started onboarding before
@@ -236,7 +243,7 @@ export async function listProviderOnboarding(scope) {
       continue;
     const row = {
       kind: "invite", provider_id: inv.provider_id || null, user_id: null,
-      invite_id: inv.id,
+      invite_id: inv.id, resendable: true,
       name: inv.display_name || inv.company_name || email,
       email, city: null, province: inv.province || null,
       role: "provider", invite_role: inv.role,
@@ -259,6 +266,39 @@ export async function listProviderOnboarding(scope) {
     row.next_path = "/register";
     row.stuck_days = stuckDays(row.started_at);
     rows.push(row);
+  }
+
+  // Historical invitees with no account, no pre-created profile,
+  // and no invite record (invited before records existed).
+  const knownInviteEmails = new Set(rows.map((r) =>
+    String(r.email || "").toLowerCase()));
+  for (const a of auditInvites || []) {
+    const email = String(a.target || "").trim().toLowerCase();
+    if (!email.includes("@") || knownInviteEmails.has(email) ||
+        accountEmails.has(email) || invitedProfileEmails.has(email))
+      continue;
+    knownInviteEmails.add(email);
+    rows.push({
+      kind: "invite", provider_id: null, user_id: null,
+      invite_id: null, resendable: false, historical: true,
+      name: (a.details || "").split(" / ")[0].split(",")[0] || email,
+      email, city: null, province: a.province || null,
+      role: "provider", invite_role: "provider",
+      has_profile: false, claimed: false, verified: false,
+      suspended: false, services_total: 0, services_active: 0,
+      stripe_linked: false, stripe_complete: false,
+      charge_taxes: false, legal_name: null, tax_number: null,
+      pilot_certificate: null, certificate_complete: false,
+      type_mismatch: false, avatar_url: null, source: "audit",
+      invite_sent_at: a.created_at, invite_expires_at: null,
+      invite_expired: true, resent_count: 0,
+      referred_by_name: a.action === "referral_invite_provider"
+        ? a.actor_email : null,
+      started_at: a.created_at, created_at: a.created_at,
+      missing: ["profile", "certificate", "verify", "services", "stripe"],
+      complete: false, next_path: "/register",
+      stuck_days: stuckDays(a.created_at),
+    });
   }
 
   const scoped = scope.all ? rows

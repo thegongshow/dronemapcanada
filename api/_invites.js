@@ -37,11 +37,14 @@ export const legacyInviteUrl = ({ role, province, email, name }) =>
   `&email=${encodeURIComponent(email)}` +
   (name ? `&name=${encodeURIComponent(name)}` : "");
 
-// Upsert the one pending invite for an email (a newer invite
-// supersedes the older one). Returns { stored, token, invite_url,
-// migration_pending }. When claimedBy is given the record is stored
-// already-claimed (existing account, role applied immediately) so
-// the audit trail exists without leaving a dangling pending row.
+// Record the one pending invite for an email. Duplicate invites
+// to the same email are NOT allowed: if a pending invite already
+// exists it is returned as { duplicate:true, existing } and
+// nothing is deleted or inserted — callers offer Resend invite
+// (rotateInviteToken) on the existing record instead, so the
+// original invite history is retained. When claimedBy is given
+// (existing account, role applied immediately) a pending invite
+// for that email is marked claimed rather than duplicated.
 export async function recordInvite({ email, role, province, name,
   companyName, providerId, invitedBy, claimedBy }) {
   const token = newInviteToken();
@@ -60,14 +63,29 @@ export async function recordInvite({ email, role, province, name,
     claimed_by: claimedBy || null,
     claimed_at: claimedBy ? now : null,
   };
+  email = String(email || "").trim().toLowerCase();
+  row.email = email;
   try {
-    await db(`role_invites?email=eq.${encodeURIComponent(email)}` +
-      `&claimed_at=is.null`, { method: "DELETE" }).catch(() => {});
+    const pending = await pendingInviteFor(email);
+    if (pending && !claimedBy)
+      return { stored: false, duplicate: true, existing: pending,
+        migration_pending: false, token: null, invite_url: null };
+    if (pending && claimedBy) {
+      await markInviteClaimed(pending, claimedBy);
+      return { stored: true, duplicate: false, existing: pending,
+        migration_pending: false, token: null, invite_url: null };
+    }
     await db("role_invites", { method: "POST", body: row });
     return { stored: true, migration_pending: false,
       token: claimedBy ? null : token,
       invite_url: claimedBy ? null : inviteUrlFor(token) };
   } catch (e) {
+    if (/duplicate key|unique/i.test(e.message || "")) {
+      const existing = await pendingInviteFor(email);
+      if (existing) return { stored: false, duplicate: true,
+        existing, migration_pending: false, token: null,
+        invite_url: null };
+    }
     // Pre-migration schema: only platform_admin rows, minimal
     // columns. Try that shape so platform invites keep working.
     try {
