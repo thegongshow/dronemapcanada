@@ -15,6 +15,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/pilot-marketplace",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/index.html"
+    },
+    {
       "source": "/providers/:slug",
       "destination": "/index.html"
     },
