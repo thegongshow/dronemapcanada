@@ -2527,12 +2527,13 @@ function wireAccountTypes(){
   document.querySelectorAll("[data-acct-remove]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       const id=btn.dataset.acctRemove,email=btn.dataset.acctEmail;
-      if(!await confirmAction({title:"Remove account?",
+      const typed=await promptAction({title:"Remove account?",
         body:`Permanently remove <b>${esc(btn.dataset.acctName)}</b> (${esc(email)}), account type <b>${esc(btn.dataset.acctRoleLabel)}</b>${btn.dataset.acctProfile?", including their reviewer profile, services and pins":""}? Their sign-in is deleted and the email can register again. Accounts with paid/completed bookings or payouts cannot be fully deleted — you will be offered anonymize-and-disable instead. This cannot be undone.`,
-        confirmLabel:"Yes, remove account",danger:true}))return;
-      const typed=window.prompt("Type the account email exactly to confirm removal: "+email);
-      if(!typed||typed.trim().toLowerCase()!==email.toLowerCase())
-        return toast("Removal cancelled — email did not match.");
+        label:"Type the account email exactly to confirm removal",
+        placeholder:email,confirmLabel:"Yes, remove account",danger:true,
+        validate:v=>v.trim().toLowerCase()===email.toLowerCase()
+          ||"Email does not match — type "+email+" exactly."});
+      if(!typed)return;
       btn.disabled=true;btn.textContent="Removing…";
       const y=window.scrollY;
       const finish=async(msg)=>{toast(msg,9000);accountsFetchedAt=0;
@@ -3196,6 +3197,38 @@ function confirmAction({title,body,confirmLabel="Yes, make this change",danger=f
     $("#confirmNo").focus();
   });
 }
+/* In-page prompt modal (replaces window.prompt, which some
+   browsers auto-dismiss): typed input with validation, Enter to
+   confirm, Escape/backdrop/Cancel to abort. Resolves the entered
+   value, or null when cancelled. */
+function promptAction({title,body="",label="",placeholder="",initial="",
+  confirmLabel="Confirm",danger=false,validate=null}){
+  return new Promise(resolve=>{
+    modal(`<h3>${esc(title)}</h3>${body?`<p class="body" style="margin:10px 0 4px">${body}</p>`:""}
+      <div class="field" style="margin-top:14px"><label for="promptInput">${esc(label)}</label>
+      <input id="promptInput" type="text" autocomplete="off" spellcheck="false"
+        placeholder="${esc(placeholder)}" value="${esc(initial)}"></div>
+      <p class="fine" id="promptError" role="alert" style="display:none;color:#f87171;margin-top:8px"></p>
+      <p class="fine">Nothing will change unless you confirm.</p>
+      <div class="row-actions"><button class="btn${danger?" btn-danger":""}" id="promptYes">${esc(confirmLabel)}</button>
+      <button class="btn btn-ghost" id="promptNo">Cancel — keep as is</button></div>`);
+    let settled=false;const done=v=>{if(settled)return;settled=true;closeModal(true);resolve(v);};
+    _modalOnClose=()=>{if(!settled){settled=true;resolve(null);}};
+    const input=$("#promptInput"),yes=$("#promptYes"),err=$("#promptError");
+    const check=()=>{if(!validate)return true;
+      const r=validate(input.value);
+      if(r===true){err.style.display="none";yes.disabled=false;return true;}
+      err.textContent=typeof r==="string"?r:"Please check what you typed.";
+      err.style.display=input.value?"":"none";
+      yes.disabled=true;return false;};
+    input.addEventListener("input",check);
+    input.addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();if(check())done(input.value);}});
+    yes.addEventListener("click",()=>{if(check())done(input.value);});
+    $("#promptNo").addEventListener("click",()=>done(null));
+    check();input.focus();input.select();
+  });
+}
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -3531,6 +3564,17 @@ Object.assign(FR,{
 "Could not remove account.":"Impossible de retirer le compte.",
 "Could not remove invite.":"Impossible de retirer l’invitation.",
 "Removal cancelled — email did not match.":"Retrait annulé — le courriel ne correspondait pas.",
+"Type the account email exactly to confirm removal":"Tapez le courriel du compte exactement pour confirmer le retrait",
+"Email does not match — type":"Le courriel ne correspond pas — tapez",
+"exactly.":"exactement.",
+"Cancel — keep as is":"Annuler — tout garder tel quel",
+"Nothing will change unless you confirm.":"Rien ne changera à moins que vous ne confirmiez.",
+"Leave without saving?":"Quitter sans enregistrer?",
+"Yes, leave without saving":"Oui, quitter sans enregistrer",
+"Transfer reference (optional)":"Référence du transfert (optionnel)",
+"Release payout":"Verser le paiement",
+"Confirm":"Confirmer",
+"Please check what you typed.":"Veuillez vérifier ce que vous avez tapé.",
 "That is already their account type.":"C’est déjà leur type de compte.",
 "Change account type?":"Changer le type de compte?",
 "Yes, change type":"Oui, changer le type",
@@ -3795,9 +3839,15 @@ document.addEventListener("click",e=>{
   if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
   const href=a.getAttribute("href");
   if(!/^\/(?:$|\?|services\/|providers\/|faq$|help$|hire-a-pilot$|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
-  if(_dmcDirty.size&&href!==location.pathname+location.search
-    &&!confirm("You have unsaved changes. Leave without saving?"))return;
-  e.preventDefault();navigateTo(href);
+  e.preventDefault();
+  if(_dmcDirty.size&&href!==location.pathname+location.search){
+    confirmAction({title:"Leave without saving?",
+      body:"You have unsaved changes. Leave without saving?",
+      confirmLabel:"Yes, leave without saving"})
+      .then(ok=>{if(ok)navigateTo(href);});
+    return;
+  }
+  navigateTo(href);
 });
 window.addEventListener("popstate",()=>{
   const url=location.pathname+location.search;
@@ -4457,7 +4507,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20al"});
+      customAttribution:"Build 2026-12-20am"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7321,7 +7371,9 @@ function viewPlatform(params){
         else msg="Payout released.";
         try{await sbLoadUserData();}catch(e){console.warn("Reload after release failed",e);}
       }else{
-        const ref=prompt("Transfer reference (optional):","transfer-"+uid());
+        const ref=await promptAction({title:"Release payout",
+          label:"Transfer reference (optional)",
+          initial:"transfer-"+uid(),confirmLabel:"Release payout"});
         po.status="paid";po.paidAt=new Date().toISOString().slice(0,10);po.reference=ref||("manual-"+uid());
         const b=DB.bookings.find(x=>x.id===po.bookingId);if(b)b.payoutReleased=true;
         saveDB();msg="Payout released.";
