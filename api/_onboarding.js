@@ -97,6 +97,23 @@ export async function listProviderOnboarding(scope) {
       safe("role_invites?select=id,email,role,province,display_name,company_name,provider_id,invited_by,claimed_at,expires_at,sent_at,resent_count,created_at&order=created_at.desc"),
     ]);
   const providers = providersRaw;
+  // Self-heal legacy reviewer signups (e.g. started onboarding before
+  // promotion-on-start shipped): an onboarding intent, provider
+  // profile, or provider invite means Reviewer/provider, never
+  // Pilot/candidate. Correct the stored role, not just the label.
+  const reviewerIntentIds = new Set((intents || []).map((x) => x.user_id));
+  for (const x of providers || []) if (x.user_id) reviewerIntentIds.add(x.user_id);
+  const providerInviteEmails = new Set((invites || [])
+    .filter((x) => x.role === "provider")
+    .map((x) => String(x.email || "").toLowerCase()));
+  await Promise.all((profiles || [])
+    .filter((x) => x.role === "candidate" &&
+      (reviewerIntentIds.has(x.id) ||
+       providerInviteEmails.has(String(x.email || "").toLowerCase())))
+    .map(async (x) => {
+      if (await promoteToProvider(x.id, x.role).catch(() => false))
+        x.role = "provider";
+    }));
   const profileById = new Map((profiles || []).map((x) => [x.id, x]));
   const providerNameByUser = new Map((providers || [])
     .filter((x) => x.user_id)
