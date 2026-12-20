@@ -1248,15 +1248,31 @@ td .btn,td .btn-sm{vertical-align:middle}
 .provider-list-loc{font-size:12.5px;margin-top:2px;gap:1px}
 .provider-list-meta{font-size:12px}
 .provider-list-areas{margin-top:4px;font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.provider-list-services{margin-top:10px;padding-top:8px}
+.provider-list-services{margin-top:10px;margin-bottom:8px;padding-top:8px}
 .provider-list-services li{padding:3px 0;font-size:13px}
 .provider-list-services li.more-services{color:var(--muted);font-size:12px;font-weight:600}
-.provider-list-summary{margin-top:8px;padding-top:8px;font-size:12.5px}
+.provider-list-summary{margin-top:auto;padding-top:8px;font-size:12.5px}
 .provider-list-summary .from b{font-size:16px}
 .provider-list-card .card-foot{margin-top:10px;padding-top:0;border-top:0}
 .provider-list-card .view-book{display:block;width:100%;text-align:center;background:var(--teal);color:#f6f9f7;border-radius:999px;padding:9px 12px;font-size:13.5px;font-weight:700;transition:background .15s}
 .provider-list-card:hover .view-book{background:var(--teal2,#0b6e8c)}
-@media(max-width:640px){.grid{grid-template-columns:1fr;gap:12px}.provider-list-card .card-body{padding:13px 14px 12px}.provider-list-avatar{width:40px;height:40px}}
+/* Symmetry pass: equal rows, aligned baselines */
+.grid{align-items:stretch}
+.provider-list-card{display:flex;height:100%}
+.provider-list-card .card-body{flex:1;width:100%}
+.provider-list-head{align-items:flex-start;min-height:146px}
+.provider-list-avatar{margin-top:2px}
+.provider-list-name{line-height:1.18}
+.provider-list-loc{line-height:1.35}
+.provider-list-meta{line-height:1.35}
+.provider-list-services li{min-height:30px;align-items:center}
+.provider-list-services li>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.provider-list-services li>b{text-align:right}
+.provider-list-summary{min-height:28px;align-items:center}
+.provider-list-card .view-book{display:flex;align-items:center;justify-content:center;min-height:44px}
+.hbar nav a,.hbar nav button,.lang-toggle{min-height:42px}
+.lang-toggle{min-width:42px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:640px){.grid{grid-template-columns:1fr;gap:12px}.provider-list-card .card-body{padding:13px 14px 12px}.provider-list-avatar{width:40px;height:40px}.provider-list-head{min-height:0}}
 .soon-badge{display:inline-block;margin-left:5px;background:var(--secondary,#e0eef8);color:var(--teal-text,#075985);border-radius:999px;padding:1px 7px;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;vertical-align:2px}
 @media(max-width:1240px){.hbar nav{gap:2px}.hbar nav a{padding:8px 8px;font-size:13.5px}}
 </style>
@@ -4001,7 +4017,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20t"});
+      customAttribution:"Build 2026-12-20u"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
