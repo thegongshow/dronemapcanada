@@ -1229,8 +1229,14 @@ td .btn,td .btn-sm{vertical-align:middle}
 .msg-bubble .meta{display:block;margin-top:4px;font-size:11px;opacity:.75}
 @media(max-width:640px){.msg-bubble{max-width:92%}.hbar nav a.msg-bell,.hbar nav button.msg-bell{display:inline-flex!important}}
 .msg-bell-wrap{position:relative;display:inline-flex}
-button.msg-bell{background:none;border:0;color:inherit;cursor:pointer;font:inherit}
-.msg-bell:hover{background:var(--secondary)}
+button.msg-bell{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit}
+.msg-bell:hover{background:var(--secondary);color:var(--ink)}
+/* Unread: bell stays lit gold until acknowledged/read (server unread count) */
+button.msg-bell.has-unread{color:#f2c14e;background:radial-gradient(circle,rgba(242,193,78,.28) 0%,rgba(242,193,78,.10) 55%,transparent 75%)}
+button.msg-bell.has-unread svg{fill:rgba(242,193,78,.45);filter:drop-shadow(0 0 6px rgba(242,193,78,.95)) drop-shadow(0 0 14px rgba(242,193,78,.55));animation:bellGlow 2.2s ease-in-out infinite}
+button.msg-bell.has-unread:hover{color:#ffd97a;background:radial-gradient(circle,rgba(242,193,78,.38) 0%,rgba(242,193,78,.14) 55%,transparent 75%)}
+@keyframes bellGlow{0%,100%{filter:drop-shadow(0 0 5px rgba(242,193,78,.85)) drop-shadow(0 0 12px rgba(242,193,78,.45))}50%{filter:drop-shadow(0 0 9px rgba(242,193,78,1)) drop-shadow(0 0 20px rgba(242,193,78,.7))}}
+@media(prefers-reduced-motion:reduce){button.msg-bell.has-unread svg{animation:none}}
 .notif-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(370px,92vw);max-height:min(70vh,560px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(2,32,54,.28);z-index:1450;text-align:left}
 .notif-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px 9px}
 .notif-head b{font-size:15px}
@@ -3223,7 +3229,7 @@ function updateChrome(){
   else if(nav){const path=location.pathname,act=p=>(path===p||path.startsWith(p+"/"))?" nav-active":"";
     nav.innerHTML=`<a href="/" data-find-training class="${act("/").trim()}">Find training</a><a href="/help" class="${act("/help").trim()}">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>`+
     (canBecomeReviewer?`<a class="btn btn-reviewer" href="${u?"/onboarding":"/register?join=reviewer"}">Become a reviewer</a>`:"")+
-    (u?'<span class="msg-bell-wrap"><button type="button" class="msg-bell" id="msgBell" aria-label="Notifications" title="Notifications" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="msg-badge" id="msgBadge" hidden></span></button><span id="notifPanelHost"></span></span>'+
+    (u?'<span class="msg-bell-wrap"><button type="button" class="msg-bell'+(_msgUnread>0?" has-unread":"")+'" id="msgBell" aria-label="Notifications" title="Notifications" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="msg-badge" id="msgBadge" hidden></span></button><span id="notifPanelHost"></span></span>'+
        ((isProvinceAdmin||isPlatformAdmin)?`<span class="nav-menu nav-manage-wrap"><button type="button" class="nav-menu-btn nav-manage-btn${act("/admin")||act("/platform")}" aria-haspopup="true" aria-expanded="false" data-nav-menu="manageMenu">Manage<span class="nav-caret" aria-hidden="true">▾</span></button><span class="nav-dropdown" id="manageMenu" role="menu" hidden>`+
          (isProvinceAdmin?`<a role="menuitem" class="${act("/admin").trim()}" href="/admin">Province desk</a>`:"")+
          (isPlatformAdmin?`<a role="menuitem" class="${act("/platform").trim()}" href="/platform">Admin panel</a>`:"")+
@@ -5135,7 +5141,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20aw"});
+      customAttribution:"Build 2026-12-20ax"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6133,8 +6139,11 @@ function applyMsgBadge(n){_msgUnread=n;const badge=$("#msgBadge");
   if(badge){badge.textContent=n>99?"99+":n;badge.hidden=!n;}
   const dot=$("#navUnreadDot");if(dot)dot.hidden=!n;
   const mb=$("#msgMenuBadge");if(mb){mb.textContent=n>99?"99+":n;mb.hidden=!n;}
-  const bell=$("#msgBell");if(bell)bell.setAttribute("aria-label",
-    n?`Notifications (${n} unread)`:"Notifications");}
+  const bell=$("#msgBell");if(bell){bell.classList.toggle("has-unread",n>0);
+    const label=n?(LANG==="fr"?`Notifications (${n} non lue${n>1?"s":""})`
+      :`Notifications (${n} unread)`)
+      :(LANG==="fr"?"Notifications":"Notifications");
+    bell.setAttribute("aria-label",label);bell.title=label;}}
 async function refreshMsgBadge(force){
   const badge=$("#msgBadge");if(!badge||!SB_LIVE||!currentUser())return;
   if(!force&&Date.now()-_msgBadgeAt<30000){applyMsgBadge(_msgUnread);return;}
@@ -6142,7 +6151,7 @@ async function refreshMsgBadge(force){
   try{const r=await sbApi("/api/claim-provider",{action:"msg_unread"});
     const n=(r.notifications_unread!=null?r.notifications_unread:r.unread)||0;
     applyMsgBadge(n);
-  }catch(e){applyMsgBadge(0);}
+  }catch(e){applyMsgBadge(_msgUnread);}/* keep lit on transient errors; clears only when server says read */
 }
 setInterval(()=>{if(document.visibilityState==="visible")refreshMsgBadge();},60000);
 /* Bell = notifications centre; My Messages menu item = inbox. */
