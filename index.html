@@ -1293,6 +1293,20 @@ button.msg-bell{background:none;border:0;color:inherit;cursor:pointer;font:inher
 .soon-badge{display:inline-block;margin-left:5px;background:var(--secondary,#e0eef8);color:var(--teal-text,#075985);border-radius:999px;padding:1px 7px;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;vertical-align:2px}
 @media(max-width:1240px){.hbar nav{gap:2px}.hbar nav a{padding:8px 8px;font-size:13.5px}}
 </style>
+<style>/* Header one line 2026-12-20x */
+header .wrap{max-width:1440px}
+.hbar{gap:8px}
+.hbar .logo{flex:none;white-space:nowrap}
+#mainNav{flex-wrap:nowrap;gap:2px;min-width:0}
+#mainNav a,#mainNav button,#mainNav .nav-soon{flex:none;white-space:nowrap}
+#mainNav a{padding:8px 9px;font-size:13.5px}
+#mainNav .nav-soon{padding:8px 9px;font-size:13.5px}
+#mainNav .btn{padding:9px 16px}
+.lang-toggle{flex:none}
+@media(max-width:1240px){#mainNav a,#mainNav .nav-soon{padding:8px 7px;font-size:13px}.hbar .logo{font-size:17px}.soon-badge{font-size:9px;padding:1px 6px}}
+@media(max-width:1100px){#mainNav{flex-wrap:nowrap;justify-content:flex-end}}
+@media(max-width:1020px){#mainNav .nav-soon{display:none}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -3307,7 +3321,15 @@ Object.assign(FR,{
 "Block":"Bloquer","Unblock":"Débloquer","Blocked.":"Bloqué.","Unblocked.":"Débloqué.",
 "Message reports":"Signalements de messages","No reports":"Aucun signalement",
 "Provider message reports will appear here for moderation.":"Les signalements de messages entre fournisseurs apparaîtront ici pour modération.",
-"Provider":"Fournisseur","Admin":"Administrateur"
+"Provider":"Fournisseur","Admin":"Administrateur",
+"Send a message":"Envoyer un message",
+"Choose who to message, write below, and press Send message. It lands in their My Messages inbox, with a bell notification.":"Choisissez le destinataire, écrivez ci-dessous et appuyez sur Envoyer le message. Il arrivera dans sa boîte Mes messages, avec une notification par la cloche.",
+"Who are you messaging?":"À qui écrivez-vous?",
+"Send message":"Envoyer le message",
+"Choose a person first.":"Choisissez d’abord une personne.",
+"Loading people you can message…":"Chargement des personnes que vous pouvez contacter…",
+"As admin, you can message any verified provider below — they do not need to turn on provider messages first.":"En tant qu’administrateur, vous pouvez écrire à tout fournisseur vérifié ci-dessous — il n’a pas besoin d’activer d’abord les messages entre fournisseurs.",
+"accepts provider messages":"accepte les messages des fournisseurs"
 });
 Object.assign(FR,{
 "Drag the grip handle to reorder your services — this is the order pilots see on your public profile.":"Faites glisser la poignée pour réordonner vos services — c’est l’ordre que les pilotes voient sur votre profil public.",
@@ -4058,7 +4080,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20w"});
+      customAttribution:"Build 2026-12-20x"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5091,61 +5113,63 @@ function viewMessages(params){
   sbApi("/api/claim-provider",{action:"msg_list"}).then(r=>{
     refreshMsgBadge(true);
     const list=(r.conversations||[]);
+    const adminish=isPlatformAdmin||isProvinceAdmin;
     main.innerHTML=`
+      <div class="panel" style="margin-bottom:16px"><h3 style="margin-top:0">Send a message</h3>
+        <p class="fine">${adminish
+          ?"As admin, you can message any verified provider below — they do not need to turn on provider messages first."
+          :"Choose who to message, write below, and press Send message. It lands in their My Messages inbox, with a bell notification."}</p>
+        <div class="field"><label for="msgRecipient">Who are you messaging?</label>
+          <select id="msgRecipient">
+            ${adminish?"":'<option value="admin">Drone Map Canada admin</option>'}
+            <option value="" disabled>Loading people you can message…</option>
+          </select></div>
+        <div class="field"><textarea id="msgBody" rows="4" maxlength="4000" placeholder="Write a message…"></textarea></div>
+        <div class="row-actions"><button type="button" class="btn" id="msgSend">Send message</button></div>
+        <div id="dirList" style="margin-top:12px"></div></div>
       ${list.length?`<div class="msg-list" style="margin-bottom:16px">${list.map(c=>
         `<a class="panel msg-row" href="/messages?c=${c.id}">${c.unread?'<span class="msg-unread-dot"></span>':""}<span class="grow"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span> <span class="badge">${c.kind==="provider"?"Provider":"Admin"}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></span><span class="meta">${esc(msgTime(c.last_message_at))}${c.unread?` · ${c.unread} new`:""}</span></a>`).join("")}</div>`
-      :'<div class="empty" style="margin-bottom:16px"><h3>No messages yet</h3><p>Message the admin below, or choose a provider from “Who you can message”. Replies land here, and the bell shows notifications.</p></div>'}
-      <div class="panel" style="margin-bottom:16px"><h3 style="margin-top:0">Who you can message</h3>
-        <p class="fine">Verified providers who turned on “Accept messages from other providers” in their Account. Pick one, write, and send — it lands in their My Messages inbox.</p>
-        <div class="field" style="max-width:420px"><input id="dirSearch" type="search" placeholder="Search name, city, province, service…"></div>
-        <div id="dirList"><p class="fine">Loading…</p></div>
-        <div id="dirCompose"></div></div>
-      ${isPlatformAdmin||isProvinceAdmin
-        ?'<p class="fine">To message any provider as admin, use “Message” on their row in Admin → People & onboarding → Providers, or open a conversation above.</p>'
-        :composeBox("Message the admin","Write to the Drone Map Canada admin…")}`;
-    if(!(isPlatformAdmin||isProvinceAdmin))
-      wireSend(body=>({action:"msg_message_admin",body}),
-        r=>navigateTo("/messages?c="+r.conversation_id));
+      :'<div class="empty" style="margin-bottom:16px"><h3>No messages yet</h3><p>Send your first message above. Replies land here, and the bell shows notifications.</p></div>'}`;
+    const sendBtn=$("#msgSend");
+    if(sendBtn)sendBtn.addEventListener("click",async()=>{
+      const body=($("#msgBody").value||"").trim();
+      const to=$("#msgRecipient").value;
+      if(!to){toast("Choose a person first.");return;}
+      if(!body){toast("Write a message first.");return;}
+      sendBtn.disabled=true;sendBtn.textContent="Sending…";
+      try{
+        const payload=to==="admin"
+          ?{action:"msg_message_admin",body}
+          :adminish
+            ?{action:"msg_admin_message_provider",provider_id:to,body}
+            :{action:"msg_message_provider",provider_id:to,body};
+        const rr=await sbApi("/api/claim-provider",payload);
+        toast("Message sent.");refreshMsgBadge(true);
+        navigateTo("/messages?c="+rr.conversation_id);
+      }catch(err){sendBtn.disabled=false;sendBtn.textContent="Send message";
+        toast(err.message||"Message couldn't be sent.",9000);}
+    });
     if(compose==="admin"){const t=$("#msgBody");if(t)t.focus();}
-    /* Provider directory */
     sbApi("/api/claim-provider",{action:"msg_directory"}).then(dr=>{
-      const el=$("#dirList");if(!el)return;
+      const sel=$("#msgRecipient"),el=$("#dirList");
+      if(!sel)return;
       const people=dr.providers||[];
-      const draw=q=>{
-        const rows=people.filter(x=>!q||
-          (x.name+" "+x.city+" "+x.province+" "+(x.services||[]).join(" "))
-            .toLowerCase().includes(q));
-        el.innerHTML=rows.length?`<div class="msg-list">${rows.map(x=>
-          `<div class="panel dir-row"><span class="grow"><b>${esc(x.name)}</b>
-            <span class="meta">${esc(x.city)}, ${esc(x.province)}</span>
-            ${(x.services||[]).length?`<br><span class="meta">${esc(x.services.join(" · "))}</span>`:""}</span>
-            <button type="button" class="btn btn-sm" data-dir-message="${esc(x.provider_id)}" data-dir-name="${esc(x.name)}">Message</button></div>`).join("")}</div>`
-          :'<p class="fine">No providers have turned on provider messages yet. Turn on “Accept messages from other providers” in your Account so others can reach you.</p>';
-        el.querySelectorAll("[data-dir-message]").forEach(btn=>{
-          btn.addEventListener("click",()=>{
-            const host=$("#dirCompose");if(!host)return;
-            host.innerHTML=`<div style="margin-top:14px"><h4 style="margin:0 0 8px">Message ${esc(btn.dataset.dirName)}</h4>
-              <div class="field"><textarea id="dirBody" rows="4" maxlength="4000" placeholder="Write a message…"></textarea></div>
-              <div class="row-actions"><button type="button" class="btn" id="dirSend">Send</button></div></div>`;
-            applyLanguage();
-            const t=$("#dirBody");if(t)t.focus();
-            $("#dirSend").addEventListener("click",async()=>{
-              const body=($("#dirBody").value||"").trim();
-              if(!body){toast("Write a message first.");return;}
-              const b=$("#dirSend");b.disabled=true;b.textContent="Sending…";
-              try{const rr=await sbApi("/api/claim-provider",
-                  {action:"msg_message_provider",provider_id:btn.dataset.dirMessage,body});
-                toast("Message sent.");refreshMsgBadge(true);
-                navigateTo("/messages?c="+rr.conversation_id);}
-              catch(err){b.disabled=false;b.textContent="Send";
-                toast(err.message||"Message couldn't be sent.",9000);}});});});
-        applyLanguage();};
-      draw("");
-      const search=$("#dirSearch");
-      if(search)search.addEventListener("input",()=>draw(search.value.trim().toLowerCase()));
+      const loading=sel.querySelector('option[value=""]');
+      if(loading)loading.remove();
+      people.forEach(x=>{
+        const o=document.createElement("option");
+        o.value=x.provider_id;
+        o.textContent=`${x.name} — ${x.city}, ${x.province}`+
+          (adminish&&x.accepts_provider_messages?" · accepts provider messages":"");
+        sel.appendChild(o);});
+      if(adminish&&people.length)sel.value=people[0].provider_id;
+      if(el&&!people.length)el.innerHTML=adminish
+        ?'<p class="fine">No verified providers with accounts yet.</p>'
+        :'<p class="fine">No providers have turned on provider messages yet. Turn on “Accept messages from other providers” in your Account so others can reach you. You can still message the admin above.</p>';
       const want=params.get("provider_id");
-      if(want){const btn=el.querySelector(`[data-dir-message="${CSS.escape(want)}"]`);
-        if(btn)btn.click();}
+      if(want&&people.some(x=>x.provider_id===want)){
+        sel.value=want;const t=$("#msgBody");if(t)t.focus();}
+      applyLanguage();
     }).catch(err=>{const el=$("#dirList");
       if(el)el.innerHTML=`<p class="fine">${esc(err.message||"Provider messaging is being installed — please try again shortly.")}</p>`;
       applyLanguage();});

@@ -420,11 +420,15 @@ async function directory(p) {
     const arr = svcByProvider.get(s.provider_id);
     if (arr.length < 4 && !arr.includes(s.title)) arr.push(s.title);
   }
+  const adminish = isAdminish(p);
   const list = (providers || [])
     .filter((prov) => prov.user_id && prov.user_id !== p.id &&
-      optedIn.has(prov.user_id) && !blockedIds.has(prov.user_id))
+      (adminish
+        ? (isPlatform(p) || prov.province === deskCode(p))
+        : optedIn.has(prov.user_id) && !blockedIds.has(prov.user_id)))
     .map((prov) => ({ provider_id: prov.id, user_id: prov.user_id,
       name: prov.display_name, city: prov.city, province: prov.province,
+      accepts_provider_messages: optedIn.has(prov.user_id),
       services: svcByProvider.get(prov.id) || [] }));
   return { providers: list };
 }
