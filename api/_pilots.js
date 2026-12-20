@@ -107,16 +107,23 @@ async function trustedReviewerMatches(rows) {
           clean(x.invited_email, 200).toLowerCase() === email));
       if (!hit) {
         const names = new Set([normName(p.display_name),
+          normName(p.business_name),
           normName(account.display_name)].filter(Boolean));
+        // Province/city on the pilot row can differ from the reviewer
+        // profile (editor defaults, desk account, nearby home city),
+        // so a unique verified-reviewer name is the anchor and the
+        // strength checks below decide.
         const named = reviewers.filter((x) =>
-          names.has(normName(x.display_name)) &&
-          x.province === p.province);
+          names.has(normName(x.display_name)));
         const adminHat = account.role === "platform_admin" ||
           account.role === "province_admin" ||
           account.province_admin_code === p.province;
         const strong = named.filter((x) =>
-          normName(x.city) === normName(p.city) || adminHat ||
-          normName(account.display_name) === normName(x.display_name));
+          (normName(x.city) === normName(p.city) &&
+            x.province === p.province) || adminHat ||
+          normName(account.display_name) === normName(x.display_name) ||
+          (normName(p.display_name) === normName(x.display_name) &&
+            x.province === p.province));
         if (strong.length === 1) hit = strong[0];
       }
       if (hit) matches.set(p.id || p.user_id, hit);
