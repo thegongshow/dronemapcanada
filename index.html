@@ -1428,6 +1428,18 @@ footer{background:linear-gradient(180deg,transparent,#050f1d 18%);border-top:1px
 .prep-note a{color:#38bdf8}
 .prep-grid{align-items:stretch}
 </style>
+<style>/* Simple EN | FR text switch + header never overlaps (2026-12-20) */
+.lang-toggle{flex:none;position:relative;z-index:2;background:none!important;border:0!important;border-radius:0;padding:8px 4px;min-width:0;min-height:42px;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#8fb3cc;cursor:pointer;white-space:nowrap}
+.lang-toggle [data-lang-opt]{opacity:.65;padding:2px 1px}
+.lang-toggle [data-lang-opt].active{opacity:1;color:#fff;font-weight:800;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#38bdf8}
+.lang-toggle .lang-sep{opacity:.45}
+.lang-toggle:hover [data-lang-opt]{opacity:1}
+.hbar{min-width:0}
+#mainNav{flex:1 1 auto;min-width:0;overflow:hidden;justify-content:flex-end}
+@media(max-width:1180px){#mainNav a[data-find-training],#mainNav a[href="/help"]{display:none}}
+@media(max-width:980px){#mainNav a[href="/account"],#mainNav a[href="/onboarding"]{display:none}}
+@media(max-width:860px){#mainNav{overflow:visible}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -1440,7 +1452,7 @@ footer{background:linear-gradient(180deg,transparent,#050f1d 18%);border-top:1px
       <a href="/onboarding">Become a reviewer</a>
       <a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>
     </nav>
-    <button type="button" class="lang-toggle" id="langToggle" aria-label="Passer au français">FR</button>
+    <button type="button" class="lang-toggle" id="langToggle" aria-label="Passer au français"><span data-lang-opt="en">EN</span><span class="lang-sep" aria-hidden="true">|</span><span data-lang-opt="fr">FR</span></button>
   </div>
 </header>
 <div id="accountBar"></div>
@@ -3654,7 +3666,7 @@ function applyLanguage(){
     if(LANG==="fr"&&window._origTitle){let t=window._origTitle;Object.keys(FR).sort((a,b)=>b.length-a.length).forEach(k=>{t=t.split(k).join(FR[k]);});document.title=t;}
     else if(window._origTitle)document.title=window._origTitle;
     const btn=$("#langToggle");
-    if(btn){btn.textContent=LANG==="fr"?"EN":"FR";btn.setAttribute("aria-label",LANG==="fr"?"Switch to English":"Passer au français");}
+    if(btn){btn.querySelectorAll("[data-lang-opt]").forEach(o=>o.classList.toggle("active",o.dataset.langOpt===LANG));btn.setAttribute("aria-label",LANG==="fr"?"Switch to English":"Passer au français");}
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
     const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
     nodes.forEach(n=>{
@@ -3678,10 +3690,17 @@ let _langTimer=null;
 new MutationObserver(()=>{if(LANG==="fr"&&!_applyingLang){clearTimeout(_langTimer);_langTimer=setTimeout(applyLanguage,30);}})
   .observe(document.body,{childList:true,subtree:true});
 document.addEventListener("click",e=>{const sk=e.target.closest(".skip-link");if(sk){e.preventDefault();const app=document.getElementById("app");if(app)app.focus();return;}
-  if(!e.target.closest("#langToggle"))return;
+  const lt=e.target.closest("#langToggle");if(!lt)return;
+  const keepY=window.scrollY;
   LANG=LANG==="fr"?"en":"fr";
   try{localStorage.setItem("dmc_lang",LANG);}catch(err){}
+  lt.blur();
   render();applyLanguage();
+  /* Language switch must never move the reader: restore exact
+     position after re-render and again once layout settles. */
+  window.scrollTo(0,keepY);
+  requestAnimationFrame(()=>window.scrollTo(0,keepY));
+  setTimeout(()=>window.scrollTo(0,keepY),120);
 });
 /* ---------- Router ---------- */
 function isAuthCallback(){
@@ -4373,7 +4392,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ae"});
+      customAttribution:"Build 2026-12-20af"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
