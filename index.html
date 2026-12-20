@@ -3612,6 +3612,7 @@ const FR={
 Object.assign(FR,{"Your contact details":"Vos coordonnées","Phone number":"Numéro de téléphone","Your account email and this phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Le courriel de votre compte et ce numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Your email and phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Votre courriel et votre numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Notes for your reviewer (optional, private)":"Notes pour votre examinateur (facultatif, privé)","Candidate notes (private):":"Notes du candidat (privé) :","Candidate phone":"Téléphone du candidat","Enter a valid phone number so your reviewer can reach you.":"Entrez un numéro de téléphone valide afin que votre examinateur puisse vous joindre."});
 
 Object.assign(FR,{"Drone rental add-on": "Location de drone en option", "Offer your drone during training or a flight review": "Offrez votre drone pendant une formation ou une évaluation de vol", "Rentals are in person only, with you — the registered owner — present for the whole session. This is never a standalone or take-home rental.": "Les locations se font en personne seulement, avec vous — le propriétaire enregistré — présent pendant toute la séance. Ce n’est jamais une location autonome ni à emporter.", "Offer drone rental": "Offrir la location de drone", "Drone make and model": "Marque et modèle du drone", "e.g. DJI Mini 4 Pro": "p. ex. DJI Mini 4 Pro", "Rental price (CAD)": "Prix de location (CAD)", "Enter your rental price": "Entrez votre prix de location", "Flat per booking": "Forfait par réservation", "Notes / conditions for the pilot": "Notes / conditions pour le pilote", "e.g. Batteries and controller included. You are responsible for any damage.": "p. ex. Batteries et télécommande incluses. Vous êtes responsable de tout dommage.", "Save drone rental settings": "Enregistrer les réglages de location de drone", "Saved ✓ Drone rental settings saved.": "Enregistré ✓ Réglages de location de drone enregistrés.", "Drone rental settings couldn't be saved.": "Les réglages de location de drone n’ont pas pu être enregistrés.", "Drone rentals are being installed": "Les locations de drone sont en cours d’installation", "Loading drone rental settings…": "Chargement des réglages de location de drone…", "Enter the drone make and model pilots would rent.": "Entrez la marque et le modèle du drone que les pilotes loueraient.", "Enter your own drone rental price.": "Entrez votre propre prix de location de drone.", "Add drone rental": "Ajouter la location de drone", "In-person drone rental": "Location de drone en personne", "During this session only, in person with the registered owner present. Not a standalone or take-home rental.": "Pendant cette séance seulement, en personne avec le propriétaire enregistré présent. Pas de location autonome ni à emporter.", "I understand this drone is for use during this training or flight review only, in person with the registered owner present, and I am responsible for any damage to it.": "Je comprends que ce drone sert uniquement pendant cette formation ou évaluation de vol, en personne avec le propriétaire enregistré présent, et que je suis responsable de tout dommage.", "Please acknowledge the in-person drone rental terms, including responsibility for damage.": "Veuillez accepter les conditions de location de drone en personne, y compris la responsabilité en cas de dommage.", "Drone rental": "Location de drone", "per booking": "par réservation", "Drone rentals offered": "Locations de drone offertes", "In-person only with the registered owner present during training or a flight review — never standalone or take-home.": "En personne seulement avec le propriétaire enregistré présent pendant une formation ou une évaluation de vol — jamais autonome ni à emporter.", "No drone rentals offered yet": "Aucune location de drone offerte pour le moment", "Providers offer drone rental in My Dashboard → Services.": "Les fournisseurs offrent la location de drone dans Mon tableau de bord → Services.", "Loading drone rentals…": "Chargement des locations de drone…", "Meeting location:": "Lieu de rencontre :", "Drone rental:": "Location de drone :", "in person with the registered owner present": "en personne avec le propriétaire enregistré présent"});
+Object.assign(FR,{"Your pilot profile is saved and awaiting verification — it will not appear on the public map or directory until Drone Map Canada verifies it. No action is needed unless we contact you.": "Votre profil de pilote est enregistré et en attente de vérification — il n’apparaîtra pas sur la carte ni dans l’annuaire public tant que Drone Map Canada ne l’aura pas vérifié. Aucune action n’est requise, sauf si nous communiquons avec vous.", "New pilot profiles appear here after verification. If you just created a profile, it is awaiting verification and is not on the public map yet.": "Les nouveaux profils de pilote apparaissent ici après vérification. Si vous venez de créer un profil, il est en attente de vérification et n’est pas encore sur la carte publique."});
 Object.assign(FR,{
 "Hire a Pilot":"Embaucher un pilote","Hire a pilot for ":"Embauchez un pilote pour ",
 "drone work":"vos travaux par drone","Experienced Canadian drone pilots":"Pilotes de drone canadiens expérimentés",
@@ -4831,12 +4832,12 @@ function viewHirePilot(params){
     const host=$("#pilotResults");if(!host)return;
     host.innerHTML=list.length?`<div class="grid">${list.map(pilotCardHTML).join("")}</div>`
       :PILOTS_INSTALLING?`<div class="empty"><h3>Hire a Pilot is being installed</h3><p>Pilot profiles open shortly. Flight reviews and training booking continue as usual.</p></div>`
-      :`<div class="empty"><h3>No pilots match yet</h3><p>Try a wider search — or be the first pilot listed in your area.</p><a class="btn" href="/hire-a-pilot/profile">Create a pilot profile</a></div>`;
+      :`<div class="empty"><h3>No pilots match yet</h3><p>Try a wider search — or be the first pilot listed in your area.</p><p class="fine">New pilot profiles appear here after verification. If you just created a profile, it is awaiting verification and is not on the public map yet.</p><a class="btn" href="/hire-a-pilot/profile">Create a pilot profile</a></div>`;
     const count=$("#pilotCount");
     if(count)count.textContent=list.length+" pilot"+(list.length===1?"":"s")+" on the map";
-    const results=list.flatMap(p=>(p.services||[]).filter(s=>s.active)
-      .map(s=>({providerId:p.id,title:s.title})));
-    initMap(results.length?results:list.map(p=>({providerId:p.id,title:"Pilot"})),
+    const results=list.map(p=>({providerId:p.id,
+      title:((p.services||[]).find(s=>s.active)||{}).title||"Pilot"}));
+    initMap(results,
       province||null,{lookup:id=>PILOTS.find(x=>x.id===id),
         areas:p=>pilotAreas(p),popupHTML:pilotPopupHTML});
     applyLanguage();
@@ -4887,7 +4888,7 @@ function viewHirePilot(params){
   });
   wireFindMe();
   if(PILOTS_LOADED)renderList();
-  else loadPilots().then(()=>{if(location.pathname==="/hire-a-pilot")renderList();});
+  loadPilots().then(()=>{if(location.pathname==="/hire-a-pilot")renderList();});
 }
 function viewPilotProfile(slug){
   setSEO("Pilot profile | Drone Map Canada",
@@ -4999,7 +5000,7 @@ function viewPilotEditor(){
     ${pilot?`<div class="auth-note" style="margin-bottom:16px">${pilot.verified
       ?`Your pilot profile is <b>verified and live</b>: <a href="/hire-a-pilot/${esc(pilot.slug)}" style="font-weight:700;text-decoration:underline">view it</a>.`
       :pilot.suspended?`Your pilot profile is <b>suspended</b> — contact admin@dronemapcanada.ca.`
-      :`Your pilot profile is saved and <b>awaiting verification</b> before it appears in the directory.`}</div>`
+      :`Your pilot profile is saved and <b>awaiting verification</b> — it will not appear on the public map or directory until Drone Map Canada verifies it. No action is needed unless we contact you.`}</div>`
       :`<p class="sub">Create a pilot profile to offer drone work services — real estate, thermal, mapping, inspections and more. This is separate from a flight-reviewer profile; you can hold both. It starts unverified; the platform team verifies before it goes live. Creating a pilot profile is free. You choose your own services and prices — nothing is added for you.</p>`}
 
     ${(()=>{const steps=[
@@ -5617,7 +5618,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bj"});
+      customAttribution:"Build 2026-12-20bk"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7654,7 +7655,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bj"});
+      customAttribution:"Build 2026-12-20bk"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

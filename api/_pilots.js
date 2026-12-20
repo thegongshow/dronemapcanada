@@ -69,7 +69,7 @@ export async function pilotPublic(req, res) {
     const slug = clean(req.body?.slug, 100);
     const rows = slug
       ? await db(`pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=*`)
-      : await db("pilot_profiles?verified=eq.true&suspended=eq.false&select=*&order=display_name");
+      : await db("pilot_profiles?verified=eq.true&select=*&order=display_name");
     const visible = (rows || []).filter((p) => p.verified && !p.suspended);
     return res.status(200).json({ pilots: await loadPilots(visible) });
   } catch (e) {
@@ -83,11 +83,16 @@ export async function pilotPublic(req, res) {
 async function scopeOf(user) {
   const [me] = await db(
     `profiles?id=eq.${user.id}&select=role,email,province_admin_code`);
+  const codes = new Set();
+  if (me?.province_admin_code) codes.add(me.province_admin_code);
+  const rows = await db(`provinces?admin_user_id=eq.${user.id}&select=code`)
+    .catch(() => []);
+  (rows || []).forEach((r) => codes.add(r.code));
   return {
     me,
     isAdmin: me?.role === "platform_admin",
-    desk: me?.province_admin_code ||
-      (me?.role === "province_admin" ? null : null),
+    desk: [...codes][0] || null,
+    codes: [...codes],
   };
 }
 
@@ -319,14 +324,14 @@ async function pilotInquiryStatus(req, res, user) {
 
 async function pilotAdminList(req, res, user) {
   try {
-    const { isAdmin, desk } = await scopeOf(user);
-    if (!isAdmin && !desk)
+    const { isAdmin, desk, codes } = await scopeOf(user);
+    if (!isAdmin && !codes.length)
       return res.status(403).json({ error: "admin_only" });
     const rows = await db("pilot_profiles?select=*&order=created_at.desc");
     const scoped = isAdmin ? rows : (rows || []).filter((p) =>
-      p.province === desk ||
+      codes.includes(p.province) ||
       (Array.isArray(p.service_areas) &&
-        p.service_areas.some((a) => a.province === desk)));
+        p.service_areas.some((a) => codes.includes(a.province))));
     const pilots = await loadPilots(scoped || []);
     const ids = (scoped || []).map((p) => p.id);
     let inquiries = [];
