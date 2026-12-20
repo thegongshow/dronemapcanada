@@ -1,6 +1,6 @@
 # Drone Map Canada — Amazing steps 3–10
 
-Build target: 2026-12-20ce. No live Hire a Pilot charge and no outreach
+Build target: 2026-12-20cf. No live Hire a Pilot charge and no outreach
 was sent as part of this work.
 
 ## 3. Booking conversion + reschedule/cancel safety

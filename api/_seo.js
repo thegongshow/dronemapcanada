@@ -66,8 +66,14 @@ export async function handleSitemap(req, res) {
       const addPlace = (city, province) => {
         const pc = String(province || "").toUpperCase();
         if (!pc) return;
-        if (!places.has(pc)) places.set(pc, new Set());
-        if (city) places.get(pc).add(slugify(city));
+        if (!places.has(pc)) places.set(pc, new Map());
+        if (city) {
+          const slug = slugify(city);
+          if (!places.get(pc).has(slug)) places.get(pc).set(slug, {based:new Set(), all:new Set()});
+          const rec = places.get(pc).get(slug);
+          rec.all.add(p.id);
+          if (province === p.province && slugify(p.city) === slug) rec.based.add(p.id);
+        }
       };
       addPlace(p.city, p.province);
       for (const a of (Array.isArray(p.service_areas) ? p.service_areas : []))
@@ -75,8 +81,8 @@ export async function handleSitemap(req, res) {
     }
     for (const [pc, cities] of [...places.entries()].sort()) {
       entries.push(urlEntry("/flight-reviewers/" + pc.toLowerCase(), "0.75", "weekly"));
-      for (const city of [...cities].sort())
-        if (city) entries.push(urlEntry(
+      for (const [city, rec] of [...cities.entries()].sort())
+        if (city && (rec.based.size >= 1 || rec.all.size >= 2)) entries.push(urlEntry(
           "/flight-reviewers/" + pc.toLowerCase() + "/" + city, "0.7", "weekly"));
     }
     const services = await db(

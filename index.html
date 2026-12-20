@@ -4884,7 +4884,9 @@ function viewPlaceLanding(provRaw,cityRaw){
   const services=SERVICES.filter(x=>x.available&&providers.some(p=>p.id===x.providerId));
   if(!code||!providers.length){setSEO("Flight reviewers | Drone Map Canada","Find verified flight reviewers across Canada.","/flight-reviewers/"+(provRaw||""),{noindex:true});
     $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Flight reviewers</p><h1>No verified reviewers listed here yet</h1><p class="sub">Try the Canada-wide map or another province.</p><div class="row-actions"><a class="btn" href="/">Browse the map</a><a class="btn btn-ghost" href="/register?join=provider">Become a reviewer</a></div></div>`;applyLanguage();return;}
-  setSEO("Flight reviewers in "+place+" | Drone Map Canada","Book verified Transport Canada flight reviewers and RPAS training in "+place+". Compare services, prices and availability; guest booking available.","/flight-reviewers/"+code.toLowerCase()+(cityRaw?"/"+cityRaw:""));
+  const based=providers.some(p=>providerAreas(p).some(a=>a.primary&&a.province===code&&(!cityRaw||placeSlug(a.city)===cityRaw)));
+  const indexable=!cityRaw||based||providers.length>=2;
+  setSEO("Flight reviewers in "+place+" | Drone Map Canada","Book verified Transport Canada flight reviewers and RPAS training in "+place+". Compare services, prices and availability; guest booking available.","/flight-reviewers/"+code.toLowerCase()+(cityRaw?"/"+cityRaw:""),{noindex:!indexable});
   trackEvent("page_view",cityRaw?"city":"province",code,"flight-reviewers");
   const groups=providerGroups(services);
   $("#app").innerHTML=`<div class="wrap page"><p class="crumbs"><a href="/">Home</a> / Flight reviewers / ${esc(place)}</p>
@@ -5793,7 +5795,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ce"});
+      customAttribution:"Build 2026-12-20cf"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7986,7 +7988,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20ce"});
+      customAttribution:"Build 2026-12-20cf"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
