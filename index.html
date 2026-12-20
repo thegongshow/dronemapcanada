@@ -1559,6 +1559,20 @@ header{overflow:visible}
 "use strict";
 /* ---------- Reviewer catalogue ---------- */
 const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-115.0,6],["SK","Saskatchewan",52.9,-106.4,6],["MB","Manitoba",53.8,-98.8,6],["ON","Ontario",50.0,-86.0,6],["QC","Quebec",53.0,-72.0,5],["NB","New Brunswick",46.6,-66.2,7],["NS","Nova Scotia",45.2,-63.0,7],["PE","Prince Edward Island",46.4,-63.4,9],["NL","Newfoundland and Labrador",53.0,-60.0,6],["YT","Yukon",64.0,-135.5,5],["NT","Northwest Territories",65.0,-120.0,5],["NU","Nunavut",70.0,-92.0,4]];
+/* Geographic bounds [west,south,east,north] used to FRAME the map.
+   A fixed centre+zoom cut provinces off in the wide, short map
+   (BC's south/north edges and pins were clipped). fitBounds with
+   these bounds shows the whole province/territory plus its pins at
+   any container size, phone or desktop. */
+const CANADA_BOUNDS=[-141.0,41.7,-52.0,70.0];
+const PROVINCE_BOUNDS={
+ BC:[-139.1,48.3,-114.0,60.0],AB:[-120.0,49.0,-110.0,60.0],
+ SK:[-110.0,49.0,-101.4,60.0],MB:[-102.0,49.0,-88.9,60.0],
+ ON:[-95.2,41.7,-74.3,56.9],QC:[-79.8,45.0,-57.1,62.6],
+ NB:[-69.3,44.6,-63.8,48.1],NS:[-66.4,43.4,-59.7,47.1],
+ PE:[-64.5,45.9,-62.0,46.6],NL:[-67.8,46.6,-52.6,60.4],
+ YT:[-141.0,60.0,-123.8,69.7],NT:[-136.5,60.0,-102.0,70.0],
+ NU:[-115.0,55.0,-65.0,70.0]};
 /* City-input placeholder examples follow the province of the
    desk/provider being edited — not a BC city for everyone. */
 const EXAMPLE_CITY={BC:"Kelowna",AB:"Calgary",SK:"Saskatoon",MB:"Winnipeg",
@@ -4498,7 +4512,7 @@ function initMap(results,province,opts={}){
     syncMapToggle();
   }else{
     mapboxgl.accessToken=MAPBOX_PUBLIC_TOKEN;
-    const frame0=mapFraming(el.clientWidth||390,el.clientHeight||420);
+    const frame0={center:[-96.5,55.8],zoom:2.4}; /* Canada; fitBounds refines below */
     map=new mapboxgl.Map({
       container:el,
       style:MAPBOX_STYLES[_mapBaseMode],
@@ -4507,7 +4521,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20am"});
+      customAttribution:"Build 2026-12-20an"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4642,6 +4656,7 @@ function initMap(results,province,opts={}){
       place(Math.hypot(dLat,dLng)>25?c:coords);
     }).catch(()=>place(coords.lat!=null?coords:null));
   };
+  const pinCoords=[];
   Object.values(byProvider).forEach(list=>{
     const s=list[0],p=providerById(s.providerId);
     if(!p)return;
@@ -4653,25 +4668,43 @@ function initMap(results,province,opts={}){
           lat:x.lat,lng:x.lng,primary:!!x.primary}))
       : providerAreas(p).filter(a=>opts.admin||!province||
           a.province===provCode(province));
-    specs.forEach(area=>pinArea(p,list,area));
+    specs.forEach(area=>{
+      const c=resolveCoords(area.city,area.province,area.lat,area.lng);
+      if(c&&validCanadaCoords(c.lat,c.lng))pinCoords.push(c);
+      pinArea(p,list,area);});
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
-  const fitCanada=()=>{
+  /* Frame by BOUNDS, never fixed centre+zoom: the whole province
+     (or Canada by default, front end and back end alike) plus its
+     provider pins must sit inside the map frame at any size.
+     Padding keeps pins clear of the toggle/zoom controls (right),
+     the attribution (bottom) and the frame edges. */
+  const fitBounds=(b,animate,maxZoom)=>{
     const w=el.clientWidth,h=el.clientHeight;
-    if(!w||!h)return;
-    const f=mapFraming(w,h);
-    map.jumpTo({center:f.center,zoom:f.zoom});
+    if(!w||!h||!map)return;
+    const pad=w<560?{top:64,bottom:34,left:22,right:58}
+                   :{top:56,bottom:36,left:36,right:84};
+    map.fitBounds([[b[0],b[1]],[b[2],b[3]]],
+      {padding:pad,maxZoom:maxZoom||9,
+       duration:animate?800:0,essential:true});
   };
-  /* Province fly-to zoom drops by 1 for GL (512px tiles). */
-  if(prov)map.flyTo({center:[prov[3],prov[2]],zoom:prov[4]-1,
-    duration:800,essential:true});
-  else fitCanada();
+  const fitCanada=animate=>fitBounds(CANADA_BOUNDS,animate,5);
+  const fitProvince=animate=>{
+    const b=(PROVINCE_BOUNDS[prov[0]]||CANADA_BOUNDS).slice();
+    /* Union with this province's pins so no provider/service pin
+       is ever framed out, even at a border town. */
+    pinCoords.forEach(c=>{
+      b[0]=Math.min(b[0],c.lng-0.3);b[2]=Math.max(b[2],c.lng+0.3);
+      b[1]=Math.min(b[1],c.lat-0.25);b[3]=Math.max(b[3],c.lat+0.25);});
+    fitBounds(b,animate,prov[0]==="PE"?9:8);
+  };
+  if(prov)fitProvince(true);else fitCanada(false);
   const fixSize=()=>{if(map&&_mapGen===gen&&
       document.getElementById("map")===el){
     map.resize();
-    /* Init timers must never yank the view back to the Canada fit
-       once the user has started zooming/panning. */
-    if(!prov&&!_mapUserMoved)fitCanada();}};
+    /* Init timers must never yank the view back once the user has
+       started zooming/panning. */
+    if(!_mapUserMoved){if(prov)fitProvince(false);else fitCanada(false);}}};
   requestAnimationFrame(fixSize);
   setTimeout(fixSize,150);setTimeout(fixSize,600);
   }catch(err){
