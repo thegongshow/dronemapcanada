@@ -31,7 +31,9 @@ function publicPilot(p, services) {
   return {
     id: p.id, slug: p.slug, name: p.display_name,
     businessName: p.business_name || "", city: p.city,
-    province: p.province, lat: p.lat, lng: p.lng,
+    province: p.province,
+    lat: p.lat == null ? null : Number(p.lat),
+    lng: p.lng == null ? null : Number(p.lng),
     bio: p.bio || "", photoUrl: p.photo_url || "",
     credentials: p.credentials || "",
     insuranceStatus: p.insurance_status || "",
@@ -64,14 +66,41 @@ async function loadPilots(rows) {
   return rows.map((p) => publicPilot(p, byPilot.get(p.id)));
 }
 
+// A pilot profile held by an already-verified, non-suspended flight
+// reviewer carries that verification: Scott and other verified
+// reviewers were invisible on the Hire a Pilot map because the new
+// pilot row started unverified. New non-reviewer pilots still wait
+// for platform verification. This never manually verifies anyone —
+// it only honours verification already on file.
+async function trustedReviewerIds(rows) {
+  const ids = [...new Set((rows || []).map((p) => p.user_id).filter(Boolean))];
+  if (!ids.length) return new Set();
+  try {
+    const provs = await db(
+      `provider_profiles?user_id=in.(${ids.join(",")})` +
+      `&verified=eq.true&select=user_id,suspended`);
+    return new Set((provs || []).filter((x) => !x.suspended)
+      .map((x) => x.user_id));
+  } catch { return new Set(); }
+}
+const effectivelyVerified = (p, trusted) =>
+  !!p && !p.suspended && (!!p.verified || trusted.has(p.user_id));
+
 export async function pilotPublic(req, res) {
   try {
     const slug = clean(req.body?.slug, 100);
     const rows = slug
       ? await db(`pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=*`)
-      : await db("pilot_profiles?verified=eq.true&select=*&order=display_name");
-    const visible = (rows || []).filter((p) => p.verified && !p.suspended);
-    return res.status(200).json({ pilots: await loadPilots(visible) });
+      : await db("pilot_profiles?suspended=eq.false&select=*&order=display_name")
+          .catch(() => db("pilot_profiles?select=*&order=display_name"));
+    const trusted = await trustedReviewerIds(rows);
+    const visible = (rows || [])
+      .filter((p) => effectivelyVerified(p, trusted))
+      .map((p) => ({ ...p, verified: true,
+        trusted_reviewer: !p.verified && trusted.has(p.user_id) }));
+    const pilots = await loadPilots(visible);
+    pilots.forEach((p, i) => { p.trustedReviewer = !!visible[i].trusted_reviewer; });
+    return res.status(200).json({ pilots });
   } catch (e) {
     if (isMissingTable(e))
       return res.status(200).json({ pilots: [], installing: true });
@@ -105,7 +134,10 @@ async function pilotMine(req, res, user) {
   try {
     const row = await myPilotRow(user.id);
     if (!row) return res.status(200).json({ pilot: null, inquiries: [] });
-    const [pilot] = await loadPilots([row]);
+    const trusted = await trustedReviewerIds([row]);
+    const effective = effectivelyVerified(row, trusted);
+    const [pilot] = await loadPilots([{ ...row, verified: effective }]);
+    pilot.trustedReviewer = effective && !row.verified;
     const inquiries = await db(
       `pilot_inquiries?pilot_id=eq.${row.id}&select=*&order=created_at.desc&limit=100`);
     return res.status(200).json({ pilot, inquiries: inquiries || [] });
@@ -159,6 +191,7 @@ async function pilotSave(req, res, user) {
         slug = `${base}-${i}`;
       }
     }
+    const trusted = await trustedReviewerIds([{ user_id: user.id }]);
     const lat = Number.isFinite(+b.lat) && b.lat !== "" ? +b.lat : null;
     const lng = Number.isFinite(+b.lng) && b.lng !== "" ? +b.lng : null;
     const payload = {
@@ -180,6 +213,8 @@ async function pilotSave(req, res, user) {
       availability_note: clean(b.availability_note, 600) || null,
       service_areas: areas,
       accept_inquiries: b.accept_inquiries !== false,
+      verified: !!(existing?.verified || trusted.has(user.id)),
+      suspended: !!existing?.suspended,
       updated_at: new Date().toISOString(),
     };
     let row;
@@ -224,7 +259,8 @@ async function pilotInquiry(req, res, user) {
   try {
     const [pilot] = await db(
       `pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=*`);
-    if (!pilot || !pilot.verified || pilot.suspended ||
+    const trusted = await trustedReviewerIds([pilot]);
+    if (!pilot || !effectivelyVerified(pilot, trusted) ||
         pilot.accept_inquiries === false)
       return res.status(404).json({ error: "pilot_unavailable",
         message: "This pilot isn't accepting inquiries right now." });
@@ -343,7 +379,12 @@ async function pilotAdminList(req, res, user) {
     const profiles = userIds.length ? await db(
       `profiles?id=in.(${userIds.join(",")})&select=id,email,role`) : [];
     const byId = new Map((profiles || []).map((x) => [x.id, x]));
+    const trusted = await trustedReviewerIds(scoped);
     pilots.forEach((p, i) => {
+      p.rawVerified = !!scoped[i].verified;
+      p.trustedReviewer = !scoped[i].verified &&
+        effectivelyVerified(scoped[i], trusted);
+      p.verified = effectivelyVerified(scoped[i], trusted);
       p.accountEmail = byId.get(scoped[i].user_id)?.email || "";
       p.accountRole = byId.get(scoped[i].user_id)?.role || "";
     });
