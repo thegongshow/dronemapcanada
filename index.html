@@ -3637,7 +3637,7 @@ function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" a
 /* ---------- Language (EN default / FR, every page incl. Admin) ---------- */
 let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){}
 const FR={
-"Locations":"Lieux","Add a location":"Ajouter un lieu","Edit location":"Modifier le lieu","Location name":"Nom du lieu","Search address or place":"Rechercher une adresse ou un lieu","Start typing an address…":"Commencez à taper une adresse…","Address":"Adresse","Street address or place description":"Adresse municipale ou description du lieu","City":"Ville","Province":"Province","Postal code":"Code postal","Latitude":"Latitude","Longitude":"Longitude","Public display":"Affichage public","City area only (exact address private until booking)":"Secteur de la ville seulement (adresse exacte privée jusqu'à la réservation)","Exact pin and address public":"Épingle et adresse exactes publiques","Notes for the pilot (parking / access / meeting point)":"Notes pour le pilote (stationnement / accès / point de rencontre)","Default location — pre-selected when pilots book":"Lieu par défaut — présélectionné lors de la réservation","Click the map or drag the pin to set the exact spot. Coordinates update automatically — or type them above.":"Cliquez sur la carte ou déplacez l'épingle pour fixer l'endroit exact. Les coordonnées se mettent à jour automatiquement — ou tapez-les ci-dessus.","Use my location (GPS)":"Utiliser ma position (GPS)","Save location":"Enregistrer le lieu","New location":"Nouveau lieu","No locations yet":"Aucun lieu pour le moment","Loading locations…":"Chargement des lieux…","Delete location":"Supprimer le lieu","Meeting location":"Lieu de rencontre","Flight-review locations":"Lieux d'évaluation de vol","Exact address and parking / access notes are sent to you once your booking is confirmed.":"L'adresse exacte et les notes de stationnement / d'accès vous sont envoyées une fois votre réservation confirmée.","(exact address sent after booking)":"(adresse exacte envoyée après la réservation)","City area public":"Secteur de la ville public","Exact pin public":"Épingle exacte publique","Default":"Par défaut","Locations are being installed":"Les lieux sont en cours d'installation","Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.":"Ajoutez les endroits où vous effectuez vos évaluations de vol. Recherchez une adresse, cliquez ou déplacez l'épingle sur la carte, utilisez votre GPS ou tapez des coordonnées — puis nommez le lieu et ajoutez des notes de stationnement / d'accès / de rencontre. Les pilotes choisissent un lieu lors de la réservation; l'adresse exacte et vos notes ne leur sont envoyées qu'après la confirmation de leur réservation, sauf si vous choisissez l'affichage public exact.","Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.":"Ajoutez votre premier lieu d'évaluation de vol ci-dessous. D'ici là, les pilotes voient votre ville et vos épingles de zone de service, et vous confirmez le lieu de rencontre exact après la réservation.","Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.":"Lieux nommés définis par les fournisseurs pour leurs séances, avec adresse exacte et notes. Les lieux en mode secteur de la ville gardent leur adresse exacte privée jusqu'à la confirmation d'une réservation.","Providers add locations in My Dashboard → Locations.":"Les fournisseurs ajoutent des lieux dans Mon tableau de bord → Lieux.","Give this location a name pilots will recognize.":"Donnez à ce lieu un nom que les pilotes reconnaîtront.","Saved ✓ Location saved.":"Enregistré ✓ Lieu enregistré.","Location deleted.":"Lieu supprimé.","e.g. Kelowna flying field — north gate":"p. ex. Terrain de vol de Kelowna — barrière nord",
+"Locations":"Lieux","Add a location":"Ajouter un lieu","Edit location":"Modifier le lieu","Location name":"Nom du lieu","Search address or place":"Rechercher une adresse ou un lieu","Start typing an address…":"Commencez à taper une adresse…","Address":"Adresse","Street address or place description":"Adresse municipale ou description du lieu","City":"Ville","Province":"Province","Postal code":"Code postal","Latitude":"Latitude","Longitude":"Longitude","Public display":"Affichage public","City area only (exact address private until booking)":"Secteur de la ville seulement (adresse exacte privée jusqu'à la réservation)","Exact pin and address public":"Épingle et adresse exactes publiques","Notes for the pilot (parking / access / meeting point)":"Notes pour le pilote (stationnement / accès / point de rencontre)","Default location — pre-selected when pilots book":"Lieu par défaut — présélectionné lors de la réservation","Click the map or drag the pin to set the exact spot. Coordinates update automatically — or type them above.":"Cliquez sur la carte ou déplacez l'épingle pour fixer l'endroit exact. Les coordonnées se mettent à jour automatiquement — ou tapez-les ci-dessus.","Use my location (GPS)":"Utiliser ma position (GPS)","Save location":"Enregistrer le lieu","New location":"Nouveau lieu","No locations yet":"Aucun lieu pour le moment","Loading locations…":"Chargement des lieux…","Delete location":"Supprimer le lieu","Meeting location":"Lieu de rencontre","Flight-review locations":"Lieux d'évaluation de vol","Exact address and parking / access notes are sent to you once your booking is confirmed.":"L'adresse exacte et les notes de stationnement / d'accès vous sont envoyées une fois votre réservation confirmée.","(exact address sent after booking)":"(adresse exacte envoyée après la réservation)","City area public":"Secteur de la ville public","Exact pin public":"Épingle exacte publique","Default":"Par défaut","Locations are being installed":"Les lieux sont en cours d'installation","Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.":"Ajoutez les endroits où vous effectuez vos évaluations de vol. Recherchez une adresse, cliquez ou déplacez l'épingle sur la carte, utilisez votre GPS ou tapez des coordonnées — puis nommez le lieu et ajoutez des notes de stationnement / d'accès / de rencontre. Les pilotes choisissent un lieu lors de la réservation; l'adresse exacte et vos notes ne leur sont envoyées qu'après la confirmation de leur réservation, sauf si vous choisissez l'affichage public exact.","Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.":"Ajoutez votre premier lieu d'évaluation de vol ci-dessous. D'ici là, les pilotes voient votre ville et vos épingles de zone de service, et vous confirmez le lieu de rencontre exact après la réservation.","Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.":"Lieux nommés définis par les fournisseurs pour leurs séances, avec adresse exacte et notes. Les lieux en mode secteur de la ville gardent leur adresse exacte privée jusqu'à la confirmation d'une réservation.","Providers add locations in My Dashboard → Locations.":"Les fournisseurs ajoutent des lieux dans Mon tableau de bord → Lieux.","Give this location a name pilots will recognize.":"Donnez à ce lieu un nom que les pilotes reconnaîtront.","flight-review location":"lieu d'évaluation de vol","Those GPS coordinates don't look like a place in Canada — check latitude and longitude.":"Ces coordonnées GPS ne semblent pas être un lieu au Canada — vérifiez la latitude et la longitude.","Saved ✓ Location saved.":"Enregistré ✓ Lieu enregistré.","Location deleted.":"Lieu supprimé.","e.g. Kelowna flying field — north gate":"p. ex. Terrain de vol de Kelowna — barrière nord",
 "Coordinates (paste from Google Maps)":"Coordonnées (collez depuis Google Maps)","49.8880, -119.4960 or paste a Google Maps link":"49.8880, -119.4960 ou collez un lien Google Maps","Apply coordinates":"Appliquer les coordonnées","Right-click Google Maps and copy the coordinates, then paste here — they apply automatically. Example: 49.888046, -119.496000. A plus code or Maps link works too. Then Save location.":"Cliquez avec le bouton droit sur Google Maps, copiez les coordonnées, puis collez-les ici — elles s’appliquent automatiquement. Exemple : 49.888046, -119.496000. Un code plus ou un lien Google Maps fonctionne aussi. Puis Enregistrez le lieu.","Coordinates applied ✓ Pin moved — check the address, then Save location.":"Coordonnées appliquées ✓ Épingle déplacée — vérifiez l’adresse, puis Enregistrez le lieu.","Those coordinates don't look right — paste exactly like 49.888046, -119.496000 (right-click Google Maps to copy them), a plus code, or a Google Maps link.":"Ces coordonnées semblent incorrectes — collez exactement comme 49.888046, -119.496000 (clic droit sur Google Maps pour les copier), un code plus ou un lien Google Maps.","Those coordinates are outside Canada — check the latitude and longitude.":"Ces coordonnées sont hors du Canada — vérifiez la latitude et la longitude.","Paste coordinates first, then Apply coordinates.":"Collez d’abord des coordonnées, puis Appliquer les coordonnées.",
 "Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
 
@@ -5664,7 +5664,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bn"});
+      customAttribution:"Build 2026-12-20bo"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7522,7 +7522,7 @@ function wireDeskServiceAreas(prov){
    unless the provider chose exact public display. City/service-area
    pins remain the fallback everywhere. */
 let _locMap=null,_locMarker=null,_locEditId=null;
-let _locDirtyFields=new Set(),_locSuggestSeq=0,_locReverseSeq=0,_locDraft=null;
+let _locDirtyFields=new Set(),_locSuggestSeq=0,_locReverseSeq=0,_locDraft=null,_locPinTouched=false;
 /* Parse coordinates pasted from Google Maps in any common form:
    right-click decimal "49.888046, -119.496000", labelled
    "Latitude: 49.888, Longitude: -119.496", DMS / decimal-minutes,
@@ -7696,6 +7696,7 @@ function locationsPanelHTML(p){
 }
 function locSetCoords(lat,lng,fly){
   const la=$("#locLat"),ln=$("#locLng");if(!la||!ln)return;
+  _locPinTouched=true;
   if(document.activeElement!==la)la.value=Number(lat).toFixed(6);
   if(document.activeElement!==ln)ln.value=Number(lng).toFixed(6);
   const coords=$("#locCoords");
@@ -7743,7 +7744,7 @@ function wireLocations(p){
       :`<div class="empty"><h3>No locations yet</h3><p>Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.</p></div>`;
     list.querySelectorAll("[data-loc-edit]").forEach(b=>b.addEventListener("click",()=>{
       const l=mine.find(x=>x.id===b.dataset.locEdit);if(!l)return;
-      _locEditId=l.id;_locDirtyFields=new Set();
+      _locEditId=l.id;_locDirtyFields=new Set();_locPinTouched=false;
       $("#locFormTitle").textContent="Edit location";
       $("#locName").value=l.name||"";$("#locAddress").value=l.address||"";
       $("#locCity").value=l.city||"";$("#locProv").value=l.province||p.province;
@@ -7778,7 +7779,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bn"});
+      customAttribution:"Build 2026-12-20bo"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -7911,13 +7912,25 @@ function wireLocations(p){
       {enableHighAccuracy:true,timeout:10000});
   });
   const clear=(keepSaved)=>{
-    _locEditId=null;_locDirtyFields=new Set();$("#locFormTitle").textContent="Add a location";
+    _locEditId=null;_locDirtyFields=new Set();_locPinTouched=false;
+    _locReverseSeq++;_locSuggestSeq++;
+    const sug=$("#locSuggest");if(sug)sug.hidden=true;
+    $("#locFormTitle").textContent="Add a location";
     ["locName","locSearch","locAddress","locPostal","locLat","locLng","locCoords","locNotes"]
       .forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
     $("#locCity").value=p.city||"";$("#locProv").value=p.province;
     $("#locPrecision").value="area";$("#locDefault").checked=false;
-    window._dmcResetSaveBaseline("locations");
-    if(keepSaved)markSaved("locations");
+    if(keepSaved){
+      /* Form was just reset for the next location: the submitted
+         snapshot must not become the baseline, or the cleared form
+         reads as dirty and shows false "Unsaved changes" after a
+         successful save (Robin's screenshot). */
+      const sec=_saveSections.get("locations");
+      if(sec)sec.pendingSnap=null;
+      window._dmcResetSaveBaseline("locations");
+      markSaved("locations");
+      window._dmcResetSaveBaseline("locations");
+    }else window._dmcResetSaveBaseline("locations");
   };
   const clearBtn=$("#locClear");if(clearBtn)clearBtn.addEventListener("click",()=>clear(false));
   const form=$("#locForm");
@@ -7932,7 +7945,29 @@ function wireLocations(p){
       notes:$("#locNotes").value.trim(),
       public_precision:$("#locPrecision").value,
       is_default:$("#locDefault").checked};
-    if(!body.name){toast("Give this location a name pilots will recognize.");$("#locName").focus();return;}
+    if(!body.name){
+      /* Map-click saves often have no typed name yet: derive one from
+         the address/city instead of failing the save. */
+      const derived=(body.address||$("#locSearch").value.trim()||"").split(",")[0].trim()
+        ||(body.city?body.city+" flight-review location":"");
+      if(derived){body.name=derived.slice(0,120);$("#locName").value=body.name;}
+    }
+    if(!body.name){
+      const msg="Give this location a name pilots will recognize.";
+      markSaveError("locations",msg);toast(msg);
+      $("#locName").focus();$("#locName").scrollIntoView({behavior:"smooth",block:"center"});
+      return;}
+    if((!body.lat||!body.lng)&&_locPinTouched&&_locMarker){
+      const c=_locMarker.getLngLat();
+      body.lat=String(c.lat);body.lng=String(c.lng);
+      $("#locLat").value=Number(c.lat).toFixed(6);
+      $("#locLng").value=Number(c.lng).toFixed(6);
+    }
+    if((body.lat&&!body.lng)||(!body.lat&&body.lng)
+      ||(body.lat&&(Number(body.lat)<41||Number(body.lat)>84
+        ||Number(body.lng)<-142||Number(body.lng)>-52))){
+      const msg="Those GPS coordinates don't look like a place in Canada — check latitude and longitude.";
+      markSaveError("locations",msg);toast(msg);return;}
     /* Pasted-but-unapplied coordinates apply before saving, so
        paste-then-Save can never save an empty/wrong pin. */
     const coordsBox=$("#locCoords");

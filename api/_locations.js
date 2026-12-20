@@ -10,7 +10,10 @@ const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clean = (v, n) => String(v ?? "").trim().slice(0, n);
 const isMissing = (e) =>
-  /relation .* does not exist|42P01|PGRST205|Could not find the table|location_name|provider_locations/i
+  // Only a genuinely absent table counts as "installing". A broad
+  // /provider_locations/ match masked real save errors (e.g. the
+  // one-default unique index) as migration_pending.
+  /relation .* does not exist|42P01|PGRST205|Could not find the table/i
     .test(e?.message || "");
 const installing = (res) => res.status(503).json({
   error: "migration_pending", installing: true,
@@ -176,7 +179,10 @@ export async function handleLocations(req, res, user) {
   } catch (e) {
     if (isMissing(e)) return installing(res);
     console.error("locations failed", e);
+    const saving = action === "loc_save" || action === "loc_delete";
     return res.status(500).json({ error: "locations_failed",
-      message: "Locations couldn't be loaded. Please try again." });
+      message: saving
+        ? "Location couldn't be saved — please try again. If it keeps happening, tell Drone Map Canada support what you entered."
+        : "Locations couldn't be loaded. Please try again." });
   }
 }
