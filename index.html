@@ -1440,6 +1440,36 @@ footer{background:linear-gradient(180deg,transparent,#050f1d 18%);border-top:1px
 @media(max-width:980px){#mainNav a[href="/account"],#mainNav a[href="/onboarding"]{display:none}}
 @media(max-width:860px){#mainNav{overflow:visible}}
 </style>
+<style>/* Corporate panel refinement 2026-12-20ag: flatter opaque boxes, less pill bulk, layout unchanged */
+:root{--radius:10px;--tidy-radius:10px;--card:#0e243c;--surface:#0e243c;--line:#284763;--shadow:0 10px 28px -20px rgba(0,0,0,.8);--shadow-sm:0 6px 18px -14px rgba(0,0,0,.75)}
+body{background:linear-gradient(180deg,#0a1d31 0,#081726 380px,#071423 100%);line-height:1.55}
+h1,h2,h3{letter-spacing:-.018em}
+.card,.search-card,.trust-strip,.filter-bar,.booking,.panel,.mini-card,.svc-row,.booking-card,.stat-card,.auth-card,.auth-split,.review-card,.review-summary,.empty,.sheet,.modal,.provider-card,.mapboxgl-popup-content,.faq-section .step,.onboard-progress,.sticky-book,.step,.prep-card,.attention-strip a,.notif-panel,.table-wrap{background:#0e243c;border:1px solid #284763;border-radius:10px;box-shadow:0 6px 18px -14px rgba(0,0,0,.75)}
+.panel,.booking,.booking-card,.review-card{padding:18px}
+.stat-card{padding:16px 18px 14px}.empty{padding:36px 22px;background:#0c2036}
+.card:hover,.provider-list-card:hover{border-color:#38658c;box-shadow:0 10px 24px -18px rgba(0,0,0,.85)}
+.btn,.btn-outline,.btn-ghost,.pop-link,.provider-card-actions a{border-radius:8px;padding:10px 18px;min-height:42px;box-shadow:none}
+.btn{background:#0277b6;border:1px solid #1b8ac4}
+.btn:hover{background:#0284c7;transform:none}
+.btn-outline,.btn-ghost{background:#102a44;border:1px solid #31597c}
+.btn-sm{border-radius:8px;min-height:38px;padding:8px 14px}
+.tabs,.admin-groups,.admin-subtabs{background:#0a1f35;border:1px solid #284763;border-radius:10px;padding:5px;box-shadow:none}
+.tabs a,.admin-groups a,.admin-subtabs a{border-radius:8px;min-height:40px}
+.tabs a.active,.admin-groups a.active,.admin-subtabs a.active{background:#0277b6!important;border:1px solid #1b8ac4!important;box-shadow:none}
+.profile-jump a,.chip,.date-btn,.time-btn,.filters-btn,.google-btn,.icon-btn,.find-me,.map-toggle,.map-toggle button,.mapboxgl-ctrl-group{border-radius:8px;background:#102a44;border:1px solid #31597c;box-shadow:none}
+.chip.active,.date-btn.active,.time-btn.active,.map-toggle button.active{background:#0277b6!important;box-shadow:none}
+.pill,.chips span,.badge,.verified-pill,.provider-card-verified,.provider-card-rating,.price-badge,.soon-badge{border-radius:6px;padding:3px 9px;box-shadow:none}
+.field input,.field select,.field textarea,.records-tools select,.filter-bar select,.booking textarea,.complete-form input,.complete-form select,.complete-form textarea,.prov-table input,.pay-filters select,input,select,textarea{border-radius:8px;border-width:1px;background:#0a1f35}
+.map-shell,.hero-img,.detail-hero{border-radius:12px;box-shadow:0 14px 36px -26px rgba(0,0,0,.9)}
+.sheet{border-radius:12px 12px 0 0}
+.trust-strip{padding:4px 8px}.trust-item svg{border-radius:8px;padding:8px}
+.msg-bubble{border-radius:10px;background:#16324f}.msg-bubble.mine{background:#0277b6}
+.toast{border-radius:8px;padding:12px 18px}
+.logo-tile{border-radius:8px;background:#0369a1;box-shadow:none}
+header{box-shadow:none;background:#071423}
+#mainNav a{border-radius:8px}
+@media(max-width:640px){.panel,.booking,.booking-card{padding:16px}.stat-card{padding:14px 16px}.empty{padding:30px 18px}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -4392,7 +4422,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20af"});
+      customAttribution:"Build 2026-12-20ag"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
