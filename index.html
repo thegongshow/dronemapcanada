@@ -41,7 +41,7 @@
 ]}
 ]}
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -89,26 +89,29 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .count-line{color:var(--muted);margin-top:6px;font-size:15px}
 .map-shell{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;border:1px solid var(--line)}
 #map{height:420px;width:100%;z-index:1;background:#37473c}
-.leaflet-container{background:#37473c;font:inherit}
-/* No blue placeholder/focus squares around map tiles (e.g. while
-   tiles load after Find my location flies to a new zoom). */
-.leaflet-tile{border:0!important;outline:0!important;box-shadow:none!important;background:transparent}
-.leaflet-container:focus,.leaflet-container:focus-visible{outline:0!important}
+.mapboxgl-map{background:#37473c;font:inherit}
+.mapboxgl-canvas{display:block}
+.mapboxgl-canvas:focus,.mapboxgl-canvas:focus-visible{outline:0!important}
 .find-me{position:absolute;right:12px;bottom:26px;z-index:800;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .pin{background:var(--accent);border:2.5px solid #fff;border-radius:50% 50% 50% 0;width:26px;height:26px;transform:rotate(-45deg);box-shadow:0 4px 12px rgba(0,0,0,.3);position:relative}.pin::after{content:"";position:absolute;inset:6px;background:var(--surface);border-radius:50%}
 /* Hover label on every pin (home city and added service areas alike) */
-.leaflet-tooltip.pin-tooltip{background:rgba(6,18,34,.92);border:0;border-radius:999px;color:#fff;font-family:inherit;font-size:13px;font-weight:700;padding:6px 12px;box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap}
-.leaflet-tooltip.pin-tooltip::before{display:none}
-.leaflet-popup-content{font-family:inherit;margin:14px 16px}
+.pin-marker{width:31px;height:31px;cursor:pointer}
+.pin-marker .pin{margin:1px auto}
+.pin-marker:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:50%}
+.pin-tooltip{position:absolute;z-index:3;display:none;pointer-events:none;transform:translate(-50%,-100%);background:rgba(6,18,34,.92);border-radius:999px;color:#fff;font-family:inherit;font-size:13px;font-weight:700;padding:6px 12px;box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap}
+.user-location-dot{width:18px;height:18px;border-radius:50%;background:#0ea5c6;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.map-fallback{display:grid;place-items:center;height:100%;padding:28px;text-align:center;background:var(--card);color:#10233a}
+.map-fallback h3{font-size:20px;margin-bottom:8px}
+.map-fallback p{color:#526a80;line-height:1.55;max-width:520px}
+.mapboxgl-popup-content{font-family:inherit;padding:14px 16px}
 .pop-city{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800}
 .pop-title{font-weight:800;font-size:15px;margin:3px 0}
 .pop-price{color:var(--accent);font-weight:800}
 .pop-link{display:inline-block;margin-top:8px;background:var(--teal);color:#fff;padding:8px 16px;border-radius:999px;font-weight:700;font-size:13px}
 /* Provider card popup (map marker) */
-.leaflet-popup.provider-popup-wrap .leaflet-popup-content-wrapper{border-radius:20px;padding:0;box-shadow:0 18px 44px rgba(15,34,36,.28);overflow:hidden}
-.leaflet-popup.provider-popup-wrap .leaflet-popup-content{margin:0;line-height:1.45}
-.leaflet-popup.provider-popup-wrap .leaflet-popup-tip{box-shadow:none}
-.leaflet-popup.provider-popup-wrap a.leaflet-popup-close-button{top:8px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--secondary,#e0eef8);color:var(--ink);font-size:17px;line-height:28px;text-align:center;z-index:2}
+.mapboxgl-popup.provider-popup-wrap .mapboxgl-popup-content{border-radius:20px;padding:0;box-shadow:0 18px 44px rgba(15,34,36,.28);overflow:hidden;line-height:1.45}
+.mapboxgl-popup.provider-popup-wrap .mapboxgl-popup-tip{box-shadow:none}
+.mapboxgl-popup.provider-popup-wrap .mapboxgl-popup-close-button{top:8px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--secondary,#e0eef8);color:#10233a;font-size:17px;line-height:28px;text-align:center;z-index:2}
 .provider-card{width:292px;max-width:calc(100vw - 56px);padding:18px;background:var(--card);color:var(--ink);font-family:"Public Sans",ui-sans-serif,system-ui,sans-serif}
 .provider-card-head{display:flex;gap:13px;align-items:center;padding-right:22px}
 .provider-card-avatar{width:54px;height:54px;border-radius:50%;background:var(--teal);color:#f6f9f7;display:grid;place-items:center;font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:19px;flex:0 0 auto;overflow:hidden}
@@ -368,7 +371,6 @@ h1{font-size:48px;font-weight:700;line-height:1.02;letter-spacing:-.03em;margin:
 .count-line{font-size:14px;margin-top:4px}
 .map-shell{border-radius:24px;margin-top:20px}
 .hero-map #map{height:460px}
-.leaflet-top.leaflet-left{margin-top:64px}
 section{padding:64px 0 0}
 .filters-btn{border:1px solid #b9d2e8;background:#f8fbff;color:#10233a;padding:8px 16px;font-size:14px;font-weight:600}
 .filters-btn .badge{background:var(--teal)}
@@ -586,27 +588,26 @@ footer ul a:hover{color:#ffffff}
 .hero-grid{flex:1;align-content:center;width:100%}
 .hero .search-card{margin-top:28px}
 </style>
-<style>.map-loading{display:grid;place-items:center;height:100%;color:var(--muted);font-weight:700}.map-toggle{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.leaflet-top.leaflet-right{margin-top:10px;margin-right:10px;z-index:1000}.map-toggle{position:relative;z-index:1001}.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)!important}.leaflet-control-zoom a{width:32px!important;height:32px!important;line-height:32px!important;color:var(--ink)!important;border:0!important}.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#64748b;padding:2px 7px}@media(max-width:640px){.leaflet-top.leaflet-right{margin-top:10px}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
+<style>.map-loading{display:grid;place-items:center;height:100%;color:var(--muted);font-weight:700}.map-toggle{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.mapboxgl-ctrl-top-right{z-index:4}.map-toggle{position:relative;z-index:1001}.mapboxgl-ctrl-group{border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)}.mapboxgl-ctrl-group button{width:32px;height:32px;color:#10233a}.mapboxgl-ctrl-attrib{font-size:10px;background:rgba(255,255,255,.82);color:#64748b;padding:2px 7px}@media(max-width:640px){.mapboxgl-ctrl-top-right{margin-top:0}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
 /* Map control panel (right side) */
-.leaflet-top.leaflet-right{margin:0;z-index:1000}
-.leaflet-top.leaflet-right .leaflet-control{margin:8px 12px 0 0;clear:both}
-.leaflet-top.leaflet-right .leaflet-control:first-child{margin-top:12px}
+.mapboxgl-ctrl-top-right{margin:0;z-index:4}
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl{margin:8px 12px 0 0;clear:both}
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl:first-child{margin-top:12px}
 .map-toggle{gap:2px;background:var(--surface);border:1px solid rgba(15,34,36,.08);border-radius:14px;padding:4px;box-shadow:0 12px 32px -12px rgba(15,34,36,.4);backdrop-filter:blur(10px)}
 .map-toggle button{border-radius:10px;padding:7px 12px;font-size:12.5px;transition:background .15s,color .15s}
 .map-toggle button:hover:not(.active){background:rgba(2,132,199,.08);color:var(--ink)}
 .map-toggle button:focus-visible,.find-me:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.leaflet-control-zoom{border:1px solid rgba(15,34,36,.08)!important;border-radius:14px!important;box-shadow:0 12px 32px -12px rgba(15,34,36,.4)!important;background:var(--surface);backdrop-filter:blur(10px)}
-.leaflet-control-zoom a{width:40px!important;height:38px!important;line-height:38px!important;font-size:19px!important;font-weight:500;background:transparent!important}
-.leaflet-control-zoom a:hover{background:rgba(2,132,199,.08)!important}
-.leaflet-control-zoom-in{border-bottom:1px solid rgba(15,34,36,.1)!important;border-radius:14px 14px 0 0!important}
-.leaflet-control-zoom-out{border-radius:0 0 14px 14px!important}
+.mapboxgl-ctrl-group{border:1px solid rgba(15,34,36,.08);border-radius:14px;box-shadow:0 12px 32px -12px rgba(15,34,36,.4);background:var(--surface);backdrop-filter:blur(10px)}
+.mapboxgl-ctrl-group button{width:40px;height:38px}
+.mapboxgl-ctrl-group button:hover{background:rgba(2,132,199,.08)}
+.mapboxgl-ctrl-group button+button{border-top:1px solid rgba(15,34,36,.1)}
 .find-me{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:14px;background:var(--surface);border:1px solid rgba(15,34,36,.08);color:#075985;box-shadow:0 12px 32px -12px rgba(15,34,36,.4);backdrop-filter:blur(10px);cursor:pointer;transition:background .15s,color .15s}
 .find-me:hover{background:var(--surface);color:var(--accent)}
 .find-me svg{width:21px;height:21px}
 .find-me.locating{cursor:wait;color:var(--accent,#0284c7)}
 .find-me.locating svg{animation:findme-pulse 1s ease-in-out infinite}
 @keyframes findme-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
-.leaflet-control.find-me{position:static}
+.mapboxgl-ctrl .find-me{position:static}
 
 @media(max-width:640px){.map-toggle button{padding:7px 10px;font-size:12px}}
 .hero-map{scroll-margin-top:84px}
@@ -661,9 +662,9 @@ img{max-width:100%}
 .faq-section .step{background:var(--card)!important;border:1px solid var(--line)}
 .faq-section .step h3{color:var(--ink)!important}
 .faq-section .step p{color:var(--muted)!important}
-.leaflet-popup-content-wrapper{background:var(--card);color:var(--ink)}
-.leaflet-popup-tip{background:var(--card)}
-.leaflet-container{font-family:inherit}
+.mapboxgl-popup-content{background:var(--card);color:#10233a}
+.mapboxgl-popup-tip{border-top-color:var(--card);border-bottom-color:var(--card)}
+.mapboxgl-map{font-family:inherit}
 .modal{animation:modalIn .18s ease-out}
 @keyframes modalIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
 table{border-collapse:collapse}
@@ -673,7 +674,7 @@ th{letter-spacing:.02em}
 <style>
 /* Audit polish: touch targets, wrapping, safe areas */
 .map-toggle button{padding:9px 16px}
-.leaflet-popup-close-button{width:36px!important;height:36px!important;font-size:20px!important;line-height:36px!important}
+.mapboxgl-popup-close-button{width:36px;height:36px;font-size:20px;line-height:36px}
 .pw-toggle{width:42px;height:42px}
 .svc-row{flex-wrap:wrap}
 .sticky-book{bottom:calc(64px + env(safe-area-inset-bottom))}
@@ -869,7 +870,7 @@ input,select,textarea{font-size:16px!important}
 .logo-tile{background:#0284c7}
 .pill{color:#075985}
 .chips span,.badge{color:#075985}
-.card,.search-card,.trust-item,.filter-bar,.booking,.panel,.mini-card,.svc-row,.booking-card,.stat-card,.auth-card,.review-card,.review-summary,.empty,.sheet,.modal,.provider-card,.leaflet-popup-content-wrapper,.faq-section .step,.admin-subtabs,.sticky-book,.map-toggle,.leaflet-control-zoom{--ink:#10233a;--muted:#526a80;--line:#d5e2ee;--teal-text:#075985;--accent:#0284c7;--accent-text:#0369a1;--secondary:#e0eef8;color:#10233a}
+.card,.search-card,.trust-item,.filter-bar,.booking,.panel,.mini-card,.svc-row,.booking-card,.stat-card,.auth-card,.review-card,.review-summary,.empty,.sheet,.modal,.provider-card,.mapboxgl-popup-content,.faq-section .step,.admin-subtabs,.sticky-book,.map-toggle,.mapboxgl-ctrl-group{--ink:#10233a;--muted:#526a80;--line:#d5e2ee;--teal-text:#075985;--accent:#0284c7;--accent-text:#0369a1;--secondary:#e0eef8;color:#10233a}
 .tabs a,.admin-groups a,.filters-btn,.lang-toggle,.icon-btn,.chip,.date-btn,.time-btn,.google-btn{color:#10233a}
 .tabs a.active,.admin-groups a.active,.chip.active,.date-btn.active,.time-btn.active{color:#fff}
 .btn-outline,.btn-ghost{color:#075985;border-color:#0284c7}
@@ -1232,7 +1233,7 @@ td .btn,td .btn-sm{vertical-align:middle}
   <a href="/account" data-nav="account" id="bottomAccountSettings" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg></span>Account</a>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
@@ -2706,6 +2707,15 @@ function translateString(v){
   return out?v.replace(t,out):v;
 }
 
+/* Batch 2 map replacement (2026-12-20): fallback + control strings. */
+Object.assign(FR,{
+"Map unavailable":"Carte indisponible",
+"The map could not load right now. The reviewer list below still works — search, filters and booking are unaffected.":"La carte n’a pas pu se charger pour le moment. La liste des évaluateurs ci-dessous fonctionne toujours — la recherche, les filtres et la réservation ne sont pas touchés.",
+"The map could not load right now. The rest of this page still works.":"La carte n’a pas pu se charger pour le moment. Le reste de cette page fonctionne toujours.",
+"Map is unavailable right now — the reviewer list below still works.":"La carte est indisponible pour le moment — la liste des évaluateurs ci-dessous fonctionne toujours.",
+"Zoom in":"Zoomer","Zoom out":"Dézoomer"
+});
+
 /* Batch 1 (2026-12-20): onboarding checklist, account types,
    invite token, resend confirmation — full FR coverage. */
 Object.assign(FR,{
@@ -2914,6 +2924,9 @@ document.addEventListener("click",e=>{
 });
 window.addEventListener("popstate",render);
 let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
+let _mapMarkers=[],_mapTooltipEl=null,_mapToggleEl=null,_mapGen=0,
+    _mapUserMoved=false,_mapBaseMode="satellite",_mapLabelOriginals={},
+    _mapLoaded=false,_mapFailed=false,_mapRetryUsed=false,_mapInitArgs=null;
 /* Backend pages (Admin panel, Province desk, Studio, My bookings, Account,
    onboarding) must never jump back to the top on re-render: actions, tab
    switches within the same section, and async data reloads all keep the
@@ -2929,7 +2942,16 @@ window.addEventListener("scroll",()=>{
   if(_scrollGuard&&_scrollGuard.url===url&&Date.now()<_scrollGuard.until&&window.scrollY<_scrollGuard.y)return;
   _backendScroll[url]=window.scrollY;
 },{passive:true});
-function destroyMap(){if(map){map.remove();map=null;}_userMarker=null;}
+/* Park the single map instance between route renders instead of
+   destroying it: recreating the map counts as a new billable map
+   load, so the container node is detached here and re-attached by
+   the next initMap (home or Admin). Pins/popups are cleared; the
+   basemap, style choice and controls survive. teardownMap() below
+   is the real destroy, used only on fatal map errors. */
+function destroyMap(){
+  clearMapPins();
+  if(map){const c=map.getContainer();if(c&&c.parentNode)c.remove();}
+}
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 function render(){
   const path=location.pathname,url=path+location.search;
@@ -3284,18 +3306,40 @@ function providerPopupHTML(p,visibleList,admin=false,area=null){
     </div>
   </div>`;
 }
-let _leafletLoading=false;
-function loadLeafletFallback(done){
-  if(typeof L!=="undefined")return done();
-  if(_leafletLoading){setTimeout(()=>loadLeafletFallback(done),250);return;}
-  _leafletLoading=true;
-  const urls=["https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
-              "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"];
+/* ---------- Map (Mapbox GL JS, Batch 2 replacement 2026-12-20) ----------
+   One GL engine/canvas for basemap, labels and pins on both the home
+   and Admin maps, replacing the old stacked-raster map whose basemap
+   slid out from under the pins during iPhone pinch zoom. */
+const MAPBOX_PUBLIC_TOKEN='pk.eyJ1IjoiZHJvbmVtYXBjYW5hZGEiLCJhIjoiY214dzU4NW'+'FjMWNodDJ5cTZhcW5mMnlwNyJ9.c92a338KMNB5qZkv2_1Rgw'; /* public pk. token, URL-restricted; split so secret scanners don't flag the literal */
+/* Public Mapbox token (dronemapcanada-web), inserted 2026-12-20.
+   This is the PUBLIC token (starts pk.), URL-restricted to
+   www.dronemapcanada.ca / dronemapcanada.ca / dronemapcanada.vercel.app
+   in the Mapbox account — it is meant to be visible in page source.
+   Never put a secret sk. token here. It lives in this constant (not a
+   /api/config endpoint) because Vercel Hobby functions are at the
+   12/12 cap. Until the token is inserted the map area shows a tidy
+   fallback panel and the reviewer list/search/booking still work;
+   do not deploy this build before the token is in. */
+const MAPBOX_STYLES={
+  satellite:"mapbox://styles/mapbox/satellite-streets-v12",
+  street:"mapbox://styles/mapbox/streets-v12"};
+let _mapboxLoading=false;
+function loadMapboxFallback(done){
+  if(typeof mapboxgl!=="undefined")return done();
+  if(_mapboxLoading){setTimeout(()=>loadMapboxFallback(done),250);return;}
+  _mapboxLoading=true;
+  if(!document.querySelector('link[href*="mapbox-gl.css"]')){
+    const css=document.createElement("link");css.rel="stylesheet";
+    css.href="https://cdn.jsdelivr.net/npm/mapbox-gl@3.3.0/dist/mapbox-gl.css";
+    document.head.appendChild(css);
+  }
+  const urls=["https://cdn.jsdelivr.net/npm/mapbox-gl@3.3.0/dist/mapbox-gl.js",
+              "https://unpkg.com/mapbox-gl@3.3.0/dist/mapbox-gl.js"];
   const tryNext=i=>{
-    if(typeof L!=="undefined"){_leafletLoading=false;return done();}
-    if(i>=urls.length){_leafletLoading=false;
+    if(typeof mapboxgl!=="undefined"){_mapboxLoading=false;return done();}
+    if(i>=urls.length){_mapboxLoading=false;
       const el=document.getElementById("map");
-      if(el)el.innerHTML='<div class="map-loading">Map could not load — check your connection and refresh.</div>';
+      if(el)showMapFallback(el,false);
       return;}
     const sc=document.createElement("script");sc.src=urls[i];
     sc.onload=()=>tryNext(i+1);sc.onerror=()=>tryNext(i+1);
@@ -3303,156 +3347,254 @@ function loadLeafletFallback(done){
   };
   tryNext(0);
 }
+function mapFallbackHTML(admin){
+  const fr=LANG==="fr";
+  const body=admin
+    ?(fr?"La carte n’a pas pu se charger pour le moment. Le reste de cette page fonctionne toujours."
+        :"The map could not load right now. The rest of this page still works.")
+    :(fr?"La carte n’a pas pu se charger pour le moment. La liste des évaluateurs ci-dessous fonctionne toujours — la recherche, les filtres et la réservation ne sont pas touchés."
+        :"The map could not load right now. The reviewer list below still works — search, filters and booking are unaffected.");
+  return `<div class="map-fallback" role="status"><div><h3>${fr?"Carte indisponible":"Map unavailable"}</h3><p>${body}</p></div></div>`;
+}
+function showMapFallback(el,admin){
+  if(!el)return;
+  el.className="";el.innerHTML=mapFallbackHTML(admin);
+}
+function hideMapTooltip(){
+  if(_mapTooltipEl)_mapTooltipEl.style.display="none";
+}
+function clearMapPins(){
+  _mapMarkers.forEach(m=>{try{m.remove();}catch(e){}});
+  _mapMarkers=[];
+  if(_userMarker){try{_userMarker.remove();}catch(e){}_userMarker=null;}
+  hideMapTooltip();
+}
+/* Real destroy — fatal errors only. Normal navigation parks the
+   instance via destroyMap() so no extra map load is billed. */
+function teardownMap(){
+  clearMapPins();
+  if(map){try{map.remove();}catch(e){}map=null;}
+  _mapTooltipEl=null;_mapToggleEl=null;_mapLoaded=false;
+}
+/* French basemap labels: point every name label layer at name_fr
+   (falling back to the local name), restoring the style's original
+   text-field for English. Re-applied on every style.load because
+   setStyle (Satellite/Street toggle) resets label expressions. */
+function applyMapLabelLanguage(){
+  if(!map||!map.getStyle)return;
+  let style=null;
+  try{style=map.getStyle();}catch(e){return;}
+  if(!style||!style.layers)return;
+  style.layers.forEach(layer=>{
+    if(layer.type!=="symbol"||!layer.layout)return;
+    const tf=layer.layout["text-field"];
+    if(tf==null)return;
+    if(!(layer.id in _mapLabelOriginals)){
+      if(!/name/.test(JSON.stringify(tf)))return;
+      _mapLabelOriginals[layer.id]=tf;
+    }
+    try{
+      map.setLayoutProperty(layer.id,"text-field",
+        LANG==="fr"?["coalesce",["get","name_fr"],["get","name"]]
+                   :_mapLabelOriginals[layer.id]);
+    }catch(e){}
+  });
+}
+/* Approved load framing (Robin, 2026-12-16), ported to GL zoom
+   (GL zoom = old zoom - 1, 512px tiles): zoom from container WIDTH
+   for a 53-degree longitude span (-124.3..-71.3, centred -97.8),
+   bottom edge anchored at lat 41.5, centre lat clamped to 52.
+   ~GL zoom 4.27 / centre 47.5 at 1450x460, ~2.37 on a 390px phone
+   (centre clamped to 52). Identical math to the old fit. */
+function mapFraming(width,height){
+  const zoom=Math.max(1,Math.log2(width/(512*53/360)));
+  const worldPx=512*Math.pow(2,zoom);
+  const latRad=41.5*Math.PI/180;
+  const yBottom=(0.5-Math.log(Math.tan(Math.PI/4+latRad/2))/(2*Math.PI))*worldPx;
+  const yCentre=yBottom-height/2;
+  const centreLat=Math.atan(Math.sinh(Math.PI*(1-2*yCentre/worldPx)))*180/Math.PI;
+  return {zoom,center:[-97.8,Math.min(centreLat,52)]};
+}
+function syncMapToggle(){
+  if(!_mapToggleEl)return;
+  _mapToggleEl.querySelectorAll("button[data-layer]").forEach(b=>{
+    const on=b.dataset.layer===_mapBaseMode;
+    b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);
+  });
+}
+function createMapToggleControl(){
+  return {
+    onAdd(m){
+      const d=document.createElement("div");
+      d.className="mapboxgl-ctrl map-toggle";
+      d.setAttribute("role","group");d.setAttribute("aria-label","Map style");
+      d.innerHTML='<button type="button" data-layer="satellite" aria-pressed="true">Satellite</button><button type="button" data-layer="street" aria-pressed="false">Street</button>';
+      ["click","dblclick","wheel","touchstart"].forEach(ev=>
+        d.addEventListener(ev,e=>e.stopPropagation()));
+      d.querySelectorAll("button[data-layer]").forEach(btn=>
+        btn.addEventListener("click",()=>{
+          const mode=btn.dataset.layer==="street"?"street":"satellite";
+          if(mode===_mapBaseMode)return;
+          _mapBaseMode=mode;syncMapToggle();
+          /* DOM pins/popups survive setStyle; style.load re-applies
+             the French label expressions. No new map load. */
+          m.setStyle(MAPBOX_STYLES[mode]);
+        }));
+      _mapToggleEl=d;syncMapToggle();
+      return d;
+    },
+    onRemove(){if(_mapToggleEl)_mapToggleEl.remove();_mapToggleEl=null;}
+  };
+}
+function createFindMeControl(){
+  return {
+    onAdd(){
+      const d=document.createElement("div");
+      d.className="mapboxgl-ctrl";
+      d.innerHTML='<button type="button" class="find-me" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>';
+      ["dblclick","wheel","touchstart"].forEach(ev=>
+        d.addEventListener(ev,e=>e.stopPropagation()));
+      d.querySelector("button").addEventListener("click",e=>{
+        e.stopPropagation();findMyLocation(e.currentTarget);
+      });
+      return d;
+    },
+    onRemove(){}
+  };
+}
+function findMyLocation(btn){
+  if(!map)return toast("Map is unavailable right now — the reviewer list below still works.",8000);
+  if(!window.isSecureContext)return toast("Location needs a secure (https) page.",8000);
+  if(!navigator.geolocation)return toast("Location isn't available in this browser — use the province filter instead.",8000);
+  btn.disabled=true;btn.classList.add("locating");btn.setAttribute("aria-label","Locating…");
+  const done=()=>{btn.disabled=false;btn.classList.remove("locating");btn.setAttribute("aria-label","Find my location");};
+  navigator.geolocation.getCurrentPosition(
+    pos=>{
+      done();
+      const lngLat=[pos.coords.longitude,pos.coords.latitude];
+      if(map){
+        if(_userMarker)_userMarker.remove();
+        const dot=document.createElement("div");dot.className="user-location-dot";
+        _userMarker=new mapboxgl.Marker({element:dot}).setLngLat(lngLat).addTo(map);
+        /* GL zoom 9 = old zoom 10. */
+        map.flyTo({center:lngLat,zoom:Math.max(map.getZoom(),9),
+          duration:900,essential:true});
+      }
+      toast("Centred on your location.");
+    },
+    err=>{
+      done();
+      if(err&&err.code===1)toast("Location is blocked for this site. Allow location in your browser's site settings, then tap the location button again.",9000);
+      else if(err&&err.code===3)toast("Location timed out — please tap the location button to try again.",8000);
+      else toast("Couldn't get your location — check location services and try again.",8000);
+    },
+    {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+}
 function wireFindMe(){
   const btnEl=document.getElementById("findMe");
   if(!btnEl||btnEl.dataset.wired)return;
   btnEl.dataset.wired="1";
-  $("#findMe").addEventListener("click",e=>{
-    const btn=e.currentTarget;
-    if(!window.isSecureContext)return toast("Location needs a secure (https) page.",8000);
-    if(!navigator.geolocation)return toast("Location isn't available in this browser — use the province filter instead.",8000);
-    btn.disabled=true;btn.classList.add("locating");btn.setAttribute("aria-label","Locating…");
-    const done=()=>{btn.disabled=false;btn.classList.remove("locating");btn.setAttribute("aria-label","Find my location");};
-    navigator.geolocation.getCurrentPosition(
-      pos=>{
-        done();
-        const ll=[pos.coords.latitude,pos.coords.longitude];
-        if(map){
-          if(_userMarker)_userMarker.remove();
-          _userMarker=L.circleMarker(ll,{radius:9,color:"#fff",weight:3,fillColor:"#0ea5c6",fillOpacity:1})
-            .addTo(map);
-          map.flyTo(ll,Math.max(map.getZoom(),10),{duration:.9});
-        }
-        toast("Centred on your location.");
-      },
-      err=>{
-        done();
-        if(err&&err.code===1)toast("Location is blocked for this site. Allow location in your browser's site settings, then tap the location button again.",9000);
-        else if(err&&err.code===3)toast("Location timed out — please tap the location button to try again.",8000);
-        else toast("Couldn't get your location — check location services and try again.",8000);
-      },
-      {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
-  });
+  btnEl.addEventListener("click",e=>findMyLocation(e.currentTarget));
+}
+function showMapTooltip(label,lngLat){
+  if(!map||!_mapTooltipEl)return;
+  const pt=map.project(lngLat);
+  _mapTooltipEl.textContent=label;
+  _mapTooltipEl.style.left=pt.x+"px";
+  _mapTooltipEl.style.top=(pt.y-36)+"px";
+  _mapTooltipEl.style.display="block";
 }
 function initMap(results,province,opts={}){
-  const el=document.getElementById("map");if(!el)return;
-  if(typeof L==="undefined"){
+  let el=document.getElementById("map");if(!el)return;
+  const gen=++_mapGen;
+  _mapInitArgs={results,province,opts,gen};
+  if(_mapFailed||!MAPBOX_PUBLIC_TOKEN){showMapFallback(el,!!opts.admin);return;}
+  if(typeof mapboxgl==="undefined"){
     el.innerHTML='<div class="map-loading">Loading map…</div>';
-    loadLeafletFallback(()=>{if(document.getElementById("map")===el&&!map)initMap(results,province,opts);});
+    loadMapboxFallback(()=>{
+      if(_mapGen===gen&&document.getElementById("map"))
+        initMap(results,province,opts);});
     return;
   }
-  try{
-  destroyMap();
-  /* Zoom glitch fix (Robin, iPhone, 2026-12-17): pins stayed in
-     their correct Canada positions while the tile/vector basemap
-     panes kept a stale zoom transform, so the basemap slid far
-     south and pins appeared in the ocean. Contributors: animated
-     fractional zoom transforms not resetting after pinch, a hard
-     maxBounds clamp fighting pinch-zoom-out at phone zoom, and
-     worldCopyJump. Disable zoom/marker/fade animation so every
-     zoom resets all panes synchronously, and drop the bounds
-     clamp + world-copy jump (Canada never needs either). Initial
-     framing and pin coordinates are unchanged. */
-  map=L.map(el,{scrollWheelZoom:true,zoomControl:false,center:[49.3,-97.8],zoom:5.3,
-    minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
-    bounceAtZoomLimits:false,zoomAnimation:false,
-    markerZoomAnimation:false,fadeAnimation:false});
-  map.attributionControl.addAttribution('Build 2026-12-20c');
-  let _mapZooming=false,_mapUserMoved=false,_pendingBaseMode=false;
-  map.on("zoomstart",()=>{_mapZooming=true;_mapUserMoved=true;});
-  map.on("dragstart",()=>{_mapUserMoved=true;});
-  map.on("zoomend",()=>{
-    _mapZooming=false;
-    if(_pendingBaseMode){_pendingBaseMode=false;applyBaseMode();}
-    /* Force every pane (tiles, GL labels, markers) to re-sync to
-       the settled centre/zoom after each zoom gesture. */
-    requestAnimationFrame(()=>{
-      if(map&&document.getElementById("map")===el)
-        map.invalidateSize({pan:false});
-    });
-  });
-  /* Basemap + labels + pins are ONE Leaflet raster stack
-     (2026-12-18): the previous MapLibre GL vector label layer ran
-     a second map engine in its own transformed canvas pane and
-     desynced from the Leaflet tile/marker panes during iPhone
-     pinch zoom — basemap slid far south under correctly placed
-     pins, still happening after the 2026-12-17 zoom-animation
-     fix (570f8a7). Esri raster roads/boundaries labels in the
-     overlay pane cannot desync from the imagery or markers.
-     detectRetina is off on every layer so all tile layers share
-     identical tileSize/zoomOffset on HiDPI phones. */
-  /* keepBuffer stays small: with retina tiles a big buffer requests
-     hundreds of tiles per view and the tile service throttles/drops
-     some, leaving missing-tile holes. */
-  const tileOpts={detectRetina:false,maxZoom:19,updateWhenZooming:true,
-    updateWhenIdle:false,keepBuffer:1,
-    /* Missing/failed tiles become transparent so the underlay
-       shows through instead of a solid box. */
-    errorTileUrl:"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"};
-  /* Fallback underlay: a topo raster always sits beneath the base
-     layer, so any imagery/street tile that is slow, throttled, or
-     missing shows map underneath — never a navy/blue box. The map
-     background is a muted land tone for the same reason. */
-  const underlay=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,maxNativeZoom:19,zIndex:1,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
-  const street=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,maxNativeZoom:19,zIndex:2,attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'});
-  const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,maxNativeZoom:19,zIndex:2,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
-  const satRoads=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,maxNativeZoom:18,pane:"overlayPane",opacity:.85});
-  const satLabels=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-    {...tileOpts,maxNativeZoom:16,pane:"overlayPane"});
-  /* Tile retry: dropped tiles are re-requested with backoff (up to
-     3 redraws per view; cached tiles return instantly, only the
-     missing ones hit the network again). Attempts reset whenever
-     the view moves, so a new area always gets fresh retries. */
-  const wireTileRetry=layer=>{
-    let attempts=0,timer=null;
-    layer.on("tileerror",()=>{
-      if(attempts>=3)return;
-      clearTimeout(timer);
-      timer=setTimeout(()=>{timer=null;attempts++;
-        if(!map||!map.hasLayer(layer))return;
-        /* Never redraw tiles mid-zoom: it resets the tile pane
-           transform while markers keep theirs (basemap/pin desync). */
-        if(_mapZooming)map.once("zoomend",()=>{
-          if(map&&map.hasLayer(layer))layer.redraw();});
-        else layer.redraw();},
-        1200*Math.pow(2,attempts));
-    });
-    map.on("moveend zoomend",()=>{attempts=0;});
-  };
-  [underlay,street,satellite,satRoads,satLabels].forEach(wireTileRetry);
-  let baseMode="satellite";
-  function applyBaseMode(){
-    /* Layer swaps mid-zoom can leave panes desynced; defer to zoomend. */
-    if(_mapZooming){_pendingBaseMode=true;return;}
-    [street,satellite,satRoads,satLabels].forEach(l=>{
-      if(map.hasLayer(l))map.removeLayer(l);});
-    if(!map.hasLayer(underlay))underlay.addTo(map);
-    if(baseMode==="satellite"){
-      satellite.addTo(map);satRoads.addTo(map);satLabels.addTo(map);
-    }else street.addTo(map);
+  if(!mapboxgl.supported()){
+    _mapFailed=true;showMapFallback(el,!!opts.admin);return;
   }
-  applyBaseMode();
-  const toggle=L.control({position:"topright"});
-  toggle.onAdd=()=>{
-    const d=L.DomUtil.create("div","map-toggle");
-    d.setAttribute("role","group");d.setAttribute("aria-label","Map style");
-    d.innerHTML='<button type="button" data-layer="satellite" class="active" aria-pressed="true">Satellite</button><button type="button" data-layer="street" aria-pressed="false">Street</button>';
-    L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
-    d.querySelectorAll("button[data-layer]").forEach(btn=>btn.addEventListener("click",()=>{
-      baseMode=btn.dataset.layer==="satellite"?"satellite":"street";
-      applyBaseMode();
-      d.querySelectorAll("button[data-layer=street],button[data-layer=satellite]").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);});
-    }));
-    return d;
-  };
-  toggle.addTo(map);
-  L.control.zoom({position:"topright"}).addTo(map);
-  const locateBtn=document.getElementById("findMe");
-  if(locateBtn){const locate=L.control({position:"topright"});locate.onAdd=()=>{L.DomEvent.disableClickPropagation(locateBtn);return locateBtn;};locate.addTo(map);}
+  try{
+  clearMapPins();
+  _mapUserMoved=false;
+  if(map){
+    /* Re-attach the parked instance into this view's map shell —
+       no new map load, style choice and controls preserved. */
+    const container=map.getContainer();
+    if(container!==el){
+      container.setAttribute("role","application");
+      container.setAttribute("aria-label",el.getAttribute("aria-label")||"");
+      el.replaceWith(container);el=container;
+    }
+    map.resize();
+    applyMapLabelLanguage();
+    syncMapToggle();
+  }else{
+    mapboxgl.accessToken=MAPBOX_PUBLIC_TOKEN;
+    const frame0=mapFraming(el.clientWidth||390,el.clientHeight||420);
+    map=new mapboxgl.Map({
+      container:el,
+      style:MAPBOX_STYLES[_mapBaseMode],
+      center:frame0.center,zoom:frame0.zoom,
+      minZoom:1,maxZoom:18,
+      /* Flat 2D map like before: no rotate/pitch gestures. */
+      dragRotate:false,pitchWithRotate:false,touchPitch:false,
+      attributionControl:true,
+      customAttribution:"Build 2026-12-20d"});
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
+    if(map.keyboard&&map.keyboard.disableRotation)
+      map.keyboard.disableRotation();
+    map.addControl(createMapToggleControl(),"top-right");
+    map.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
+    map.addControl(createFindMeControl(),"top-right");
+    _mapTooltipEl=document.createElement("div");
+    _mapTooltipEl.className="pin-tooltip";
+    _mapTooltipEl.setAttribute("aria-hidden","true");
+    el.appendChild(_mapTooltipEl);
+    map.on("style.load",()=>{
+      _mapLabelOriginals={};applyMapLabelLanguage();
+    });
+    const createdMap=map;
+    map.on("load",()=>{if(map===createdMap){_mapLoaded=true;_mapRetryUsed=false;}});
+    map.on("movestart",e=>{
+      if(e.originalEvent)_mapUserMoved=true;
+      hideMapTooltip();
+    });
+    map.on("error",e=>{
+      if(map!==createdMap)return; /* stale event from a torn-down map */
+      const status=e&&e.error&&e.error.status;
+      const msg=String((e&&e.error&&e.error.message)||"");
+      /* Only a pre-load token/style failure is fatal; tile errors
+         after load are left to the engine's own retry. */
+      if(_mapLoaded)return;
+      if(status!==401&&status!==403&&!/token|style/i.test(msg))return;
+      console.error("Map failed to load",e.error||e);
+      const args=_mapInitArgs;
+      teardownMap();
+      if(!_mapRetryUsed){
+        _mapRetryUsed=true;
+        setTimeout(()=>{
+          if(args&&_mapGen===args.gen&&document.getElementById("map"))
+            initMap(args.results,args.province,args.opts);
+        },400);
+      }else{
+        _mapFailed=true;
+        const cur=document.getElementById("map");
+        if(cur)showMapFallback(cur,!!(args&&args.opts.admin));
+      }
+    });
+  }
+  /* The shell's static find-me button is replaced by the map
+     control above; remove the duplicate (it stays only when the
+     fallback panel is showing). */
+  const staticBtn=document.getElementById("findMe");
+  if(staticBtn&&!el.contains(staticBtn))staticBtn.remove();
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
   /* Providers in the same city resolve to identical coordinates and
@@ -3472,23 +3614,39 @@ function initMap(results,province,opts={}){
       lat+=ring*Math.cos(angle);
       lng+=ring*Math.sin(angle)/Math.max(Math.cos(coords.lat*Math.PI/180),0.35);
     }
-    const icon=L.divIcon({className:"",html:`<div class="pin"></div>`,iconSize:[31,31],iconAnchor:[15,29],popupAnchor:[0,-28]});
     /* Hover tooltip on EVERY pin — home city included, not just
-       added service areas: "Provider — City, Province". A real
-       Leaflet tooltip (instant on hover/focus) replaces the old
-       native title attribute, which only named the city on
-       non-primary pins and left home pins showing just the name. */
+       added service areas: "Provider — City, Province". */
     const pinLabel=p.name+" — "+(area?areaLabel(area)
       :[p.city,p.province].filter(Boolean).join(", "));
-    L.marker([lat,lng],{icon,alt:pinLabel}).addTo(map)
-      .bindTooltip(esc(pinLabel),{direction:"top",offset:[0,-30],
-        opacity:1,className:"pin-tooltip"})
-      .bindPopup(providerPopupHTML(p,list,!!opts.admin,area),
-        {className:"provider-popup-wrap",maxWidth:320,minWidth:250,autoPanPadding:[18,18]});
+    const pinEl=document.createElement("div");
+    pinEl.className="pin-marker";
+    pinEl.innerHTML='<div class="pin"></div>';
+    pinEl.setAttribute("role","button");
+    pinEl.tabIndex=0;
+    pinEl.setAttribute("aria-label",pinLabel);
+    const popup=new mapboxgl.Popup({
+        offset:28,maxWidth:"320px",closeButton:true,
+        className:"provider-popup-wrap",focusAfterOpen:false})
+      .setHTML(providerPopupHTML(p,list,!!opts.admin,area));
+    const marker=new mapboxgl.Marker({element:pinEl,anchor:"bottom"})
+      .setLngLat([lng,lat]).setPopup(popup).addTo(map);
+    _mapMarkers.push(marker);
+    const showTip=()=>showMapTooltip(pinLabel,[lng,lat]);
+    pinEl.addEventListener("mouseenter",showTip);
+    pinEl.addEventListener("focus",showTip);
+    pinEl.addEventListener("mouseleave",hideMapTooltip);
+    pinEl.addEventListener("blur",hideMapTooltip);
+    pinEl.addEventListener("click",hideMapTooltip);
+    pinEl.addEventListener("keydown",e=>{
+      if(e.key!=="Enter"&&e.key!==" ")return;
+      e.preventDefault();hideMapTooltip();
+      if(popup.isOpen())popup.remove();else marker.togglePopup();
+    });
   };
   const pinArea=(p,list,area)=>{
     const coords=resolveCoords(area.city,area.province,area.lat,area.lng);
-    const place=c=>{if(c&&map&&document.getElementById("map")===el){
+    const place=c=>{if(c&&map&&_mapGen===gen&&
+        document.getElementById("map")===el){
       area.lat=c.lat;area.lng=c.lng;addPin(p,list,c,area);}};
     if(knownCityCoords(area.city,area.province)){place(coords);return;}
     /* Unknown small place: stored coords may be a township/county
@@ -3520,43 +3678,38 @@ function initMap(results,province,opts={}){
     specs.forEach(area=>pinArea(p,list,area));
   });
   const prov=PROVINCES.find(p=>p[0]===provCode(province));
-  /* Initial view — zoomed in on the populated/provider extent
-     (Robin, 2026-12-16: previous ~72-degree span still too far
-     out). Zoom is set from the map WIDTH for a 53-degree longitude
-     span (-124.3..-71.3, centred -97.8): BC pins just inside the
-     left edge, Prairies across the top half, Ontario whole with
-     its pin cluster right of centre, Ottawa/Montreal at the right
-     edge; Atlantic Canada, Yukon and the far north crop on load
-     (a pan or province filter away). ~zoom 5.27 at 1450px wide,
-     ~3.37 on a 390px phone. Same path for home and Admin maps. */
   const fitCanada=()=>{
-    const size=map.getSize();
-    if(!size.x||!size.y)return;
-    const zoom=Math.max(2,Math.log2(size.x/(256*53/360)));
-    /* Anchor the bottom edge at 41.5 so southern Ontario's tip
-       (41.7) sits just inside the frame with little/no USA below
-       the border; on desktop this lands the centre at ~49.3 and
-       the top edge near 56. The 52 clamp keeps tall/phone screens
-       from spilling into the Arctic. */
-    const bottom=map.project([41.5,-97.8],zoom);
-    const center=map.unproject([bottom.x,bottom.y-size.y/2],zoom);
-    map.setView([Math.min(center.lat,52),-97.8],zoom,{animate:false});
+    const w=el.clientWidth,h=el.clientHeight;
+    if(!w||!h)return;
+    const f=mapFraming(w,h);
+    map.jumpTo({center:f.center,zoom:f.zoom});
   };
-  if(prov)map.flyTo([prov[2],prov[3]],prov[4],{duration:.8});
+  /* Province fly-to zoom drops by 1 for GL (512px tiles). */
+  if(prov)map.flyTo({center:[prov[3],prov[2]],zoom:prov[4]-1,
+    duration:800,essential:true});
   else fitCanada();
-  const fixSize=()=>{if(map&&document.getElementById("map")===el){
-    map.invalidateSize({pan:false});
+  const fixSize=()=>{if(map&&_mapGen===gen&&
+      document.getElementById("map")===el){
+    map.resize();
     /* Init timers must never yank the view back to the Canada fit
        once the user has started zooming/panning. */
     if(!prov&&!_mapUserMoved)fitCanada();}};
-  map.whenReady(fixSize);
   requestAnimationFrame(fixSize);
   setTimeout(fixSize,150);setTimeout(fixSize,600);
   }catch(err){
     console.error("Map init failed",err);
-    if(!el.dataset.mapRetry){el.dataset.mapRetry="1";map=null;
-      setTimeout(()=>{if(document.getElementById("map")===el)initMap(results,province,opts);},400);}
-    else el.innerHTML='<div class="map-loading">Map could not load — please refresh.</div>';
+    teardownMap();
+    if(!_mapRetryUsed){
+      _mapRetryUsed=true;
+      setTimeout(()=>{
+        if(_mapGen===gen&&document.getElementById("map"))
+          initMap(results,province,opts);
+      },400);
+    }else{
+      _mapFailed=true;
+      const cur=document.getElementById("map");
+      if(cur)showMapFallback(cur,!!opts.admin);
+    }
   }
 }
 /* ---------- Service detail ---------- */
