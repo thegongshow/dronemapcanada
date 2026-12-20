@@ -2842,7 +2842,7 @@ async function wireReferPanel(){
     <div class="row-actions"><button class="btn" type="submit" id="referSend">Send referral invite</button>
     <span class="save-status" id="referSendStatus"></span></div></form>
     ${data.referrals&&data.referrals.length?`<h4 style="margin:20px 0 8px">Your referrals (${data.referrals.length})</h4>`+
-      data.referrals.map(r=>`<div class="svc-row"><span class="grow"><b>${esc(r.name||r.email)}</b><br><span class="meta">${esc(r.email)}${r.province?" · "+esc(r.province):""}${r.sent_at?" · sent "+esc(new Date(r.sent_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA")):""}</span></span><span class="badge ${r.status==="accepted"?"good":r.status==="expired"?"bad":"warn"}">${statusLabel(r.status)}</span></div>`).join("")
+      data.referrals.map(r=>`<div class="svc-row"><span class="grow"><b>${esc(r.name||r.email)}</b><br><span class="meta">${esc(r.email)}${r.province?" · "+esc(r.province):""}${r.sent_at?" · sent "+esc(new Date(r.sent_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA")):""}</span></span><span class="badge ${r.status==="accepted"?"good":r.status==="expired"?"bad":"warn"}">${statusLabel(r.status)}</span>${r.status==="pending"&&r.id?`<button type="button" class="btn btn-ghost btn-sm" data-refer-remove="${esc(r.id)}" data-refer-email="${esc(r.email)}">Remove</button>`:""}</div>`).join("")
       :`<p class="fine" style="margin-top:16px">No referrals sent yet — your first invite will show here with its status.</p>`}`;
   applyLanguage();
   $("#referCopy").addEventListener("click",async()=>{
@@ -2851,6 +2851,20 @@ async function wireReferPanel(){
     if(st)st.textContent=ok?"Copied ✓":"Copy failed — tap the link box and copy it manually.";
     toast(ok?"Referral link copied ✓":"Copy failed — tap the link box and copy it manually.");
   });
+  body.querySelectorAll("[data-refer-remove]").forEach(b=>
+    b.addEventListener("click",async()=>{
+      const email=b.dataset.referEmail;
+      const ok=await confirmAction({title:"Remove pending referral?",
+        body:`Remove the pending referral invite for ${email}? Their invite link will stop working. No account is deleted.`,
+        confirmLabel:"Remove referral",danger:true});
+      if(!ok)return;
+      b.disabled=true;b.textContent="Removing…";
+      try{await sbApi("/api/claim-provider",
+        {action:"referral_remove",id:b.dataset.referRemove});
+        toast("Saved ✓ Pending referral removed.");wireReferPanel();
+      }catch(err){toast(err.message||"Couldn't remove that referral.",9000);
+        b.disabled=false;b.textContent="Remove";}
+    }));
   $("#referForm").addEventListener("submit",async e=>{
     e.preventDefault();
     const btn=$("#referSend"),st=$("#referSendStatus");
@@ -4013,7 +4027,7 @@ Object.assign(FR,{
 "Friend's email":"Courriel de l’ami",
 "Their province (optional)":"Sa province (facultatif)",
 "Not sure":"Je ne sais pas",
-"Send referral invite":"Envoyer l’invitation",
+"Send referral invite":"Envoyer l’invitation","Remove pending referral?":"Retirer la recommandation en attente?","Remove the pending referral invite for":"Retirer l’invitation de recommandation en attente pour","Their invite link will stop working. No account is deleted.":"Leur lien d’invitation ne fonctionnera plus. Aucun compte n’est supprimé.","Remove referral":"Retirer la recommandation","Removing…":"Retrait…","Saved ✓ Pending referral removed.":"Enregistré ✓ Recommandation en attente retirée.","Couldn't remove that referral.":"Impossible de retirer cette recommandation.","That referral was already accepted and can't be removed.":"Cette recommandation a déjà été acceptée et ne peut pas être retirée.",
 "Search invites":"Rechercher les invitations",
 "All statuses":"Tous les statuts",
 "Pending":"En attente",
@@ -5663,7 +5677,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bt"});
+      customAttribution:"Build 2026-12-20bu"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7809,7 +7823,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bt"});
+      customAttribution:"Build 2026-12-20bu"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

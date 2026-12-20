@@ -118,13 +118,43 @@ async function myReferrals(req, res, user) {
     provider_name: me.display_name, province: me.province,
     migration_pending: migrationPending,
     referrals: (rows || []).map((r) => ({
-      email: r.email, name: r.display_name || null,
+      id: r.id, email: r.email, name: r.display_name || null,
       province: r.province || null, status: inviteStatus(r),
       sent_at: r.sent_at || r.created_at || null,
       claimed_at: r.claimed_at || null,
       resent_count: r.resent_count || 0,
     })),
   });
+}
+
+// Remove one of your own pending referrals. Deletes only the
+// unclaimed invite record (the link stops working); an accepted
+// referral/account can never be removed this way.
+async function referralRemove(req, res, user) {
+  const id = String(req.body?.id || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(id))
+    return res.status(400).json({ error: "invalid_referral",
+      message: "That referral couldn't be found." });
+  const [row] = await db(
+    `role_invites?id=eq.${id}&invited_by=eq.${user.id}` +
+    `&role=eq.provider&select=id,email,province,claimed_at`);
+  if (!row) return res.status(404).json({ error: "referral_not_found",
+    message: "That referral couldn't be found." });
+  if (row.claimed_at) return res.status(409).json({
+    error: "already_accepted",
+    message: "That referral was already accepted and can't be removed." });
+  const deleted = await db(
+    `role_invites?id=eq.${id}&invited_by=eq.${user.id}` +
+    `&claimed_at=is.null`,
+    { method: "DELETE", prefer: "return=representation" });
+  if (!deleted?.length) return res.status(409).json({
+    error: "already_accepted",
+    message: "That referral was already accepted and can't be removed." });
+  await logAudit({ user, role: "provider", province: row.province,
+    action: "referral_remove", target: row.email,
+    details: "Pending referral invite removed by referrer" })
+    .catch(() => {});
+  return res.status(200).json({ ok: true, removed: row.email });
 }
 
 async function referralSend(req, res, user) {
@@ -486,6 +516,7 @@ export async function handleReferrals(req, res, user) {
     switch (req.body?.action) {
       case "my_referrals": return await myReferrals(req, res, user);
       case "referral_send": return await referralSend(req, res, user);
+      case "referral_remove": return await referralRemove(req, res, user);
       case "referral_claim": return await referralClaim(req, res, user);
       case "admin_invites_list":
         return await adminInvitesList(req, res, user);
