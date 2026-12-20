@@ -1268,7 +1268,7 @@ td .btn,td .btn-sm{vertical-align:middle}
     <a class="logo" href="/"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
     <nav id="mainNav" aria-label="Main">
       <a href="/" data-find-training>Find training</a>
-      <a href="/faq">FAQ</a><a href="/pilot-marketplace">Pilot Marketplace<span class="soon-badge">Coming soon</span></a>
+      <a href="/faq">FAQ</a><a href="/hire-a-pilot">Hire a Pilot<span class="soon-badge">Coming soon</span></a>
       <a href="/onboarding">Become a reviewer</a>
       <a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>
     </nav>
@@ -1288,7 +1288,7 @@ td .btn,td .btn-sm{vertical-align:middle}
       <div><h4>Explore</h4><ul>
         <li><a href="/" data-find-training>Find training</a></li>
         <li><a href="/faq">FAQ</a></li>
-        <li><a href="/pilot-marketplace">Pilot Marketplace <span class="soon-badge">Coming soon</span></a></li>
+        <li><a href="/hire-a-pilot">Hire a Pilot <span class="soon-badge">Coming soon</span></a></li>
         <li id="footBookings" hidden><a href="/bookings">My bookings</a></li>
         <li id="footAccount" hidden><a href="/account">Account</a></li>
         <li id="footBecome" hidden><a href="/onboarding">Become a reviewer</a></li>
@@ -2762,8 +2762,8 @@ function navAccess(){
 function updateChrome(){
   const {u,restoring,hasStudio,isProvinceAdmin,isPlatformAdmin,canBecomeReviewer}=navAccess();
   const nav=$("#mainNav"),bar=$("#accountBar");
-  if(nav&&restoring)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><a href="/pilot-marketplace">Pilot Marketplace<span class="soon-badge">Coming soon</span></a><button class="btn btn-ghost" disabled aria-busy="true" style="padding:9px 18px">Loading…</button>`;
-  else if(nav)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><a href="/pilot-marketplace">Pilot Marketplace<span class="soon-badge">Coming soon</span></a>`+
+  if(nav&&restoring)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><a href="/hire-a-pilot">Hire a Pilot<span class="soon-badge">Coming soon</span></a><button class="btn btn-ghost" disabled aria-busy="true" style="padding:9px 18px">Loading…</button>`;
+  else if(nav)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/faq">FAQ</a><a href="/hire-a-pilot">Hire a Pilot<span class="soon-badge">Coming soon</span></a>`+
     (u?'<a href="/bookings">My bookings</a>':"")+
     (canBecomeReviewer?'<a href="/onboarding">Become a reviewer</a>':"")+
     (u?(hasStudio?'<a href="/provider">My Dashboard</a>':"")+
@@ -3424,7 +3424,7 @@ function renderRoute(){
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||((parts[0]==="login"||parts[0]==="account")&&a.dataset.nav==="account")));
   if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
   if(parts[0]==="faq")return viewFAQ();
-  if(parts[0]==="pilot-marketplace")return viewPilotMarketplace();
+  if(parts[0]==="pilot-marketplace")return viewHirePilot();
   if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
   if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1],params);
   if((parts[0]==="login"||parts[0]==="register")&&currentUser()&&(!SB_LIVE||SB_READY)){
@@ -3522,10 +3522,10 @@ function viewFAQ(){
   setSEO("FAQ | Drone Map Canada","Answers about booking Transport Canada flight reviews and RPAS training on Drone Map Canada: guest booking, verified reviewers, and escrow payments.","/faq");
   $("#app").innerHTML=`<div class="wrap">${faqSectionHTML()}</div>`;
 }
-function viewPilotMarketplace(){
-  setSEO("Pilot Marketplace — Coming soon | Drone Map Canada","A marketplace connecting Canadian drone pilots with work is coming soon to Drone Map Canada.","/pilot-marketplace");
+function viewHirePilot(){
+  setSEO("Hire a Pilot — Coming soon | Drone Map Canada","A marketplace connecting Canadian drone pilots with work is coming soon to Drone Map Canada.","/hire-a-pilot");
   $("#app").innerHTML=`<div class="wrap"><section class="how" style="text-align:center;padding:72px 0 84px">
-    <p class="eyebrow">Pilot Marketplace</p>
+    <p class="eyebrow">Hire a Pilot</p>
     <h2 style="margin-bottom:14px">Coming soon</h2>
     <p style="max-width:560px;margin:0 auto 26px;color:var(--muted);line-height:1.65">We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.</p>
     <a class="btn" href="/" data-find-training>Find training</a>
@@ -4001,7 +4001,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20s"});
+      customAttribution:"Build 2026-12-20t"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6034,7 +6034,7 @@ Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entr
 Object.assign(FR,{"Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.":"Les épingles sont placées sur la ville de chaque profil; un profil dont la ville ne peut pas encore être localisée n’a pas d’épingle plutôt qu’une mauvaise."});
 Object.assign(FR,{"also your home city":"aussi votre ville de résidence","home + service area":"résidence + zone de service","Service area pins":"Épingles de zones de service","Add service area pin":"Ajouter une épingle de zone de service","Remove pin":"Retirer l’épingle","No additional service areas yet.":"Aucune zone de service supplémentaire pour le moment.","Add a city you serve":"Ajouter une ville que vous desservez","Also serves":"Dessert aussi","Search providers":"Rechercher des évaluateurs","Add pin":"Ajouter une épingle","Service area pins saved. ✓":"Épingles de zones de service enregistrées. ✓"});
 Object.assign(FR,{"View profile & book":"Voir le profil et réserver","more services":"services de plus","Flight Reviewer":"Évaluateur de vol","Level 1 Complex":"Niveau 1 complexe","Advanced Operations":"Opérations avancées"});
-Object.assign(FR,{"Pilot Marketplace":"Marché des pilotes","Coming soon":"Bientôt disponible","We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.":"Nous préparons un marché où les pilotes de drone canadiens pourront entrer en contact avec des personnes qui ont besoin de services de drone. Ce n’est pas encore ouvert — les évaluations en vol et la réservation de formation continuent comme d’habitude."});
+Object.assign(FR,{"Hire a Pilot":"Embaucher un pilote","Coming soon":"Bientôt disponible","We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.":"Nous préparons un marché où les pilotes de drone canadiens pourront entrer en contact avec des personnes qui ont besoin de services de drone. Ce n’est pas encore ouvert — les évaluations en vol et la réservation de formation continuent comme d’habitude."});
 Object.assign(FR,{
 "ROC-A Examiner":"Examinateur ROC-A",
 "ROC-A Examiner — I am an authorized ROC-A examiner":"Examinateur ROC-A — je suis un examinateur ROC-A autorisé",

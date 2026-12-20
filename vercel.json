@@ -19,6 +19,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/hire-a-pilot",
+      "destination": "/index.html"
+    },
+    {
       "source": "/faq",
       "destination": "/index.html"
     },
