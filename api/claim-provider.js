@@ -14,7 +14,7 @@ import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, welcomeProviderEmail } from "./_email.js";
 import { emailPayoutSetup, refreshOnboardingStatus, fetchConnectStatus } from "./_connect.js";
 import { myBookings, adminClearBookings, adminReassignBooking } from "./_bookings.js";
-import { deleteAccount } from "./_account.js";
+import { deleteAccount, adminRemoveAccount, adminRemoveInvite } from "./_account.js";
 import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
 import { listSchools, adminSchoolSave, adminSchoolDelete,
   providerSchoolUpdate, mySchools } from "./_schools.js";
@@ -981,6 +981,18 @@ export default async function handler(req, res) {
   }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
   if (req.body?.action === "admin_reassign_booking") return adminReassignBooking(req, res);
+  if (req.body?.action === "admin_remove_account" ||
+      req.body?.action === "admin_remove_invite") {
+    try {
+      return req.body.action === "admin_remove_account"
+        ? await adminRemoveAccount(req, res, user)
+        : await adminRemoveInvite(req, res, user);
+    } catch (e) {
+      console.error("admin remove failed", e);
+      return res.status(500).json({ error: "remove_failed",
+        message: "We couldn't remove that account. Please try again shortly." });
+    }
+  }
   if (req.body?.action === "delete_account") {
     try { return await deleteAccount(req, res, user); }
     catch (e) {

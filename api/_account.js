@@ -144,3 +144,200 @@ export async function deleteAccount(req, res, user) {
   }
   return res.status(200).json({ deleted: true });
 }
+
+// ---- Admin account removal (platform admin only) ----
+// Robin asked to remove test/duplicate accounts from the back end
+// instead of deleting users by hand in Supabase. Safeguards:
+// caller must be an allowlisted platform admin; target can never be
+// self, an allowlisted admin, or a province-desk holder (reassign
+// the desk first); confirm_email must match the target exactly.
+// No money history -> full removal incl. Supabase Auth user, so the
+// email can re-register. Completed/paid bookings or payouts ->
+// hard delete blocked; mode:"anonymize" disables + anonymizes
+// while preserving booking/payout records for accounting.
+import { isPlatformAdminEmail } from "./_lib.js";
+import { logAudit } from "./_audit.js";
+
+const MONEY_BOOKING = ["pending_payment", "scheduled", "paid",
+  "completed", "disputed"];
+
+async function callerIsPlatformAdmin(user) {
+  if (!user?.id || !isPlatformAdminEmail(user.email)) return false;
+  const [me] = await db(
+    `profiles?id=eq.${user.id}&select=role`).catch(() => []);
+  return me?.role === "platform_admin";
+}
+
+export async function adminRemoveInvite(req, res, user) {
+  if (!await callerIsPlatformAdmin(user))
+    return res.status(403).json({ error: "platform_admin_only",
+      message: "Only the platform admin can remove accounts." });
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  if (!email) return res.status(400).json({ error: "email_required" });
+  if (isPlatformAdminEmail(email))
+    return blocked(res, "Admin accounts can't be removed here.");
+  const rows = await db(
+    `role_invites?email=eq.${encodeURIComponent(email)}&claimed_at=is.null&select=id,role,province`)
+    .catch(() => null);
+  if (!rows) return blocked(res,
+    "Invite tracking isn't available right now — try again shortly.");
+  if (!rows.length) return res.status(404).json(
+    { error: "invite_not_found", message: "No pending invite for that email." });
+  await db(`role_invites?email=eq.${encodeURIComponent(email)}&claimed_at=is.null`,
+    { method: "DELETE" });
+  await logAudit({ user, action: "admin_remove_invite", target: email,
+    details: rows.map((r) => r.role).join(",") });
+  return res.status(200).json({ ok: true, removed_invites: rows.length });
+}
+
+export async function adminRemoveAccount(req, res, user) {
+  if (!await callerIsPlatformAdmin(user))
+    return res.status(403).json({ error: "platform_admin_only",
+      message: "Only the platform admin can remove accounts." });
+  const targetId = /^[0-9a-f-]{36}$/i.test(req.body?.user_id || "")
+    ? req.body.user_id : null;
+  const confirmEmail = String(req.body?.confirm_email || "")
+    .trim().toLowerCase();
+  const mode = req.body?.mode === "anonymize" ? "anonymize" : "remove";
+  if (!targetId) return res.status(400).json({ error: "user_id_required" });
+  if (targetId === user.id)
+    return blocked(res, "You can't remove your own account here.");
+
+  let target, provinceRows, bookings, payouts, providerRow;
+  try {
+    [target] = await db(
+      `profiles?id=eq.${targetId}&select=id,email,display_name,role,province_admin_code`);
+    if (!target) return res.status(404).json({ error: "account_not_found",
+      message: "That account no longer exists." });
+    if (confirmEmail !== String(target.email || "").toLowerCase())
+      return res.status(400).json({ error: "confirm_email_mismatch",
+        message: "Type the account's email exactly to confirm removal." });
+    if (isPlatformAdminEmail(target.email) ||
+        target.role === "platform_admin")
+      return blocked(res,
+        "Admin panel accounts can't be removed here.");
+    provinceRows = await db(
+      `provinces?or=(admin_user_id.eq.${targetId},admin_email.eq.${encodeURIComponent(String(target.email).toLowerCase())})&select=code`);
+    if (target.role === "province_admin" || (provinceRows || []).length)
+      return blocked(res,
+        "This account holds a province desk. Reassign the desk in Account types first, then remove the account.");
+    bookings = await db(
+      `bookings?or=(candidate_id.eq.${targetId},provider_user_id.eq.${targetId})` +
+      `&select=id,status,candidate_id,provider_user_id`);
+    [providerRow] = await db(
+      `provider_profiles?user_id=eq.${targetId}&select=id,display_name,province`);
+    payouts = await db(
+      `payouts?or=(provider_user_id.eq.${targetId},admin_user_id.eq.${targetId}` +
+      (providerRow ? `,provider_id.eq.${providerRow.id}` : "") +
+      `)&select=id,status`);
+  } catch (e) {
+    console.error("admin-remove safety check failed", e.message);
+    return blocked(res,
+      "We couldn't verify this account is safe to remove right now. Please try again shortly.");
+  }
+  const moneyBookings = (bookings || [])
+    .filter((b) => MONEY_BOOKING.includes(b.status));
+  const hasMoney = moneyBookings.length > 0 || (payouts || []).length > 0;
+  if (hasMoney && mode !== "anonymize")
+    return res.status(409).json({ error: "money_history",
+      can_anonymize: true,
+      bookings_count: (bookings || []).length,
+      money_bookings_count: moneyBookings.length,
+      payouts_count: (payouts || []).length,
+      message: `This account has ${moneyBookings.length} paid/completed booking(s) and ${(payouts || []).length} payout record(s), so it can't be fully deleted — booking and payout records must be kept. You can anonymize and disable it instead.` });
+
+  const email = String(target.email).toLowerCase();
+  // Detach + anonymize candidate-side records (both modes).
+  await db(`bookings?candidate_id=eq.${targetId}`, { method: "PATCH",
+    body: { candidate_id: null, candidate_name: "Deleted candidate",
+      candidate_email: null, candidate_phone: null, notes: null } })
+    .catch(async () => {
+      await db(`bookings?candidate_id=eq.${targetId}`, { method: "PATCH",
+        body: { candidate_id: null, candidate_name: "Deleted candidate",
+          candidate_email: null } }).catch(() => {});
+    });
+  await db(`reviews?candidate_id=eq.${targetId}`, { method: "PATCH",
+    body: { candidate_id: null, candidate_name: "Deleted candidate" } })
+    .catch(() => {});
+  await db(`service_records?candidate_id=eq.${targetId}`, { method: "PATCH",
+    body: { candidate_id: null, candidate_name: "Deleted candidate",
+      candidate_email: null } }).catch(() => {});
+  await db(`role_invites?email=eq.${encodeURIComponent(email)}`,
+    { method: "DELETE" }).catch(() => {});
+  await db(`provider_onboarding?user_id=eq.${targetId}`,
+    { method: "DELETE" }).catch(() => {});
+
+  if (providerRow) {
+    await db(`services?provider_id=eq.${providerRow.id}`, { method: "PATCH",
+      body: { is_active: false, provider_user_id: null } }).catch(() => {});
+    await db(`provider_schools?provider_id=eq.${providerRow.id}`,
+      { method: "DELETE" }).catch(() => {});
+    let deleted = false;
+    if (mode === "remove") {
+      try {
+        await db(`provider_profiles?id=eq.${providerRow.id}`,
+          { method: "DELETE" });
+        deleted = true;
+      } catch { /* referenced by bookings — anonymize below */ }
+    }
+    if (!deleted)
+      await db(`provider_profiles?id=eq.${providerRow.id}`, { method: "PATCH",
+        body: { user_id: null, invited_email: null,
+          display_name: "Deleted reviewer", bio: null, avatar_url: null,
+          tax_number: null, legal_name: null, charge_taxes: false,
+          verified: false, suspended: true, service_areas: [] } })
+        .catch(async () => {
+          await db(`provider_profiles?id=eq.${providerRow.id}`,
+            { method: "PATCH", body: { user_id: null, invited_email: null,
+              display_name: "Deleted reviewer", verified: false,
+              suspended: true } }).catch(() => {});
+        });
+  }
+
+  if (mode === "anonymize") {
+    // Keep records, kill identity + sign-in, free the email.
+    const tomb = `deleted-${targetId}@removed.dronemapcanada.ca`;
+    await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
+      body: { display_name: "Deleted account", email: tomb,
+        role: "candidate", province_admin_code: null } }).catch(() => {});
+    const r = await fetch(
+      `${env("SUPABASE_URL")}/auth/v1/admin/users/${targetId}`, {
+        method: "PUT",
+        headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"),
+          Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`,
+          "Content-Type": "application/json" },
+        body: JSON.stringify({ email: tomb, email_confirm: true,
+          ban_duration: "876000h",
+          user_metadata: { display_name: "Deleted account" } }),
+      });
+    if (!r.ok) {
+      console.error("auth anonymize failed", r.status);
+      return res.status(500).json({ error: "anonymize_failed",
+        message: "Records were anonymized but sign-in could not be disabled. Check Supabase before retrying." });
+    }
+    await logAudit({ user, province: providerRow?.province,
+      action: "admin_anonymize_account", target: email,
+      details: `${target.role}; bookings=${(bookings || []).length}; payouts=${(payouts || []).length}` });
+    return res.status(200).json({ ok: true, anonymized: true,
+      bookings_count: (bookings || []).length });
+  }
+
+  await db(`provider_payout_accounts?user_id=eq.${targetId}`,
+    { method: "DELETE" }).catch(() => {});
+  const r = await fetch(
+    `${env("SUPABASE_URL")}/auth/v1/admin/users/${targetId}`, {
+      method: "DELETE",
+      headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"),
+        Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}` },
+    });
+  if (!r.ok) {
+    console.error("auth delete failed", r.status);
+    return res.status(500).json({ error: "delete_failed",
+      message: "We couldn't remove that account. It may be partially cleaned up — check Account types before retrying." });
+  }
+  await logAudit({ user, province: providerRow?.province,
+    action: "admin_remove_account", target: email,
+    details: `${target.role}; provider_profile=${providerRow ? "yes" : "no"}; bookings=${(bookings || []).length}` });
+  return res.status(200).json({ ok: true, removed: true,
+    bookings_count: (bookings || []).length });
+}

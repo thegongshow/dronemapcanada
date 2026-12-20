@@ -2028,6 +2028,9 @@ function accountTypesHTML(){
       <button class="btn btn-ghost btn-sm" data-acct-apply="${esc(a.id)}"
         data-acct-email="${esc(a.email)}" data-acct-current="${esc(a.role)}"
         data-acct-verified="${a.verified?"1":""}">Apply</button>
+      ${isPlatform&&sbUser&&a.id!==sbUser.id&&!["admin@dronemapcanada.ca","dronemapcanada@gmail.com","on@dronemapcanada.ca"].includes(String(a.email||"").toLowerCase())?`<button class="btn btn-ghost btn-sm" data-acct-remove="${esc(a.id)}"
+        data-acct-email="${esc(a.email)}" data-acct-name="${esc(a.name||a.email)}"
+        data-acct-role-label="${esc(a.role)}" data-acct-profile="${a.has_provider_profile?"1":""}">Remove account</button>`:""}
     </div>`).join(""):'<p class="fine">No accounts match.</p>'}</div></div>`;
 }
 function wireAccountTypes(){
@@ -2073,6 +2076,44 @@ function wireAccountTypes(){
     }));
 }
 
+  document.querySelectorAll("[data-acct-remove]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      const id=btn.dataset.acctRemove,email=btn.dataset.acctEmail;
+      if(!await confirmAction({title:"Remove account?",
+        body:`Permanently remove <b>${esc(btn.dataset.acctName)}</b> (${esc(email)}), account type <b>${esc(btn.dataset.acctRoleLabel)}</b>${btn.dataset.acctProfile?", including their reviewer profile, services and pins":""}? Their sign-in is deleted and the email can register again. Accounts with paid/completed bookings or payouts cannot be fully deleted — you will be offered anonymize-and-disable instead. This cannot be undone.`,
+        confirmLabel:"Yes, remove account",danger:true}))return;
+      const typed=window.prompt("Type the account email exactly to confirm removal: "+email);
+      if(!typed||typed.trim().toLowerCase()!==email.toLowerCase())
+        return toast("Removal cancelled — email did not match.");
+      btn.disabled=true;btn.textContent="Removing…";
+      const y=window.scrollY;
+      const finish=async(msg)=>{toast(msg,9000);accountsFetchedAt=0;
+        onboardingFetchedAt=0;await sbLoadAccounts(true);
+        await sbLoadProviderOnboarding(true);await sbLoadCatalog();
+        render();window.scrollTo(0,y);};
+      try{await sbApi("/api/claim-provider",
+          {action:"admin_remove_account",user_id:id,confirm_email:typed});
+        await finish("Account removed: "+email+" ✓");
+      }catch(err){
+        if(err&&err.data&&err.data.can_anonymize){
+          btn.disabled=false;btn.textContent="Remove account";
+          if(await confirmAction({title:"Anonymize and disable instead?",
+            body:esc(err.message||"This account has booking/payout history.")+" Anonymizing removes their name, email, profile and sign-in, and frees the email, while keeping booking and payout records for accounting.",
+            confirmLabel:"Yes, anonymize and disable",danger:true})){
+            btn.disabled=true;btn.textContent="Removing…";
+            try{await sbApi("/api/claim-provider",
+                {action:"admin_remove_account",user_id:id,
+                 confirm_email:typed,mode:"anonymize"});
+              await finish("Account anonymized and disabled: "+email+" ✓");
+            }catch(e2){btn.disabled=false;btn.textContent="Remove account";
+              toast(e2.message||"Could not anonymize account.",9000);}
+          }
+          return;
+        }
+        btn.disabled=false;btn.textContent="Remove account";
+        toast(err.message||"Could not remove account.",9000);}
+    }));
+
 const onboardingMissingLabel=m=>({
   profile:"Profile not created yet",claim:"Profile not claimed yet",
   certificate:"Certificate not added yet",
@@ -2100,7 +2141,8 @@ function incompleteOnboardingHTML(provFilter){
       <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.kind==="invite"&&r.invite_sent_at?" · Invite sent "+esc(String(r.invite_sent_at).slice(0,10))+(r.resent_count?" · resent "+r.resent_count+"×":""):r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
       ${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
       ${r.kind==="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Resend invite</button>
-      <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>`:""}
+      <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
+      ${isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-invite-remove="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Remove invite</button>`:""}`:""}
       ${r.kind!=="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-onboard-email="${esc(r.email)}" data-onboard-name="${esc(r.name)}" data-onboard-missing="${esc((r.missing||[]).map(m=>onboardingMissingLabel(m)).join(" · "))}">Send next-step link</button>`:""}
       ${r.kind!=="invite"&&r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(location.origin+(r.next_path||"/onboarding"))}">Copy next-step link</button>`:""}
       ${r.kind!=="invite"&&r.email&&r.has_profile&&!r.claimed?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}
@@ -2134,6 +2176,23 @@ function wireIncompleteOnboarding(){
           :"Copy failed — resend the invite by email instead.",8000);
       }catch(err){toast(err.message||"Could not copy invite link.",9000);}
       btn.disabled=false;
+    }));
+  document.querySelectorAll("[data-invite-remove]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      const email=btn.dataset.inviteRemove;
+      if(!await confirmAction({title:"Remove invite?",
+        body:"Remove the pending invite for <b>"+esc(email)+"</b>? Their invite link stops working. They can be invited again later.",
+        confirmLabel:"Yes, remove invite",danger:true}))return;
+      btn.disabled=true;btn.textContent="Removing…";
+      const y=window.scrollY;
+      try{await sbApi("/api/claim-provider",
+          {action:"admin_remove_invite",email});
+        toast("Invite removed: "+email+" ✓");
+        onboardingFetchedAt=0;accountsFetchedAt=0;
+        await sbLoadProviderOnboarding(true);await sbLoadAccounts(true);
+        render();window.scrollTo(0,y);
+      }catch(err){btn.disabled=false;btn.textContent="Remove invite";
+        toast(err.message||"Could not remove invite.",9000);}
     }));
   document.querySelectorAll("[data-onboard-email]").forEach(btn=>
     btn.addEventListener("click",async()=>{
@@ -2768,6 +2827,15 @@ Object.assign(FR,{
 "verified":"vérifié","unverified":"non vérifié",
 "No accounts match.":"Aucun compte ne correspond.",
 "Apply":"Appliquer",
+"Remove account":"Retirer le compte","Remove invite":"Retirer l’invitation",
+"Remove account?":"Retirer le compte?","Yes, remove account":"Oui, retirer le compte",
+"Remove invite?":"Retirer l’invitation?","Yes, remove invite":"Oui, retirer l’invitation",
+"Anonymize and disable instead?":"Anonymiser et désactiver plutôt?",
+"Yes, anonymize and disable":"Oui, anonymiser et désactiver",
+"Removing…":"Retrait en cours…",
+"Could not remove account.":"Impossible de retirer le compte.",
+"Could not remove invite.":"Impossible de retirer l’invitation.",
+"Removal cancelled — email did not match.":"Retrait annulé — le courriel ne correspondait pas.",
 "That is already their account type.":"C’est déjà leur type de compte.",
 "Change account type?":"Changer le type de compte?",
 "Yes, change type":"Oui, changer le type",
@@ -3545,7 +3613,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20d"});
+      customAttribution:"Build 2026-12-20e"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
