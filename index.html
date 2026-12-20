@@ -235,6 +235,14 @@ input[type=range]{width:100%;accent-color:var(--teal-text)}
 .svc-row{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}
 .svc-row .grow{flex:1}
 .svc-row b{font-size:16px}
+.dur-picker{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+.dur-part{display:flex;align-items:center;gap:6px}
+.dur-part label{margin:0}
+.dur-part input{width:72px;text-align:center;padding:12px 6px}
+.dur-step{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:20px;font-weight:800;cursor:pointer;line-height:1}
+.dur-step:active{transform:scale(.96)}
+.dur-summary{font-weight:800;color:var(--ink);padding-bottom:12px}
+@media(max-width:640px){.dur-picker{gap:10px}.dur-part input{width:60px}}
 /* Footer */
 footer{background:var(--teal);color:#dbeafe;margin-top:64px;padding:52px 0 30px}
 .foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:34px}
@@ -1646,6 +1654,38 @@ let sb = null, sbUser = null, sbProfile = null, SB_READY = !SB_LIVE;
 if (SB_LIVE) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const fmtDuration = m => m >= 60 ? ((m/60) % 1 ? (m/60).toFixed(1).replace(/\.0$/,"") : m/60) + " hr" : m + " min";
+/* Duration picker: provider chooses their own time in hours + minutes,
+   typed directly or raised/lowered with the +/- steppers. No default
+   or suggested duration is ever filled in for a new service. */
+const fmtDurationHM = m => { m=Math.max(0,Math.round(+m||0)); const h=Math.floor(m/60), mi=m%60;
+  return h&&mi ? h+" h "+mi+" min" : h ? h+" h" : mi+" min"; };
+function durationPickerHTML(prefix,totalMin){
+  const has=totalMin!=null&&+totalMin>0, h=has?Math.floor(+totalMin/60):"", mi=has?+totalMin%60:"";
+  const part=(id,label,val,step)=>`<div class="dur-part"><button type="button" class="dur-step" data-dur-step="${prefix}:${id}:-${step}" aria-label="Decrease ${label.toLowerCase()}">−</button><div><label for="${prefix}${id}">${label}</label><input id="${prefix}${id}" type="number" min="0" step="${step}" inputmode="numeric" placeholder="0" value="${val}"></div><button type="button" class="dur-step" data-dur-step="${prefix}:${id}:${step}" aria-label="Increase ${label.toLowerCase()}">+</button></div>`;
+  return `<div class="dur-picker" data-dur-picker="${prefix}">${part("Hours","Hours",h,1)}${part("Minutes","Minutes",mi,15)}<span class="dur-summary" id="${prefix}Summary">${has?"Total duration: "+fmtDurationHM(totalMin):"Enter hours and/or minutes above."}</span></div>
+  <p class="fine" style="margin-top:8px">Choose your own time — enter how long this service takes, or use the + and − buttons to raise or lower it.</p>`;
+}
+function readDurationPicker(prefix){
+  const hEl=document.getElementById(prefix+"Hours"), mEl=document.getElementById(prefix+"Minutes");
+  const h=hEl&&hEl.value!==""?+hEl.value:0, mi=mEl&&mEl.value!==""?+mEl.value:0;
+  if(!(h>=0)||!(mi>=0))return 0;
+  return Math.round(h*60+mi);
+}
+function wireDurationPicker(prefix){
+  const root=document.querySelector(`[data-dur-picker="${prefix}"]`);if(!root)return;
+  const hEl=document.getElementById(prefix+"Hours"), mEl=document.getElementById(prefix+"Minutes"),
+        sum=document.getElementById(prefix+"Summary");
+  const refresh=()=>{const t=readDurationPicker(prefix);
+    if(sum)sum.textContent=t>0?"Total duration: "+fmtDurationHM(t):"Enter hours and/or minutes above.";};
+  const setTotal=t=>{t=Math.max(0,Math.min(720,Math.round(t)));
+    if(hEl)hEl.value=t?Math.floor(t/60):""; if(mEl)mEl.value=t?t%60:""; refresh();
+    [hEl,mEl].forEach(el=>{if(el)el.dispatchEvent(new Event("input",{bubbles:true}));});};
+  root.querySelectorAll("[data-dur-step]").forEach(b=>b.addEventListener("click",()=>{
+    const delta=+b.dataset.durStep.split(":")[2];
+    setTotal(readDurationPicker(prefix)+(Math.abs(delta)===1?delta*60:delta));}));
+  [hEl,mEl].forEach(el=>{if(el)el.addEventListener("input",refresh);});
+  refresh();
+}
 const fmtTime = t => { if(!t) return ""; const [h,mi] = String(t).split(":").map(Number);
   let fr=false;try{fr=localStorage.getItem("dmc_lang")==="fr";}catch(e){}
   if(fr)return `${h} h ${String(mi||0).padStart(2,"0")}`;
@@ -1964,7 +2004,7 @@ const CHECKLIST_STEPS={
   profile:{title:"Create your reviewer profile",desc:"Name, province, city and your pilot certificate type. Takes about a minute.",cta:"Create profile"},
   certificate:{title:"Add your pilot certificate",desc:"Certificate number + PDF, private — only you and the platform admin can see it. This is what we verify.",cta:"Add certificate"},
   services:{title:"Add your services & prices",desc:"Add at least one service to continue — you choose your own prices, add only the services you offer, and set the price for each. Nothing is added for you.",cta:"Add services"},
-  availability:{title:"Confirm your availability",desc:"Preset Monday–Friday, 7 a.m.–7 p.m. One tap if that works, or set your own days and start/end times for each day.",cta:"Confirm days"},
+  availability:{title:"Confirm your availability",desc:"Choose your own days and start/end times for each day — pilots can only book inside the hours you set.",cta:"Set my availability"},
   payouts:{title:"Set up payouts (Stripe)",desc:"Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.",cta:"Set up payouts"},
 };
 function onboardingChecklistHTML(){
@@ -1999,7 +2039,7 @@ function renderChecklistInto(el,st,forceShow){
   if(confirmBtn)confirmBtn.addEventListener("click",async()=>{
     confirmBtn.disabled=true;confirmBtn.textContent="Saving…";
     try{const r=await sbApi("/api/claim-provider",{action:"confirm_availability"});
-      if(r&&r.ok){toast("Availability confirmed — Monday–Friday, 7 a.m.–7 p.m. ✓");
+      if(r&&r.ok){toast("Availability confirmed ✓");
         MY_ONBOARDING=null;await loadMyOnboarding(true);
         renderChecklistInto(el,MY_ONBOARDING);applyLanguage();}
       else{toast((r&&r.message)||"Please review your days and save.",8000);
@@ -2043,7 +2083,7 @@ function renderProgressInto(el,st){
   if(confirmBtn)confirmBtn.addEventListener("click",async()=>{
     confirmBtn.disabled=true;confirmBtn.textContent="Saving…";
     try{const r=await sbApi("/api/claim-provider",{action:"confirm_availability"});
-      if(r&&r.ok){toast("Availability confirmed — Monday–Friday, 7 a.m.–7 p.m. ✓");
+      if(r&&r.ok){toast("Availability confirmed ✓");
         MY_ONBOARDING=null;const fresh=await loadMyOnboarding(true);
         renderProgressInto(el,fresh);applyLanguage();}
       else{toast((r&&r.message)||"Please review your days and save.",8000);
@@ -3136,7 +3176,18 @@ Object.assign(FR,{
 Object.assign(FR,{
 "Drag the grip handle to reorder your services — this is the order pilots see on your public profile.":"Faites glisser la poignée pour réordonner vos services — c’est l’ordre que les pilotes voient sur votre profil public.",
 "Drag to reorder":"Faire glisser pour réordonner",
-"Service order saved.":"Ordre des services enregistré."
+"Service order saved.":"Ordre des services enregistré.",
+"Choose an offering, then set your own price and time — nothing is filled in or suggested for you.":"Choisissez un service, puis fixez votre propre prix et votre propre durée — rien n’est rempli ni suggéré pour vous.",
+"How long does this service take?":"Combien de temps dure ce service?",
+"Hours":"Heures","Minutes":"Minutes",
+"Decrease hours":"Diminuer les heures","Increase hours":"Augmenter les heures",
+"Decrease minutes":"Diminuer les minutes","Increase minutes":"Augmenter les minutes",
+"Total duration:":"Durée totale :",
+"Enter hours and/or minutes above.":"Entrez les heures et/ou les minutes ci-dessus.",
+"Choose your own time — enter how long this service takes, or use the + and − buttons to raise or lower it.":"Choisissez votre propre durée — entrez le temps que prend ce service, ou utilisez les boutons + et − pour l’augmenter ou le diminuer.",
+"Choose your own days and start/end times for each day — pilots can only book inside the hours you set.":"Choisissez vos propres jours et heures de début et de fin pour chaque jour — les pilotes ne peuvent réserver que dans les heures que vous définissez.",
+"Set my availability":"Définir mes disponibilités",
+"Availability confirmed ✓":"Disponibilités confirmées ✓"
 });
 function applyLanguage(){
   if(_applyingLang)return;_applyingLang=true;
@@ -3854,7 +3905,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20o"});
+      customAttribution:"Build 2026-12-20p"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5469,11 +5520,11 @@ function viewStudio(params){
       <span class="fine">Tick this if you are an authorized ROC-A examiner: “ROC-A Examiner” shows on your profile and service card. If you already added the ROC-A Exam service below, ticking activates it; if not, add it below and set your own price. Unticking removes the credential and pauses the ROC-A Exam service.</span></span></label>
       <div class="row-actions"><button type="button" class="btn" id="svcRocaSave">Save ROC-A setting</button></div></div>
     <div class="panel"><h3 style="margin-bottom:8px">Add a service</h3>
-      <p class="fine" style="margin-bottom:12px">Choose an offering, then set your own price and duration — no price is filled in or suggested for you.</p>
-      <div class="form-grid"><div class="field"><label for="svcPreset">Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title} (${o.duration})</option>`).join("")}</select></div>
+      <p class="fine" style="margin-bottom:12px">Choose an offering, then set your own price and time — nothing is filled in or suggested for you.</p>
+      <div class="form-grid"><div class="field"><label for="svcPreset">Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title}</option>`).join("")}</select></div>
       <div class="field"><label for="svcPrice">Your price (CAD)</label><input id="svcPrice" type="number" min="1" step="1" placeholder="Enter your price"></div>
       <div class="field"><label for="svcUnit">Price is</label><select id="svcUnit"><option value="flat">Flat rate</option><option value="hour">Per hour</option></select></div>
-      <div class="field"><label for="svcDuration">Duration (minutes)</label><input id="svcDuration" type="number" min="15" step="5" placeholder="e.g. 60"></div></div>
+      <div class="field full"><label>How long does this service take?</label>${durationPickerHTML("svcDur",null)}</div></div>
       <div class="row-actions"><button class="btn" id="svcAdd">Add service</button></div></div>
     ${myServices.length?"":`<div class="empty"><h3>No services yet</h3><p>Add your first service above and set your own price. Nothing is added to your profile automatically.</p></div>`}
     <div id="svcList">${myServices.map((s,i)=>`<div class="svc-row" data-svc-row="${s.id}"><button type="button" class="svc-grip" data-svc-grip="${s.id}" aria-label="Drag to reorder ${esc(s.title)}" title="Drag to reorder"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></button><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.category)} · ${esc(s.duration)} · ${s.available?"Active":"Paused"}</span></span><b>${priceLabel(s)}</b>
@@ -5483,10 +5534,10 @@ function viewStudio(params){
     <div class="row-actions"><button type="button" class="btn" id="svcOrderSave" disabled>Save order</button><span class="save-status" data-save-status="svcOrder">No unsaved changes.</span></div>`;
   if(tab==="availability"){
     const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-    const avail=p.availability==null?[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"})):normalizeAvailability(p.availability);
+    const avail=p.availability==null?[]:normalizeAvailability(p.availability);
     body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3><p class="fine" style="margin-bottom:12px">Tick the days you are available and set your own start and end time for each day. Pilots can only book inside the hours you set. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.</p>
     ${days.map((d,i)=>{const a=avail.find(x=>x.day===i);return `<div class="avail-row"><label><input type="checkbox" id="avOn${i}" ${a?"checked":""}> ${d}</label>
-      <label class="fine">Start <input type="time" id="avStart${i}" value="${a?a.start:"07:00"}" step="900" aria-label="Start time ${d}"></label><label class="fine">End <input type="time" id="avEnd${i}" value="${a?a.end:"19:00"}" step="900" aria-label="End time ${d}"></label><span></span></div>`;}).join("")}
+      <label class="fine">Start <input type="time" id="avStart${i}" value="${a?a.start:""}" step="900" aria-label="Start time ${d}"></label><label class="fine">End <input type="time" id="avEnd${i}" value="${a?a.end:""}" step="900" aria-label="End time ${d}"></label><span></span></div>`;}).join("")}
     <div class="row-actions"><button class="btn" type="submit">Save availability</button>
     <button class="btn btn-ghost" type="button" id="availConfirmBtn">These days look good</button></div></form>`;
   }
@@ -5534,7 +5585,7 @@ function viewStudio(params){
     <div class="tabs tabs--6">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["records","Records"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${tab==="overview"?"":onboardingProgressHTML()}
     ${body}</div>`;
-  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();
+  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();wireDurationPicker("svcDur");
   document.querySelectorAll("[data-profile-jump]").forEach(a=>a.addEventListener("click",e=>{
     e.preventDefault();const el=document.getElementById(a.dataset.profileJump);
     if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}));
@@ -5589,8 +5640,9 @@ function viewStudio(params){
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
     const price=+$("#svcPrice").value;
     if(!(price>0)){toast("Enter your own price for "+o.title+" — services are added at the price you set.");$("#svcPrice").focus();return;}
-    const durationMin=Math.round(+$("#svcDuration").value);
-    if(!(durationMin>=15)){toast("Enter the duration in minutes for "+o.title+" (at least 15).");$("#svcDuration").focus();return;}
+    const durationMin=readDurationPicker("svcDur");
+    if(!(durationMin>0)){toast("Choose your own time for "+o.title+" — enter the hours and/or minutes it takes.");const dh=$("#svcDurHours");if(dh)dh.focus();return;}
+    if(durationMin>720){toast("That duration is over 12 hours — please check the hours and minutes.");const dh=$("#svcDurHours");if(dh)dh.focus();return;}
     const unit=$("#svcUnit").value==="hour"?"hour":"flat";
     const existingSvc=SERVICES.find(x=>x.providerId===p.id&&x.offeringKey===o.key);
     if(existingSvc&&existingSvc.available)
@@ -5720,14 +5772,16 @@ function viewStudio(params){
       modal(`<h3>Edit price</h3><p class="fine" style="margin:8px 0 14px">${esc(s.title)} — pilots see this price before booking.</p>
       <div class="field"><label for="svcPriceEdit">Price (CAD${s.unit==="hourly"?" per hour":""})</label>
       <input id="svcPriceEdit" type="number" min="1" step="1" value="${s.price}"></div>
-      <div class="field"><label for="svcDurationEdit">Duration (minutes)</label>
-      <input id="svcDurationEdit" type="number" min="15" step="5" value="${s.durationMin||60}"></div>
+      <div class="field"><label>How long does this service take?</label>
+      ${durationPickerHTML("svcDurEdit",s.durationMin||null)}</div>
       <div class="row-actions"><button type="button" class="btn" id="svcPriceSave">Save price</button>
       <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
+      wireDurationPicker("svcDurEdit");
       $("#svcPriceSave").addEventListener("click",async()=>{
-        const v=+$("#svcPriceEdit").value,dur=Math.round(+$("#svcDurationEdit").value);
+        const v=+$("#svcPriceEdit").value,dur=readDurationPicker("svcDurEdit");
         if(!(v>0))return toast("Enter a price above $0.");
-        if(!(dur>=15))return toast("Enter a duration of at least 15 minutes.");
+        if(!(dur>0))return toast("Choose your own time — enter the hours and/or minutes this service takes.");
+        if(dur>720)return toast("That duration is over 12 hours — please check the hours and minutes.");
         if(SB_LIVE){const {error}=await sb.from("services")
           .update({price_cents:Math.round(v*100),duration_min:dur}).eq("id",s.id);
           if(error)return toast("Price couldn't be saved: "+error.message);}
