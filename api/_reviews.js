@@ -168,7 +168,13 @@ export async function submitReviewByLink(req, res) {
 }
 
 export async function listReviews(req, res, user) {
-  const rows = await db("reviews?select=*&order=created_at.desc") || [];
+  const cols = "id,booking_id,service_id,provider_id,provider_user_id," +
+    "candidate_id,candidate_name,rating,comment,body,photo_url,province," +
+    "status,moderated_by,moderated_at,created_at";
+  let rows;
+  try { rows = await db(`reviews?select=${cols}&order=created_at.desc`) || []; }
+  catch { rows = await db(
+    `reviews?select=${cols.replace(",body", "")}&order=created_at.desc`) || []; }
   const pub = (r) => ({ id:r.id, provider_id:r.provider_id, service_id:r.service_id||null,
     candidate_name: shortName(r.candidate_name), rating:r.rating, comment:r.comment,
     photo_url:r.photo_url||null, province:r.province||null, status:r.status,
@@ -181,7 +187,13 @@ export async function listReviews(req, res, user) {
   const visible = rows.filter((r) =>
     isAdmin || (r.status || "pending") === "approved" ||
     r.candidate_id === user.id || (prov && r.province === prov));
-  return res.status(200).json({ reviews: isAdmin ? visible : visible.map(pub) });
+  const adminPub = (r) => ({ ...pub(r), booking_id: r.booking_id || null,
+    provider_user_id: r.provider_user_id || null,
+    candidate_id: r.candidate_id || null,
+    candidate_name: r.candidate_name || "",
+    moderated_by: r.moderated_by || null,
+    moderated_at: r.moderated_at || null });
+  return res.status(200).json({ reviews: isAdmin ? visible.map(adminPub) : visible.map(pub) });
 }
 
 // Platform admin may permanently remove any review (any provider,

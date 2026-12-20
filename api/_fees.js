@@ -34,12 +34,14 @@ export function platformFeeOf(booking) {
 }
 
 export function splitBooking(booking) {
-  const grossCents = splitBaseCents(booking);
+  const refundCents = Math.min(splitBaseCents(booking),
+    cents(booking?.dispute_refund_cents));
+  const grossCents = Math.max(0, splitBaseCents(booking) - refundCents);
   const legacyCustomerFeeCents = platformFeeOf(booking);
   if (legacyCustomerFeeCents > 0) {
     const provinceCents = Math.round(grossCents * 0.3);
     return {
-      grossCents,
+      grossCents, refundCents,
       providerCents: grossCents - provinceCents,
       provinceCents,
       platformCents: legacyCustomerFeeCents,
@@ -52,7 +54,7 @@ export function splitBooking(booking) {
   const providerCents = Math.round(grossCents * 0.7);
   const provinceCents = Math.round(grossCents * 0.25);
   return {
-    grossCents,
+    grossCents, refundCents,
     providerCents,
     provinceCents,
     // Remainder method: shares always sum exactly to the amount paid.

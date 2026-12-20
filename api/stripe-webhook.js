@@ -2,8 +2,10 @@
 // Stripe webhook receiver. Verifies signature with STRIPE_WEBHOOK_SECRET
 // (HMAC-SHA256 over "<timestamp>.<raw body>"), then applies idempotent
 // state transitions. Configure endpoint in Stripe dashboard for:
-// checkout.session.completed, checkout.session.expired, account.updated,
-// charge.dispute.created. Accounts v2 updates arrive as thin events
+// checkout.session.completed, checkout.session.async_payment_succeeded,
+// checkout.session.async_payment_failed, checkout.session.expired,
+// account.updated, charge.dispute.created, charge.dispute.closed,
+// charge.refunded. Accounts v2 updates arrive as thin events
 // (v2.core.account.updated etc.) from a separate event destination with
 // its own signing secret — set STRIPE_WEBHOOK_SECRET_V2 for that one;
 // either secret verifies here.
@@ -12,6 +14,7 @@ import { configured, env, db } from "./_lib.js";
 import { confirmPaidBooking } from "./_confirm.js";
 import { fetchConnectStatus } from "./_connect.js";
 import { sendEmail, disputeAlertEmail, adminEmail } from "./_email.js";
+import { splitBooking } from "./_fees.js";
 
 // Vercel: need the raw body for signature verification.
 export const config = { api: { bodyParser: false } };
@@ -34,8 +37,9 @@ function verifySignature(payload, header, secret) {
     if (k === "t") t = v;
     else if (k === "v1") sigs.push(v);
   }
-  if (!t || !sigs.length) return false;
-  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+  const ts = Number(t);
+  if (!t || !sigs.length || !Number.isFinite(ts)) return false;
+  if (Math.abs(Date.now() / 1000 - ts) > 300) return false;
   const expected = Buffer.from(
     crypto.createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex"));
   return sigs.some((s) => {
@@ -60,8 +64,26 @@ export default async function handler(req, res) {
   try { event = JSON.parse(payload); }
   catch { return res.status(400).json({ error: "bad_payload" }); }
   const obj = event.data?.object || {};
+  const liveKey = String(env("STRIPE_SECRET_KEY") || "").startsWith("sk_live_");
+  const testKey = String(env("STRIPE_SECRET_KEY") || "").startsWith("sk_test_");
+  if ((liveKey && event.livemode === false) ||
+      (testKey && event.livemode === true))
+    return res.status(200).json({ received: true, ignored: "livemode_mismatch" });
 
   try {
+    if (event.id) {
+      try {
+        const inserted = await db("payment_events", { method: "POST",
+          body: { id: event.id, event_type: event.type },
+          prefer: "resolution=ignore-duplicates,return=representation" });
+        if (!inserted?.length)
+          return res.status(200).json({ received: true, duplicate: true });
+      } catch (e) {
+        // Pre-migration table shape/absent: proceed, but dedupe is a
+        // pre-advertising run item (2026-12-20-payment-events-dedupe.sql).
+        console.error("webhook dedupe unavailable", e.message);
+      }
+    }
     switch (event.type) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
@@ -78,18 +100,35 @@ export default async function handler(req, res) {
           });
           console.log("checkout.session.completed", obj.id,
             booking ? `booking ${booking.id} scheduled` : "no pending booking matched");
+          if (!booking)
+            await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+              booking: { id: obj.metadata?.booking_id || obj.id,
+                service_title: "Paid checkout with no matching booking",
+                total_cents: obj.amount_total || 0 },
+              reason: `Paid Stripe checkout ${obj.id} did not match a pending booking (amount/currency mismatch or missing booking). Check Stripe and bookings manually.`,
+              source: "Stripe" }) });
         }
         break;
       }
       case "checkout.session.expired": {
         const bookingId = obj.metadata?.booking_id;
+        let rows = [];
+        if (bookingId)
+          rows = await db(`bookings?id=eq.${encodeURIComponent(bookingId)}&status=in.(pending_payment,pending)`, {
+            method: "PATCH", prefer: "return=representation",
+            body: { status: "cancelled" } });
+        if (!rows?.length)
+          await db(`bookings?stripe_checkout_session_id=eq.${encodeURIComponent(obj.id)}&status=in.(pending_payment,pending)`, {
+            method: "PATCH", body: { status: "cancelled" } });
+        break;
+      }
+      case "checkout.session.async_payment_failed": {
+        const bookingId = obj.metadata?.booking_id;
         const filter = bookingId
           ? `id=eq.${encodeURIComponent(bookingId)}`
           : `stripe_checkout_session_id=eq.${encodeURIComponent(obj.id)}`;
         await db(`bookings?${filter}&status=in.(pending_payment,pending)`, {
-          method: "PATCH",
-          body: { status: "cancelled" },
-        });
+          method: "PATCH", body: { status: "cancelled" } });
         break;
       }
       case "account.updated": {
@@ -122,40 +161,119 @@ export default async function handler(req, res) {
         break;
       }
       case "charge.dispute.created": {
-        // Flag + alert platform admin; respond in Stripe dashboard.
         console.warn("chargeback opened", obj.id, obj.payment_intent);
         if (obj.payment_intent) {
-          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(scheduled,completed,disputed)`, {
-            method: "PATCH", prefer: "return=representation",
-            body: { status: "disputed", dispute_reason: "stripe_chargeback" },
-          });
-          for (const booking of rows || [])
+          const bookings = await db(
+            `bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&select=*`) || [];
+          for (const booking of bookings) {
+            if (["scheduled", "completed"].includes(booking.status))
+              await db(`bookings?id=eq.${booking.id}&status=eq.${booking.status}`, {
+                method: "PATCH",
+                body: { status: "disputed", dispute_reason: "stripe_chargeback" } });
             await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
-              booking, reason: `Stripe chargeback opened (${obj.reason || "no reason given"}). Respond with evidence in Stripe before the deadline.`,
+              booking,
+              reason: `Stripe chargeback opened (${obj.reason || "no reason given"}). Respond with evidence in Stripe before the deadline${obj.evidence_details?.due_by ? ` (${new Date(obj.evidence_details.due_by * 1000).toISOString()})` : ""}. Do not release or refund this booking in Admin while the chargeback is open.`,
+              source: "Stripe" }) });
+          }
+          if (!bookings.length)
+            await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+              booking: { id: obj.id, service_title: "Stripe chargeback with no matching booking",
+                total_cents: obj.amount || 0 },
+              reason: "Stripe chargeback did not match a booking by payment intent. Check Stripe manually.",
               source: "Stripe" }) });
         }
         break;
       }
+      case "charge.dispute.closed": {
+        console.warn("chargeback closed", obj.id, obj.status, obj.payment_intent);
+        if (obj.payment_intent) {
+          const bookings = await db(
+            `bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&select=*`) || [];
+          for (const booking of bookings) {
+            if (obj.status === "won") {
+              const next = booking.completion_date && booking.completion_result
+                ? "completed" : "scheduled";
+              await db(`bookings?id=eq.${booking.id}`, { method: "PATCH",
+                body: { status: next, dispute_reason: null,
+                  dispute_resolution: "stripe_dispute_won",
+                  dispute_resolved_at: new Date().toISOString() } });
+            } else if (["lost", "warning_closed"].includes(obj.status)) {
+              await db(`bookings?id=eq.${booking.id}`, { method: "PATCH",
+                body: { status: "cancelled", dispute_reason: null,
+                  dispute_resolution: "stripe_dispute_lost",
+                  dispute_resolved_at: new Date().toISOString() } });
+              await db(`payouts?booking_id=eq.${booking.id}`, {
+                method: "PATCH", body: { status: "refunded" } }).catch(() => {});
+            }
+            await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+              booking,
+              reason: `Stripe chargeback closed with status ${obj.status || "unknown"}. Booking state was updated; check payout/reversal state in Stripe before any manual release.`,
+              source: "Stripe" }) });
+          }
+        }
+        break;
+      }
       case "charge.refunded": {
-        // Full refund before completion cancels the booking; after
-        // completion it is flagged disputed for admin review (payout
-        // may already have released — reversal is manual in Stripe).
         console.warn("charge refunded", obj.id, obj.payment_intent);
-        const fullRefund = Number(obj.amount_refunded||0) >= Number(obj.amount||0) && Number(obj.amount||0)>0;
-        if (obj.payment_intent && !fullRefund) {
-          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&select=*`);
-          for (const booking of rows || [])
+        if (obj.payment_intent) {
+          const refunded = Math.max(0, Number(obj.amount_refunded || 0));
+          const amount = Math.max(0, Number(obj.amount || 0));
+          const fullRefund = amount > 0 && refunded >= amount;
+          const bookings = await db(
+            `bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&select=*`) || [];
+          for (const booking of bookings) {
+            const cumulative = Math.max(refunded,
+              Number(booking.dispute_refund_cents || 0));
+            const split = splitBooking({ ...booking,
+              dispute_refund_cents: cumulative });
+            let next = booking.status;
+            let reason = booking.dispute_reason || null;
+            if (fullRefund) {
+              if (booking.status === "completed") {
+                next = "disputed";
+                reason = "stripe_refund_after_completion";
+              } else if (["pending_payment", "pending", "scheduled", "disputed"]
+                  .includes(booking.status)) {
+                next = "cancelled"; reason = null;
+              }
+            }
+            await db(`bookings?id=eq.${booking.id}`, { method: "PATCH",
+              body: { status: next, dispute_reason: reason,
+                dispute_refund_cents: cumulative } }).catch(async () => {
+                await db(`bookings?id=eq.${booking.id}`, { method: "PATCH",
+                  body: { status: next, dispute_reason: reason } });
+              });
+            const [payout] = await db(
+              `payouts?booking_id=eq.${booking.id}&select=id,status,provider_transfer_id,stripe_transfer_id,admin_transfer_id`)
+              .catch(() => []);
+            if (payout?.id) {
+              const transferred = Boolean(payout.provider_transfer_id ||
+                payout.stripe_transfer_id || payout.admin_transfer_id);
+              const body = fullRefund
+                ? { status: "refunded", gross_cents: 0, provider_cents: 0,
+                    admin_cents: 0, platform_cents: 0 }
+                : transferred
+                  ? { status: payout.status || "paid" }
+                  : { status: "partially_refunded",
+                      gross_cents: split.grossCents,
+                      provider_cents: split.providerCents,
+                      admin_cents: split.provinceCents,
+                      platform_cents: split.platformCents };
+              await db(`payouts?id=eq.${payout.id}`,
+                { method: "PATCH", body }).catch(() => {});
+            }
             await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
-              booking, reason: "Partial Stripe refund issued — booking left unchanged; review manually.", source: "Stripe" }) });
-        } else if (obj.payment_intent) {
-          await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=in.(pending_payment,pending,scheduled)`, {
-            method: "PATCH", body: { status: "cancelled" } });
-          const rows = await db(`bookings?stripe_payment_intent_id=eq.${encodeURIComponent(obj.payment_intent)}&status=eq.completed`, {
-            method: "PATCH", prefer: "return=representation",
-            body: { status: "disputed", dispute_reason: "stripe_refund_after_completion" } });
-          for (const booking of rows || [])
+              booking: { ...booking, status: next },
+              reason: fullRefund
+                ? "Full Stripe refund recorded. Payout state was updated; if transfers already went out, check for a manual reversal in Stripe."
+                : `Partial Stripe refund recorded (${cumulative} cents cumulative). Payout split was reduced to the remaining amount unless transfers already went out.`,
+              source: "Stripe" }) });
+          }
+          if (!bookings.length)
             await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
-              booking, reason: "Stripe refund after completion — payout may already have released; check for a manual reversal.",
+              booking: { id: obj.id, service_title: "Stripe refund with no matching booking",
+                total_cents: amount },
+              reason: "Stripe refund did not match a booking by payment intent. Check Stripe manually.",
               source: "Stripe" }) });
         }
         break;

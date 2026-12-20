@@ -1,1 +1,9 @@
-{"description":"Drone Map Canada — marketplace for Transport Canada flight reviewers and RPAS training. Static front end + Vercel serverless API (api/).","name":"dronemapcanada","private":true,"type":"module"}
+{
+  "description": "Drone Map Canada \u2014 marketplace for Transport Canada flight reviewers and RPAS training. Static front end + Vercel serverless API (api/).",
+  "name": "dronemapcanada",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/pre-advertising.test.mjs"
+  }
+}

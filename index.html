@@ -2097,6 +2097,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const SB_LIVE = Boolean(SUPABASE_ANON_KEY && window.supabase);const SB_FAILED=!window.supabase;if(SB_FAILED){PROVIDERS=[];SERVICES=[];}
 let sb = null, sbUser = null, sbProfile = null, SB_READY = !SB_LIVE;
 if (SB_LIVE) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const authEmailRedirect=path=>"https://www.dronemapcanada.ca"+path;
 
 const fmtDuration = m => m >= 60 ? ((m/60) % 1 ? (m/60).toFixed(1).replace(/\.0$/,"") : m/60) + " hr" : m + " min";
 /* Duration picker: provider chooses their own time in hours + minutes,
@@ -2311,9 +2312,7 @@ async function sbLoadReviews(){
   try{
     const r=await sbApi("/api/claim-provider",{action:"list_reviews"});
     if(r&&Array.isArray(r.reviews)){DB.reviews=r.reviews.map(mapReviewRow);recomputeApprovedRatings();return;}
-  }catch(e){console.warn("Server reviews load failed, falling back",e);}
-  const {data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:false});
-  if(!error&&data){DB.reviews=data.map(mapReviewRow);recomputeApprovedRatings();}
+  }catch(e){console.warn("Server reviews load failed",e);}
 }
 /* Service display order: sort_order from the DB when present, with a
    per-provider local fallback so reordering works before the
@@ -3016,9 +3015,8 @@ function wireIncompleteOnboarding(){
         confirmLabel:p.verified?"Yes, unverify":"Yes, verify"}))return;
       btn.disabled=true;
       try{
-        const {error}=await sb.from("provider_profiles")
-          .update({verified:!p.verified}).eq("id",p.id);
-        if(error)throw error;
+        await sbApi("/api/claim-provider",{action:"priv_admin_provider_action",
+          provider_id:p.id,operation:p.verified?"unverify":"verify"});
         toast(p.verified?"Reviewer unverified.":"Reviewer verified. ✓");
         onboardingFetchedAt=0;await sbLoadProviderOnboarding(true);
         await sbLoadCatalog();render();
@@ -3146,22 +3144,7 @@ async function sbLoadUserData(){
       await sbLoadReviews();
       return;
     }
-  }catch(e){ console.warn("my-bookings failed, falling back to direct reads",e); }
-  try{
-    const [bk,po] = await Promise.all([
-      sb.from("bookings").select("id,service_id,service_title,provider_id,provider_user_id,provider_name,candidate_id,candidate_name,province,city,scheduled_date,scheduled_time,duration_min,subtotal_cents,tax_cents,tax_breakdown,platform_fee_cents,total_cents,status,paid_at,completed_at,tc_reference_number,candidate_confirmed,completion_date,completion_start_time,completion_end_time,completion_result,completion_notes,candidate_pilot_certificate_number,candidate_tc_account_number,dispute_reason,payout_released").order("scheduled_date",{ascending:false}),
-      sb.from("payouts").select("*").order("created_at",{ascending:false})]);
-    if(!bk.error && bk.data) DB.bookings = bk.data.map(mapBookingRow);
-    else if(bk.error) console.warn("Bookings load failed", bk.error);
-    if(!po.error && po.data) DB.payouts = po.data.map(mapPayoutRow);
-    else if(po.error){ /* legacy payouts may lack created_at: retry unordered */
-      console.warn("Payouts load failed, retrying unordered", po.error);
-      const retry = await sb.from("payouts").select("*");
-      if(!retry.error && retry.data) DB.payouts = retry.data.map(mapPayoutRow);
-      else console.warn("Payouts load failed", retry.error);
-    }
-    await sbLoadReviews(); /* RLS adds own / province / platform-admin reviews */
-  }catch(e){ console.warn("Bookings load failed", e); }
+  }catch(e){ console.warn("my-bookings failed",e); await sbLoadReviews(); }
 }
 async function sbApi(path, body){
   const {data} = await sb.auth.getSession();
@@ -3202,13 +3185,16 @@ function clearInviteHint(){
   try{localStorage.removeItem("dmc_invite");
       localStorage.removeItem("dmc_invite_token");}catch(e){}
 }
+async function sbLoadMe(){
+  const r=await sbApi("/api/claim-provider",{action:"priv_me"});
+  return r||{profile:null,provider:null,services:[]};
+}
 async function sbSyncProfile(){
   if(!SB_LIVE || !sbUser){ sbProfile=null; return; }
   let prof=null;
   for(let i=0;i<5 && !prof;i++){ /* profile row is created by DB trigger */
-    const {data,error} = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
-    if(error) console.warn("Profile load failed", error.message);
-    prof = data; if(!prof) await new Promise(r=>setTimeout(r,600));
+    try{prof=(await sbLoadMe()).profile;}catch(e){console.warn("Profile load failed",e.message);}
+    if(!prof) await new Promise(r=>setTimeout(r,600));
   }
   sbProfile = prof;
   /* Invite token carried through Google sign-in: claim it now
@@ -3223,8 +3209,8 @@ async function sbSyncProfile(){
      provider, candidate) + self-heal candidate-with-profile. */
   try{ const ci = await sbApi("/api/claim-invite",{});
     if(ci && ci.claimed){
-      const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
-      if(pr.data) sbProfile = pr.data;
+      const pr = await sbLoadMe().catch(()=>null);
+      if(pr&&pr.profile) sbProfile = pr.profile;
       if(!ci.already){
         clearInviteHint();
         if(ci.role==="platform_admin") toast("Welcome — you now have admin panel access.");
@@ -3243,8 +3229,8 @@ async function sbSyncProfile(){
         {action:"referral_claim",code:ref});
         localStorage.removeItem("dmc_ref");
         if(rc&&rc.referrer_name)toast("Welcome — referred by "+rc.referrer_name+". Your account type is Reviewer / provider.");
-        const pr=await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
-        if(pr.data)sbProfile=pr.data;
+        const pr=await sbLoadMe().catch(()=>null);
+        if(pr&&pr.profile)sbProfile=pr.profile;
       }catch(e){if(e.code==="unknown_code"||e.code==="invalid_code")
         localStorage.removeItem("dmc_ref");}}
   }catch(e){}
@@ -3254,33 +3240,22 @@ async function sbSyncProfile(){
        inv.email!==sbUser.email.toLowerCase())clearInviteHint();
   }catch(e){}
   /* Claim an admin-invited provider profile matching this email, if any. */
-  const ownCols="id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,service_areas,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at";
-  let {data:pp,error:ppErr} = await sb.from("provider_profiles").select(ownCols).eq("user_id",sbUser.id).maybeSingle();
-  if(ppErr&&/service_areas/.test(ppErr.message||""))
-    ({data:pp} = await sb.from("provider_profiles").select(ownCols.replace(",service_areas","")).eq("user_id",sbUser.id).maybeSingle());
+  let meData=await sbLoadMe().catch(()=>({profile:null,provider:null,services:[]}));
+  let pp=meData.provider||null;
   const needsBackfill = pp && SERVICES.some(s=>s.providerId===pp.id&&s.providerUserId!==sbUser.id);
   if(!pp || needsBackfill){
     try{ const res = await sbApi("/api/claim-provider",{});
       if(res && (res.claimed || res.backfilled)){ await sbLoadCatalog();
-        let again = await sb.from("provider_profiles").select(ownCols).eq("user_id",sbUser.id).maybeSingle();
-        if(again.error&&/service_areas/.test(again.error.message||""))
-          again = await sb.from("provider_profiles").select(ownCols.replace(",service_areas","")).eq("user_id",sbUser.id).maybeSingle();
-        pp = again.data;
-        const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
-        if(pr.data) sbProfile = pr.data;
+        meData=await sbLoadMe().catch(()=>meData);
+        pp=meData.provider||pp;
+        if(meData.profile) sbProfile = meData.profile;
         if(res.claimed && !res.already_linked) toast("Your reviewer profile has been linked to your account.");
       }
     }catch(e){ /* invited profile stays claimable on sign-up */ }
   }
   MY_PROVIDER = pp ? mapProviderRow(pp) : null;
-  MY_SERVICES = null;
-  if(pp){
-    try{ const {data:sv} = await sb.from("services").select("*")
-      .eq("provider_id",pp.id);
-      if(Array.isArray(sv)) MY_SERVICES = sv;
-    }catch(e){ /* My Dashboard still opens with the profile itself */ }
-    mergeMyProvider();
-  }
+  MY_SERVICES = pp && Array.isArray(meData.services) ? meData.services : null;
+  if(pp) mergeMyProvider();
   const email = (sbUser.email||"").toLowerCase();
   const name = (sbProfile && sbProfile.display_name) ||
     (sbUser.user_metadata && sbUser.user_metadata.display_name) || email;
@@ -3519,7 +3494,7 @@ function setSEO(title,description,path,opts){
   if(isFr&&typeof applyLanguage==="function")applyLanguage();
 }
 function routeSEO(parts){
-  const priv=["login","forgot-password","reset-password","booking-confirmed","review","bookings","onboarding","provider","admin","platform","account","messages"];
+  const priv=["login","forgot-password","reset-password","booking-confirmed","review","bookings","onboarding","provider","admin","platform","account","messages","unsubscribe"];
   const isPriv=priv.includes(parts[0])||(parts[0]==="hire-a-pilot"&&parts[1]==="profile")||(parts[0]==="register"&&location.search.length>1);
   if(isPriv)setSEO("Drone Map Canada","Drone Map Canada account page.","/"+parts.join("/"),{noindex:true});
 }
@@ -4631,7 +4606,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest('a[href^="/"]');
   if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
   const href=a.getAttribute("href");
-  if(!/^\/(?:$|\?|services\/|providers\/|faq$|help$|hire-a-pilot(?:\/|\?|$)|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
+  if(!/^\/(?:$|\?|services\/|providers\/|faq$|help$|hire-a-pilot(?:\/|\?|$)|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|unsubscribe(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
   e.preventDefault();
   if(_dmcDirty.size&&href!==location.pathname+location.search){
     confirmAction({title:"Leave without saving?",
@@ -4747,6 +4722,7 @@ function renderRoute(){
   if(parts[0]==="forgot-password")return viewAuth("forgot");
   if(parts[0]==="reset-password")return viewAuth("reset",params);
   if(parts[0]==="booking-confirmed")return viewBookingConfirmed(params);
+  if(parts[0]==="unsubscribe")return viewUnsubscribe(params);
   if(parts[0]==="review")return viewReviewLink(params);
   if(["bookings","onboarding","provider","admin","platform","account","messages"].includes(parts[0])){
     if(SB_LIVE&&!SB_READY){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Loading…</h3><p>Restoring your session.</p></div></div>';return;}
@@ -5772,7 +5748,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20cc"});
+      customAttribution:"Build 2026-12-20cd"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6119,12 +6095,12 @@ function viewService(id,params){
   <div class="sticky-book"><b>${priceLabel(s,p)}</b><button class="btn" id="stickyBook">Book this service</button></div>`;
   const payBtn=$("#payBtn");
   const bookingFormStartedAt=Date.now();
-  let turnstileToken="";
+  let turnstileToken="",turnstileWidgetId=null;
   if(!currentUser()&&SB_LIVE){
     fetch("/api/create-checkout?turnstile=1").then(r=>r.json()).then(cfg=>{
       if(!cfg||!cfg.site_key)return;
       const box=$("#turnstileBox");if(!box)return;
-      const renderWidget=()=>{try{window.turnstile.render(box,{sitekey:cfg.site_key,
+      const renderWidget=()=>{try{turnstileWidgetId=window.turnstile.render(box,{sitekey:cfg.site_key,action:"guest_checkout",
         callback:t=>{turnstileToken=t;},
         "expired-callback":()=>{turnstileToken="";},
         "error-callback":()=>{turnstileToken="";}});}catch(e){}};
@@ -6259,7 +6235,7 @@ function viewService(id,params){
           const {data,error}=await sb.auth.signUp({email:guestEmail,
             password:$("#guestPassword").value,
             options:{data:{display_name:guestName},
-                     emailRedirectTo:location.origin+location.pathname}});
+                     emailRedirectTo:authEmailRedirect(location.pathname)}});
           if(error&&!/already|registered|exists/i.test(error.message))throw error;
           if(data&&data.session){sbUser=data.user;await sbSyncProfile();}
           else toast("Account created — check your email to confirm. Your guest booking will link to it by email.");
@@ -6283,6 +6259,8 @@ function viewService(id,params){
         if(res.url){location.href=res.url;return;}
         throw new Error("checkout_unavailable");
       }catch(err){
+        turnstileToken="";
+        try{if(window.turnstile&&turnstileWidgetId!=null)window.turnstile.reset(turnstileWidgetId);}catch(e){}
         payBtn.disabled=false;payBtn.textContent=`Pay ${money(currentTax().totalCents)} & book`;
         toast(/verification check|verify this booking|Too many booking attempts|Bookings open up to|That date has passed/.test(err.message||"")?err.message:err.message==="guest_details_required"?"Enter your name and a valid email to book as a guest.":err.message==="candidate_phone_required"?"Enter a valid phone number so your reviewer can reach you.":err.message==="candidate_email_required"?"A valid email address is required to book.":err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
               /drone rental|registered owner|responsibility for damage/i.test(err.message||"")?err.message:err.message==="slot_taken"?"That slot is already booked. Pick another time.":err.message==="provider_unavailable"?"This reviewer is not available at that day/time. Pick a ticked day within their hours.":
@@ -6450,9 +6428,9 @@ function viewAuth(mode,params){
     if(!SB_LIVE)return toast("Confirmation email is available on the live site.");
     rc.disabled=true;const label=rc.textContent;let wait=60;
     try{const {error}=await sb.auth.resend({type:"signup",email,
-        options:{emailRedirectTo:location.origin+"/login"}});
+        options:{emailRedirectTo:authEmailRedirect("/login")}});
       if(error)throw error;
-      toast("Confirmation email resent to "+email+" — check your inbox and junk folder.",8000);
+      toast("If that email has an account waiting for confirmation, a confirmation email is on its way — check your inbox and junk folder.",8000);
     }catch(err){toast(err.message||"Could not resend confirmation email.",8000);}
     const tick=()=>{if(wait<=0){rc.disabled=false;rc.textContent=label;return;}
       rc.textContent="resend again in "+wait+"s";wait--;setTimeout(tick,1000);};
@@ -6486,8 +6464,8 @@ function viewAuth(mode,params){
           await sbSyncProfile();await sbLoadUserData();navigateTo("/"+homeRouteForRole());render();return;
         }
         if(mode==="forgot"){
-          const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/reset-password"});
-          if(error)throw error; toast("Reset link sent to "+email); return;
+          const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:authEmailRedirect("/reset-password")});
+          if(error)throw error; toast("If that email has an account, a reset link is on its way — check your inbox and junk folder.",8000); return;
         }
         if(mode==="register"&&inviteToken){
           /* Invite token = mailbox proof: pre-verified account,
@@ -6512,7 +6490,7 @@ function viewAuth(mode,params){
           if(reviewerIntent&&!inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:"provider",province:"",email}));sessionStorage.setItem("dmc_return","onboarding");}catch(e){}
           const {data,error}=await sb.auth.signUp({email,password:$("#aPw").value,
             options:{data:{display_name:$("#aName").value.trim()},
-                     emailRedirectTo:location.origin+location.pathname}});
+                     emailRedirectTo:authEmailRedirect(location.pathname)}});
           if(error)throw error;
           if(!data.session){toast("Account created — check your email (and junk folder) to confirm, then log in. No email? Use “resend confirmation email” on the login page.",10000);navigateTo("/login");return;}
           sbUser=data.user;
@@ -6822,6 +6800,30 @@ function viewReviewLink(params){
       btn.textContent="Review received ✓";
     }catch(e){btn.disabled=false;btn.textContent="Submit for screening";
       $("#rlMsg").textContent=e.message;}
+  });
+}
+function viewUnsubscribe(params){
+  const email=params.get("email")||"",token=params.get("token")||"";
+  setSEO("Unsubscribe — Drone Map Canada","Unsubscribe from Drone Map Canada invitation and reminder emails.","/unsubscribe",{noindex:true});
+  $("#app").innerHTML=`<div class="wrap page"><div class="empty" style="max-width:560px;margin:40px auto;text-align:center">
+    <h1 style="margin:8px 0">Unsubscribe</h1>
+    <p class="body" id="unsubStatus">Stop invitation and reminder emails${email?" to <b>"+esc(email)+"</b>":""}? Booking, receipt, payout, and account notices for bookings or accounts you use will still be sent.</p>
+    <div class="row-actions" style="justify-content:center">
+      <button class="btn" id="unsubBtn" type="button">Unsubscribe</button>
+      <a class="btn btn-ghost" href="/">Go home</a>
+    </div>
+  </div></div>`;
+  const btn=$("#unsubBtn");
+  if(btn)btn.addEventListener("click",async()=>{
+    btn.disabled=true;btn.textContent="Unsubscribing…";
+    try{
+      await sbApi("/api/claim-provider",{action:"email_unsubscribe",email,token});
+      $("#unsubStatus").textContent="You are unsubscribed from invitation and reminder emails.";
+      btn.textContent="Unsubscribed ✓";
+    }catch(e){
+      btn.disabled=false;btn.textContent="Unsubscribe";
+      $("#unsubStatus").textContent=e.message||"That unsubscribe link is not valid. Please write to admin@dronemapcanada.ca.";
+    }
   });
 }
 function viewBookingConfirmed(params){
@@ -7233,24 +7235,17 @@ function viewOnboarding(){
         const prov=$("#oProv").value,city=$("#oCity").value.trim();
         const coords=await geocodeCity(city,prov);
         const cert=$("#oCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";
-        let {data:prof,error}=await sb.from("provider_profiles").insert({
-          user_id:currentUser().id,display_name:$("#oName").value.trim(),province:prov,
-          city,lat:coords?coords.lat:null,lng:coords?coords.lng:null,bio:$("#oBio").value.trim()||null,
-          years_experience:yearsSince(+$("#oReviewerSince").value)||0,industry_since_year:+$("#oIndustrySince").value||null,reviewer_since_year:+$("#oReviewerSince").value||null,service_area:$("#oArea").value.trim()||null,
+        const created=await sbApi("/api/claim-provider",{action:"priv_provider_create",
+          display_name:$("#oName").value.trim(),province:prov,city,
+          lat:coords?coords.lat:null,lng:coords?coords.lng:null,
+          bio:$("#oBio").value.trim()||null,
+          years_experience:yearsSince(+$("#oReviewerSince").value)||0,
+          industry_since_year:+$("#oIndustrySince").value||null,
+          reviewer_since_year:+$("#oReviewerSince").value||null,
+          service_area:$("#oArea").value.trim()||null,
           pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
-          credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
-          availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))})
-          .select("*").single();
-        if(error&&/industry_since_year|reviewer_since_year/.test(error.message||"")){
-          const retry=await sb.from("provider_profiles").insert({
-            user_id:currentUser().id,display_name:$("#oName").value.trim(),province:prov,
-            city,lat:coords?coords.lat:null,lng:coords?coords.lng:null,bio:$("#oBio").value.trim()||null,
-            years_experience:yearsSince(+$("#oReviewerSince").value)||0,service_area:$("#oArea").value.trim()||null,
-            pilot_certificate:cert,roc_a_examiner:$("#oRoca").checked,
-            credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])],
-            availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}).select("*").single();
-          if(retry.error)throw retry.error;prof=retry.data;
-        }else if(error)throw error;
+          credentials:["Transport Canada Flight Reviewer",$("#oCert").value,...($("#oRoca").checked?["ROC-A Examiner"]:[])]});
+        const prof=created.provider;
         /* No services are created automatically: the provider adds
            the services they offer, at their own prices, in
            My Dashboard -> Services. */
@@ -7939,7 +7934,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20cc"});
+      customAttribution:"Build 2026-12-20cd"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -8343,16 +8338,15 @@ function viewStudio(params){
     p.rocAExaminer=on;
     p.credentials=[...(p.credentials||[]).filter(c=>c!=="ROC-A Examiner"),...(on?["ROC-A Examiner"]:[])];
     try{
-      if(SB_LIVE){const {error}=await sb.from("provider_profiles")
-        .update({roc_a_examiner:on,credentials:p.credentials}).eq("id",p.id);
-        if(error)throw error;}
+      if(SB_LIVE)await sbApi("/api/claim-provider",{action:"priv_provider_update",
+        provider_id:p.id,patch:{roc_a_examiner:on,credentials:p.credentials}});
       if(on&&rocSvc&&!rocSvc.available&&p.verified){
-        if(SB_LIVE){const {error}=await sb.from("services")
-          .update({is_active:true}).eq("id",rocSvc.id);if(error)throw error;}
+        if(SB_LIVE)await sbApi("/api/claim-provider",{action:"priv_service_update",
+          provider_id:p.id,service_id:rocSvc.id,is_active:true});
         rocSvc.available=true;}
       if(!on&&rocSvc&&rocSvc.available){
-        if(SB_LIVE){const {error}=await sb.from("services")
-          .update({is_active:false}).eq("id",rocSvc.id);if(error)throw error;}
+        if(SB_LIVE)await sbApi("/api/claim-provider",{action:"priv_service_update",
+          provider_id:p.id,service_id:rocSvc.id,is_active:false});
         rocSvc.available=false;}
     }catch(err){markSaveError("roca",err.message||"Couldn't save — please try again.");
       return toast(err.message||"ROC-A Examiner setting couldn't be saved.");}
@@ -8379,21 +8373,14 @@ function viewStudio(params){
       return toast("You already offer "+o.title+". Pause or delete the existing one first.");
     if(SB_LIVE){
       add.disabled=true;add.textContent="Adding…";
-      const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session","sfoc-prep":"training"};
-      /* services has no display_name column (that's provider_profiles) —
-         asking PostgREST to return it failed the whole insert. Return the
-         real service columns mapServiceRow needs. A paused copy of the
-         same offering is reactivated at the entered price, not duplicated. */
-      const svcCols="id,provider_id,provider_user_id,provider_name,title,description,includes,service_type,offering_key,price_cents,price_unit,duration_min,is_active,province,city,lat,lng,image_url,sort_order,rating,review_count";
-      const {data,error}=existingSvc
-        ? await sb.from("services").update({price_cents:Math.round(price*100),price_unit:unit,duration_min:durationMin,
-            title:o.title,description:o.desc,includes:o.includes,is_active:!!p.verified}).eq("id",existingSvc.id).select(svcCols).single()
-        : await sb.from("services").insert({
-            provider_id:p.id,provider_user_id:p.userId||currentUser().id,provider_name:p.name,
-            title:o.title,description:o.desc,includes:o.includes,service_type:typeMap[o.key],
-            offering_key:o.key,price_cents:Math.round(price*100),price_unit:unit,duration_min:durationMin,
-            is_active:!!p.verified,province:p.province,city:p.city,lat:p.lat,lng:p.lng}).select(svcCols).single();
-      if(error){add.disabled=false;add.textContent="Add service";
+      let data;
+      try{
+        const saved=await sbApi("/api/claim-provider",{action:"priv_service_save",
+          provider_id:p.id,service_id:existingSvc?existingSvc.id:null,
+          offering_key:o.key,description:o.desc,includes:o.includes,
+          price_cents:Math.round(price*100),price_unit:unit,duration_min:durationMin});
+        data=saved.service;
+      }catch(error){add.disabled=false;add.textContent="Add service";
         return toast("Service couldn't be added: "+error.message);}
       const byId={};PROVIDERS.forEach(x=>byId[x.id]=x);
       if(existingSvc)Object.assign(existingSvc,mapServiceRow(data,byId));
@@ -8405,8 +8392,7 @@ function viewStudio(params){
     }
     if(o.key==="roc-a"&&!p.rocAExaminer){p.rocAExaminer=true;
       if(!(p.credentials||[]).includes("ROC-A Examiner"))p.credentials=[...(p.credentials||[]),"ROC-A Examiner"];
-      if(SB_LIVE)await sb.from("provider_profiles")
-        .update({roc_a_examiner:true,credentials:p.credentials}).eq("id",p.id);}
+      /* Server sets ROC-A credential with the service save. */}
     saveDB();markSaved("addService");toast(p.verified?"Saved ✓ Service added at your price.":"Service added at your price — it stays paused until your profile is verified.");render();});
 
   /* Drag-to-reorder services by the grip handle (mouse + touch via
@@ -8421,9 +8407,10 @@ function viewStudio(params){
       localStorage.setItem("dmc-service-order",JSON.stringify([...ordered.map(x=>x.id),...rest]));}catch(e){}
     saveDB();
     if(SB_LIVE){let ok=true;
-      for(const x of ordered){const {error}=await sb.from("services")
-        .update({sort_order:x.sortOrder}).eq("id",x.id);if(error){ok=false;break;}}
-      toast(ok?"Saved ✓ Service order saved.":"Order saved on this device — it will apply everywhere once the sort_order update is run.");}
+      try{await sbApi("/api/claim-provider",{action:"priv_service_order",
+        provider_id:p.id,service_ids:ordered.map(x=>x.id)});}
+      catch(e){ok=false;}
+      toast(ok?"Saved ✓ Service order saved.":"Order saved on this device — please try Save order again.");}
     else toast("Service order saved.");
   };
   const svcList=$("#svcList");
@@ -8512,24 +8499,26 @@ function viewStudio(params){
         if(!(v>0))return toast("Enter a price above $0.");
         if(!(dur>0))return toast("Choose your own time — enter the hours and/or minutes this service takes.");
         if(dur>720)return toast("That duration is over 12 hours — please check the hours and minutes.");
-        if(SB_LIVE){const {error}=await sb.from("services")
-          .update({price_cents:Math.round(v*100),duration_min:dur}).eq("id",s.id);
-          if(error)return toast("Price couldn't be saved: "+error.message);}
+        if(SB_LIVE){try{await sbApi("/api/claim-provider",{action:"priv_service_update",
+          provider_id:p.id,service_id:s.id,price_cents:Math.round(v*100),duration_min:dur});}
+          catch(error){return toast("Price couldn't be saved: "+error.message);}}
         s.price=v;s.priceCents=Math.round(v*100);s.durationMin=dur;s.duration=fmtDuration(dur);saveDB();closeModal();
         markSaved("svcPrice");toast("Saved ✓ Price updated.");render();});
       return;}
     if(btn.dataset.svc==="toggle"){
       const next=!s.available;
       if(next&&!p.verified)return toast("Your profile is still being verified — services go live once the platform team verifies your credentials.",7000);
-      if(SB_LIVE){const {error}=await sb.from("services").update({is_active:next}).eq("id",s.id);
-        if(error)return toast("Couldn't update service: "+error.message);}
+      if(SB_LIVE){try{await sbApi("/api/claim-provider",{action:"priv_service_update",
+        provider_id:p.id,service_id:s.id,is_active:next});}
+        catch(error){return toast("Couldn't update service: "+error.message);}}
       s.available=next;saveDB();toast(next?"Service is live.":"Service paused — pilots can't book it.");render();return;}
     if(btn.dataset.svc==="delete"){
       if(!await confirmAction({title:"Delete "+s.title+"?",danger:true,
         body:"This removes the service from your profile. Existing bookings and records are not affected. To stop new bookings without deleting, use Pause instead.",
         confirmLabel:"Yes, delete service"}))return;
-      if(SB_LIVE){const {error}=await sb.from("services").delete().eq("id",s.id);
-        if(error)return toast("Service couldn't be deleted: "+error.message);}
+      if(SB_LIVE){try{await sbApi("/api/claim-provider",{action:"priv_service_update",
+        provider_id:p.id,service_id:s.id,operation:"delete"});}
+        catch(error){return toast("Service couldn't be deleted: "+error.message);}}
       SERVICES=SERVICES.filter(x=>x.id!==s.id);saveDB();toast("Service deleted.");render();}}));
   [0,1,2,3,4,5,6].forEach(i=>{const cb=$("#avOn"+i);if(cb)cb.addEventListener("change",()=>{
     if(cb.checked){const h=$("#avStart"+i+"Hours");if(h&&!readAvailTime("avStart"+i))h.focus();}
@@ -8643,14 +8632,14 @@ function viewStudio(params){
     if(p.chargeTaxes&&!p.taxNumber){markSaveError("profile","Enter your tax number to charge taxes.");return toast("Enter your tax number to charge taxes.");}
     SERVICES.filter(s=>s.providerId===p.id).forEach(s=>{s.city=p.city;s.lat=p.lat;s.lng=p.lng;});
     if(SB_LIVE){
-      let {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,lat:p.lat,lng:p.lng,
-        years_experience:p.years,industry_since_year:p.industrySince,
-        reviewer_since_year:p.reviewerSince,service_area:p.serviceArea,bio:p.bio,pilot_certificate:p.pilotCertificate,roc_a_examiner:!!p.rocAExaminer,credentials:p.credentials}).eq("id",p.id);
-      if(error&&/industry_since_year|reviewer_since_year/.test(error.message||""))
-        ({error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,lat:p.lat,lng:p.lng,
-          years_experience:p.years,service_area:p.serviceArea,bio:p.bio}).eq("id",p.id));
-      if(error)return toast(error.message);
-      await sb.from("services").update({city:p.city,lat:p.lat,lng:p.lng}).eq("provider_id",p.id);
+      try{await sbApi("/api/claim-provider",{action:"priv_provider_update",
+        provider_id:p.id,sync_services_location:true,patch:{
+          display_name:p.name,city:p.city,lat:p.lat,lng:p.lng,
+          years_experience:p.years,industry_since_year:p.industrySince,
+          reviewer_since_year:p.reviewerSince,service_area:p.serviceArea,
+          bio:p.bio,pilot_certificate:p.pilotCertificate,
+          roc_a_examiner:!!p.rocAExaminer,credentials:p.credentials}});}
+      catch(error){markSaveError("profile",error.message||"Profile couldn't be saved.");return toast(error.message||"Profile couldn't be saved.");}
       try{await sbApi("/api/claim-provider",{action:"provider_tax_update",provider_id:p.id,
         legal_name:p.legalName,tax_number:p.taxNumber,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates});}
       catch(e){markSaveError("profile",e.message||"Tax settings couldn't be saved. Please try again.");return toast(e.message||"Tax settings couldn't be saved. Please try again.");}
@@ -8667,6 +8656,7 @@ Object.assign(FR,{
 "Send an email invitation with a sign-up link to anyone in your province — a pilot (candidate), a reviewer, or a provincial admin for your province. Their role is applied automatically when they sign up with that email address. Provincial admins also get the secure bank-link setup email for their 25% share.":"Envoyez une invitation par courriel avec un lien d’inscription à toute personne de votre province — un pilote (candidat), un évaluateur ou un administrateur provincial pour votre province. Son rôle s’applique automatiquement lorsqu’il s’inscrit avec cette adresse courriel. Les administrateurs provinciaux reçoivent aussi le courriel sécurisé de liaison bancaire pour leur part de 25 %.",
 " This hands your province desk — including the 25% provincial share — over to them.":" Cela leur transfère votre bureau provincial, y compris la part provinciale de 25 %."});
 FR_PATTERNS.push([/^Invite to (.+)$/,"Inviter en $1"],[/^Records in (.+)$/,"Dossiers en $1"],[/\+(\d+) more areas?$/,"+$1 autres zones"]);
+Object.assign(FR,{"Unsubscribe":"Se désabonner","Go home":"Retour à l’accueil","Unsubscribing…":"Désabonnement…","Unsubscribed ✓":"Désabonné ✓","You are unsubscribed from invitation and reminder emails.":"Vous êtes désabonné des courriels d’invitation et de rappel."});
 Object.assign(FR,{"First name":"Prénom","Their first name":"Leur prénom","Company name (if applicable)":"Nom de l’entreprise (s’il y a lieu)","Their company name":"Le nom de leur entreprise","Enter their first name and/or company name — the invitation email will greet them personally.":"Entrez leur prénom et/ou le nom de leur entreprise — le courriel d’invitation les saluera personnellement.","Enter the recipient's first name and/or company name so the invitation can greet them personally.":"Entrez le prénom du destinataire et/ou le nom de son entreprise afin que l’invitation le salue personnellement."});
 Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entreprise pour les factures", "Legal / company name": "Nom légal / de l’entreprise", "Desk tax profile": "Profil fiscal du bureau", "Save desk tax profile": "Enregistrer le profil fiscal du bureau", "Desk tax profile saved.": "Profil fiscal du bureau enregistré.", "Enter the legal / company name that must appear on customer invoices to charge taxes.": "Entrez le nom légal / de l’entreprise qui doit figurer sur les factures des clients pour facturer des taxes.", "Enter the legal / company name for this desk's tax profile.": "Entrez le nom légal / de l’entreprise pour le profil fiscal de ce bureau.", "Supplier name on receipts": "Nom du fournisseur sur les reçus"});
 Object.assign(FR,{"Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.":"Les épingles sont placées sur la ville de chaque profil; un profil dont la ville ne peut pas encore être localisée n’a pas d’épingle plutôt qu’une mauvaise."});
@@ -9464,17 +9454,12 @@ function viewPlatform(params){
     if(ask&&!await confirmAction(ask))return;
     if(SB_LIVE){
       try{
-        if(btn.dataset.provAct==="verify"){
-          const {error}=await sb.from("provider_profiles").update({verified:!p.verified}).eq("id",p.id);
-          if(error)throw error;
-          if(!p.verified)await sb.from("services").update({is_active:true}).eq("provider_id",p.id);}
-        if(btn.dataset.provAct==="suspend"){
-          const {error}=await sb.from("provider_profiles").update({suspended:!p.suspended}).eq("id",p.id);
-          if(error)throw error;}
-        if(btn.dataset.provAct==="delete"){
-          const {error}=await sb.from("provider_profiles").delete().eq("id",p.id);
-          if(error)throw error;}
-        auditReport(btn.dataset.provAct==="verify"?(p.verified?"unverify_provider":"verify_provider"):btn.dataset.provAct==="suspend"?(p.suspended?"unsuspend_provider":"suspend_provider"):"delete_provider",p.name,p.city+", "+p.province);
+        const operation=btn.dataset.provAct==="verify"
+          ?(p.verified?"unverify":"verify")
+          :btn.dataset.provAct==="suspend"
+            ?(p.suspended?"unsuspend":"suspend"):"delete";
+        await sbApi("/api/claim-provider",{action:"priv_admin_provider_action",
+          provider_id:p.id,operation,activate_services:operation==="verify"});
         await sbLoadCatalog();render();
       }catch(err){toast(err.message||"Action failed.");}
       return;
@@ -9488,15 +9473,9 @@ function viewPlatform(params){
     const now=new Date().toISOString();
     const full={...patch,moderatedBy:currentUser()?currentUser().email:"",moderatedAt:now};
     if(SB_LIVE){
-      const dbPatch={moderated_by:currentUser().id,moderated_at:now};
-      if(patch.status)dbPatch.status=patch.status;
-      if(patch.comment!==undefined)dbPatch.comment=patch.comment||null;
-      if(patch.rating)dbPatch.rating=patch.rating;
-      const {error}=await sb.from("reviews").update(dbPatch).eq("id",r.id);
-      if(error){toast(/status|moderated|column/.test(error.message)
-        ?"Reviews are screened before they appear publicly."
-        :error.message);return false;}
-      auditReport("review_"+(patch.status||"edit"),r.providerName||r.id,(r.candidateName||"")+" "+(r.rating||"")+"-star");
+      try{await sbApi("/api/claim-provider",{action:"priv_review_moderate",
+        review_id:r.id,...patch});}
+      catch(error){toast(error.message||"Review couldn't be updated.");return false;}
       await sbLoadReviews();await sbLoadCatalog();
     }else{Object.assign(r,full);recomputeApprovedRatings();saveDB();}
     return true;

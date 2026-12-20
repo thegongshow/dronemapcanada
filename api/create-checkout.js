@@ -11,7 +11,7 @@
 // split later by release-payout). Returns { url } to redirect to Stripe.
 import crypto from "node:crypto";
 import { configured, notConfigured, db, requireUser, stripe, siteUrl } from "./_lib.js";
-import { guestBotCheck, turnstileSiteKey } from "./_bot.js";
+import { guestBotCheck, signedInBotCheck, turnstileConfigured, turnstileSiteKey } from "./_bot.js";
 import { rentalOf, rentalEligibleService, rentalChargeCents } from "./_rentals.js";
 import { handleSitemap } from "./_seo.js";
 
@@ -28,7 +28,8 @@ export default async function handler(req, res) {
   // Public Turnstile site key for the guest booking form (empty = the
   // invisible honeypot/rate-limit fallback is in use).
   if (req.method === "GET" && (req.query?.turnstile || req.url?.includes("turnstile=1")))
-    return res.status(200).json({ site_key: turnstileSiteKey() });
+    return res.status(200).json({ site_key: turnstileSiteKey(),
+      turnstile_enabled: turnstileConfigured() });
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
 
   const user = await requireUser(req);
@@ -73,11 +74,11 @@ export default async function handler(req, res) {
   // Bot protection for guest checkout (Turnstile when configured,
   // otherwise honeypot + timing + rate limits). Signed-in customers
   // are never challenged.
-  if (!user) {
-    const bot = await guestBotCheck(req, { email: guestEmail });
-    if (bot) return res.status(bot.status).json(
-      { error: bot.error, message: bot.message });
-  }
+  const bot = user
+    ? await signedInBotCheck(req, { email: user.email })
+    : await guestBotCheck(req, { email: guestEmail });
+  if (bot) return res.status(bot.status).json(
+    { error: bot.error, message: bot.message });
 
   try {
     let service = null;

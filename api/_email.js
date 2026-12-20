@@ -4,7 +4,7 @@
 // Env: RESEND_API_KEY, EMAIL_FROM (default below), SITE_URL.
 // Graceful no-op when RESEND_API_KEY is unset — callers never fail on email.
 import crypto from "node:crypto";
-import { env, siteUrl } from "./_lib.js";
+import { db, env, siteUrl } from "./_lib.js";
 import { splitBaseCents, platformFeeOf, splitBooking } from "./_fees.js";
 
 const TEAL = "#12355b", SIGNAL = "#0284c7", BG = "#0b1b2e",
@@ -40,8 +40,9 @@ function layout(title, bodyHtml, titleFr, bodyHtmlFr) {
   </div>
   <p style="color:${MUTED};font-size:12px;text-align:center;margin:20px 0 0">
     Drone Map Canada · <a href="${siteUrl()}" style="color:${TEAL}">dronemapcanada.ca</a><br>
-    <span lang="en-CA">Payments are held in escrow until your review is completed.</span><br>
-    <span lang="fr-CA">Les paiements sont conservés en fiducie jusqu'à la fin de votre revue.</span><br>
+    ${env("CASL_POSTAL_ADDRESS") ? `${esc(env("CASL_POSTAL_ADDRESS"))}<br>` : ""}
+    <span lang="en-CA">Payments are held through Stripe/platform until your review is completed.</span><br>
+    <span lang="fr-CA">Les paiements sont conservés par Stripe/la plateforme jusqu'à la fin de votre revue.</span><br>
     <span lang="en-CA">Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada.</span><br>
     <span lang="fr-CA">Drone Map Canada est une place de marché privée. Ce n'est pas Transports Canada et elle n'est ni affiliée à Transports Canada, ni approuvée ou cautionnée par celui-ci.</span><br>
     <span lang="en-CA">Questions? Reply to this email or write to admin@dronemapcanada.ca.</span><br>
@@ -56,19 +57,64 @@ const rows = (pairs) =>
     .map(([k, v]) => `<tr><td style="padding:8px 0;border-bottom:1px solid ${BORDER};color:${MUTED}">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid ${BORDER};text-align:right;font-weight:600">${esc(v)}</td></tr>`)
     .join("")}</table>`;
 
+const unsubscribeSecret = () =>
+  env("EMAIL_UNSUBSCRIBE_SECRET") || env("CRON_SECRET") ||
+  env("SUPABASE_SERVICE_ROLE_KEY");
+export function unsubscribeToken(email) {
+  return crypto.createHmac("sha256", unsubscribeSecret())
+    .update(String(email || "").trim().toLowerCase()).digest("hex");
+}
+export function verifyUnsubscribeToken(email, token) {
+  const expected = unsubscribeToken(email);
+  const given = String(token || "");
+  return given.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+export const unsubscribeUrl = (email) =>
+  `${siteUrl()}/unsubscribe?email=${encodeURIComponent(String(email).trim().toLowerCase())}` +
+  `&token=${unsubscribeToken(email)}`;
+const unsubscribeOneClickUrl = (email) =>
+  `${siteUrl()}/api/claim-provider?action=email_unsubscribe` +
+  `&email=${encodeURIComponent(String(email).trim().toLowerCase())}` +
+  `&token=${unsubscribeToken(email)}`;
+
 // Low-level send. Returns {sent} / {skipped} — never throws.
-export async function sendEmail({ to, subject, html, text, attachments, listUnsubscribe }) {
+// listUnsubscribe marks invite/referral/reminder mail: suppressed
+// addresses are skipped and a visible signed unsubscribe link is added.
+export async function sendEmail({ to, subject, html, text, attachments, listUnsubscribe, idempotencyKey }) {
   if (!emailConfigured() || !to) return { sent: false, skipped: "not_configured" };
   try {
+    if (listUnsubscribe) {
+      try {
+        const rows = await db(
+          `email_suppressions?email=eq.${encodeURIComponent(String(to).trim().toLowerCase())}&select=email`);
+        if (rows?.length) return { sent: false, skipped: "suppressed" };
+      } catch (e) {
+        // Pre-migration: table absent. Log loudly; advertising must
+        // wait until 2026-12-20-email-suppressions.sql has run.
+        console.error("email suppression check unavailable", e.message);
+      }
+      const url = unsubscribeUrl(to);
+      if (html && !html.includes("/unsubscribe?"))
+        html = html.replace("</body>",
+          `<p style="color:${MUTED};font-size:12px;text-align:center">` +
+          `<a href="${url}" style="color:${TEAL}">Unsubscribe from invitation and reminder emails</a> / ` +
+          `<a href="${url}" style="color:${TEAL}">Se désabonner des courriels d’invitation et de rappel</a></p></body>`);
+      if (text && !text.includes("/unsubscribe?"))
+        text += `\n\nUnsubscribe from invitation and reminder emails / Se désabonner des courriels d’invitation et de rappel: ${url}`;
+    }
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${env("RESEND_API_KEY")}`,
         "Content-Type": "application/json",
+        ...(idempotencyKey ? { "Idempotency-Key": String(idempotencyKey).slice(0, 256) } : {}),
       },
+      signal: AbortSignal.timeout(10000),
       body: JSON.stringify({ from: from(), to: [to], reply_to: replyTo(), subject, html, text,
         ...(listUnsubscribe ? { headers: {
-          "List-Unsubscribe": "<mailto:admin@dronemapcanada.ca?subject=Unsubscribe>" } } : {}),
+          "List-Unsubscribe": `<${unsubscribeOneClickUrl(to)}>, <mailto:admin@dronemapcanada.ca?subject=Unsubscribe>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
         ...(attachments?.length?{attachments}:{}) }),
     });
     if (!r.ok) {
@@ -93,7 +139,7 @@ export function welcomeProviderEmail({ name, city, province }) {
     <p><strong>Three steps left</strong> — your My Dashboard checklist walks you through each one, and you can leave and come back any time:</p>
     <ol style="line-height:1.7">
       <li><strong>Certificate:</strong> add your pilot certificate number and PDF in Mon tableau de bord → Profile (private — only you and the platform admin can see it) so we can verify you.</li>
-      <li><strong>Services &amp; availability:</strong> add the services you offer and set your own prices in My Dashboard → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price. Confirm your weekly availability days (preset Monday–Friday, 7 a.m.–7 p.m.).</li>
+      <li><strong>Services &amp; availability:</strong> add the services you offer and set your own prices in My Dashboard → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price. Enter your own weekly availability days and start/end times.</li>
       <li><strong>Payouts:</strong> link your bank through Stripe in My Dashboard → Overview → Payout setup so we can pay you (70% of each booking total, including 70% of any tax collected). Stripe will ask for identity details (name, date of birth, address) and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own needed, and you can pause and resume from the checklist.</li>
     </ol>
     <p>Charging GST/HST/PST? Add your legal name and tax number in Mon tableau de bord → Profile → Taxes.</p>
@@ -105,7 +151,7 @@ export function welcomeProviderEmail({ name, city, province }) {
     <p><strong>Plus que trois étapes</strong> — la liste de vérification de votre tableau de bord vous guide pour chacune, et vous pouvez partir et revenir en tout temps :</p>
     <ol style="line-height:1.7">
       <li><strong>Certificat :</strong> ajoutez votre numéro de certificat de pilote et le PDF dans Mon tableau de bord → Profil (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.</li>
-      <li><strong>Services et disponibilités :</strong> ajoutez les services que vous offrez et fixez vos propres prix dans Mon tableau de bord → Services — aucun service n’est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l’examen ROC-A à votre prix. Confirmez vos jours de disponibilité hebdomadaires (préréglés du lundi au vendredi, de 7 h à 19 h).</li>
+      <li><strong>Services et disponibilités :</strong> ajoutez les services que vous offrez et fixez vos propres prix dans Mon tableau de bord → Services — aucun service n’est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l’examen ROC-A à votre prix. Entrez vos propres jours et heures de disponibilité hebdomadaires.</li>
       <li><strong>Versements :</strong> liez votre compte bancaire par Stripe dans Mon tableau de bord → Aperçu → Configuration des versements afin que nous puissions vous payer (70 % du total de chaque réservation, y compris 70 % de toute taxe perçue). Stripe demandera vos renseignements d'identité (nom, date de naissance, adresse) et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel, avec pause et reprise possibles depuis la liste.</li>
     </ol>
     <p>Vous facturez la TPS, la TVH ou la TVP? Ajoutez votre nom légal et votre numéro de taxe dans Mon tableau de bord → Profil → Taxes.</p>

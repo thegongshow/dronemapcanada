@@ -14,7 +14,9 @@
 // on provider_user_id being populated; either drifting makes a real
 // booking invisible to the reviewer/province desk. No admin has to
 // "assign" a booking — it routes automatically by provider + province.
-import { configured, notConfigured, db, requireUser, stripe, isPlatformAdminEmail } from "./_lib.js";
+import crypto from "node:crypto";
+import { configured, notConfigured, db, requireUser, stripe, stripeGet } from "./_lib.js";
+import { splitBooking } from "./_fees.js";
 import { sendEmail, bookingReassignedEmail, disputeResolvedEmail } from "./_email.js";
 import { releaseOne } from "./_release.js";
 import { logAudit } from "./_audit.js";
@@ -81,24 +83,39 @@ export async function myBookings(req, res) {
     // see them. Province-desk-only viewers get bookings without them.
     // Flight-school submission info is stricter still: platform admin
     // only — stripped for candidates, reviewers and provincial admins.
+    const BOOKING_BASE = ["id","service_id","service_title","provider_id",
+      "provider_user_id","provider_name","candidate_id","candidate_name",
+      "province","city","scheduled_date","scheduled_time","duration_min",
+      "subtotal_cents","tax_cents","tax_breakdown","platform_fee_cents",
+      "total_cents","status","paid_at","completed_at","candidate_confirmed",
+      "completion_date","completion_start_time","completion_end_time",
+      "completion_result","payout_released","supplier_name","supplier_city",
+      "supplier_province","location_id","location_name","location_city",
+      "location_province","location_precision","drone_rental_selected",
+      "drone_rental_type","drone_rental_cents","drone_rental_unit",
+      "drone_rental_unit_cents","drone_rental_billed_hours","created_at"];
+    const BOOKING_PRIVATE = ["candidate_email","candidate_phone","notes",
+      "aircraft","tc_reference_number","completion_notes",
+      "candidate_pilot_certificate_number","candidate_tc_account_number",
+      "pilot_certificate_number","tc_account_number","dispute_reason",
+      "location_address","location_notes","drone_rental_notes",
+      "supplier_tax_number"];
+    const pick = (row, fields) => Object.fromEntries(
+      fields.filter((f) => f in row).map((f) => [f, row[f]]));
     bookings = bookings.map((b) => {
       const assignedReviewer = b.provider_user_id === user.id ||
         providerIds.includes(b.provider_id);
       const ownBooking = b.candidate_id === user.id ||
         (email && String(b.candidate_email || "").toLowerCase() === email);
-      let safe = b;
-      if (!isPlatform) {
-        const { completion_school_id: _sid, completion_school_name: _sn,
-          ...rest } = safe;
-        safe = rest;
-      }
-      if (isPlatform || assignedReviewer || ownBooking) return safe;
-      const { candidate_email: _e, candidate_phone: _p, notes: _n,
-        pilot_certificate_number: _pc, tc_account_number: _tc,
-        completion_notes: _cn, dispute_reason: _dr,
-        stripe_session_id: _ss, stripe_payment_intent_id: _pi,
-        ...stripped } = safe;
-      return stripped;
+      const fields = [...BOOKING_BASE];
+      if (isPlatform || assignedReviewer || ownBooking)
+        fields.push(...BOOKING_PRIVATE);
+      if (isPlatform)
+        fields.push("completion_school_id","completion_school_name",
+          "stripe_checkout_session_id","stripe_payment_intent_id",
+          "stripe_charge_id","dispute_resolution","dispute_refund_cents",
+          "stripe_refund_id","completion_submitted_by");
+      return pick(b, fields);
     });
 
     // Self-heal: bookings for my provider profile that predate the claim
@@ -117,11 +134,16 @@ export async function myBookings(req, res) {
     // fetch and scope in JS (table is small; service role only here).
     const allPayouts = await db(`payouts?select=*`).catch(() => []);
     const bookingIds = new Set(bookings.map((b) => b.id));
+    const PAYOUT_BASE = ["id","booking_id","provider_id","provider_user_id",
+      "provider_name","province","province_code","gross_cents",
+      "provider_cents","admin_cents","platform_cents","amount_cents",
+      "amount","status","paid_at","released_at","created_at"];
     const payouts = (allPayouts || []).filter((p) =>
       isPlatform ||
       p.provider_user_id === user.id ||
       providerIds.includes(p.provider_id) ||
-      provinceCodes.includes(p.province || p.province_code));
+      provinceCodes.includes(p.province || p.province_code))
+      .map((p) => isPlatform ? p : pick(p, PAYOUT_BASE));
 
     return res.status(200).json({
       bookings, payouts,
@@ -339,9 +361,10 @@ export async function adminResolveDispute(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
   const user = await requireUser(req);
   if (!user?.id) return res.status(401).json({ error: "sign_in_required" });
+  let claimedBookingId = null, claimToken = null;
   try {
     const [profile] = await db(`profiles?id=eq.${user.id}&select=role`);
-    if (profile?.role !== "platform_admin" && !isPlatformAdminEmail(user.email))
+    if (profile?.role !== "platform_admin")
       return res.status(403).json({ error: "platform_admin_only" });
     const bookingId = String(req.body?.booking_id || "");
     const resolution = String(req.body?.resolution || "");
@@ -353,33 +376,101 @@ export async function adminResolveDispute(req, res) {
     if (booking.status !== "disputed")
       return res.status(400).json({ error: "not_disputed",
         message: `This booking is ${booking.status}, not disputed.` });
+    if (["stripe_chargeback", "stripe_refund_after_completion"]
+        .includes(booking.dispute_reason))
+      return res.status(409).json({ error: "stripe_dispute_manual",
+        message: "This dispute came from Stripe. Handle evidence/refund state in Stripe; releasing or refunding here could double-pay or double-refund." });
     const [payout] = await db(`payouts?booking_id=eq.${bookingId}&select=*`)
       .catch(() => []);
     const now = new Date().toISOString();
-    let refund = null, release = null;
+    let refund = null, release = null, refundCentsOut = null;
+
+    // Claim before touching Stripe so two admins / double clicks cannot
+    // race different resolutions. A stale claim (>10 min) can be taken
+    // over only by matching its exact token.
+    claimToken = `processing:${crypto.randomUUID()}`;
+    const stale = booking.dispute_resolution?.startsWith("processing:") &&
+      booking.dispute_resolved_at &&
+      Date.now() - Date.parse(booking.dispute_resolved_at) > 10 * 60 * 1000;
+    const claimFilter = stale
+      ? `&dispute_resolution=eq.${encodeURIComponent(booking.dispute_resolution)}`
+      : "&dispute_resolution=is.null";
+    if (booking.dispute_resolution?.startsWith("processing:") && !stale)
+      return res.status(409).json({ error: "resolution_in_progress",
+        message: "Another dispute resolution is already in progress for this booking." });
+    const claimed = await db(
+      `bookings?id=eq.${bookingId}&status=eq.disputed${claimFilter}`,
+      { method: "PATCH", prefer: "return=representation",
+        body: { dispute_resolution: claimToken, dispute_resolved_at: now } });
+    if (!claimed?.length)
+      return res.status(409).json({ error: "resolution_in_progress",
+        message: "Another dispute resolution is already in progress for this booking." });
+    claimedBookingId = bookingId;
+    const clearClaim = async () => {
+      await db(`bookings?id=eq.${bookingId}` +
+        `&dispute_resolution=eq.${encodeURIComponent(claimToken)}`,
+        { method: "PATCH", body: { dispute_resolution: null } }).catch(() => {});
+      claimedBookingId = null;
+    };
+
+    const patchBookingFinal = async (body) => {
+      const rows = await db(
+        `bookings?id=eq.${bookingId}&status=eq.disputed` +
+        `&dispute_resolution=eq.${encodeURIComponent(claimToken)}`,
+        { method: "PATCH", prefer: "return=representation", body });
+      if (!rows?.length) throw new Error("booking_resolution_state_changed");
+      claimedBookingId = null;
+      return rows[0];
+    };
+    const patchPayout = async (bodies) => {
+      if (!payout?.id) return;
+      let lastError = null;
+      for (const body of bodies) {
+        try {
+          const rows = await db(`payouts?id=eq.${payout.id}`,
+            { method: "PATCH", prefer: "return=representation", body });
+          if (rows?.length) return;
+          lastError = new Error("payout_row_not_updated");
+        } catch (e) { lastError = e; }
+      }
+      throw lastError || new Error("payout_update_failed");
+    };
 
     if (resolution === "refund") {
       const total = Number(booking.total_cents || 0);
-      const refundCents = req.body?.refund_cents == null
-        ? total : Math.round(Number(req.body.refund_cents));
-      if (!total || !Number.isFinite(refundCents) ||
-          refundCents <= 0 || refundCents > total)
-        return res.status(400).json({ error: "bad_refund_amount",
-          message: "Refund must be between $0.01 and the booking total." });
-      if (!booking.stripe_payment_intent_id)
+      if (!booking.stripe_payment_intent_id) {
+        await clearClaim();
         return res.status(400).json({ error: "no_payment_intent",
           message: "No Stripe payment is recorded for this booking, so it cannot be refunded here. Check Stripe manually." });
+      }
+      let priorRefunded = Math.max(0, Number(booking.dispute_refund_cents || 0));
+      try {
+        const pi = await stripeGet(
+          `payment_intents/${encodeURIComponent(booking.stripe_payment_intent_id)}`);
+        const charge = pi.latest_charge;
+        if (charge && typeof charge === "object")
+          priorRefunded = Math.max(priorRefunded,
+            Number(charge.amount_refunded || 0));
+      } catch (e) {
+        console.warn("prior refund lookup failed", e.message);
+      }
+      const remaining = Math.max(0, total - priorRefunded);
+      const refundCents = req.body?.refund_cents == null
+        ? remaining : Math.round(Number(req.body.refund_cents));
+      if (!total || !remaining || !Number.isFinite(refundCents) ||
+          refundCents <= 0 || refundCents > remaining)
+        { await clearClaim(); return res.status(400).json({ error: "bad_refund_amount",
+          message: `Refund must be between $0.01 and the remaining $${(remaining / 100).toFixed(2)}.` }); }
+      const cumulative = priorRefunded + refundCents;
+      const full = cumulative >= total;
       const transfers = [
         ["provider", payout?.provider_transfer_id || payout?.stripe_transfer_id,
           payout?.provider_cents],
         ["province", payout?.admin_transfer_id, payout?.admin_cents],
       ].filter(([, id]) => id);
-      if (transfers.length && refundCents < total)
-        return res.status(400).json({ error: "partial_after_release",
-          message: "Payout transfers already went out, so a partial refund needs manual handling in Stripe. A full refund here reverses the transfers first." });
-      // Reverse released transfers before refunding the charge, so the
-      // platform is not left funding both sides. A failed reversal
-      // stops the refund with the real Stripe error.
+      if (transfers.length && !full)
+        { await clearClaim(); return res.status(400).json({ error: "partial_after_release",
+          message: "Payout transfers already went out, so a partial refund needs manual handling in Stripe. A full refund here reverses the transfers first." }); }
       for (const [share, transferId, cents] of transfers) {
         await stripe(`transfers/${encodeURIComponent(transferId)}/reversals`,
           { ...(cents > 0 ? { amount: cents } : {}),
@@ -391,75 +482,86 @@ export async function adminResolveDispute(req, res) {
           amount: refundCents,
           reason: "requested_by_customer",
           metadata: { booking_id: bookingId, resolution: "dispute_refund" } },
-        { idempotencyKey: `dispute_${bookingId}_refund_${refundCents}` });
-      const full = refundCents >= total;
+        { idempotencyKey: `dispute_${bookingId}_refund_${cumulative}` });
       const refundNext = full ? "cancelled"
         : (booking.completion_date && booking.completion_result
           ? "completed" : "scheduled");
-      for (const body of [
-        { status: refundNext,
-          dispute_resolved_at: now, dispute_resolution: "refund",
-          dispute_refund_cents: refundCents, stripe_refund_id: refund.id },
-        { status: refundNext },
-      ]) {
-        try {
-          await db(`bookings?id=eq.${bookingId}&status=eq.disputed`,
-            { method: "PATCH", body }); break;
-        } catch (e) { console.warn("dispute refund booking patch fallback:", e.message); }
-      }
-      if (payout?.id && full) {
-        for (const body of [{ status: "refunded" }, { status: "failed" }]) {
-          try {
-            await db(`payouts?id=eq.${payout.id}`, { method: "PATCH", body });
-            break;
-          } catch (e) { console.warn("dispute refund payout patch fallback:", e.message); }
+      const split = splitBooking({ ...booking, dispute_refund_cents: cumulative });
+      if (payout?.id) {
+        if (full) {
+          await patchPayout([
+            { status: "refunded", gross_cents: 0, provider_cents: 0,
+              admin_cents: 0, platform_cents: 0 },
+            { status: "refunded" }, { status: "failed" }]);
+        } else {
+          await patchPayout([
+            { status: "partially_refunded", gross_cents: split.grossCents,
+              provider_cents: split.providerCents,
+              admin_cents: split.provinceCents,
+              platform_cents: split.platformCents },
+            { status: "pending", gross_cents: split.grossCents,
+              provider_cents: split.providerCents,
+              admin_cents: split.provinceCents,
+              platform_cents: split.platformCents }]);
         }
       }
+      await patchBookingFinal({
+        status: refundNext, dispute_reason: null,
+        dispute_resolved_at: now, dispute_resolution: "refund",
+        dispute_refund_cents: cumulative, stripe_refund_id: refund.id });
       booking.status = refundNext;
+      booking.dispute_refund_cents = cumulative;
+      refundCentsOut = refundCents;
       await logAudit({ user, province: booking.province,
         action: "resolve_dispute_refund", target: bookingId,
-        details: `${refundCents} cents refunded${transfers.length ? ", transfers reversed" : ""}${note ? " — " + note : ""}` });
-      var refundCentsOut = refundCents;
+        details: `${refundCents} cents refunded (${cumulative} cumulative)${transfers.length ? ", transfers reversed" : ""}${note ? " — " + note : ""}` });
     } else {
       const completed = Boolean(booking.completion_date &&
         booking.completion_result);
       const next = completed ? "completed" : "scheduled";
-      for (const body of [
-        { status: next, dispute_resolved_at: now,
-          dispute_resolution: "release" },
-        { status: next },
-      ]) {
-        try {
-          await db(`bookings?id=eq.${bookingId}&status=eq.disputed`,
-            { method: "PATCH", body }); break;
-        } catch (e) { console.warn("dispute release booking patch fallback:", e.message); }
-      }
+      await patchBookingFinal({
+        status: next, dispute_reason: null,
+        dispute_resolved_at: now, dispute_resolution: "release" });
       booking.status = next;
       if (completed && payout?.id) release = await releaseOne(payout, user.id);
       await logAudit({ user, province: booking.province,
         action: "resolve_dispute_release", target: bookingId,
-        details: `returned to ${next}${note ? " — " + note : ""}` });
+        details: `returned to ${next}${release?.skipped ? `; payout skipped: ${release.skipped}` : ""}${note ? " — " + note : ""}` });
     }
 
     const notice = disputeResolvedEmail({ booking, resolution,
-      refundCents: typeof refundCentsOut !== "undefined" ? refundCentsOut : 0,
-      note });
-    if (booking.candidate_email)
-      await sendEmail({ to: booking.candidate_email, ...notice })
-        .catch((e) => console.warn("dispute resolved candidate email skipped:", e.message));
+      refundCents: refundCentsOut || 0, note });
+    const notices = [];
+    if (booking.candidate_email) {
+      const sent = await sendEmail({ to: booking.candidate_email, ...notice })
+        .catch((e) => ({ sent: false, error: e.message }));
+      notices.push({ audience: "candidate", sent: Boolean(sent?.sent) });
+    }
     try {
       const providerEmail = booking.provider_user_id
         ? (await db(`profiles?id=eq.${booking.provider_user_id}&select=email`))[0]?.email
         : null;
-      if (providerEmail) await sendEmail({ to: providerEmail, ...notice });
-    } catch (e) { console.warn("dispute resolved provider email skipped:", e.message); }
+      if (providerEmail) {
+        const sent = await sendEmail({ to: providerEmail, ...notice });
+        notices.push({ audience: "provider", sent: Boolean(sent?.sent) });
+      }
+    } catch (e) {
+      console.warn("dispute resolved provider email skipped:", e.message);
+      notices.push({ audience: "provider", sent: false });
+    }
 
     return res.status(200).json({ ok: true, booking_id: bookingId,
       resolution, status: booking.status,
-      refund_id: refund?.id || null,
-      refund_cents: typeof refundCentsOut !== "undefined" ? refundCentsOut : null,
-      payout_release: release });
+      refund_id: refund?.id || null, refund_cents: refundCentsOut,
+      cumulative_refund_cents: booking.dispute_refund_cents || null,
+      payout_release: release, notices });
   } catch (e) {
+    if (claimedBookingId && claimToken) {
+      await db(`bookings?id=eq.${claimedBookingId}` +
+        `&dispute_resolution=eq.${encodeURIComponent(claimToken)}`,
+        { method: "PATCH", body: { dispute_resolution: null } })
+        .catch(() => {});
+    }
     console.error(e);
     return res.status(500).json({ error: "resolve_dispute_failed",
       message: `The dispute could not be resolved: ${e.message}` });

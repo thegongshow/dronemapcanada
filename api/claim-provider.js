@@ -11,7 +11,7 @@
 //     platform_admin. Only unclaimed profiles are ever taken, and a
 //     name match must be unambiguous.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
-import { sendEmail, welcomeProviderEmail } from "./_email.js";
+import { sendEmail, welcomeProviderEmail, verifyUnsubscribeToken } from "./_email.js";
 import { emailPayoutSetup, refreshOnboardingStatus, fetchConnectStatus } from "./_connect.js";
 import { myBookings, adminClearBookings, adminReassignBooking, adminResolveDispute } from "./_bookings.js";
 import { deleteAccount, adminRemoveAccount, adminRemoveInvite } from "./_account.js";
@@ -24,6 +24,7 @@ import { handleReferrals } from "./_referrals.js";
 import { handlePilots } from "./_pilots.js";
 import { handleLocations } from "./_locations.js";
 import { handleRentals } from "./_rentals.js";
+import { handlePrivacy } from "./_privacy.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
   confirmAvailability, saveAvailability } from "./_onboarding.js";
@@ -825,6 +826,25 @@ export default async function handler(req, res) {
     catch (e) { console.error("pilot action failed", e);
       return res.status(500).json({ error: "pilot_failed" }); }
   }
+  if (req.body?.action === "email_unsubscribe" ||
+      req.query?.action === "email_unsubscribe") {
+    const email = String(req.body?.email || req.query?.email || "")
+      .trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
+        !verifyUnsubscribeToken(email, req.body?.token || req.query?.token))
+      return res.status(400).json({ error: "invalid_unsubscribe_link",
+        message: "That unsubscribe link is not valid. Please use the link in the email, or write to admin@dronemapcanada.ca." });
+    try {
+      await db("email_suppressions", { method: "POST",
+        body: { email, source: "email_link" },
+        prefer: "resolution=ignore-duplicates" });
+      return res.status(200).json({ ok: true, unsubscribed: true });
+    } catch (e) {
+      console.error("unsubscribe failed", e);
+      return res.status(501).json({ error: "unsubscribe_not_ready",
+        message: "Unsubscribe is not switched on yet — please write to admin@dronemapcanada.ca and we will remove you." });
+    }
+  }
   if (req.body?.action === "submit_review_link") {
     try { return await submitReviewByLink(req, res); }
     catch (e) { console.error("review link submit failed", e);
@@ -850,6 +870,8 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "review_delete_failed",
         message: "That review could not be removed — please try again." }); }
   }
+  if (String(req.body?.action || "").startsWith("priv_"))
+    return handlePrivacy(req, res, user);
   if (req.body?.action === "my_bookings") return myBookings(req, res);
   // Tax settings live behind the server: tax_number is not readable
   // through the public catalogue (column-level grants), so My Dashboard
