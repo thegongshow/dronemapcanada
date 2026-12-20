@@ -1924,12 +1924,13 @@ const CHECKLIST_STEPS={
   payouts:{title:"Set up payouts (Stripe)",desc:"Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.",cta:"Set up payouts"},
 };
 function onboardingChecklistHTML(){
-  return `<div class="panel" id="onboardChecklist" style="margin-bottom:18px">
+  return `<div class="panel" id="onboardChecklist" style="margin-bottom:18px;min-height:min(520px,75vh)">
     <h3 style="margin-bottom:6px">Getting set up as a reviewer</h3>
     <p class="fine">Loading your checklist…</p></div>`;
 }
 function renderChecklistInto(el,st,forceShow){
   if(!el)return;
+  el.style.minHeight="";
   if(!st||(!st.is_provider_path&&!forceShow)){el.remove();return;}
   const next=st.next_step;
   const stepNo=next?st.current_step:st.total_steps;
@@ -1964,6 +1965,7 @@ function renderChecklistInto(el,st,forceShow){
 }
 async function wireOnboardingChecklist(forceShow){
   const el=document.querySelector("#onboardChecklist");if(!el)return;
+  if(MY_ONBOARDING)renderChecklistInto(el,MY_ONBOARDING,forceShow);
   const st=await loadMyOnboarding(true);
   renderChecklistInto(el,st,forceShow);applyLanguage();
 }
@@ -2970,10 +2972,16 @@ function canonicalizeHashRoute(){
   }
   return false;
 }
+let _scrollTopOnce=false;
 function navigateTo(path,replace){
   const target=path&&path.startsWith("/")?path:"/"+(path||"");
   if(location.pathname+location.search===target){render();return;}
+  const pathChanged=target.split("?")[0]!==location.pathname;
   if(replace)history.replaceState(null,"",target);else history.pushState(null,"",target);
+  /* Genuine navigation to a different page starts at the top, once.
+     Same-page changes (tabs, filters, ?focus=) preserve scroll;
+     a focus CTA then scrolls to its target itself. */
+  if(pathChanged&&!_scrollToTraining)_scrollTopOnce=true;
   render();
 }
 function parseRoute(){
@@ -2990,7 +2998,9 @@ document.addEventListener("click",e=>{
   if(!/^\/(?:$|\?|services\/|providers\/|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
   e.preventDefault();navigateTo(href);
 });
-window.addEventListener("popstate",render);
+window.addEventListener("popstate",()=>{
+  const url=location.pathname+location.search;
+  _preserveScrollY=_backendScroll[url]||0;render();});
 let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
 let _mapMarkers=[],_mapTooltipEl=null,_mapToggleEl=null,_mapGen=0,
     _mapUserMoved=false,_mapBaseMode="satellite",_mapLabelOriginals={},
@@ -3023,11 +3033,19 @@ function destroyMap(){
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 function render(){
   const path=location.pathname,url=path+location.search;
-  const sameBackend=BACKEND_PATHS.has(path)&&_lastRenderPath===path;
+  /* Default: preserve the reader's exact scroll position across
+     every re-render (auth restore, async data loads, saves, tab
+     switches, language toggle). Scroll to top ONLY when
+     navigateTo flagged a genuine page change. Previously any
+     re-render on a public page, or a backend render whose last
+     path differed, forced scrollTo(0,0) three times — the
+     auto-scroll-to-top Robin reported. */
   let keepY=_preserveScrollY;
-  if(keepY==null&&sameBackend)
-    keepY=url===_lastRenderUrl?Math.max(window.scrollY,_backendScroll[url]||0):window.scrollY;
-  const toTraining=_scrollToTraining;
+  if(keepY==null)keepY=_scrollTopOnce?null:
+    (url===_lastRenderUrl
+      ?Math.max(window.scrollY,_backendScroll[url]||0)
+      :window.scrollY);
+  _scrollTopOnce=false;
   _preserveScrollY=keepY;
   const r=renderRoute();
   if(location.pathname===path){
@@ -3035,10 +3053,12 @@ function render(){
     if(keepY!=null){
       _backendScroll[url]=keepY;
       _scrollGuard={url,y:keepY,until:Date.now()+400};
-      window.scrollTo(0,keepY);
-      requestAnimationFrame(()=>{if(location.pathname===path)window.scrollTo(0,keepY);});
-    }else if(!toTraining){
-      window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));setTimeout(()=>window.scrollTo(0,0),50);
+      if(Math.abs(window.scrollY-keepY)>1)window.scrollTo(0,keepY);
+      requestAnimationFrame(()=>{
+        if(location.pathname===path&&Math.abs(window.scrollY-keepY)>1)
+          window.scrollTo(0,keepY);});
+    }else{
+      window.scrollTo(0,0);
     }
   }
   return r;
@@ -3048,8 +3068,7 @@ function renderRoute(){
   if(typeof SB_FAILED!=="undefined"&&SB_FAILED){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Couldn’t load Drone Map Canada</h3><p>Please check your connection and refresh. Booking is unavailable until the site loads fully.</p><button class="btn" onclick="location.reload()">Refresh</button></div></div>';return;}
   if(isAuthCallback()){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Signing you in…</h3><p>One moment while we finish your Google sign-in.</p></div></div>';return;}
   const {parts,params}=parseRoute();
-  const keepY=_preserveScrollY;_preserveScrollY=null;
-  if(keepY==null)window.scrollTo(0,0);/* else render() restores keepY after the DOM swap */
+  _preserveScrollY=null;/* render() owns all scroll positioning */
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||((parts[0]==="login"||parts[0]==="account")&&a.dataset.nav==="account")));
   if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
@@ -3613,7 +3632,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20f"});
+      customAttribution:"Build 2026-12-20g"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4653,11 +4672,10 @@ function viewOnboarding(){
      form sits below the checklist, so scroll to it and focus the
      first empty field — otherwise the button looks dead. */
   if(new URLSearchParams(location.search).get("focus")==="profile"){
-    setTimeout(()=>{const form=$("#onboardForm");if(!form)return;
-      form.scrollIntoView({behavior:"smooth",block:"start"});
+    requestAnimationFrame(()=>{const form=$("#onboardForm");if(!form)return;
+      form.scrollIntoView({behavior:"auto",block:"start"});
       const target=$("#oName").value.trim()?$("#oCity"):$("#oName");
-      setTimeout(()=>{try{target.focus({preventScroll:true});}catch(e){}},450);
-    },500);}
+      try{target.focus({preventScroll:true});}catch(e){}});}
   $("#oProv").addEventListener("change",()=>{
     if(SB_LIVE)sbApi("/api/claim-provider",
       {action:"provider_onboarding_start",source:"onboarding",
