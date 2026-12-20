@@ -22,15 +22,15 @@
 <meta property="og:title" content="Drone Map Canada | Transport Canada Flight Reviewers &amp; RPAS Training">
 <meta property="og:description" content="Find verified Canadian drone flight reviewers on the map, book a time, and pay securely with escrow protection. Guest booking available — account optional.">
 <meta property="og:url" content="https://www.dronemapcanada.ca/">
-<meta property="og:image" content="https://www.dronemapcanada.ca/logo.png?v=20261220av">
-<meta property="og:image:alt" content="Drone Map Canada compass logo with drone and maple leaf">
-<meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="384">
-<meta property="og:image:height" content="384">
+<meta property="og:image" content="https://www.dronemapcanada.ca/og-share.svg?v=20261220ce">
+<meta property="og:image:alt" content="Drone Map Canada — flight reviewers and RPAS training across Canada">
+<meta property="og:image:type" content="image/svg+xml">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Drone Map Canada | Flight Reviewers &amp; RPAS Training">
 <meta name="twitter:description" content="Book Advanced and Level 1 Complex flight reviews, ROC-A exams and RPAS prep training with verified Canadian reviewers.">
-<meta name="twitter:image" content="https://www.dronemapcanada.ca/logo.png?v=20261220av">
+<meta name="twitter:image" content="https://www.dronemapcanada.ca/og-share.svg?v=20261220ce">
 <meta name="geo.region" content="CA">
 <meta name="geo.placename" content="Canada">
 <script type="application/ld+json">
@@ -615,6 +615,7 @@ footer ul a:hover{color:#ffffff}
 .hero{min-height:calc(100svh - 72px);display:flex;flex-direction:column;padding-bottom:28px}
 .hero-grid{flex:1;align-content:center;width:100%}
 .hero .search-card{margin-top:28px}
+:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 </style>
 <style>.map-loading{display:grid;place-items:center;height:100%;color:var(--muted);font-weight:700}.map-toggle{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 10px 28px -12px rgba(15,34,36,.35);backdrop-filter:blur(8px);font-family:inherit}.map-toggle button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 13px;font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.map-toggle button.active{background:var(--teal);color:#f6f9f7}.mapboxgl-ctrl-top-right{z-index:4}.map-toggle{position:relative;z-index:1001}.mapboxgl-ctrl-group{border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 8px 22px -10px rgba(15,34,36,.35)}.mapboxgl-ctrl-group button{width:32px;height:32px;color:#10233a}.mapboxgl-ctrl-attrib{font-size:10px;background:rgba(255,255,255,.82);color:#64748b;padding:2px 7px}@media(max-width:640px){.mapboxgl-ctrl-top-right{margin-top:0}}body{letter-spacing:.01em}.card,.panel{box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 18px;box-shadow:0 6px 24px rgba(15,34,36,.06)}.filter-bar .field{flex:1 1 180px}.filter-bar label{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}.filter-bar select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit}.filter-bar .clear-filters{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer}.find-me[disabled]{opacity:.65;cursor:wait}
 /* Map control panel (right side) */
@@ -1656,7 +1657,7 @@ th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
       <div><h4>Explore</h4><ul>
         <li><a href="/" data-find-training>Find training</a></li>
         <li><a href="/help">Help</a></li>
-        <li><a href="/faq">FAQ</a></li>
+        <li><a href="/faq">FAQ</a></li><li><a href="/partnerships">Partnerships</a></li>
         <li><a href="/hire-a-pilot">Hire a Pilot</a></li>
         <li id="footBookings" hidden><a href="/bookings">My bookings</a></li>
         <li id="footMessages" hidden><a href="/messages">My Messages</a></li>
@@ -3459,6 +3460,7 @@ function promptAction({title,body="",label="",placeholder="",initial="",
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function trackEvent(event,route,province,category){try{if(!SB_LIVE)return;fetch("/api/claim-provider",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"analytics_event",event,route:route||"other",province:province||"",category:category||"",language:LANG}),keepalive:true}).catch(()=>{});}catch(e){}}
 const localDateISO=d=>{const x=d||new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");};
 function setSEO(title,description,path,opts){
   opts=opts||{};
@@ -3538,7 +3540,7 @@ const serviceBaseSlug=s=>{const p=providerById(s.providerId);return slugify((s.t
 const serviceSlug=s=>{const base=serviceBaseSlug(s);const dup=SERVICES.filter(x=>serviceBaseSlug(x)===base);return dup.length>1?base+"-"+(dup.indexOf(s)+1):base;};
 const serviceUrl=s=>"/services/"+serviceSlug(s);
 const serviceBySlugOrId=v=>SERVICES.find(x=>x.id===v)||SERVICES.find(x=>serviceSlug(x)===String(v||"").toLowerCase());
-const priceLabel=(s,p)=>"$"+s.price+(s.unit==="hour"?"/hr":"")+((p&&p.chargeTaxes)?" + tax":"");
+const priceLabel=(s,p)=>money(s.priceCents??Math.round((s.price||0)*100))+(s.unit==="hour"?"/hr":"")+((p&&p.chargeTaxes)?" + tax":"");
 const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
 /* Provider photo with initials fallback (cards, profile, service, map, studio). */
 function avatarHTML(p,cls="avatar",style=""){const name=(p&&p.name)||"Reviewer";const ini=esc(initials(name));
@@ -3694,7 +3696,7 @@ function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" a
 
 /* ---------- Language (EN default / FR, every page incl. Admin) ---------- */
 let LANG="en";try{const _ql=new URLSearchParams(location.search).get("lang");LANG=_ql==="fr"?"fr":_ql==="en"?"en":localStorage.getItem("dmc_lang")==="fr"?"fr":"en";if(_ql)localStorage.setItem("dmc_lang",LANG);}catch(e){}
-const FR={
+const FR={"Partnerships":"Partenariats","Help Canadian pilots find qualified help":"Aidez les pilotes canadiens à trouver de l’aide qualifiée","Flight schools, training providers, associations, insurers and drone retailers can help candidates discover verified reviewers, training and hireable pilots across Canada.":"Les écoles de pilotage, fournisseurs de formation, associations, assureurs et détaillants de drones peuvent aider les candidats à découvrir des évaluateurs vérifiés, de la formation et des pilotes à embaucher partout au Canada.","Flight schools & training providers":"Écoles de pilotage et fournisseurs de formation","Associations & retailers":"Associations et détaillants","Companies hiring pilots":"Entreprises qui embauchent des pilotes","Start a conversation":"Commencer une conversation","Email Drone Map Canada":"Écrire à Drone Map Canada","Request reschedule":"Demander un report","Request cancellation":"Demander une annulation","Keep booking as is":"Conserver la réservation","Email request":"Envoyer la demande par courriel","Response goal: within one business day":"Objectif de réponse : dans un jour ouvrable","Quick guides":"Guides rapides","Candidate checklist":"Liste du candidat","Provider checklist":"Liste du fournisseur","Hire a Pilot checklist":"Liste Embaucher un pilote","Verified reviewers":"Évaluateurs vérifiés","See them on the map":"Les voir sur la carte","Prepare for your review":"Préparez votre évaluation","No verified reviewers listed here yet":"Aucun évaluateur vérifié inscrit ici pour le moment","Browse the map":"Parcourir la carte",
 "Locations":"Lieux","Add a location":"Ajouter un lieu","Edit location":"Modifier le lieu","Location name":"Nom du lieu","Search address or place":"Rechercher une adresse ou un lieu","Start typing an address…":"Commencez à taper une adresse…","Address":"Adresse","Street address or place description":"Adresse municipale ou description du lieu","City":"Ville","Province":"Province","Postal code":"Code postal","Latitude":"Latitude","Longitude":"Longitude","Public display":"Affichage public","City area only (exact address private until booking)":"Secteur de la ville seulement (adresse exacte privée jusqu'à la réservation)","Exact pin and address public":"Épingle et adresse exactes publiques","Notes for the pilot (parking / access / meeting point)":"Notes pour le pilote (stationnement / accès / point de rencontre)","Default location — pre-selected when pilots book":"Lieu par défaut — présélectionné lors de la réservation","Click the map or drag the pin to set the exact spot. Coordinates update automatically — or type them above.":"Cliquez sur la carte ou déplacez l'épingle pour fixer l'endroit exact. Les coordonnées se mettent à jour automatiquement — ou tapez-les ci-dessus.","Use my location (GPS)":"Utiliser ma position (GPS)","Save location":"Enregistrer le lieu","New location":"Nouveau lieu","No locations yet":"Aucun lieu pour le moment","Loading locations…":"Chargement des lieux…","Delete location":"Supprimer le lieu","Meeting location":"Lieu de rencontre","Flight-review locations":"Lieux d'évaluation de vol","Exact address and parking / access notes are sent to you once your booking is confirmed.":"L'adresse exacte et les notes de stationnement / d'accès vous sont envoyées une fois votre réservation confirmée.","(exact address sent after booking)":"(adresse exacte envoyée après la réservation)","City area public":"Secteur de la ville public","Exact pin public":"Épingle exacte publique","Default":"Par défaut","Locations are being installed":"Les lieux sont en cours d'installation","Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.":"Ajoutez les endroits où vous effectuez vos évaluations de vol. Recherchez une adresse, cliquez ou déplacez l'épingle sur la carte, utilisez votre GPS ou tapez des coordonnées — puis nommez le lieu et ajoutez des notes de stationnement / d'accès / de rencontre. Les pilotes choisissent un lieu lors de la réservation; l'adresse exacte et vos notes ne leur sont envoyées qu'après la confirmation de leur réservation, sauf si vous choisissez l'affichage public exact.","Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.":"Ajoutez votre premier lieu d'évaluation de vol ci-dessous. D'ici là, les pilotes voient votre ville et vos épingles de zone de service, et vous confirmez le lieu de rencontre exact après la réservation.","Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.":"Lieux nommés définis par les fournisseurs pour leurs séances, avec adresse exacte et notes. Les lieux en mode secteur de la ville gardent leur adresse exacte privée jusqu'à la confirmation d'une réservation.","Providers add locations in My Dashboard → Locations.":"Les fournisseurs ajoutent des lieux dans Mon tableau de bord → Lieux.","Give this location a name pilots will recognize.":"Donnez à ce lieu un nom que les pilotes reconnaîtront.","flight-review location":"lieu d'évaluation de vol","Those GPS coordinates don't look like a place in Canada — check latitude and longitude.":"Ces coordonnées GPS ne semblent pas être un lieu au Canada — vérifiez la latitude et la longitude.","Saved ✓ Location saved.":"Enregistré ✓ Lieu enregistré.","Ready — add a location, then Save location.":"Prêt — ajoutez un lieu, puis Enregistrez le lieu.","Not saved yet — click Save location when ready.":"Pas encore enregistré — cliquez sur Enregistrer le lieu quand vous êtes prêt.","Editing a saved location — click Save location to keep changes.":"Modification d’un lieu enregistré — cliquez sur Enregistrer le lieu pour conserver les changements.","Saved ✓ Location saved —":"Enregistré ✓ Lieu enregistré —","is in your list above.":"figure dans votre liste ci-dessus.","Locations couldn't be loaded":"Les lieux n'ont pas pu être chargés","The save didn't confirm — your location was not added. Please try Save location again.":"L'enregistrement n'a pas été confirmé — votre lieu n'a pas été ajouté. Veuillez réessayer d'enregistrer le lieu.","Location deleted.":"Lieu supprimé.","e.g. Kelowna flying field — north gate":"p. ex. Terrain de vol de Kelowna — barrière nord",
 "Coordinates (paste from Google Maps)":"Coordonnées (collez depuis Google Maps)","49.8880, -119.4960 or paste a Google Maps link":"49.8880, -119.4960 ou collez un lien Google Maps","Apply coordinates":"Appliquer les coordonnées","Right-click Google Maps and copy the coordinates, then paste here — they apply automatically. Example: 49.888046, -119.496000. A plus code or Maps link works too. Then Save location.":"Cliquez avec le bouton droit sur Google Maps, copiez les coordonnées, puis collez-les ici — elles s’appliquent automatiquement. Exemple : 49.888046, -119.496000. Un code plus ou un lien Google Maps fonctionne aussi. Puis Enregistrez le lieu.","Coordinates applied ✓ Pin moved — check the address, then Save location.":"Coordonnées appliquées ✓ Épingle déplacée — vérifiez l’adresse, puis Enregistrez le lieu.","Those coordinates don't look right — paste exactly like 49.888046, -119.496000 (right-click Google Maps to copy them), a plus code, or a Google Maps link.":"Ces coordonnées semblent incorrectes — collez exactement comme 49.888046, -119.496000 (clic droit sur Google Maps pour les copier), un code plus ou un lien Google Maps.","Those coordinates are outside Canada — check the latitude and longitude.":"Ces coordonnées sont hors du Canada — vérifiez la latitude et la longitude.","Paste coordinates first, then Apply coordinates.":"Collez d’abord des coordonnées, puis Appliquer les coordonnées.",
 "Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
@@ -4606,7 +4608,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest('a[href^="/"]');
   if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
   const href=a.getAttribute("href");
-  if(!/^\/(?:$|\?|services\/|providers\/|faq$|help$|hire-a-pilot(?:\/|\?|$)|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|unsubscribe(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
+  if(!/^\/(?:$|\?|services\/|providers\/|faq$|help$|partnerships$|flight-reviewers(?:\/|$)|hire-a-pilot(?:\/|\?|$)|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|unsubscribe(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
   e.preventDefault();
   if(_dmcDirty.size&&href!==location.pathname+location.search){
     confirmAction({title:"Leave without saving?",
@@ -4703,6 +4705,8 @@ function renderRoute(){
   if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
   if(parts[0]==="faq")return viewFAQ();
   if(parts[0]==="help")return viewHelp();
+  if(parts[0]==="partnerships")return viewPartnerships();
+  if(parts[0]==="flight-reviewers")return viewPlaceLanding(parts[1],parts[2]);
   if(parts[0]==="pilot-marketplace")return viewHirePilot(params);
   if(parts[0]==="hire-a-pilot"&&parts[1]==="profile"){
     if(!currentUser()){try{sessionStorage.setItem("dmc_return","hire-a-pilot/profile");}catch(e){}
@@ -4860,9 +4864,50 @@ function viewHelp(){
           </ul>
         </div>
       </div>
+      <section class="how" aria-label="Video guides and checklists"><p class="eyebrow">Watch &amp; check</p><h2>Quick guides</h2>
+      <div class="prep-grid">
+        <div class="prep-card"><h3>Candidate checklist</h3><ul><li>Choose a verified reviewer and service</li><li>Pick date, start time and location</li><li>Check the tax-inclusive total</li><li>Book as guest or with an account</li><li>Add the calendar file and bring your documents</li></ul><details><summary>60-second video script</summary><p>Choose a reviewer on the map, pick a date and time, check the total including tax, book as a guest or with an account, then add the session to your calendar and bring the documents listed for your service.</p></details></div>
+        <div class="prep-card"><h3>Provider checklist</h3><ul><li>Complete profile and certificate details</li><li>Add your own services and prices</li><li>Set availability, locations and pins</li><li>Link Stripe successfully</li><li>Submit completion details after the session</li></ul><details><summary>90-second video script</summary><p>Complete your profile, add only the services you offer at your prices, set availability and locations, link Stripe, then submit completion details so payout can be released.</p></details></div>
+        <div class="prep-card"><h3>Hire a Pilot checklist</h3><ul><li>Create a pilot profile and services</li><li>Add service areas and credentials</li><li>Agree scope, date and deliverables in writing</li><li>Request a quote before work begins</li><li>Online payment is not taken yet</li></ul><details><summary>60-second video script</summary><p>Create a pilot profile, add services and service areas, and respond to quote requests with scope, date and deliverables in writing. Online payment for pilot work is not taken yet.</p></details></div>
+      </div></section>
       <p class="prep-note"><strong>Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.</strong> Requirements and fees can change — confirm the current steps on Transport Canada’s <a href="https://tc.canada.ca/en/aviation/drone-safety/learn-rules-you-fly-your-drone/drone-operation-categories-pilot-certificates/advanced-operations" target="_blank" rel="noopener">Advanced Operations</a>, <a href="https://tc.canada.ca/en/aviation/drone-safety/learn-rules-you-fly-your-drone/drone-operation-categories-pilot-certificates/level-1-complex-operations" target="_blank" rel="noopener">Level 1 Complex Operations</a>, and <a href="https://tc.canada.ca/en/aviation/drone-safety/complete-flight-review-drones" target="_blank" rel="noopener">flight review</a> pages before you book.</p>
     </section>
   </div>`;
+}
+
+function placeSlug(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");}
+function viewPlaceLanding(provRaw,cityRaw){
+  const code=provCode(String(provRaw||"").toUpperCase());
+  const providers=PROVIDERS.filter(p=>isPublicProvider(p)&&providerAreas(p).some(a=>a.province===code&&(!cityRaw||placeSlug(a.city)===cityRaw)));
+  const area=providers.flatMap(p=>providerAreas(p)).find(a=>a.province===code&&(!cityRaw||placeSlug(a.city)===cityRaw));
+  const place=cityRaw&&area?area.city+", "+provName(code):provName(code);
+  const services=SERVICES.filter(x=>x.available&&providers.some(p=>p.id===x.providerId));
+  if(!code||!providers.length){setSEO("Flight reviewers | Drone Map Canada","Find verified flight reviewers across Canada.","/flight-reviewers/"+(provRaw||""),{noindex:true});
+    $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Flight reviewers</p><h1>No verified reviewers listed here yet</h1><p class="sub">Try the Canada-wide map or another province.</p><div class="row-actions"><a class="btn" href="/">Browse the map</a><a class="btn btn-ghost" href="/register?join=provider">Become a reviewer</a></div></div>`;applyLanguage();return;}
+  setSEO("Flight reviewers in "+place+" | Drone Map Canada","Book verified Transport Canada flight reviewers and RPAS training in "+place+". Compare services, prices and availability; guest booking available.","/flight-reviewers/"+code.toLowerCase()+(cityRaw?"/"+cityRaw:""));
+  trackEvent("page_view",cityRaw?"city":"province",code,"flight-reviewers");
+  const groups=providerGroups(services);
+  $("#app").innerHTML=`<div class="wrap page"><p class="crumbs"><a href="/">Home</a> / Flight reviewers / ${esc(place)}</p>
+  <p class="eyebrow">Verified reviewers</p><h1>Flight reviewers in ${esc(place)}</h1>
+  <p class="sub">${providers.length} verified reviewer${providers.length===1?"":"s"} · ${services.length} bookable service${services.length===1?"":"s"}. Prices and availability are set by each reviewer; the total including tax is shown before you pay.</p>
+  <div class="row-actions"><a class="btn" href="/?province=${code}">See them on the map</a><a class="btn btn-ghost" href="/help">Prepare for your review</a></div>
+  <section aria-label="Reviewers in ${esc(place)}"><div class="grid">${groups.map(providerCardHTML).join("")}</div></section>
+  <section class="how"><h2>Booking a flight review in ${esc(place)}</h2><p class="body">Choose a reviewer, date and start time. Guest booking is available, payment is held until your session is complete, and exact meeting details are confirmed after booking. Drone Map Canada is a private marketplace, not Transport Canada.</p></section></div>`;
+  applyLanguage();
+}
+function viewPartnerships(){
+  setSEO("Partnerships | Drone Map Canada","Partner with Drone Map Canada to help Canadian drone pilots find flight reviewers, RPAS training and qualified drone pilots.","/partnerships");
+  trackEvent("page_view","partnerships","","partnerships");
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Partnerships</p><h1>Help Canadian pilots find qualified help</h1>
+  <p class="sub">Flight schools, training providers, associations, insurers and drone retailers can help candidates discover verified reviewers, training and hireable pilots across Canada.</p>
+  <div class="prep-grid">
+   <div class="prep-card"><h3>Flight schools &amp; training providers</h3><p>List reviewers with their own services, prices, availability, locations and service-area pins.</p></div>
+   <div class="prep-card"><h3>Associations &amp; retailers</h3><p>Share a bilingual resource that helps pilots complete certification and find qualified local help.</p></div>
+   <div class="prep-card"><h3>Companies hiring pilots</h3><p>Find experienced pilots for real estate, thermal, mapping, inspection and other drone work.</p></div>
+  </div>
+  <section class="how"><h2>Start a conversation</h2><p class="body">Email <a href="mailto:admin@dronemapcanada.ca" style="font-weight:700;text-decoration:underline">admin@dronemapcanada.ca</a> with your organization, province, and what you have in mind. Partnership does not imply Transport Canada affiliation or endorsement.</p>
+  <div class="row-actions"><a class="btn" href="mailto:admin@dronemapcanada.ca?subject=Drone%20Map%20Canada%20partnership">Email Drone Map Canada</a><a class="btn btn-ghost" href="/register?join=provider">Become a reviewer</a></div></section></div>`;
+  applyLanguage();
 }
 /* ---------- Hire a Pilot marketplace (2026-12-20) ----------
    Original Drone Map Canada directory: experienced drone pilots
@@ -4923,7 +4968,7 @@ function pilotPopupHTML(p,list,admin,area){
       <a class="pc-secondary" href="/hire-a-pilot/${esc(p.slug)}#quote">Request quote</a>
     </div></div>`;
 }
-function viewHirePilot(params){
+function viewHirePilot(params){trackEvent("page_view","hire-pilot","","");
   const province=provCode(params.get("province")||""),
         city=(params.get("city")||"").toLowerCase(),
         category=params.get("category")||"";
@@ -5748,7 +5793,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20cd"});
+      customAttribution:"Build 2026-12-20ce"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5987,7 +6032,7 @@ function serviceRequirements(s){
   return map[key]||{req:["Your provider will confirm any requirements for this service after booking",...common],
     bring:["Government photo ID"],not:["Anything not listed under What's included, unless your provider confirms otherwise"]};
 }
-function viewService(id,params){
+function viewService(id,params){trackEvent("service_view","service","","");
   const s=serviceBySlugOrId(id);
   if(s&&id!==serviceSlug(s)){
     const q=params&&params.toString()?"?"+params:"";
@@ -6055,11 +6100,11 @@ function viewService(id,params){
         <p class="fine">Reviews are screened before they appear publicly.</p>
       </div>
       <aside class="booking" id="bookingCard">
-        <span class="price">$${s.price} CAD${s.unit==="hour"?" /hr":""}</span>
-        <div class="tax-breakdown" style="margin:10px 0">${taxBreakdownHTML(calcTax(s.price*100,p))}</div>
+        <span class="price">${money(s.priceCents??Math.round(s.price*100))} CAD${s.unit==="hour"?" /hr":""}</span>
+        <div class="tax-breakdown" id="taxBreakdown" style="margin:10px 0">${taxBreakdownHTML(calcTax(s.priceCents??Math.round(s.price*100),p))}</div>
         <div class="meta">${esc(s.duration)}</div>
         <div class="escrow">Pay now — reviewer paid after your session</div>
-        <div class="booking-steps" aria-label="Booking steps"><span>1 · Choose a date</span><span>2 · Choose a time</span><span>3 · Pay securely</span></div>
+        <ul class="includes" aria-label="Before you pay"><li>Payment held securely until your session is complete</li><li>Guest booking available — account optional</li><li>Exact meeting address sent after booking is confirmed</li><li>Reschedule or cancellation is a request reviewed under the Terms; no refund is promised by sending a request</li></ul><div class="booking-steps" aria-label="Booking steps"><span>1 · Choose a date</span><span>2 · Choose a time</span><span>3 · Pay securely</span></div>
         <label>Choose a date</label>
         <div class="booking-cal" id="bookingCal"></div>
         <p class="fine cal-horizon">You can book up to 6 months ahead.</p>
@@ -6118,14 +6163,15 @@ function viewService(id,params){
   const rentalCents=()=>!rentalSelected||!rentalOffer?0:
     rentalOffer.unit==="hour"?rentalOffer.priceCents*Math.max(1,Math.ceil((s.durationMin||60)/60))
       :rentalOffer.priceCents;
-  const currentTax=()=>calcTax(s.price*100+rentalCents(),p);
+  const currentTax=()=>calcTax((s.priceCents??Math.round(s.price*100))+rentalCents(),p);
   const refreshPay=()=>{if(selTime){payBtn.disabled=rentalSelected&&!rentalAck;
       payBtn.textContent=`Pay ${money(currentTax().totalCents)} & book`;}};
   const updateSummary=()=>{
+    const tb=$("#taxBreakdown");if(tb)tb.innerHTML=taxBreakdownHTML(currentTax());
     const el=$("#bookingSummary");if(!el)return;
     const d=selDate;
     const when=d?d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"long",month:"long",day:"numeric"}):"";
-    el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(currentTax().totalCents)}</b>${rentalCents()?` (includes drone rental ${money(rentalCents())})`:""} — held until your session is complete.</span>`
+    el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} local time at the meeting location · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(currentTax().totalCents)}</b>${rentalCents()?` (includes drone rental ${money(rentalCents())})`:""} — held until your session is complete.</span>`
       :`<b>Your booking</b><span>${d?esc(when)+" — now choose a start time.":"Choose a date and time to see your total."}</span>`;
   };
   const renderTimes=()=>{
@@ -6213,7 +6259,7 @@ function viewService(id,params){
     $("#droneRentalAck").addEventListener("change",e=>{rentalAck=e.target.checked;refreshPay();});
     if(typeof applyLanguage==="function")applyLanguage();
   }).catch(()=>{});
-  payBtn.addEventListener("click",async()=>{
+  payBtn.addEventListener("click",async()=>{trackEvent("checkout_started","booking",s.province,s.category);
     if(rentalSelected&&!rentalAck){toast("Please acknowledge the in-person drone rental terms, including responsibility for damage.");$("#droneRentalAck")?.focus();return;}
     const me=currentUser();
     let guestName="",guestEmail="";
@@ -6544,6 +6590,7 @@ function bookingCard(b,opts={}){
     <div class="row-actions">
       <button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${b.id}"${opts.providerView?' data-provider-view="1"':""}>Receipt</button>
       ${b.status==="scheduled"?`<button class="btn btn-ghost btn-sm" data-act="calendar" data-id="${b.id}"${opts.providerView?' data-provider-view="1"':""}>Add to calendar</button>`:""}
+      ${isCandidate&&b.status==="scheduled"?`<button class="btn btn-ghost btn-sm" data-act="change-request" data-kind="reschedule" data-id="${b.id}">Request reschedule</button><button class="btn btn-ghost btn-sm" data-act="change-request" data-kind="cancellation" data-id="${b.id}">Request cancellation</button>`:""}
       ${!opts.providerView&&["scheduled","completed"].includes(b.status)?`<button class="btn btn-ghost btn-sm" data-act="dispute" data-id="${b.id}">Raise dispute</button>`:""}
       ${isCandidate&&b.status==="completed"&&!existingReview?`<button class="btn btn-sm" data-act="review" data-id="${b.id}">Leave a review</button>`:""}
       ${isCandidate&&existingReview?`<span class="badge ${existingReview.status==="approved"?"good":existingReview.status==="rejected"?"bad":"warn"}">Review ${esc(existingReview.status)}${existingReview.status==="pending"?" — awaiting screening":""}</span>`:""}
@@ -6600,6 +6647,11 @@ function wireBookingActions(){
           .catch(e=>{btn.disabled=false;toast(e.message);});
         return;}
       b.candidateConfirmed=true;saveDB();toast("Completion confirmed. Thank you!");render();}
+    if(btn.dataset.act==="change-request"){
+      const kind=btn.dataset.kind==="cancellation"?"cancellation":"reschedule";
+      const subject=encodeURIComponent("Booking "+kind+" request — "+String(b.id||"").slice(0,8));
+      const body=encodeURIComponent("Hello Drone Map Canada,\n\nI would like to request a "+kind+" for:\nService: "+b.serviceTitle+"\nReviewer: "+b.providerName+"\nWhen: "+b.date+" at "+b.time+"\nBooking reference: "+String(b.id||"").slice(0,8)+"\n\nPreferred new date/time or reason:\n");
+      modal(`<h3>Request ${kind}</h3><p class="fine" style="margin:8px 0 14px">This sends a request for review. Your booking, payment and refund status do not change until Drone Map Canada confirms the outcome with you and your reviewer.</p><div class="row-actions"><a class="btn" href="mailto:admin@dronemapcanada.ca?subject=${subject}&body=${body}">Email request</a><button type="button" class="btn btn-ghost" onclick="closeModal()">Keep booking as is</button></div>`);}
     if(btn.dataset.act==="dispute"){
       modal(`<h3>Raise a dispute</h3>
       <p class="fine" style="margin:8px 0 14px">Tell us what went wrong with <b>${esc(b.serviceTitle)}</b>. The platform admin will be brought in right away and will review the booking and completion record. Payout release is held while the dispute is open.</p>
@@ -6826,7 +6878,7 @@ function viewUnsubscribe(params){
     }
   });
 }
-function viewBookingConfirmed(params){
+function viewBookingConfirmed(params){trackEvent("booking_confirmed","booking","","");
   const email=params.get("email")||"",name=params.get("name")||"";
   const sessionId=params.get("session_id")||"";
   document.title="Booking confirmed — Drone Map Canada";
@@ -6921,7 +6973,7 @@ function viewMessages(params){
   const convId=params.get("c")||"",compose=params.get("compose")||"";
   const {isPlatformAdmin,isProvinceAdmin}=navAccess();
   $("#app").innerHTML=`<div class="wrap page" style="max-width:820px">
-    <p class="eyebrow">Messages</p><h1>Your messages</h1>
+    <p class="eyebrow">Messages</p><h1>Your messages</h1><p class="sub"><span class="badge good">Response goal: within one business day</span></p>
     <div id="msgMain"><div class="panel"><h3 style="margin-top:0">Send a message</h3>
       <p class="fine">Choose who to message, write below, and press Send message. It lands in their My Messages inbox, with a bell notification.</p>
       <p class="fine">Loading…</p></div></div></div>`;
@@ -7934,7 +7986,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20cd"});
+      customAttribution:"Build 2026-12-20ce"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -8859,7 +8911,7 @@ function sbRefreshAdminMapCatalog(){
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
-  if(!["map","onboarding","providers","messages","invite","invites","accounts","transactions","records","payouts","reviews","activity","provinces","schools"].includes(tab))tab="map";
+  if(!["map","onboarding","providers","messages","invite","invites","accounts","transactions","records","payouts","reviews","activity","analytics","provinces","schools"].includes(tab))tab="map";
   if(tab==="provinces"||tab==="providers"||tab==="payouts"||tab==="map"){sbLoadProvinceAdmins();sbLoadAdminStripe();}
   sbLoadProviderOnboarding();
   if(tab==="schools"||tab==="providers"){sbLoadSchools();sbLoadProvinceAdmins();}
@@ -9004,6 +9056,12 @@ function viewPlatform(params){
       :'<div class="empty"><h3>No messages yet</h3><p>Use “Message” on a provider row to start a conversation.</p></div>';
       applyLanguage();}).catch(err=>{const el=$("#adminMsgList");if(el)el.innerHTML=`<div class="empty"><h3>Messages</h3><p>${esc(err.message||"Messaging is being installed — please try again shortly.")}</p></div>`;});}
   if(tab==="activity"){sbLoadAuditLog();body=auditLogHTML();}
+  if(tab==="analytics"){body=`<p class="sub">Privacy-safe aggregate funnel for the last 30 days. No names, emails, IP addresses, user agents, session IDs or free text are stored.</p><div id="analyticsPanel"><p class="fine">Loading…</p></div>`;
+    sbApi("/api/claim-provider",{action:"admin_analytics_funnel"}).then(r=>{const el=$("#analyticsPanel");if(!el)return;
+      if(r.installing){el.innerHTML='<div class="empty"><h3>Analytics is being installed</h3><p>Run the analytics migration, then refresh.</p></div>';return;}
+      const c=r.counts||{},f=r.funnel||{};
+      el.innerHTML=`<div class="stat-cards"><div class="stat-card"><b>${c.provider_view||0}</b><span>Provider views</span></div><div class="stat-card"><b>${c.service_view||0}</b><span>Service views</span></div><div class="stat-card"><b>${c.checkout_started||0}</b><span>Checkouts started</span></div><div class="stat-card"><b>${c.booking_confirmed||0}</b><span>Bookings confirmed</span></div></div><div class="panel"><h3>Conversion</h3><p class="fine">Provider → service: ${f.provider_to_service_pct??"—"}% · Service → checkout: ${f.service_to_checkout_pct??"—"}% · Checkout → confirmed: ${f.checkout_to_confirmed_pct??"—"}% · Pilot → quote: ${f.pilot_to_quote_pct??"—"}%</p></div>`;applyLanguage();
+    }).catch(err=>{const el=$("#analyticsPanel");if(el)el.innerHTML=`<p class="fine">${esc(err.message||"Analytics unavailable.")}</p>`;});}
   if(tab==="reviews"){
     const rf=["pending","approved","rejected","all"].includes(params.get("revStatus"))?params.get("revStatus"):"pending";
     const counts={pending:0,approved:0,rejected:0,all:DB.reviews.length};
@@ -9025,7 +9083,7 @@ function viewPlatform(params){
     {label:"Overview",note:"Where your reviewers and trainers are — and what needs you first.",tabs:[["map","Map"]]},
     {label:"People & onboarding",note:"Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.",badge:incompleteCount,tabs:[["onboarding","Onboarding"],["providers","Providers"],["pilots","Hire a Pilot"],["messages","Messages"],["invite","Invite by email"],["invites","Invites & referrals"],["accounts","Account types"]]},
     {label:"Bookings & money",note:"Bookings, completion records, and the 70/25/5 payouts.",badge:disputedCount,tabs:[["transactions","Bookings"],["records","Records"],["payouts","Payouts"]]},
-    {label:"Quality",note:"Screen reviews and see who did what.",badge:pendingReviews,tabs:[["reviews","Reviews"],["activity","Activity log"]]},
+    {label:"Quality",note:"Screen reviews and see who did what.",badge:pendingReviews,tabs:[["reviews","Reviews"],["activity","Activity log"],["analytics","Analytics"]]},
     {label:"Settings",note:"Configuration you touch rarely: provincial desks and flight schools.",tabs:[["provinces","Provinces & desks"],["schools","Flight schools"]]}];
   const activeGroup=adminGroups.find(g=>g.tabs.some(t=>t[0]===tab))||adminGroups[0];
   $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1><p class="sub">Pick a group, then a tab. Everything is still here — just sorted.</p>

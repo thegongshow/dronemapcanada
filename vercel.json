@@ -15,6 +15,18 @@
       "destination": "/api/create-checkout?logo=1"
     },
     {
+      "source": "/flight-reviewers/:province/:city",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/flight-reviewers/:province",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/partnerships",
+      "destination": "/index.html"
+    },
+    {
       "source": "/services/:slug",
       "destination": "/index.html"
     },

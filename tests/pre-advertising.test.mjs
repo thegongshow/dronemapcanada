@@ -229,4 +229,23 @@ check("email footer postal address + no preset availability", () => {
   assert.doesNotMatch(welcome.html, /preset Monday|7 a\.m\.–7 p\.m\./);
 });
 
+// Amazing steps 3-10: analytics privacy + static public surfaces.
+const { sanitizeAnalyticsEvent } = await import("../api/_analytics.js");
+check("analytics strips PII and rejects unknown events", () => {
+  assert.deepEqual(sanitizeAnalyticsEvent({event:"service_view",route:"service",province:"bc",category:"Flight Review!",language:"fr",email:"x@y.ca",ip:"1.2.3.4"}),
+    {event:"service_view",route_bucket:"service",province:"BC",category:"flightreview",language:"fr"});
+  assert.equal(sanitizeAnalyticsEvent({event:"email_click"}), null);
+});
+const fs = await import("node:fs");
+const index = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const share = fs.readFileSync(new URL("../og-share.svg", import.meta.url), "utf8");
+check("landing partnerships share and request-only copy present", () => {
+  assert.match(index, /viewPlaceLanding/);
+  assert.match(index, /viewPartnerships/);
+  assert.match(index, /Request reschedule/);
+  assert.match(index, /no refund is promised/i);
+  assert.match(index, /og-share\.svg/);
+  assert.match(share, /width="1200" height="630"/);
+});
+
 console.log(`\n${passed} simulation checks passed`);

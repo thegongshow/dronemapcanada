@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Drone Map Canada">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071426"/><stop offset="1" stop-color="#0d2b4d"/></linearGradient></defs>
+<rect width="1200" height="630" fill="url(#g)"/>
+<circle cx="955" cy="300" r="185" fill="none" stroke="#d8b45a" stroke-width="5" opacity=".9"/>
+<circle cx="955" cy="300" r="132" fill="none" stroke="#7fb3d5" stroke-width="2" opacity=".55"/>
+<path d="M955 105 L985 285 L955 255 L925 285 Z" fill="#d8b45a"/>
+<path d="M955 495 L925 315 L955 345 L985 315 Z" fill="#b8c7d9"/>
+<path d="M760 300 L940 270 L910 300 L940 330 Z" fill="#b8c7d9"/>
+<path d="M1150 300 L970 330 L1000 300 L970 270 Z" fill="#d8b45a"/>
+<g stroke="#e8eef7" stroke-width="10" stroke-linecap="round"><path d="M880 225 L1030 375"/><path d="M1030 225 L880 375"/></g>
+<g fill="none" stroke="#e8eef7" stroke-width="9"><circle cx="865" cy="210" r="42"/><circle cx="1045" cy="210" r="42"/><circle cx="865" cy="390" r="42"/><circle cx="1045" cy="390" r="42"/></g>
+<path d="M955 245 l18 38 34-12-20 32 30 12-36 16 8 34-34-22-34 22 8-34-36-16 30-12-20-32 34 12z" fill="#d52b1e"/>
+<text x="80" y="205" font-family="Arial,Helvetica,sans-serif" font-size="76" font-weight="700" fill="#ffffff">Drone Map Canada</text>
+<text x="84" y="285" font-family="Arial,Helvetica,sans-serif" font-size="38" fill="#d8e6f5">Flight reviewers &amp; RPAS training</text>
+<text x="84" y="345" font-family="Arial,Helvetica,sans-serif" font-size="38" fill="#d8e6f5">across Canada</text>
+<rect x="84" y="405" width="390" height="58" rx="10" fill="#d8b45a"/>
+<text x="112" y="443" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="700" fill="#071426">dronemapcanada.ca</text>
+<text x="84" y="545" font-family="Arial,Helvetica,sans-serif" font-size="24" fill="#9fb6cc">Private marketplace · Not Transport Canada</text>
+</svg>

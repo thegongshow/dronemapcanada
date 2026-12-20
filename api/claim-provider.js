@@ -25,6 +25,7 @@ import { handlePilots } from "./_pilots.js";
 import { handleLocations } from "./_locations.js";
 import { handleRentals } from "./_rentals.js";
 import { handlePrivacy } from "./_privacy.js";
+import { handleAnalytics } from "./_analytics.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
   confirmAvailability, saveAvailability } from "./_onboarding.js";
@@ -811,6 +812,8 @@ export default async function handler(req, res) {
 
   // Hire a Pilot: public directory + guest quote inquiries need no
   // sign-in; everything else is checked inside handlePilots.
+  if (["analytics_event","admin_analytics_funnel"].includes(req.body?.action))
+    return handleAnalytics(req, res);
   if (req.body?.action === "loc_public") {
     try { return await handleLocations(req, res, await requireUser(req)); }
     catch (e) { console.error("location action failed", e);

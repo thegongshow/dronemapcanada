@@ -45,13 +45,14 @@ export async function handleSitemap(req, res) {
     urlEntry("/hire-a-pilot", "0.9", "weekly"),
     urlEntry("/faq", "0.7", "monthly"),
     urlEntry("/help", "0.7", "monthly"),
+    urlEntry("/partnerships", "0.6", "monthly"),
     urlEntry("/register", "0.5", "monthly"),
     urlEntry("/privacy", "0.4", "monthly"),
     urlEntry("/terms", "0.4", "monthly"),
   ];
   try {
     const providers = await db(
-      "provider_profiles?select=id,display_name,city,verified,suspended" +
+      "provider_profiles?select=id,display_name,city,province,service_areas,verified,suspended" +
       "&order=created_at&limit=1000");
     const pub = (providers || []).filter((p) => p.verified && !p.suspended);
     const byId = new Map(pub.map((p) => [p.id, p]));
@@ -59,6 +60,24 @@ export async function handleSitemap(req, res) {
       const slug = slugify((p.display_name || "reviewer") + " " +
         (p.city || "")) || p.id;
       entries.push(urlEntry("/providers/" + slug, "0.8", "weekly"));
+    }
+    const places = new Map();
+    for (const p of pub) {
+      const addPlace = (city, province) => {
+        const pc = String(province || "").toUpperCase();
+        if (!pc) return;
+        if (!places.has(pc)) places.set(pc, new Set());
+        if (city) places.get(pc).add(slugify(city));
+      };
+      addPlace(p.city, p.province);
+      for (const a of (Array.isArray(p.service_areas) ? p.service_areas : []))
+        addPlace(a.city, a.province);
+    }
+    for (const [pc, cities] of [...places.entries()].sort()) {
+      entries.push(urlEntry("/flight-reviewers/" + pc.toLowerCase(), "0.75", "weekly"));
+      for (const city of [...cities].sort())
+        if (city) entries.push(urlEntry(
+          "/flight-reviewers/" + pc.toLowerCase() + "/" + city, "0.7", "weekly"));
     }
     const services = await db(
       "services?select=id,provider_id,title,city,is_active,created_at" +
