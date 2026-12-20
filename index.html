@@ -1171,6 +1171,12 @@ td .btn,td .btn-sm{vertical-align:middle}
  .admin-subtabs--4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* My Dashboard tabs: 6 across desktop, 3+3 phone */
 .tabs--6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tabs--7{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media(max-width:860px){.tabs--7{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.loc-map{height:320px;border-radius:10px;overflow:hidden;border:1px solid #284763;margin-top:14px}
+.loc-suggest{position:absolute;left:0;right:0;top:100%;z-index:30;background:#0e243c;border:1px solid #31597c;border-radius:8px;overflow:hidden;box-shadow:0 12px 28px -12px rgba(0,0,0,.7)}
+.loc-suggest button{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid #284763;color:#e6f0fa;padding:10px 12px;font:inherit;cursor:pointer}
+.loc-suggest button:hover{background:#16324f}
 @media(max-width:860px){.tabs--6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:380px){
  .tabs--6{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -2169,7 +2175,10 @@ function mapBookingRow(r){return {id:r.id,serviceId:r.service_id,serviceTitle:r.
   tcAccountNumber:r.candidate_tc_account_number||"",
   completionSchoolId:r.completion_school_id||null,
   completionSchoolName:r.completion_school_name||"",
-  disputeReason:r.dispute_reason||"",payoutReleased:!!r.payout_released};}
+  disputeReason:r.dispute_reason||"",payoutReleased:!!r.payout_released,
+  locationId:r.location_id||null,locationName:r.location_name||"",locationAddress:r.location_address||"",
+  locationCity:r.location_city||"",locationProvince:r.location_province||"",
+  locationLat:r.location_lat,locationLng:r.location_lng,locationNotes:r.location_notes||""};}
 function mapPayoutRow(r){const b=DB.bookings.find(x=>x.id===r.booking_id);
   const prov=PROVIDERS.find(x=>x.id===(r.provider_id||(b&&b.providerId))||(x.userId&&x.userId===r.provider_user_id));
   /* Legacy payouts rows: amount/amount_cents + provider_id + status
@@ -3504,6 +3513,7 @@ function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" a
 /* ---------- Language (EN default / FR, every page incl. Admin) ---------- */
 let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){}
 const FR={
+"Locations":"Lieux","Add a location":"Ajouter un lieu","Edit location":"Modifier le lieu","Location name":"Nom du lieu","Search address or place":"Rechercher une adresse ou un lieu","Start typing an address…":"Commencez à taper une adresse…","Address":"Adresse","Street address or place description":"Adresse municipale ou description du lieu","City":"Ville","Province":"Province","Postal code":"Code postal","Latitude":"Latitude","Longitude":"Longitude","Public display":"Affichage public","City area only (exact address private until booking)":"Secteur de la ville seulement (adresse exacte privée jusqu'à la réservation)","Exact pin and address public":"Épingle et adresse exactes publiques","Notes for the pilot (parking / access / meeting point)":"Notes pour le pilote (stationnement / accès / point de rencontre)","Default location — pre-selected when pilots book":"Lieu par défaut — présélectionné lors de la réservation","Click the map or drag the pin to set the exact spot. Coordinates update automatically — or type them above.":"Cliquez sur la carte ou déplacez l'épingle pour fixer l'endroit exact. Les coordonnées se mettent à jour automatiquement — ou tapez-les ci-dessus.","Use my location (GPS)":"Utiliser ma position (GPS)","Save location":"Enregistrer le lieu","New location":"Nouveau lieu","No locations yet":"Aucun lieu pour le moment","Loading locations…":"Chargement des lieux…","Delete location":"Supprimer le lieu","Meeting location":"Lieu de rencontre","Flight-review locations":"Lieux d'évaluation de vol","Exact address and parking / access notes are sent to you once your booking is confirmed.":"L'adresse exacte et les notes de stationnement / d'accès vous sont envoyées une fois votre réservation confirmée.","(exact address sent after booking)":"(adresse exacte envoyée après la réservation)","City area public":"Secteur de la ville public","Exact pin public":"Épingle exacte publique","Default":"Par défaut","Locations are being installed":"Les lieux sont en cours d'installation","Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.":"Ajoutez les endroits où vous effectuez vos évaluations de vol. Recherchez une adresse, cliquez ou déplacez l'épingle sur la carte, utilisez votre GPS ou tapez des coordonnées — puis nommez le lieu et ajoutez des notes de stationnement / d'accès / de rencontre. Les pilotes choisissent un lieu lors de la réservation; l'adresse exacte et vos notes ne leur sont envoyées qu'après la confirmation de leur réservation, sauf si vous choisissez l'affichage public exact.","Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.":"Ajoutez votre premier lieu d'évaluation de vol ci-dessous. D'ici là, les pilotes voient votre ville et vos épingles de zone de service, et vous confirmez le lieu de rencontre exact après la réservation.","Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.":"Lieux nommés définis par les fournisseurs pour leurs séances, avec adresse exacte et notes. Les lieux en mode secteur de la ville gardent leur adresse exacte privée jusqu'à la confirmation d'une réservation.","Providers add locations in My Dashboard → Locations.":"Les fournisseurs ajoutent des lieux dans Mon tableau de bord → Lieux.","Give this location a name pilots will recognize.":"Donnez à ce lieu un nom que les pilotes reconnaîtront.","Saved ✓ Location saved.":"Enregistré ✓ Lieu enregistré.","Location deleted.":"Lieu supprimé.","e.g. Kelowna flying field — north gate":"p. ex. Terrain de vol de Kelowna — barrière nord",
 "Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
 
 "Skip to main content":"Aller au contenu principal","Drone Map Canada respectfully acknowledges that we operate on the traditional and unceded territories of Indigenous Peoples across what is now Canada. We honour their enduring connection to this land, its waters, and skies, and we are grateful for the opportunity to work and fly here.":"Drone Map Canada reconnaît respectueusement que nous exerçons nos activités sur les territoires traditionnels et non cédés des peuples autochtones de ce qui est aujourd’hui le Canada. Nous honorons leur lien durable avec cette terre, ses eaux et son ciel, et nous sommes reconnaissants de pouvoir y travailler et y voler.","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","Create customer account":"Créer un compte client","Join as a reviewer":"Joindre comme évaluateur","Create reviewer account":"Créer un compte évaluateur","Create your reviewer account — then set up your profile, services and your own prices.":"Créez votre compte évaluateur — puis configurez votre profil, vos services et vos propres prix.","Create your customer account to book flight reviews and training.":"Créez votre compte client pour réserver des examens en vol et de la formation.","You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Vous vous joignez comme évaluateur / fournisseur. Après la création de votre compte, vous configurerez votre profil, ajouterez vos services et fixerez vos propres prix.","Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer.":"Compte client — pour réserver des examens en vol et de la formation. Les évaluateurs se joignent séparément avec Devenir évaluateur.","Are you a flight reviewer?":"Êtes-vous un évaluateur de vol?","Join as a reviewer instead":"Joindre plutôt comme évaluateur","Just booking training?":"Vous réservez simplement une formation?","My bookings":"Mes réservations","Account":"Compte","My Dashboard":"Mon tableau de bord","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Manage":"Gérer","Log out":"Se déconnecter","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","My Dashboard":"Mon tableau de bord",
@@ -5142,7 +5152,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20az"});
+      customAttribution:"Build 2026-12-20ba"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5426,7 +5436,7 @@ function viewService(id,params){
         <h2>Requirements</h2>
         <ul class="includes">${r.req.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
         <h2>Location</h2>
-        <p class="body">In the ${esc(s.city)}, ${esc(provName(s.province))} area. The exact meeting location is provided by your provider after booking — please do not travel to a location until your provider confirms it.</p>
+        <p class="body">In the ${esc(s.city)}, ${esc(provName(s.province))} area.</p><div id="svcLocations"><p class="body">The exact meeting location is provided by your provider after booking — please do not travel to a location until your provider confirms it.</p></div>
         <h2>What to bring</h2>
         <ul class="includes">${r.bring.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>
         <h2>Not included</h2>
@@ -5445,6 +5455,7 @@ function viewService(id,params){
         <label>Choose a date</label>
         <div class="booking-cal" id="bookingCal"></div>
         <p class="fine cal-horizon">You can book up to 6 months ahead.</p>
+        <div id="locPicker" style="margin:14px 0"></div>
         <label>Start time</label>
         <div class="time-grid" id="timeGrid"></div>
         <p class="fine" id="availNote"></p>
@@ -5552,6 +5563,20 @@ function viewService(id,params){
   };
   renderCalendar();
   renderTimes();
+  let selLocationId="";
+  if(SB_LIVE)sbApi("/api/claim-provider",{action:"loc_public",provider_id:p.id}).then(r=>{
+    const locs=r.locations||[];if(!locs.length)return;
+    selLocationId=(locs.find(l=>l.isDefault)||locs[0]).id;
+    const picker=$("#locPicker");
+    if(picker)picker.innerHTML=`<label for="bookingLocation">Meeting location</label>
+      <select id="bookingLocation" style="width:100%">${locs.map(l=>`<option value="${l.id}" ${l.id===selLocationId?"selected":""}>${esc(l.name)} — ${esc([l.address,[l.city,l.province].filter(Boolean).join(", ")].filter(Boolean).join(", "))}</option>`).join("")}</select>
+      <p class="fine">Exact address and parking / access notes are sent to you once your booking is confirmed.</p>`;
+    const sel=$("#bookingLocation");
+    if(sel)sel.addEventListener("change",()=>{selLocationId=sel.value;updateSummary();});
+    const box=$("#svcLocations");
+    if(box)box.innerHTML=`<ul class="includes">${locs.map(l=>`<li><b>${esc(l.name)}</b> — ${esc([l.address,[l.city,provName(l.province||s.province)].filter(Boolean).join(", ")].filter(Boolean).join(", "))}${l.precision==="area"?" (exact address sent after booking)":""}</li>`).join("")}</ul>`;
+    updateSummary();
+  }).catch(()=>{});
   payBtn.addEventListener("click",async()=>{
     const me=currentUser();
     let guestName="",guestEmail="";
@@ -5580,6 +5605,7 @@ function viewService(id,params){
         }
         const res=await sbApi("/api/create-checkout",{
           service_id:s.id,
+          location_id:selLocationId||undefined,
           scheduled_date:localDateISO(selDate),
           scheduled_time:selTime+":00",
           notes:$("#notes").value.trim(),
@@ -5656,6 +5682,7 @@ function viewProvider(id,params){
     <h2>About</h2>
     <p class="body">${esc(p.bio)}</p>
     <div class="chips">${[...new Set([...(p.credentials||[]),...((p.rocAExaminer||(p.credentials||[]).includes("ROC-A Examiner"))?["ROC-A Examiner"]:[]),...(p.languages||[])])].map(c=>`<span>${esc(c==="Advanced Operations"?"Advanced Operations with Flight Reviewer Rating":c==="Level 1 Complex"?"Level 1 Complex with Flight Reviewer Rating":c)}</span>`).join("")}</div>
+    <div id="providerLocations"></div>
     <h2 id="providerServices">Services by this reviewer</h2>
     ${services.map(s=>`<a class="svc-row" href="${serviceUrl(s)}">
       <span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.duration)} · ${esc(s.category)}</span></span>
@@ -5666,6 +5693,10 @@ function viewProvider(id,params){
     <p class="fine">Reviews are screened before they appear publicly.</p>
   </div>`;
   wireBookingActions();
+  if(SB_LIVE)sbApi("/api/claim-provider",{action:"loc_public",provider_id:p.id}).then(r=>{
+    const locs=r.locations||[];const box=$("#providerLocations");
+    if(box&&locs.length)box.innerHTML=`<h2>Flight-review locations</h2><ul class="includes">${locs.map(l=>`<li><b>${esc(l.name)}</b> — ${esc([l.address,[l.city,provName(l.province||p.province)].filter(Boolean).join(", ")].filter(Boolean).join(", "))}${l.precision==="area"?" (exact address sent after booking)":""}</li>`).join("")}</ul>`;
+  }).catch(()=>{});
   if(params&&params.get("view")==="services")
     setTimeout(()=>document.getElementById("providerServices")?.scrollIntoView({behavior:"smooth",block:"start"}),60);
 }
@@ -5852,6 +5883,7 @@ function bookingCard(b,opts={}){
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b style="font-size:17px">${esc(b.serviceTitle)}</b>${statusBadge(b.status)}</div>
     <div class="meta" style="margin-top:6px">${esc(b.city)}, ${esc(provName(b.province))} · <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> ${esc(b.date)} at ${esc(b.time)} · ${esc(b.duration)}</div>
     <div class="meta">${opts.providerView?`Candidate: ${esc(b.candidateName)}${b.candidateEmail?` · ${esc(b.candidateEmail)}`:""}${b.candidatePhone?` · <a href="tel:${esc(b.candidatePhone.replace(/[^+0-9]/g,""))}">${esc(b.candidatePhone)}</a>`:""}`:`Reviewer: ${esc(b.providerName)}`} · ${money(b.totalCents)}${b.taxCents?` (incl. ${money(b.taxCents)} tax)`:""}${feeOf(b)?` (incl. ${money(feeOf(b))} platform booking fee)`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.candidateConfirmed?" · Candidate confirmed ✓":""}</div>
+    ${b.locationName?`<p class="fine"><b>Meeting location:</b> ${esc([b.locationName,[b.locationAddress,[b.locationCity||b.city,b.locationProvince||b.province].filter(Boolean).join(", ")].filter(Boolean).join(", ")].filter(Boolean).join(" — "))}${b.locationNotes?`<br>${esc(b.locationNotes)}`:""}</p>`:""}
     ${b.notes&&(opts.providerView||isCandidate)?`<p class="fine"><b>Candidate notes (private):</b> ${esc(b.notes)}</p>`:""}
     ${b.completionResult?`<p class="fine"><b>${b.completionResult==="pass"?"✓ Pass":"✗ Fail"}</b> · Conducted ${esc(b.completionDate)} ${esc(fmtTime(b.completionStart))}–${esc(fmtTime(b.completionEnd))}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}${b.pilotCertNumber?` · Pilot cert #${esc(b.pilotCertNumber)}`:""}${b.tcAccountNumber?` · TC account #${esc(b.tcAccountNumber)}`:""}${b.completionNotes?`<br>Reviewer notes: ${esc(b.completionNotes)}`:""}</p>`:""}
     ${b.status==="disputed"?`<p class="fine" style="color:#b91c1c">Dispute: ${esc(b.disputeReason||"")}</p>`:""}
@@ -5873,11 +5905,12 @@ function downloadBookingIcs(b,providerView){
   const start=new Date(Date.UTC(+date.slice(0,4),+date.slice(4,6)-1,+date.slice(6,8),+time.slice(0,2),+time.slice(2,4)));
   const end=new Date(start.getTime()+Math.max(15,+b.durationMin||60)*60000);
   const fmt=d=>d.toISOString().replace(/[-:]/g,"").slice(0,15);
-  const place=[b.city,provName(b.province)].filter(Boolean).join(", ");
+  const place=b.locationName?[b.locationName,[b.locationAddress,[b.locationCity||b.city,b.locationProvince||b.province].filter(Boolean).join(", ")].filter(Boolean).join(", ")].filter(Boolean).join(" — "):[b.city,provName(b.province)].filter(Boolean).join(", ");
   const desc=["Booking reference: "+String(b.id||"").slice(0,8),
     providerView?("Candidate: "+(b.candidateName||"")+(b.candidateEmail?" ("+b.candidateEmail+")":"")+(b.candidatePhone?" "+b.candidatePhone:"")):("Reviewer: "+(b.providerName||"")),
     ...(providerView&&b.notes?["Candidate notes: "+b.notes]:[]),
-    "Exact meeting location is provided by the reviewer after booking.",
+    ...(b.locationNotes?["Location notes: "+b.locationNotes]:[]),
+    ...(b.locationName?[]:["Exact meeting location is provided by the reviewer after booking."]),
     "Booked through Drone Map Canada (private marketplace, not Transport Canada)."].join("\n");
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Drone Map Canada//Booking//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
     "UID:"+(b.id||date+time)+"@dronemapcanada.ca","DTSTAMP:"+fmt(new Date())+"Z","DTSTART:"+fmt(start),"DTEND:"+fmt(end),
@@ -6930,9 +6963,208 @@ function wireDeskServiceAreas(prov){
     panel.querySelectorAll("[data-desk-area-row]").forEach(row=>{
       row.style.display=row.dataset.search.includes(q)?"":"none";});});
 }
+/* ---------- Provider flight-review locations ----------
+   Named meeting places chosen by address search, map pin, GPS, or
+   typed coordinates. Public precision: city area (default) or exact
+   pin. Exact address + notes stay private until a booking confirms
+   unless the provider chose exact public display. City/service-area
+   pins remain the fallback everywhere. */
+let _locMap=null,_locMarker=null,_locEditId=null;
+function locLabel(l){return [l.name,[l.address,[l.city,l.province].filter(Boolean).join(", ")].filter(Boolean).join(", ")].filter(Boolean).join(" — ");}
+function locationsPanelHTML(p){
+  return `<p class="sub">Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.</p>
+  <div id="locList"><p class="fine">Loading locations…</p></div>
+  <form class="panel" id="locForm" style="margin-top:16px">
+    <h3 style="margin-bottom:8px" id="locFormTitle">Add a location</h3>
+    <div class="form-grid">
+      <div class="field"><label for="locName">Location name</label><input id="locName" type="text" maxlength="120" placeholder="e.g. Kelowna flying field — north gate"></div>
+      <div class="field" style="position:relative"><label for="locSearch">Search address or place</label><input id="locSearch" type="text" autocomplete="off" placeholder="Start typing an address…"><div id="locSuggest" class="loc-suggest" hidden></div></div>
+      <div class="field full"><label for="locAddress">Address</label><input id="locAddress" type="text" maxlength="240" placeholder="Street address or place description"></div>
+      <div class="field"><label for="locCity">City</label><input id="locCity" type="text" maxlength="80" value="${esc(p.city||"")}"></div>
+      <div class="field"><label for="locProv">Province</label><select id="locProv">${PROVINCES.map(pr=>`<option value="${pr[0]}" ${pr[0]===p.province?"selected":""}>${pr[1]}</option>`).join("")}</select></div>
+      <div class="field"><label for="locPostal">Postal code</label><input id="locPostal" type="text" maxlength="12" placeholder="A1A 1A1"></div>
+      <div class="field"><label for="locLat">Latitude</label><input id="locLat" type="number" step="any" placeholder="49.8880"></div>
+      <div class="field"><label for="locLng">Longitude</label><input id="locLng" type="number" step="any" placeholder="-119.4960"></div>
+      <div class="field"><label for="locPrecision">Public display</label><select id="locPrecision"><option value="area">City area only (exact address private until booking)</option><option value="exact">Exact pin and address public</option></select></div>
+      <div class="field full"><label for="locNotes">Notes for the pilot (parking / access / meeting point)</label><textarea id="locNotes" maxlength="1000" placeholder="e.g. Park by the clubhouse, meet at the north gate. Gate code shared after booking."></textarea></div>
+      <div class="field full"><label style="display:flex;gap:8px;align-items:flex-start"><input id="locDefault" type="checkbox" style="width:auto;margin-top:3px"> Default location — pre-selected when pilots book</label></div>
+    </div>
+    <div id="locMap" class="loc-map" role="application" aria-label="Pick the exact location on the map"></div>
+    <p class="fine" style="margin-top:8px">Click the map or drag the pin to set the exact spot. Coordinates update automatically — or type them above.</p>
+    <div class="row-actions">
+      <button type="button" class="btn btn-ghost" id="locGps">Use my location (GPS)</button>
+      <button type="submit" class="btn" id="locSave">Save location</button>
+      <button type="button" class="btn btn-ghost" id="locClear">New location</button>
+      <span class="save-status" id="locStatus"></span>
+    </div>
+  </form>`;
+}
+function locSetCoords(lat,lng,fly){
+  const la=$("#locLat"),ln=$("#locLng");if(!la||!ln)return;
+  la.value=Number(lat).toFixed(6);ln.value=Number(lng).toFixed(6);
+  if(_locMarker)_locMarker.setLngLat([lng,lat]);
+  if(_locMap&&fly)_locMap.flyTo({center:[lng,lat],zoom:Math.max(_locMap.getZoom(),13)});
+}
+async function locReverse(lat,lng){
+  try{
+    const r=await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place&limit=1&language=${LANG}`);
+    const j=await r.json();const f=j.features&&j.features[0];if(!f)return;
+    locFillFromFeature(f,false);
+  }catch(e){}
+}
+function locFillFromFeature(f,setCoords=true){
+  const ctx=f.context||[];
+  const get=(pre)=>{const c=ctx.find(x=>x.id&&x.id.startsWith(pre));return c?(c.short_code||c.text||""):"";};
+  const addr=$("#locAddress"),city=$("#locCity"),prov=$("#locProv"),postal=$("#locPostal");
+  if(addr)addr.value=f.place_name||f.text||"";
+  const place=get("place");if(city&&place)city.value=place;
+  const region=get("region");const code=region.includes("-")?region.split("-")[1].toUpperCase():region.toUpperCase();
+  if(prov&&PROVINCES.some(pr=>pr[0]===code))prov.value=code;
+  const pc=get("postcode");if(postal&&pc)postal.value=pc.toUpperCase();
+  if(setCoords&&f.center)locSetCoords(f.center[1],f.center[0],true);
+}
+function wireLocations(p){
+  const list=$("#locList");if(!list)return;
+  let mine=[];
+  const renderList=()=>{
+    list.innerHTML=mine.length?mine.map(l=>`<div class="svc-row"><span class="grow"><b>${esc(l.name)}</b>${l.isDefault?' <span class="badge good">Default</span>':""}<br><span class="meta">${esc([l.address,[l.city,l.province].filter(Boolean).join(", ")].filter(Boolean).join(", ")||"No address")}${l.lat!=null?` · ${Number(l.lat).toFixed(5)}, ${Number(l.lng).toFixed(5)}`:""} · ${l.precision==="exact"?"Exact pin public":"City area public"}</span>${l.notes?`<br><span class="meta">${esc(l.notes)}</span>`:""}</span>
+      <button type="button" class="btn btn-ghost btn-sm" data-loc-edit="${l.id}">Edit</button>
+      <button type="button" class="btn btn-danger btn-sm" data-loc-del="${l.id}">Delete</button></div>`).join("")
+      :`<div class="empty"><h3>No locations yet</h3><p>Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.</p></div>`;
+    list.querySelectorAll("[data-loc-edit]").forEach(b=>b.addEventListener("click",()=>{
+      const l=mine.find(x=>x.id===b.dataset.locEdit);if(!l)return;
+      _locEditId=l.id;
+      $("#locFormTitle").textContent="Edit location";
+      $("#locName").value=l.name||"";$("#locAddress").value=l.address||"";
+      $("#locCity").value=l.city||"";$("#locProv").value=l.province||p.province;
+      $("#locPostal").value=l.postalCode||"";$("#locNotes").value=l.notes||"";
+      $("#locPrecision").value=l.precision||"area";
+      $("#locDefault").checked=!!l.isDefault;
+      if(l.lat!=null)locSetCoords(l.lat,l.lng,true);
+      $("#locForm").scrollIntoView({behavior:"smooth",block:"start"});
+    }));
+    list.querySelectorAll("[data-loc-del]").forEach(b=>b.addEventListener("click",async()=>{
+      const l=mine.find(x=>x.id===b.dataset.locDel);
+      if(!await confirmAction({title:"Delete location",body:`Delete <b>${esc(l?l.name:"this location")}</b>? Existing bookings keep their saved location details.`,confirmLabel:"Delete location",danger:true}))return;
+      try{await sbApi("/api/claim-provider",{action:"loc_delete",id:b.dataset.locDel});
+        toast("Location deleted.");load();}
+      catch(e){toast(e.message||"Location couldn't be deleted.");}
+    }));
+  };
+  const load=async()=>{
+    if(!SB_LIVE){list.innerHTML=`<div class="empty"><h3>Locations need the live site</h3><p>Sign in on the live site to manage locations.</p></div>`;return;}
+    try{const r=await sbApi("/api/claim-provider",{action:"loc_mine"});
+      mine=r.locations||[];renderList();}
+    catch(e){list.innerHTML=`<div class="empty"><h3>Locations are being installed</h3><p>${esc(e.message||"Please try again shortly.")}</p></div>`;}
+  };
+  load();
+  /* Map picker: own Mapbox instance, click + drag pin. */
+  const initLocMap=()=>{
+    const el=$("#locMap");if(!el||typeof mapboxgl==="undefined")return;
+    if(_locMap){try{_locMap.remove();}catch(e){}_locMap=null;_locMarker=null;}
+    mapboxgl.accessToken=MAPBOX_PUBLIC_TOKEN;
+    const start=(p.lat!=null&&p.lng!=null)?[p.lng,p.lat]:[-94,52.5];
+    _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
+      center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
+      dragRotate:false,pitchWithRotate:false,touchPitch:false,
+      customAttribution:"Build 2026-12-20ba"});
+    _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
+    _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
+      .setLngLat(start).addTo(_locMap);
+    _locMarker.on("dragend",()=>{const c=_locMarker.getLngLat();
+      locSetCoords(c.lat,c.lng,false);locReverse(c.lat,c.lng);});
+    _locMap.on("click",e=>{locSetCoords(e.lngLat.lat,e.lngLat.lng,false);
+      locReverse(e.lngLat.lat,e.lngLat.lng);});
+    const la=$("#locLat"),ln=$("#locLng");
+    [la,ln].forEach(inp=>inp&&inp.addEventListener("change",()=>{
+      const lat=parseFloat(la.value),lng=parseFloat(ln.value);
+      if(Number.isFinite(lat)&&Number.isFinite(lng))locSetCoords(lat,lng,true);}));
+  };
+  if(typeof mapboxgl!=="undefined")initLocMap();
+  else loadMapboxFallback(()=>{if($("#locMap"))initLocMap();});
+  /* Address autocomplete (Mapbox geocoding, Canada only). */
+  const search=$("#locSearch"),suggest=$("#locSuggest");let timer=null;
+  if(search)search.addEventListener("input",()=>{
+    clearTimeout(timer);const q=search.value.trim();
+    if(q.length<3){suggest.hidden=true;return;}
+    timer=setTimeout(async()=>{
+      try{
+        const near=(p.lat!=null)?`&proximity=${p.lng},${p.lat}`:"";
+        const r=await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place,poi&limit=5&language=${LANG}${near}`);
+        const j=await r.json();const feats=j.features||[];
+        if(!feats.length){suggest.hidden=true;return;}
+        suggest.innerHTML=feats.map((f,i)=>`<button type="button" data-loc-sug="${i}">${esc(f.place_name||f.text)}</button>`).join("");
+        suggest.hidden=false;
+        suggest.querySelectorAll("[data-loc-sug]").forEach(b=>b.addEventListener("click",()=>{
+          const f=feats[+b.dataset.locSug];suggest.hidden=true;
+          search.value=f.place_name||f.text||"";
+          if(!$("#locName").value.trim())$("#locName").value=f.text||"";
+          locFillFromFeature(f,true);
+        }));
+      }catch(e){suggest.hidden=true;}
+    },300);
+  });
+  document.addEventListener("click",e=>{
+    if(suggest&&!suggest.contains(e.target)&&e.target!==search)suggest.hidden=true;});
+  const gps=$("#locGps");
+  if(gps)gps.addEventListener("click",()=>{
+    if(!navigator.geolocation)return toast("GPS is not available on this device — click the map instead.");
+    gps.disabled=true;gps.textContent="Finding you…";
+    navigator.geolocation.getCurrentPosition(pos=>{
+      gps.disabled=false;gps.textContent="Use my location (GPS)";
+      locSetCoords(pos.coords.latitude,pos.coords.longitude,true);
+      locReverse(pos.coords.latitude,pos.coords.longitude);
+      toast("Pin set to your GPS location — drag it to fine-tune, then Save location.");
+    },()=>{gps.disabled=false;gps.textContent="Use my location (GPS)";
+      toast("Couldn't get your GPS location — click the map or search an address instead.");},
+      {enableHighAccuracy:true,timeout:10000});
+  });
+  const clear=()=>{
+    _locEditId=null;$("#locFormTitle").textContent="Add a location";
+    ["locName","locSearch","locAddress","locPostal","locLat","locLng","locNotes"]
+      .forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
+    $("#locCity").value=p.city||"";$("#locProv").value=p.province;
+    $("#locPrecision").value="area";$("#locDefault").checked=false;
+    $("#locStatus").textContent="";
+  };
+  const clearBtn=$("#locClear");if(clearBtn)clearBtn.addEventListener("click",clear);
+  const form=$("#locForm");
+  if(form)form.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const btn=$("#locSave"),status=$("#locStatus");
+    const body={action:"loc_save",id:_locEditId||undefined,
+      name:$("#locName").value.trim(),address:$("#locAddress").value.trim(),
+      city:$("#locCity").value.trim(),province:$("#locProv").value,
+      postal_code:$("#locPostal").value.trim(),
+      lat:$("#locLat").value,lng:$("#locLng").value,
+      notes:$("#locNotes").value.trim(),
+      public_precision:$("#locPrecision").value,
+      is_default:$("#locDefault").checked};
+    if(!body.name){toast("Give this location a name pilots will recognize.");$("#locName").focus();return;}
+    btn.disabled=true;btn.textContent="Saving…";
+    try{await sbApi("/api/claim-provider",body);
+      status.textContent="Saved ✓";toast("Saved ✓ Location saved.");
+      clear();load();}
+    catch(err){status.textContent="";toast(err.message||"Location couldn't be saved.");}
+    btn.disabled=false;btn.textContent="Save location";
+  });
+}
+function adminLocationsHTML(){
+  return `<h2 style="margin-top:28px">Flight-review locations</h2>
+  <p class="sub">Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.</p>
+  <div id="adminLocList"><p class="fine">Loading locations…</p></div>`;
+}
+function wireAdminLocations(){
+  const el=$("#adminLocList");if(!el||!SB_LIVE)return;
+  sbApi("/api/claim-provider",{action:"loc_admin_list"}).then(r=>{
+    const list=r.locations||[];
+    el.innerHTML=list.length?list.map(l=>`<div class="svc-row"><span class="grow"><b>${esc(l.name)}</b>${l.isDefault?' <span class="badge good">Default</span>':""}<br><span class="meta">${esc(l.providerName||"")} · ${esc([l.address,[l.city,l.province].filter(Boolean).join(", ")].filter(Boolean).join(", "))}${l.lat!=null?` · ${Number(l.lat).toFixed(5)}, ${Number(l.lng).toFixed(5)}`:""} · ${l.precision==="exact"?"Exact pin public":"City area public"}</span>${l.notes?`<br><span class="meta">${esc(l.notes)}</span>`:""}</span></div>`).join("")
+      :`<div class="empty"><h3>No locations yet</h3><p>Providers add locations in My Dashboard → Locations.</p></div>`;
+  }).catch(e=>{el.innerHTML=`<p class="fine">${esc(e.message||"Locations are being installed.")}</p>`;});
+}
 function viewStudio(params){
   let tab=params.get("tab")||"overview";const p=myProvider();
-  if(!["overview","bookings","services","availability","records","profile"].includes(tab))tab="overview";
+  if(!["overview","bookings","services","availability","locations","records","profile"].includes(tab))tab="overview";
   if(!p){
     if(SB_LIVE)sbApi("/api/claim-provider",{action:"provider_onboarding_start",source:"studio"}).catch(()=>{});
     $("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>Create your reviewer profile to open your dashboard. If a profile was already created for your email, starting onboarding will link it to this account automatically.</p><a class="btn" href="/onboarding">Start onboarding</a></div></div>`;return;}
@@ -6951,6 +7183,7 @@ function viewStudio(params){
       return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
     <div id="payoutSetupAnchor">${payoutSetupPanel("provider")}</div>
     <h2 style="margin-top:28px">Payouts</h2>${payoutTable(myPayouts)}`;
+  if(tab==="locations")body=locationsPanelHTML(p);
   if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords",privateContact:true});
   if(tab==="bookings")body=myBookings.length?[...myBookings].sort((a,b)=>((a.status==="scheduled"?0:1)-(b.status==="scheduled"?0:1))||String(a.date||"").localeCompare(String(b.date||""))).map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
   if(tab==="services")body=`<p class="sub">You choose your own prices — add only the services you offer and set the price for each. Nothing is added for you. Drag services by the grip handle to reorder them, then click Save order — this is the order pilots see on your public profile.</p>
@@ -7022,10 +7255,10 @@ function viewStudio(params){
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">My Dashboard</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
     <p class="sub">Your bookings, payouts, services, availability, and profile — everything in the tabs below.</p>
-    <div class="tabs tabs--6">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["records","Records"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs tabs--7">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["locations","Locations"],["records","Records"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${tab==="overview"?"":onboardingProgressHTML()}
     ${body}</div>`;
-  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();wireDurationPicker("svcDur");wireAvailTimes();wireReferPanel();
+  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);if(tab==="locations")wireLocations(p);wireOnboardingChecklist();wireDurationPicker("svcDur");wireAvailTimes();wireReferPanel();
   document.querySelectorAll("[data-profile-jump]").forEach(a=>a.addEventListener("click",e=>{
     e.preventDefault();const el=document.getElementById(a.dataset.profileJump);
     if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}));
@@ -7486,6 +7719,7 @@ function viewProvinceDesk(params){
     ${accountTypesHTML()}
     ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
     ${deskServiceAreasHTML(prov)}
+    ${adminLocationsHTML()}
     <h2 style="margin-top:28px">Hire a Pilot in ${esc(provName(prov))}</h2>${pilotAdminHTML()}`;}
   if(tab==="bookings")body=`    <h2 style="margin-top:28px">Provincial bookings</h2>
     <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…" value="${esc(backendSearch.desk)}"></div>
@@ -7512,7 +7746,7 @@ function viewProvinceDesk(params){
     <p class="sub">Your province at a glance: bookings, completed-session records, reviews, and your 25% payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
     <nav class="admin-groups admin-groups--4" aria-label="Province desk sections">${deskTabs.map(t=>`<a href="/admin?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>
     ${body}</div>`;
-  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();wireDeskServiceAreas(prov);wirePilotAdmin();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();wireDeskServiceAreas(prov);wirePilotAdmin();wireAdminLocations();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
@@ -7709,6 +7943,7 @@ function viewPlatform(params){
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-message="${p.id}">Message</button>`:""}
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";}
+  if(tab==="providers")body+=adminLocationsHTML();
   if(tab==="messages"){body=`<p class="sub">Message providers in their account instead of email — they see a notification on the bell and the message in My Messages, plus an email notification with a link.</p><div id="adminMsgList"><p class="fine">Loading…</p></div>
     <h3 style="margin-top:22px">Message reports</h3><div id="adminMsgReports"><p class="fine">Loading…</p></div>`;
     sbApi("/api/claim-provider",{action:"msg_reports"}).then(r=>{const el=$("#adminMsgReports");if(!el)return;
@@ -7765,6 +8000,7 @@ function viewPlatform(params){
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true});
   if(tab==="pilots")wirePilotAdmin();
+  if(tab==="providers")wireAdminLocations();
   if(tab==="activity")wireAuditSearch();
   const schoolForm=$("#schoolForm");
   if(schoolForm)schoolForm.addEventListener("submit",async e=>{

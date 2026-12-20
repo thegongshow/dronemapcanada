@@ -22,6 +22,7 @@ import { logAudit, handleAudit } from "./_audit.js";
 import { handleMessages } from "./_messages.js";
 import { handleReferrals } from "./_referrals.js";
 import { handlePilots } from "./_pilots.js";
+import { handleLocations } from "./_locations.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
   confirmAvailability } from "./_onboarding.js";
@@ -794,6 +795,11 @@ export default async function handler(req, res) {
 
   // Hire a Pilot: public directory + guest quote inquiries need no
   // sign-in; everything else is checked inside handlePilots.
+  if (req.body?.action === "loc_public") {
+    try { return await handleLocations(req, res, await requireUser(req)); }
+    catch (e) { console.error("location action failed", e);
+      return res.status(500).json({ error: "locations_failed" }); }
+  }
   if (["pilot_public", "pilot_inquiry"].includes(req.body?.action)) {
     try { return await handlePilots(req, res, await requireUser(req)); }
     catch (e) { console.error("pilot action failed", e);
@@ -986,6 +992,8 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "onboarding_failed" });
     }
   }
+  if (String(req.body?.action || "").startsWith("loc_"))
+    return handleLocations(req, res, user);
   if (String(req.body?.action || "").startsWith("pilot_"))
     return handlePilots(req, res, user);
   if (String(req.body?.action || "").startsWith("msg_"))

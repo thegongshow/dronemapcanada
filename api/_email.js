@@ -126,6 +126,20 @@ function supplierOf(b) {
       .filter(Boolean).join(", "),
   };
 }
+
+// Named meeting location snapshot on the booking (exact address +
+// notes reach the candidate only in this confirmed-booking email).
+function locOf(b){
+  const name=b.location_name||"";
+  const addr=[b.location_address,[b.location_city||b.city,b.location_province||b.province].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+  return {name,addr,notes:b.location_notes||"",
+    label:[name,addr].filter(Boolean).join(" — ")||[b.city,b.province].filter(Boolean).join(", ")};
+}
+function locRows(b,fr){
+  const l=locOf(b);
+  return [[fr?"Lieu de rencontre":"Meeting location",l.label||"—"],
+    ...(l.notes?[[fr?"Notes sur le lieu (stationnement / accès)":"Location notes (parking / access)",l.notes]]:[])];
+}
 function taxRows(booking) {
   const lines = Array.isArray(booking.tax_breakdown) ? booking.tax_breakdown : [];
   return lines.map((l) => [`${l.label} (${l.rate}%)`, money(l.cents)]);
@@ -144,7 +158,8 @@ function receiptPdf(b){
     ["Candidate / Candidat",b.candidate_name||"-"],
     ["Booking reference / Reference",String(b.id||"-").slice(0,8)],
     ["Service / Service",b.service_title||"-"],["Reviewer / Examinateur",b.provider_name||"-"],
-    ["Location / Lieu",[b.city,b.province].filter(Boolean).join(", ")||"-"],
+    ["Meeting location / Lieu de rencontre",locOf(b).label||"-"],
+    ...(locOf(b).notes?[["Location notes / Notes sur le lieu",locOf(b).notes]]:[]),
     ["Date / Date",b.scheduled_date||"-"],["Start time / Heure de debut",String(b.scheduled_time||"").slice(0,5)],
     ["Subtotal / Sous-total",money(b.subtotal_cents ?? (splitBaseCents(b)-(b.tax_cents||0)))],
     ...taxRows(b),
@@ -187,11 +202,12 @@ export function bookingIcs(b,{providerView=false}={}){
   const start=new Date(Date.UTC(+date.slice(0,4),+date.slice(4,6)-1,+date.slice(6,8),+time.slice(0,2),+time.slice(2,4)));
   const end=new Date(start.getTime()+Math.max(15,+b.duration_min||60)*60000);
   const fmt=d=>d.toISOString().replace(/[-:]/g,"").slice(0,15);
-  const place=[b.city,b.province].filter(Boolean).join(", ");
+  const place=locOf(b).label;
   const desc=[`Booking reference: ${String(b.id||"").slice(0,8)}`,
     providerView?`Candidate: ${b.candidate_name||""}${b.candidate_email?` (${b.candidate_email})`:""}${b.candidate_phone?` ${b.candidate_phone}`:""}`:`Reviewer: ${b.provider_name||""}`,
     ...(providerView&&b.notes?[`Candidate notes: ${b.notes}`]:[]),
-    "Exact meeting location is provided by the reviewer after booking.",
+    ...(locOf(b).notes?[`Location notes: ${locOf(b).notes}`]:[]),
+    ...(b.location_name?[]:["Exact meeting location is provided by the reviewer after booking."]),
     `Manage: ${siteUrl()}${providerView?"/provider":"/bookings"}`,
     "Booked through Drone Map Canada (private marketplace, not Transport Canada)."].join("\n");
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Drone Map Canada//Booking//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
@@ -217,7 +233,7 @@ export function bookingReceiptEmail({ booking }) {
       ["Booking reference", String(b.id || "—").slice(0, 8)],
       ["Service", b.service_title || "—"],
       ["Reviewer", b.provider_name || "—"],
-      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,false),
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
       ["Subtotal", money(b.subtotal_cents ?? (splitBaseCents(b) - (b.tax_cents || 0)))],
@@ -240,7 +256,7 @@ export function bookingReceiptEmail({ booking }) {
       ["Référence de réservation", String(b.id || "—").slice(0, 8)],
       ["Service", b.service_title || "—"],
       ["Examinateur", b.provider_name || "—"],
-      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,true),
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
       ["Sous-total", money(b.subtotal_cents ?? (splitBaseCents(b) - (b.tax_cents || 0)))],
@@ -270,7 +286,7 @@ export function providerBookingEmail({ booking }) {
       ["Candidate phone", b.candidate_phone || "—"],
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
-      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,false),
       ...(b.aircraft ? [["Aircraft", b.aircraft]] : []),
       ["Total paid by candidate", money(b.total_cents)],
       ...(platformFeeOf(b) > 0
@@ -290,7 +306,7 @@ export function providerBookingEmail({ booking }) {
       ["Téléphone du candidat", b.candidate_phone || "—"],
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
-      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,true),
       ...(b.aircraft ? [["Aéronef", b.aircraft]] : []),
       ["Total payé par le candidat", money(b.total_cents)],
       ...(platformFeeOf(b) > 0
@@ -318,7 +334,7 @@ export function adminBookingEmail({ booking }) {
       ["Candidate phone", b.candidate_phone || "—"],
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
-      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,false),
       ["Total paid by candidate", money(b.total_cents)],
     ])}
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
@@ -333,7 +349,7 @@ export function adminBookingEmail({ booking }) {
       ["Téléphone du candidat", b.candidate_phone || "—"],
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
-      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,true),
       ["Total payé par le candidat", money(b.total_cents)],
     ])}
     ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
@@ -755,7 +771,7 @@ export function schoolCompletionEmail({ booking, value, school }) {
       ["Candidate", b.candidate_name || b.candidate_email || "—"],
       ...(b.candidate_email ? [["Candidate email", b.candidate_email]] : []),
       ["Reviewer", b.provider_name || "—"],
-      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,false),
       ["Date conducted", value.date],
       ["Time", `${value.start} – ${value.end}`],
       ["Result", value.result === "pass" ? "Pass" : "Fail"],
@@ -775,7 +791,7 @@ export function schoolCompletionEmail({ booking, value, school }) {
       ["Candidat", b.candidate_name || b.candidate_email || "—"],
       ...(b.candidate_email ? [["Courriel du candidat", b.candidate_email]] : []),
       ["Examinateur", b.provider_name || "—"],
-      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,true),
       ["Date de la séance", value.date],
       ["Heure", `${value.start} – ${value.end}`],
       ["Résultat", value.result === "pass" ? "Réussite" : "Échec"],
@@ -821,7 +837,7 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
       ["Reviewer", newProviderName || "—"],
       ["Date", b.scheduled_date],
       ["Start time", String(b.scheduled_time || "").slice(0, 5)],
-      ["Location", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,false),
       ["Total paid (unchanged)", money(b.total_cents)],
       ...(reason ? [["Reason", reason]] : []),
     ])}
@@ -841,7 +857,7 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
       ["Examinateur", newProviderName || "—"],
       ["Date", b.scheduled_date],
       ["Heure de début", String(b.scheduled_time || "").slice(0, 5)],
-      ["Lieu", [b.city, b.province].filter(Boolean).join(", ") || "—"],
+      ...locRows(b,true),
       ["Total payé (inchangé)", money(b.total_cents)],
       ...(reason ? [["Raison", reason]] : []),
     ])}

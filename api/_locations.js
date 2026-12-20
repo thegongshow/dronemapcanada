@@ -1,0 +1,182 @@
+// Provider flight-review locations (2026-12-20). Folded into
+// /api/claim-provider as loc_* actions — Vercel functions are 12/12.
+// Privacy: public view shows name + city/province; exact address/pin
+// only when the provider chose public_precision='exact'. Notes are
+// never public — they reach the candidate in the confirmed booking.
+import { db } from "./_lib.js";
+import { logAudit } from "./_audit.js";
+
+const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const clean = (v, n) => String(v ?? "").trim().slice(0, n);
+const isMissing = (e) =>
+  /relation .* does not exist|42P01|PGRST205|Could not find the table|location_name|provider_locations/i
+    .test(e?.message || "");
+const installing = (res) => res.status(503).json({
+  error: "migration_pending", installing: true,
+  message: "Locations are being installed — please try again shortly.",
+});
+
+export function publicLocation(r) {
+  const exact = r.public_precision === "exact";
+  return {
+    id: r.id, providerId: r.provider_id, name: r.name,
+    city: r.city || "", province: r.province || "",
+    precision: exact ? "exact" : "area",
+    address: exact ? (r.address || "") : "",
+    // Area precision: rounded to ~1 km so the pin shows the
+    // neighbourhood, never the exact spot.
+    lat: r.lat == null ? null : (exact ? r.lat : Math.round(r.lat * 100) / 100),
+    lng: r.lng == null ? null : (exact ? r.lng : Math.round(r.lng * 100) / 100),
+    isDefault: !!r.is_default,
+  };
+}
+const fullLocation = (r) => ({
+  ...publicLocation(r),
+  address: r.address || "", postalCode: r.postal_code || "",
+  lat: r.lat, lng: r.lng, notes: r.notes || "",
+  providerName: r.provider_name || "",
+});
+
+async function scopeOf(user) {
+  const [me] = await db(
+    `profiles?id=eq.${user.id}&select=role,email,province_admin_code`);
+  const codes = new Set();
+  if (me?.province_admin_code) codes.add(me.province_admin_code);
+  const rows = await db(`provinces?admin_user_id=eq.${user.id}&select=code`)
+    .catch(() => []);
+  (rows || []).forEach((r) => codes.add(r.code));
+  return { me, isAdmin: me?.role === "platform_admin", codes: [...codes] };
+}
+async function myProvider(userId) {
+  const [row] = await db(
+    `provider_profiles?user_id=eq.${userId}&select=id,display_name,city,province`);
+  return row || null;
+}
+
+export async function handleLocations(req, res, user) {
+  const action = req.body?.action;
+  try {
+    if (action === "loc_public") {
+      const pid = clean(req.body?.provider_id, 40);
+      if (!UUID.test(pid)) return res.status(400).json({ error: "provider_required" });
+      try {
+        const rows = await db(
+          `provider_locations?provider_id=eq.${pid}&select=*&order=is_default.desc,sort_order,created_at`);
+        return res.status(200).json({ locations: (rows || []).map(publicLocation) });
+      } catch (e) {
+        if (isMissing(e))
+          return res.status(200).json({ locations: [], installing: true });
+        throw e;
+      }
+    }
+    if (!user?.id) return res.status(401).json({ error: "sign_in_required" });
+
+    if (action === "loc_mine") {
+      const prov = await myProvider(user.id);
+      if (!prov) return res.status(200).json({ locations: [], provider: null });
+      const rows = await db(
+        `provider_locations?provider_id=eq.${prov.id}&select=*&order=is_default.desc,sort_order,created_at`);
+      return res.status(200).json({
+        locations: (rows || []).map(fullLocation),
+        provider: { id: prov.id, city: prov.city, province: prov.province } });
+    }
+
+    if (action === "loc_save" || action === "loc_delete") {
+      const scope = await scopeOf(user);
+      // Owner edits own; platform admin may edit any provider's.
+      let prov = null;
+      const pid = clean(req.body?.provider_id, 40);
+      if (scope.isAdmin && UUID.test(pid)) {
+        [prov] = await db(
+          `provider_profiles?id=eq.${pid}&select=id,user_id,display_name,city,province`);
+      } else prov = await myProvider(user.id);
+      if (!prov) return res.status(404).json({ error: "provider_not_found" });
+
+      if (action === "loc_delete") {
+        const id = clean(req.body?.id, 40);
+        if (!UUID.test(id)) return res.status(400).json({ error: "id_required" });
+        await db(`provider_locations?id=eq.${id}&provider_id=eq.${prov.id}`,
+          { method: "DELETE" });
+        await logAudit({ user, province: prov.province,
+          action: "location_delete", target: prov.display_name || prov.id });
+        return res.status(200).json({ ok: true });
+      }
+
+      const b = req.body || {};
+      const name = clean(b.name, 120);
+      const lat = b.lat === "" || b.lat == null ? null : Number(b.lat);
+      const lng = b.lng === "" || b.lng == null ? null : Number(b.lng);
+      if (!name)
+        return res.status(400).json({ error: "name_required",
+          message: "Give this location a name pilots will recognize." });
+      if ((lat == null) !== (lng == null) ||
+          (lat != null && (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+            lat < 41 || lat > 84 || lng < -142 || lng > -52)))
+        return res.status(400).json({ error: "invalid_coordinates",
+          message: "Those GPS coordinates don't look like a place in Canada — check latitude and longitude." });
+      const province = clean(b.province, 2).toUpperCase();
+      const existing = await db(
+        `provider_locations?provider_id=eq.${prov.id}&select=id`);
+      const id = clean(b.id, 40);
+      if (!UUID.test(id) && (existing || []).length >= 20)
+        return res.status(400).json({ error: "too_many_locations",
+          message: "You can save up to 20 locations. Delete one to add another." });
+      const row = {
+        provider_id: prov.id,
+        provider_user_id: prov.user_id || user.id,
+        name,
+        address: clean(b.address, 240) || null,
+        city: clean(b.city, 80) || prov.city || null,
+        province: PROVINCES.includes(province) ? province : (prov.province || null),
+        postal_code: clean(b.postal_code, 12) || null,
+        lat, lng,
+        notes: clean(b.notes, 1000) || null,
+        public_precision: b.public_precision === "exact" ? "exact" : "area",
+        is_default: !!b.is_default,
+        updated_at: new Date().toISOString(),
+      };
+      if (row.is_default)
+        await db(`provider_locations?provider_id=eq.${prov.id}&is_default=eq.true`,
+          { method: "PATCH", body: { is_default: false } }).catch(() => {});
+      let saved;
+      if (UUID.test(id)) {
+        [saved] = await db(
+          `provider_locations?id=eq.${id}&provider_id=eq.${prov.id}`,
+          { method: "PATCH", prefer: "return=representation", body: row });
+        if (!saved) return res.status(404).json({ error: "location_not_found" });
+      } else {
+        if (!(existing || []).length) row.is_default = true;
+        [saved] = await db("provider_locations",
+          { method: "POST", prefer: "return=representation", body: row });
+      }
+      await logAudit({ user, province: prov.province,
+        action: "location_save", target: `${prov.display_name || ""} — ${name}` });
+      return res.status(200).json({ ok: true, location: fullLocation(saved) });
+    }
+
+    if (action === "loc_admin_list") {
+      const scope = await scopeOf(user);
+      if (!scope.isAdmin && !scope.codes.length)
+        return res.status(403).json({ error: "admin_only" });
+      const rows = await db(
+        "provider_locations?select=*&order=created_at&limit=1000");
+      const provIds = [...new Set((rows || []).map((r) => r.provider_id))];
+      const provs = provIds.length ? await db(
+        `provider_profiles?id=in.(${provIds.join(",")})&select=id,display_name,city,province`) : [];
+      const byId = new Map((provs || []).map((p) => [p.id, p]));
+      const list = (rows || [])
+        .map((r) => ({ ...r, provider_name: byId.get(r.provider_id)?.display_name || "",
+          provider_province: byId.get(r.provider_id)?.province || r.province }))
+        .filter((r) => scope.isAdmin || scope.codes.includes(r.provider_province))
+        .map((r) => ({ ...fullLocation(r), providerProvince: r.provider_province }));
+      return res.status(200).json({ locations: list });
+    }
+    return res.status(400).json({ error: "unknown_action" });
+  } catch (e) {
+    if (isMissing(e)) return installing(res);
+    console.error("locations failed", e);
+    return res.status(500).json({ error: "locations_failed",
+      message: "Locations couldn't be loaded. Please try again." });
+  }
+}

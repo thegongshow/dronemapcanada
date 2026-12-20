@@ -209,6 +209,35 @@ export default async function handler(req, res) {
     const platform_fee_cents = 0;
     const total_cents = split_base_cents;
 
+    // Named flight-review location: candidate's choice, else the
+    // provider's default. Snapshot name/address/notes onto the
+    // booking so the confirmed candidate gets exact directions and
+    // later location edits never rewrite this booking. Missing
+    // table (migration pending) must never block checkout.
+    let locSnap = {};
+    try {
+      const wantedLoc = String(req.body?.location_id || "").trim();
+      const locRows = await db(
+        `provider_locations?provider_id=eq.${service.provider_id}` +
+        `&select=*&order=is_default.desc,sort_order,created_at`);
+      const chosen = (locRows || []).find((r) => r.id === wantedLoc) ||
+        (wantedLoc ? null : (locRows || [])[0]);
+      if (wantedLoc && !chosen)
+        return res.status(400).json({ error: "location_not_found",
+          message: "That meeting location is no longer available — pick another location." });
+      if (chosen) locSnap = {
+        location_id: chosen.id, location_name: chosen.name,
+        location_address: chosen.address || null,
+        location_city: chosen.city || service.city || null,
+        location_province: chosen.province || service.province || null,
+        location_lat: chosen.lat, location_lng: chosen.lng,
+        location_notes: chosen.notes || null,
+      };
+    } catch (e) {
+      if (!/provider_locations|relation .* does not exist|42P01|PGRST205/i.test(e.message || ""))
+        console.warn("location resolve skipped", e.message);
+    }
+
     const bookingBody = {
         status: "pending_payment",
         candidate_id: user?.id || null,
@@ -233,6 +262,7 @@ export default async function handler(req, res) {
         candidate_email: candidateEmail,
         candidate_phone: candidatePhone,
         ...supplier,
+        ...locSnap,
     };
     let booking = null;
     const attempts = [bookingBody];
@@ -260,7 +290,10 @@ export default async function handler(req, res) {
         supplier_city: _sc, supplier_province: _sp, ...noSupplier } = noPhone;
       // Full snapshot first; fall back without it only if the
       // supplier-invoicing migration has not run yet.
-      return [body, noPhone, noSupplier];
+      const { location_id: _li, location_name: _ln, location_address: _la,
+        location_city: _lc, location_province: _lp, location_lat: _llat,
+        location_lng: _llng, location_notes: _lnotes, ...noLocation } = noSupplier;
+      return [body, noPhone, noSupplier, noLocation];
     });
     for (const body of allAttempts) {
       try {
