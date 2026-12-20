@@ -91,7 +91,9 @@ async function trustedReviewerMatches(rows) {
     const [provs, accounts] = await Promise.all([
       db("provider_profiles?verified=eq.true&select=id,user_id," +
         "display_name,city,province,lat,lng,service_areas,suspended," +
-        "invited_email&limit=1000"),
+        "invited_email&limit=1000")
+        .catch(() => db("provider_profiles?verified=eq.true&select=id," +
+          "user_id,display_name,city,province,lat,lng,suspended&limit=1000")),
       userIds.length ? db(
         `profiles?id=in.(${userIds.join(",")})` +
         "&select=id,email,display_name,role,province_admin_code")
@@ -161,8 +163,10 @@ export async function pilotPublic(req, res) {
     const slug = clean(req.body?.slug, 100);
     const rows = slug
       ? await db(`pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=*`)
-      : await db("pilot_profiles?suspended=eq.false&select=*&order=display_name")
-          .catch(() => db("pilot_profiles?select=*&order=display_name"));
+      // No suspended=eq.false pre-filter: a legacy row with
+      // suspended=null would be excluded before effectivelyVerified
+      // (which treats null as not suspended) ever sees it.
+      : await db("pilot_profiles?select=*&order=display_name");
     const trusted = await trustedReviewerMatches(rows);
     const visible = (rows || [])
       .filter((p) => effectivelyVerified(p, trusted))
