@@ -3,7 +3,7 @@
 // Privacy: public view shows name + city/province; exact address/pin
 // only when the provider chose public_precision='exact'. Notes are
 // never public — they reach the candidate in the confirmed booking.
-import { db } from "./_lib.js";
+import { db, isPlatformAdminEmail } from "./_lib.js";
 import { logAudit } from "./_audit.js";
 
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
@@ -49,7 +49,7 @@ async function scopeOf(user) {
   const rows = await db(`provinces?admin_user_id=eq.${user.id}&select=code`)
     .catch(() => []);
   (rows || []).forEach((r) => codes.add(r.code));
-  return { me, isAdmin: me?.role === "platform_admin", codes: [...codes] };
+  return { me, isAdmin: me?.role === "platform_admin" || isPlatformAdminEmail(user.email), codes: [...codes] };
 }
 async function myProvider(userId) {
   const [row] = await db(
@@ -66,9 +66,12 @@ async function resolveProvider(user, providerId) {
   if (UUID.test(pid)) {
     const [row] = await db(
       `provider_profiles?id=eq.${pid}` +
-      `&select=id,user_id,display_name,city,province`);
+      `&select=id,user_id,display_name,city,province,invited_email`);
     if (!row) return { error: "provider_not_found" };
     if (row.user_id === user.id) return { prov: row };
+    if (row.invited_email && user.email &&
+        row.invited_email.toLowerCase() === user.email.toLowerCase())
+      return { prov: row };
     const scope = await scopeOf(user);
     if (scope.isAdmin) return { prov: row };
     return { error: "provider_not_found" };
@@ -84,6 +87,7 @@ async function listMine(providerId) {
 
 export async function handleLocations(req, res, user) {
   const action = req.body?.action;
+  let stage = "start";
   try {
     if (action === "loc_public") {
       const pid = clean(req.body?.provider_id, 40);
@@ -113,6 +117,7 @@ export async function handleLocations(req, res, user) {
     if (action === "loc_save" || action === "loc_delete") {
       // Owner edits own (exact dashboard profile); platform admin may
       // edit any provider's.
+      stage = "resolve_provider";
       const { prov, error: provError } =
         await resolveProvider(user, req.body?.provider_id);
       if (provError || !prov) return res.status(404).json({
@@ -143,6 +148,7 @@ export async function handleLocations(req, res, user) {
         return res.status(400).json({ error: "invalid_coordinates",
           message: "Those GPS coordinates don't look like a place in Canada — check latitude and longitude." });
       const province = clean(b.province, 2).toUpperCase();
+      stage = "existing_list";
       const existing = await db(
         `provider_locations?provider_id=eq.${prov.id}` +
         `&select=id,name,lat,lng,is_default&order=created_at`);
@@ -179,6 +185,7 @@ export async function handleLocations(req, res, user) {
       const wantDefault = row.is_default || !(existing || []).length;
       row.is_default = false;
       let saved;
+      stage = UUID.test(id) ? "update" : "insert";
       if (UUID.test(id)) {
         [saved] = await db(
           `provider_locations?id=eq.${id}&provider_id=eq.${prov.id}`,
@@ -191,6 +198,7 @@ export async function handleLocations(req, res, user) {
       }
       if (!saved?.id) throw new Error("location save returned no row");
       let defaultWarning = null;
+      stage = "default_flag";
       if (wantDefault) {
         try {
           await db(`provider_locations?provider_id=eq.${prov.id}` +
@@ -210,6 +218,7 @@ export async function handleLocations(req, res, user) {
       }
       // Read back + return the authoritative list so the dashboard
       // shows the saved location immediately, no refresh needed.
+      stage = "readback_list";
       const locations = await listMine(prov.id);
       if (!locations.some((l) => l.id === saved.id))
         throw new Error("saved location missing from read-back");
@@ -240,9 +249,20 @@ export async function handleLocations(req, res, user) {
     return res.status(400).json({ error: "unknown_action" });
   } catch (e) {
     if (isMissing(e)) return installing(res);
-    console.error("locations failed", e);
+    console.error("locations failed", { action, stage, error: e?.message });
     const saving = action === "loc_save" || action === "loc_delete";
-    return res.status(500).json({ error: "locations_failed",
+    // Surface a sanitized diagnostic (stage + PostgREST code/message)
+    // so a failed pin save is debuggable from the screen, not a
+    // generic toast. No secrets: db errors carry status + PG detail.
+    let detail = "";
+    const m = String(e?.message || "").match(/\{.*\}\s*$/s);
+    if (m) { try { const j = JSON.parse(m[0]);
+      detail = [j.code, j.message, j.details].filter(Boolean).join(" — ");
+    } catch { /* keep empty */ } }
+    if (!detail && /returned no row|missing from read-back/.test(e?.message || ""))
+      detail = e.message;
+    return res.status(500).json({ error: "locations_failed", stage,
+      ...(detail ? { detail: detail.slice(0, 300) } : {}),
       message: saving
         ? "Location couldn't be saved — please try again. If it keeps happening, tell Drone Map Canada support what you entered."
         : "Locations couldn't be loaded. Please try again." });
