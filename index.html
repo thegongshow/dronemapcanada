@@ -2434,7 +2434,7 @@ function auditLogHTML(){
     <div class="field" style="max-width:420px;margin-bottom:10px"><label for="auditSearch">Search activity</label><input id="auditSearch" type="search" placeholder="Admin, action, target, province…" value="${esc(backendSearch.audit)}"></div>`;
   if(!rows.length)return `<div class="panel">${head}<p class="fine">No admin activity recorded yet.</p></div>`;
   return `<div class="panel">${head}<div id="auditList">`+rows.map(r=>{
-    const when=r.created_at?new Date(r.created_at).toLocaleString():"";
+    const when=r.created_at?new Date(r.created_at).toLocaleString(LANG==="fr"?"fr-CA":"en-CA"):"";
     const search=esc([r.actor_email,r.actor_role,r.province,r.action,r.target,r.details].filter(Boolean).join(" ").toLowerCase());
     return `<div class="svc-row" data-audit-row data-search="${search}">
       <span class="grow"><b>${esc(auditActionLabel(r.action))}</b>${r.target?" — "+esc(r.target):""}<br>
@@ -2771,14 +2771,14 @@ function invitesTrackingHTML(){
   if(!rows.length)return `<div class="panel" style="margin-bottom:18px">${head}<p class="fine">No invites sent yet.</p></div>`;
   return `<div class="panel" style="margin-bottom:18px">${head}<div id="inviteList">`+
     rows.map(r=>{
-      const when=r.sent_at?new Date(r.sent_at).toLocaleDateString():"";
+      const when=r.sent_at?new Date(r.sent_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA"):"";
       const search=esc([r.email,r.name,r.sent_by_name,r.sent_by_email,r.province,r.role,r.status].filter(Boolean).join(" ").toLowerCase());
       return `<div class="svc-row prov-row" data-invite-row data-status="${esc(r.status)}" data-referral="${r.is_referral?"1":""}" data-search="${search}">
       <span class="grow"><b>${esc(r.name||r.email)}</b> ${inviteStatusBadge(r.status)}
       ${r.is_referral?'<span class="badge good">Referral</span>':""}
       ${r.joined_without_record?'<span class="badge">Joined — no invite record</span>':""}
       <span class="badge">${esc(inviteRoleLabel(r.role))}${r.province?" · "+esc(r.province):""}</span><br>
-      <span class="meta">${esc(r.email)} · Sent by <b>${esc(r.sent_by_name||"Drone Map Canada")}</b>${r.sent_by_email&&r.sent_by_name!==r.sent_by_email?" ("+esc(r.sent_by_email)+")":""}${when?" · "+esc(when):""}${r.resent_count?" · resent "+r.resent_count+"×":""}${r.claimed_at?" · accepted "+esc(new Date(r.claimed_at).toLocaleDateString()):""}</span>
+      <span class="meta">${esc(r.email)} · Sent by <b>${esc(r.sent_by_name||"Drone Map Canada")}</b>${r.sent_by_email&&r.sent_by_name!==r.sent_by_email?" ("+esc(r.sent_by_email)+")":""}${when?" · "+esc(when):""}${r.resent_count?" · resent "+r.resent_count+"×":""}${r.claimed_at?" · accepted "+esc(new Date(r.claimed_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA")):""}</span>
       ${(r.history&&r.history.length>1)?`<br><span class="meta">History: ${r.history.map(h=>esc(h.status)+(h.at?" "+esc(String(h.at).slice(0,10)):"")).join(" → ")}</span>`:""}</span>
       ${r.resendable&&(r.status==="pending"||r.status==="expired")?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name||r.email)}">Resend invite</button>
       <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
@@ -2832,7 +2832,7 @@ async function wireReferPanel(){
     <div class="row-actions"><button class="btn" type="submit" id="referSend">Send referral invite</button>
     <span class="save-status" id="referSendStatus"></span></div></form>
     ${data.referrals&&data.referrals.length?`<h4 style="margin:20px 0 8px">Your referrals (${data.referrals.length})</h4>`+
-      data.referrals.map(r=>`<div class="svc-row"><span class="grow"><b>${esc(r.name||r.email)}</b><br><span class="meta">${esc(r.email)}${r.province?" · "+esc(r.province):""}${r.sent_at?" · sent "+esc(new Date(r.sent_at).toLocaleDateString()):""}</span></span><span class="badge ${r.status==="accepted"?"good":r.status==="expired"?"bad":"warn"}">${statusLabel(r.status)}</span></div>`).join("")
+      data.referrals.map(r=>`<div class="svc-row"><span class="grow"><b>${esc(r.name||r.email)}</b><br><span class="meta">${esc(r.email)}${r.province?" · "+esc(r.province):""}${r.sent_at?" · sent "+esc(new Date(r.sent_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA")):""}</span></span><span class="badge ${r.status==="accepted"?"good":r.status==="expired"?"bad":"warn"}">${statusLabel(r.status)}</span></div>`).join("")
       :`<p class="fine" style="margin-top:16px">No referrals sent yet — your first invite will show here with its status.</p>`}`;
   applyLanguage();
   $("#referCopy").addEventListener("click",async()=>{
@@ -3494,7 +3494,7 @@ function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.clas
    highlighting, Saving…, Saved ✓ with time, persistent error, and a
    leave-without-saving warning. */
 const _dmcDirty=new Set();
-const _saveClock=()=>new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+const _saveClock=()=>new Date().toLocaleTimeString(LANG==="fr"?"fr-CA":"en-CA",{hour:"numeric",minute:"2-digit"});
 function markSaved(key){_dmcDirty.delete(key);
   try{sessionStorage.setItem("dmc-saved-"+key,_saveClock());}catch(e){}
   document.querySelectorAll('[data-save-status="'+key+'"]').forEach(el=>{
@@ -3746,11 +3746,25 @@ Object.assign(FR,{
 "Reviewer unverified.":"Vérification de l’évaluateur retirée."
 });
 const _origText=new WeakMap(),_origAttr=new WeakMap();
+let _frSubRe=null;
+function _frSubstring(t){
+  /* Composite/fragment strings (labels + counts, names, dates) rarely
+     exact-match the dictionary. Replace known phrases longest-first
+     on word boundaries so no English UI fragment leaks in FR mode. */
+  if(!_frSubRe){
+    const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    const keys=Object.keys(FR).filter(k=>k.length>=4&&FR[k]&&FR[k]!==k)
+      .sort((a,b)=>b.length-a.length);
+    _frSubRe=new RegExp("(?<![A-Za-zÀ-ÿ0-9])("+keys.map(esc).join("|")+")(?![A-Za-zÀ-ÿ0-9])","g");
+  }
+  return t.replace(_frSubRe,m=>FR[m]||m);
+}
 function translateString(v){
   const t=v.trim();if(!t)return v;
-  let out=FR[t];
+  let out=FR[t]||FR[t.replace(/’/g,"'")]||FR[t.replace(/'/g,"’")];
   if(!out){for(const [re,repl] of FR_PATTERNS){if(re.test(t)){out=t.replace(re,repl);break;}}}
-  return out?v.replace(t,out):v;
+  if(!out)out=_frSubstring(t);
+  return out&&out!==t?v.replace(t,out):v;
 }
 
 /* Batch 2 map replacement (2026-12-20): fallback + control strings. */
@@ -4031,6 +4045,362 @@ Object.assign(FR,{
 "Set my availability":"Définir mes disponibilités",
 "Availability confirmed ✓":"Disponibilités confirmées ✓"
 });
+/* French completeness pass (2026-12-20): every surface — Admin, desk,
+   dashboard, onboarding, messages/notifications, Hire a Pilot,
+   locations, invites, booking, auth, errors, empty states. */
+Object.assign(FR,{
+"published review":"avis publié","published reviews":"avis publiés",
+"from completed bookings, screened before appearing.":"de réservations terminées, examinés avant leur publication.",
+"Moderated":"Modérés",
+"Activity logging is being installed":"Le journal d’activité est en cours d’installation",
+"Invited as":"Invité comme","Sent":"Envoyé","· Sent by":"· Envoyé par",
+"Referrals are available on the live site once you are signed in.":"Les recommandations sont disponibles sur le site en ligne une fois connecté.",
+"Your referrals (":"Vos recommandations (","Stuck":"Bloqué","active)":"actifs)",
+"Give this provider desk view":"Donner à ce fournisseur l’accès au bureau provincial",
+"No provincial admins assigned yet.":"Aucun administrateur provincial assigné pour le moment.",
+"Also serves":"Dessert aussi","more services":"services de plus",
+"Hire a pilot for":"Embaucher un pilote pour",
+"Step 1":"Étape 1","Step 2":"Étape 2","Step 3":"Étape 3","Step":"Étape",
+"Always confirm the pilot holds the certificate, insurance, and approvals your operation requires.":"Confirmez toujours que le pilote détient le certificat, l’assurance et les approbations qu’exige votre opération.",
+"Loading pilot…":"Chargement du pilote…","Tell":"Dites","Your email":"Votre courriel",
+"Active":"Actif","view it":"le voir","awaiting verification":"en attente de vérification",
+"Where you live does not mean you already have a pin there — add every city you serve, including your home city.":"Votre lieu de résidence ne signifie pas que vous y avez déjà une épingle — ajoutez chaque ville que vous desservez, y compris votre ville de résidence.",
+"Companies can send you job inquiries from your profile. Turn off any time.":"Les entreprises peuvent vous envoyer des demandes de travail depuis votre profil. Désactivez en tout temps.",
+"Requests from companies will appear here and arrive by email.":"Les demandes des entreprises apparaîtront ici et arriveront par courriel.",
+"Pilot profiles are available on the live site":"Les profils de pilote sont disponibles sur le site en ligne",
+"View":"Voir","You are signed in as":"Vous êtes connecté comme",
+"— then add a reviewer or pilot profile from your account.":"— puis ajoutez un profil d’évaluateur ou de pilote depuis votre compte.",
+"— choose a reviewer to see their profile and services":"— choisissez un évaluateur pour voir son profil et ses services",
+"In the":"Dans le","You can book up to 6 months ahead.":"Vous pouvez réserver jusqu’à 6 mois à l’avance.",
+"Company website":"Site Web de l’entreprise","(optional, private)":"(facultatif, privé)",
+"You have":"Vous avez","· Conducted":"· Effectué","Review":"Avis",
+"% incl. tax)":"% taxes incl.)","Thanks":"Merci","ready to review":"prêt à examiner",
+"Platform share":"Part de la plateforme","Cert #":"Certificat nº","· TC acct #":"· Compte TC nº",
+"Platform 5%":"Plateforme 5 %","Tax":"Taxe","(legacy, retained)":"(ancien, conservé)",
+"Retained — covers Stripe fees":"Conservé — couvre les frais Stripe",
+"You live in":"Vous habitez à","No additional service areas yet.":"Aucune zone de service supplémentaire pour le moment.",
+"Add a city you serve":"Ajouter une ville que vous desservez",
+"Loading providers…":"Chargement des fournisseurs…",
+"— run the provider-service-areas migration, then refresh.":"— exécutez la migration provider-service-areas, puis actualisez.",
+"Add pin":"Ajouter une épingle","No providers yet for this province.":"Aucun fournisseur pour cette province pour le moment.",
+"Start onboarding":"Commencer l’inscription","Price is":"Le prix est",
+"Add your first service above and set your own price. Nothing is added to your profile automatically.":"Ajoutez votre premier service ci-dessus et fixez votre propre prix. Rien n’est ajouté automatiquement à votre profil.",
+"rate %":"taux %","Price (CAD":"Prix (CAD","First name":"Prénom",
+"Company name (if applicable)":"Nom de l’entreprise (s’il y a lieu)",
+"Enter their first name and/or company name — the invitation email will greet them personally.":"Entrez leur prénom et/ou le nom de leur entreprise — le courriel d’invitation les saluera personnellement.",
+"Not changed:":"Inchangé :","they already have a higher account type (":"ils ont déjà un type de compte supérieur (",
+"account type assigned now":"type de compte assigné maintenant",
+"— screening decisions are made by the platform admin.":"— les décisions d’examen sont prises par l’administrateur de la plateforme.",
+"Desk tax profile":"Profil fiscal du bureau","No reviews in":"Aucun avis dans",
+"Interim province coverage":"Couverture provinciale intérimaire",
+"Private — platform admin only.":"Privé — administrateur de la plateforme seulement.",
+"The flight-schools table isn't set up yet — run the":"La table des écoles de pilotage n’est pas encore configurée — exécutez la",
+"migration in Supabase, then refresh this page.":"migration dans Supabase, puis actualisez cette page.",
+"Loading this school… edits save to the same record.":"Chargement de cette école… les modifications s’enregistrent dans le même dossier.",
+"Flight school":"École de pilotage","Inactive":"Inactif","No flight schools yet":"Aucune école de pilotage pour le moment",
+"Add the Transport Canada self-declared schools flight reviews are submitted under — there are only a few across Canada today, and you can add more as they come on board.":"Ajoutez les écoles autodéclarées auprès de Transports Canada sous lesquelles les évaluations de vol sont soumises — il n’y en a que quelques-unes au Canada aujourd’hui, et vous pourrez en ajouter d’autres à mesure qu’elles se joindront.",
+"Notes:":"Notes :","Invited:":"Invité :",
+"Use “Message” on a provider row to start a conversation.":"Utilisez « Message » sur la ligne d’un fournisseur pour commencer une conversation.",
+"and East provinces (QC, NB, NS, PE, NL) to":"et les provinces de l’Est (QC, NB, NS, PE, NL) à",
+"desk (":"bureau (","'s reviewer profile":"profil d’évaluateur de","to the account":"au compte",
+"Photo from":"Photo de","Decrease":"Diminuer","Increase":"Augmenter",
+"New account type for":"Nouveau type de compte pour","Province for":"Province pour",
+"Recipient, sender, province…":"Destinataire, expéditeur, province…",
+"Map of drone pilots across Canada":"Carte des pilotes de drone au Canada",
+"What do you need flown, where, and by when?":"Qu’avez-vous besoin de faire voler, où et pour quand?",
+"Leave blank for quote":"Laisser vide pour une soumission","What is included?":"Qu’est-ce qui est inclus?",
+"My pilot profile — Drone Map Canada":"Mon profil de pilote — Drone Map Canada",
+"Tell companies about your experience…":"Parlez aux entreprises de votre expérience…",
+"e.g. $2M liability insured":"p. ex. Assurance responsabilité de 2 M$",
+"e.g. Weekdays and weekends, Okanagan-wide":"p. ex. Semaine et fins de semaine, partout dans l’Okanagan",
+"Photo from a pilot session":"Photo d’une séance de pilote",
+"That time has passed":"Cette heure est passée","Previous month":"Mois précédent",
+"Messages — Drone Map Canada":"Messages — Drone Map Canada",
+"Region you serve":"Région que vous desservez","Enter your price":"Entrez votre prix",
+"Their first name":"Leur prénom","Their company name":"Le nom de leur entreprise",
+"Defaults to the province admin":"Par défaut, l’administrateur provincial",
+"Supplier name on receipts":"Nom du fournisseur sur les reçus",
+"Unknown admin":"Administrateur inconnu","Could not anonymize account.":"Impossible d’anonymiser le compte.",
+"Copied ✓":"Copié ✓","Sent ✓":"Envoyé ✓",
+"Couldn't send — please try again.":"Envoi impossible — veuillez réessayer.",
+"Couldn't send referral invite.":"Impossible d’envoyer l’invitation de recommandation.",
+"Sends a fresh invite link from hello@dronemapcanada.ca (replies go to admin@dronemapcanada.ca), valid 30 days. The previous link stops working.":"Envoie un nouveau lien d’invitation depuis hello@dronemapcanada.ca (les réponses vont à admin@dronemapcanada.ca), valide 30 jours. L’ancien lien cessera de fonctionner.",
+"Yes, send email":"Oui, envoyer le courriel","Welcome — referred by":"Bienvenue — recommandé par",
+"Add provider & get invite link":"Ajouter le fournisseur et obtenir le lien d’invitation",
+"View this Canadian drone pilot's services, credentials and service areas, then request a quote.":"Voyez les services, titres et zones de service de ce pilote de drone canadien, puis demandez une soumission.",
+"Experienced Canadian drone pilot offering":"Pilote de drone canadien expérimenté offrant",
+"Quote request sent ✓":"Demande de soumission envoyée ✓",
+"Your inquiry couldn't be sent.":"Votre demande n’a pas pu être envoyée.",
+"Create pilot profile":"Créer le profil de pilote","Keep at least one service.":"Gardez au moins un service.",
+"Couldn't update inquiry.":"Impossible de mettre à jour la demande.",
+"Your pilot profile couldn't be saved.":"Votre profil de pilote n’a pas pu être enregistré.",
+"Pilot profiles open shortly.":"Les profils de pilote ouvriront sous peu.",
+"Pilot profiles in your province. Verification and suspension are done by the platform admin.":"Profils de pilote dans votre province. La vérification et la suspension sont faites par l’administrateur de la plateforme.",
+"Couldn't update pilot.":"Impossible de mettre à jour le pilote.",
+"Couldn't load pilot profiles.":"Impossible de charger les profils de pilote.",
+"SFOC Preparation":"Préparation au COAS",
+"SFOC application planning and review":"Planification et révision de la demande de COAS",
+"Safety case and risk assessment guidance":"Conseils sur le dossier de sécurité et l’évaluation des risques",
+"Supporting document checklist":"Liste de documents à l’appui",
+"Preparation help only — Transport Canada decides whether an SFOC is issued":"Aide à la préparation seulement — Transports Canada décide si un COAS est délivré",
+"Your operation details, aircraft information, and any draft SFOC documents":"Les détails de votre opération, les renseignements sur l’aéronef et tout document COAS provisoire",
+"Site information and your safety/risk planning so far":"Les renseignements sur le site et votre planification de sécurité et des risques jusqu’à présent",
+"Transport Canada application or issuance fees":"Les frais de demande ou de délivrance de Transports Canada",
+"An SFOC or any approval — only Transport Canada can issue one":"Un COAS ou toute approbation — seul Transports Canada peut en délivrer",
+"That date has passed":"Cette date est passée",
+"A valid email address is required to book.":"Une adresse courriel valide est requise pour réserver.",
+"Confirmation email resent to":"Courriel de confirmation renvoyé à",
+"Booked through Drone Map Canada (private marketplace, not Transport Canada).":"Réservé via Drone Map Canada (place de marché privée, pas Transports Canada).",
+"Drone Map Canada session":"Séance Drone Map Canada",
+"Calendar file downloaded — open it to add the session to your calendar.":"Fichier de calendrier téléchargé — ouvrez-le pour ajouter la séance à votre calendrier.",
+"Platform share (5%, covers Stripe fees)":"Part de la plateforme (5 %, couvre les frais Stripe)",
+"Couldn't mark read.":"Impossible de marquer comme lu.",
+"Notifications are being installed — please try again shortly.":"Les notifications sont en cours d’installation — réessayez sous peu.",
+"Write a message first.":"Écrivez d’abord un message.",
+"Message couldn't be sent.":"Le message n’a pas pu être envoyé.",
+"They won't be able to message you, and you won't be able to message them, until you unblock.":"Ils ne pourront pas vous écrire, et vous ne pourrez pas leur écrire, jusqu’à ce que vous les débloquiez.",
+"Yes, block":"Oui, bloquer","Couldn't update block.":"Impossible de mettre à jour le blocage.",
+"Couldn't report.":"Impossible de signaler.",
+"Couldn't save message settings.":"Impossible d’enregistrer les réglages de messages.",
+"Flight school submitted under (private)":"École de pilotage de soumission (privé)",
+"Submitted under (flight school — private)":"Soumis sous (école de pilotage — privé)",
+"TC account #":"Compte TC nº","Amount split 70/25/5":"Répartition du montant 70/25/5",
+"Enter the city you serve.":"Entrez la ville que vous desservez.",
+"That service area pin already exists.":"Cette épingle de zone de service existe déjà.",
+"Pin couldn't be added.":"L’épingle n’a pas pu être ajoutée.",
+"Pin couldn't be removed.":"L’épingle n’a pas pu être retirée.",
+"No address":"Aucune adresse","Please try again shortly.":"Veuillez réessayer sous peu.",
+"Finding you…":"Localisation en cours…",
+"That duration is over 12 hours — please check the hours and minutes.":"Cette durée dépasse 12 heures — vérifiez les heures et les minutes.",
+"Saving photo…":"Enregistrement de la photo…",
+"Enter the legal / company name that must appear on customer invoices to charge taxes.":"Entrez le nom légal / de l’entreprise qui doit figurer sur les factures des clients pour facturer des taxes.",
+"Desk tax profile saved.":"Profil fiscal du bureau enregistré.",
+"Enter the legal / company name for this desk's tax profile.":"Entrez le nom légal / de l’entreprise pour le profil fiscal de ce bureau.",
+"Desk tax profile couldn't be saved.":"Le profil fiscal du bureau n’a pas pu être enregistré.",
+"Choose an offering and enter your own price — no price is filled in for you.":"Choisissez un service et entrez votre propre prix — aucun prix n’est rempli pour vous.",
+"Choose an offering, then set your own price and duration — no price is filled in or suggested for you.":"Choisissez un service, puis fixez votre propre prix et votre durée — aucun prix n’est rempli ni suggéré pour vous.",
+"Duration (minutes)":"Durée (minutes)","Add flight school":"Ajouter une école de pilotage",
+"Reports are being installed.":"Les signalements sont en cours d’installation.",
+"Still loading this school — wait a moment, then save.":"Cette école charge encore — attendez un moment, puis enregistrez.",
+"Flight school couldn't be saved.":"L’école de pilotage n’a pas pu être enregistrée.",
+"Flight school couldn't be updated.":"L’école de pilotage n’a pas pu être mise à jour.",
+"Yes, delete":"Oui, supprimer","Flight school deleted.":"École de pilotage supprimée.",
+"Flight school couldn't be deleted.":"L’école de pilotage n’a pas pu être supprimée.",
+"Yes, assign interim provinces":"Oui, assigner les provinces intérimaires",
+"Interim provinces assigned:":"Provinces intérimaires assignées :",
+"Could not assign interim provinces.":"Impossible d’assigner les provinces intérimaires.",
+"Enter the provider account email whose Stripe the desk should reuse.":"Entrez le courriel du compte fournisseur dont le bureau doit réutiliser le Stripe.",
+"Reuse provider Stripe for this desk?":"Réutiliser le Stripe du fournisseur pour ce bureau?",
+"Yes, reuse provider Stripe":"Oui, réutiliser le Stripe du fournisseur",
+"Stripe reuse needs the live site.":"La réutilisation de Stripe nécessite le site en ligne.",
+"Could not assign provider Stripe to the desk.":"Impossible d’assigner le Stripe du fournisseur au bureau.",
+"Enter the provider account email to give desk view.":"Entrez le courriel du compte fournisseur à qui donner l’accès au bureau.",
+"Yes, give desk view":"Oui, donner l’accès au bureau",
+"Desk view needs the live site.":"L’accès au bureau nécessite le site en ligne.",
+"Could not give desk view.":"Impossible de donner l’accès au bureau.",
+"Relink reviewer account?":"Relier le compte d’évaluateur?",
+"Yes, relink account":"Oui, relier le compte","Relinked —":"Relié —",
+"See all":"Tout voir","Change":"Modifier","Show":"Afficher","Pay":"Payer",
+"& book":"et réserver","tax)":"taxes)","· TC ref":"· Réf. TC","Showing":"Affichage de",
+"· pass rate":"· taux de réussite","Exported":"Exporté","to CSV.":"en CSV.",
+"? This cannot be undone.":"? Cette action est irréversible.",
+"Coming soon":"Bientôt disponible",
+"Their personal login sees My Dashboard + Province desk. Desk email + Stripe stay as assigned. No Admin panel.":"Leur connexion personnelle voit Mon tableau de bord + le bureau provincial. Le courriel du bureau et Stripe restent tels qu’assignés. Aucun panneau d’administration.",
+"Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada.":"Drone Map Canada est une place de marché privée. Ce n’est pas Transports Canada et elle n’est ni affiliée à Transports Canada, ni approuvée ou cautionnée par celui-ci.",
+"This pilot profile may not be verified yet, or the link has changed.":"Ce profil de pilote n’est peut-être pas encore vérifié, ou le lien a changé.",
+"verified and live":"vérifié et en ligne",
+"Add only the services you offer and set your own price — flat, per hour, or request quote. Nothing is filled in for you.":"Ajoutez seulement les services que vous offrez et fixez votre propre prix — fixe, par heure ou sur soumission. Rien n’est rempli pour vous.",
+"Hire a Pilot tables aren't installed yet — run":"Les tables Embaucher un pilote ne sont pas encore installées — exécutez",
+"Pilots who create a Hire a Pilot profile will appear here for verification.":"Les pilotes qui créent un profil Embaucher un pilote apparaîtront ici pour vérification.",
+". Adding a profile keeps your existing account and bookings.":". L’ajout d’un profil conserve votre compte et vos réservations existants.",
+"The exact meeting location is provided by your provider after booking — please do not travel to a location until your provider confirms it.":"Le lieu de rencontre exact est fourni par votre fournisseur après la réservation — ne vous rendez pas à un lieu avant que votre fournisseur le confirme.",
+"with this reviewer. Your review is screened before it appears publicly.":"avec cet évaluateur. Votre avis est examiné avant de paraître publiquement.",
+"You can leave a review here after completing a booking with":"Vous pouvez laisser un avis ici après avoir terminé une réservation avec",
+"Send your first message above. Replies land here, and the bell shows notifications.":"Envoyez votre premier message ci-dessus. Les réponses arrivent ici, et la cloche affiche les notifications.",
+"No verified providers with accounts yet.":"Aucun fournisseur vérifié avec compte pour le moment.",
+"This lands in their account inbox with a bell badge, plus an email notification with a link — no need to email them separately.":"Cela arrive dans la boîte de réception de leur compte avec un badge sur la cloche, plus une notification par courriel avec un lien — inutile de leur écrire séparément.",
+"Already have a pilot profile? The button above opens it for editing, with your quote requests.":"Vous avez déjà un profil de pilote? Le bouton ci-dessus l’ouvre pour modification, avec vos demandes de soumission.",
+"Ticking this shows “ROC-A Examiner” on your profile and service card. To make the ROC-A Exam bookable, add it yourself in My Dashboard → Services and set your own price.":"Cocher ceci affiche « Examinateur ROC-A » sur votre profil et votre carte de services. Pour rendre l’examen ROC-A réservable, ajoutez-le vous-même dans Mon tableau de bord → Services et fixez votre propre prix.",
+"Every completed flight review or service is recorded here automatically when completion details are submitted — date, times, result, Transport Canada reference, and candidate numbers.":"Chaque évaluation de vol ou service terminé est consigné ici automatiquement lorsque les détails d’achèvement sont soumis — date, heures, résultat, référence de Transports Canada et numéros du candidat.",
+"Service area pins are being installed":"Les épingles de zone de service sont en cours d’installation",
+"Locations need the live site":"Les lieux nécessitent le site en ligne",
+"Sign in on the live site to manage locations.":"Connectez-vous sur le site en ligne pour gérer les lieux.",
+"Create your reviewer profile to open your dashboard. If a profile was already created for your email, starting onboarding will link it to this account automatically.":"Créez votre profil d’évaluateur pour ouvrir votre tableau de bord. Si un profil a déjà été créé pour votre courriel, le début de l’inscription le liera automatiquement à ce compte.",
+"— enable the ROC-A Exam service on my profile and service card":"— activer le service d’examen ROC-A sur mon profil et ma carte de services",
+"Shows “ROC-A Examiner” on your profile and service card. Add the ROC-A Exam service and set your own price in My Dashboard → Services to make it bookable.":"Affiche « Examinateur ROC-A » sur votre profil et votre carte de services. Ajoutez le service d’examen ROC-A et fixez votre propre prix dans Mon tableau de bord → Services pour le rendre réservable.",
+"Legal / company name for invoices":"Nom légal / de l’entreprise pour les factures",
+"— pilots see this price before booking.":"— les pilotes voient ce prix avant de réserver.",
+"No bookings in":"Aucune réservation dans",
+"Your province at a glance: bookings, completed-session records, reviews, and your 25% payout setup.":"Votre province en un coup d’œil : réservations, dossiers de séances terminées, avis et configuration de votre versement de 25 %.",
+"Exactly the same map as the home page — same providers, same pins, including service-area pins. Click a pin to see who it is, then open their profile or manage providers. Providers in the same city are spread slightly so every pin stays visible.":"Exactement la même carte que la page d’accueil — mêmes fournisseurs, mêmes épingles, y compris les épingles de zone de service. Cliquez sur une épingle pour voir de qui il s’agit, puis ouvrez son profil ou gérez les fournisseurs. Les fournisseurs d’une même ville sont légèrement dispersés pour que chaque épingle reste visible.",
+"Unassigned provinces pay the 25% share to Robin (West: AB, SK, MB, YT, NT, NU) or Scott (East: QC, NB, NS, PE, NL) using their existing Stripe accounts until a provincial admin takes over. No new desk emails. Assigned provinces are not changed.":"Les provinces non assignées versent la part de 25 % à Robin (Ouest : AB, SK, MB, YT, NT, NU) ou à Scott (Est : QC, NB, NS, PE, NL) au moyen de leurs comptes Stripe existants jusqu’à ce qu’un administrateur provincial prenne le relais. Aucun nouveau courriel de bureau. Les provinces assignées ne sont pas modifiées.",
+"Message providers in their account instead of email — they see a notification on the bell and the message in My Messages, plus an email notification with a link.":"Écrivez aux fournisseurs dans leur compte plutôt que par courriel — ils voient une notification sur la cloche et le message dans Mes messages, plus une notification par courriel avec un lien.",
+"Province desk from their personal login, alongside My Dashboard? The desk identity stays":"Bureau provincial depuis leur connexion personnelle, à côté de Mon tableau de bord? L’identité du bureau reste",
+"with its Stripe and email forwarding unchanged, and they get":"avec son Stripe et son transfert de courriel inchangés, et ils obtiennent",
+"Join Drone Map Canada — choose your account type":"Rejoindre Drone Map Canada — choisissez votre type de compte",
+"e.g. Park by the clubhouse, meet at the north gate. Gate code shared after booking.":"p. ex. Stationnez près du pavillon, rendez-vous à la barrière nord. Code de barrière partagé après la réservation.",
+"City, province — names and roles":"Ville, province — noms et rôles",
+"Drone Map Canada compass logo with drone and maple leaf":"Logo boussole de Drone Map Canada avec drone et feuille d’érable",
+"Depending on the reviewer, services include Advanced Operations flight reviews, Level 1 Complex flight reviews, ROC-A exams, prep training, and SFOC preparation.":"Selon l’évaluateur, les services comprennent les évaluations de vol pour opérations avancées, les évaluations de vol complexes de niveau 1, les examens ROC-A, la formation préparatoire et la préparation au COAS.",
+"Get help preparing your Special Flight Operations Certificate (SFOC) application — planning the operation, safety case, and supporting documents before you submit to Transport Canada.":"Obtenez de l’aide pour préparer votre demande de certificat d’opérations aériennes spécialisées (COAS) — planification de l’opération, dossier de sécurité et documents à l’appui avant de la soumettre à Transports Canada.",
+"This account has booking/payout history.":"Ce compte a un historique de réservations et de versements.",
+"Referrals couldn't be loaded — please try again shortly.":"Les recommandations n’ont pas pu être chargées — réessayez sous peu.",
+"Referral recorded — the email couldn't be sent, share your referral link instead.":"Recommandation consignée — le courriel n’a pas pu être envoyé, partagez plutôt votre lien de recommandation.",
+"Sends from hello@dronemapcanada.ca (replies go to admin@dronemapcanada.ca) with what they still need:":"Envoie depuis hello@dronemapcanada.ca (les réponses vont à admin@dronemapcanada.ca) avec ce qu’il leur reste à faire :",
+"Email could not be sent — please try again.":"Le courriel n’a pas pu être envoyé — veuillez réessayer.",
+"Email could not be sent.":"Le courriel n’a pas pu être envoyé.",
+"Their listings will be hidden until they are verified again.":"Leurs annonces seront masquées jusqu’à ce qu’ils soient vérifiés de nouveau.",
+"Their profile and active services can go live once Stripe payout setup is complete. Make sure their credentials have been checked.":"Leur profil et leurs services actifs pourront être en ligne une fois la configuration des versements Stripe terminée. Assurez-vous que leurs titres ont été vérifiés.",
+"Answers about booking Transport Canada flight reviews and RPAS training on Drone Map Canada: guest booking, verified reviewers, and escrow payments.":"Réponses sur la réservation d’évaluations de vol et de formation SATP de Transports Canada sur Drone Map Canada : réservation en tant qu’invité, évaluateurs vérifiés et paiements en fiducie.",
+"Prepare for your Transport Canada flight review: recommended documents and steps for Advanced Operations and Level 1 Complex Operations, plus booking FAQ.":"Préparez-vous à votre évaluation de vol de Transports Canada : documents et étapes recommandés pour les opérations avancées et les opérations complexes de niveau 1, plus la FAQ sur les réservations.",
+"Find experienced Canadian drone pilots for real estate photography, thermal operations, mapping, inspections and more. Search by location and service, then request a quote.":"Trouvez des pilotes de drone canadiens expérimentés pour la photographie immobilière, les opérations thermiques, la cartographie, les inspections et plus. Recherchez par lieu et par service, puis demandez une soumission.",
+"Choose how you want to use Drone Map Canada: book flight training as a customer, become a flight reviewer, or offer drone work services as a pilot.":"Choisissez comment vous voulez utiliser Drone Map Canada : réserver une formation de vol comme client, devenir évaluateur de vol ou offrir des services de drone comme pilote.",
+"Reviewer not available this day":"Évaluateur non disponible ce jour-là",
+"Create your pilot account — then build your free pilot profile with your services and prices.":"Créez votre compte de pilote — puis construisez votre profil de pilote gratuit avec vos services et vos prix.",
+"You are joining as a pilot offering services. Your pilot profile is free — after creating your account you will add your services, service areas and prices.":"Vous vous joignez comme pilote offrant des services. Votre profil de pilote est gratuit — après la création de votre compte, vous ajouterez vos services, vos zones de service et vos prix.",
+"Customer account — for booking flight reviews and training. Reviewers and pilots offering services join separately.":"Compte client — pour réserver des évaluations de vol et de la formation. Les évaluateurs et les pilotes offrant des services se joignent séparément.",
+"Calendar file unavailable for this booking.":"Fichier de calendrier non disponible pour cette réservation.",
+"Exact meeting location is provided by the reviewer after booking.":"Le lieu de rencontre exact est fourni par l’évaluateur après la réservation.",
+"Block this provider?":"Bloquer ce fournisseur?",
+"Provider messaging is being installed — please try again shortly.":"La messagerie entre fournisseurs est en cours d’installation — réessayez sous peu.",
+"Pin set to your GPS location — drag it to fine-tune, then Save location.":"Épingle placée à votre position GPS — déplacez-la pour l’ajuster, puis enregistrez le lieu.",
+"ROC-A Examiner is on your profile and service card. Now add the ROC-A Exam service below and set your own price.":"L’examinateur ROC-A est sur votre profil et votre carte de services. Ajoutez maintenant le service d’examen ROC-A ci-dessous et fixez votre propre prix.",
+"ROC-A Examiner enabled — it shows on your profile and service card.":"Examinateur ROC-A activé — il paraît sur votre profil et votre carte de services.",
+"ROC-A Examiner enabled on your profile — it goes live once your profile is verified.":"Examinateur ROC-A activé sur votre profil — il sera en ligne une fois votre profil vérifié.",
+"ROC-A Examiner removed and the ROC-A Exam service paused.":"Examinateur ROC-A retiré et service d’examen ROC-A mis en pause.",
+"Service added at your price — it stays paused until your profile is verified.":"Service ajouté à votre prix — il reste en pause jusqu’à ce que votre profil soit vérifié.",
+"Choose your own time — enter the hours and/or minutes this service takes.":"Choisissez votre propre durée — entrez les heures et/ou les minutes que prend ce service.",
+"Enter start and end Hours and Minutes on":"Entrez les heures et minutes de début et de fin pour",
+"We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.":"Nous construisons une place de marché où les pilotes de drone canadiens peuvent se connecter avec les gens qui ont besoin de travaux par drone. Elle n’est pas encore ouverte — les réservations d’évaluations de vol et de formation continuent comme d’habitude.",
+"ROC-A Examiner — enable the ROC-A Exam service on my profile and service card":"Examinateur ROC-A — activer le service d’examen ROC-A sur mon profil et ma carte de services",
+"Availability saved — pilots can book only on your ticked days, inside the hours you set.":"Disponibilités enregistrées — les pilotes peuvent réserver seulement les jours cochés, dans les heures que vous avez définies.",
+"Delete this flight school?":"Supprimer cette école de pilotage?",
+"? Same account — bookings, Stripe and assignments are untouched.":"? Même compte — les réservations, Stripe et les assignations sont inchangés.",
+"disputed booking(s) need your attention.":"réservation(s) en différend demande(nt) votre attention.",
+"Find verified Canadian drone flight reviewers and RPAS training providers on a map of Canada.":"Trouvez des évaluateurs de vol de drone et des fournisseurs de formation SATP canadiens vérifiés sur une carte du Canada.",
+"Book Advanced and Level 1 Complex flight reviews, ROC-A exams and RPAS prep training with verified Canadian reviewers.":"Réservez des évaluations de vol avancées et complexes de niveau 1, des examens ROC-A et de la formation préparatoire SATP avec des évaluateurs canadiens vérifiés.",
+"Find verified Canadian drone flight reviewers on the map, book a time, and pay securely with escrow protection.":"Trouvez des évaluateurs de vol de drone canadiens vérifiés sur la carte, réservez un moment et payez en toute sécurité avec protection en fiducie."
+});
+FR_PATTERNS.push(
+[/^Account type updated for (.+)$/,"Type de compte mis à jour pour $1"],
+[/^Account anonymized and disabled: (.+)$/,"Compte anonymisé et désactivé : $1"],
+[/^Pin saved for (.+)$/,"Épingle enregistrée pour $1"],
+[/^Service area pins saved for (.+)$/,"Épingles de zone de service enregistrées pour $1"],
+[/^Enter your own price for (.+)$/,"Entrez votre propre prix pour $1"],
+[/^Choose your own time for (.+)$/,"Choisissez votre propre durée pour $1"],
+[/^Confirmation email resent to (.+)$/,"Courriel de confirmation renvoyé à $1"],
+[/^Welcome — referred by (.+)$/,"Bienvenue — recommandé par $1"],
+[/^Referral invite sent from hello@dronemapcanada\.ca ✓$/,"Invitation de recommandation envoyée depuis hello@dronemapcanada.ca ✓"],
+[/^Provincial admins can add up to (\d+) pins per provider; providers can add up to (\d+) themselves in My Dashboard\.$/,"Les administrateurs provinciaux peuvent ajouter jusqu’à $1 épingles par fournisseur; les fournisseurs peuvent en ajouter jusqu’à $2 eux-mêmes dans Mon tableau de bord."],
+[/^Providers can add up to (\d+) service area pins in My Dashboard — your provincial admin can add up to (\d+) for you\.$/,"Les fournisseurs peuvent ajouter jusqu’à $1 épingles de zone de service dans Mon tableau de bord — votre administrateur provincial peut en ajouter jusqu’à $2 pour vous."],
+[/^You can only add or remove (.+) pins;$/,"Vous pouvez seulement ajouter ou retirer des épingles $1;"],
+[/^Enter the city in (.+) they serve\.$/,"Entrez la ville en $1 qu’ils desservent."],
+[/^Step (\d+) of (\d+) — one step at a time\. Your progress is saved, so you can leave and finish later on any device\.$/,"Étape $1 de $2 — une étape à la fois. Votre progression est enregistrée, vous pouvez donc partir et terminer plus tard sur n’importe quel appareil."],
+[/^Showing (\d+) of (\d+) records?$/,"Affichage de $1 de $2 dossiers"],
+[/^Notifications \((\d+) unread\)$/,"Notifications ($1 non lue(s))"],
+[/^(.+) is in (.+)$/,"$1 est en $2"]
+);
+Object.assign(FR,{
+"That pin already exists.":"Cette épingle existe déjà.",
+"Enter the recipient's first name and/or company name so the invitation can greet them personally.":"Entrez le prénom du destinataire et/ou le nom de son entreprise afin que l’invitation le salue personnellement.",
+"), account type":") , type de compte",") at the Stripe account for":") au compte Stripe pour",
+"see the":"voir le",") in":") dans",") from":") de","%) for":"%) pour",
+"to the provincial admin (":"à l’administrateur provincial (","Remove the":"Retirer le",
+"? Their existing services and bookings are preserved and will appear in that account's My Dashboard right away.":"? Leurs services et réservations existants sont conservés et paraîtront tout de suite dans Mon tableau de bord de ce compte.",
+"Account type updated for":"Type de compte mis à jour pour",
+"Account anonymized and disabled:":"Compte anonymisé et désactivé :",
+"Providers can add up to":"Les fournisseurs peuvent ajouter jusqu’à",
+"Provincial admins can add up to":"Les administrateurs provinciaux peuvent ajouter jusqu’à",
+"Service area pins saved for":"Épingles de zone de service enregistrées pour",
+"Pin saved for":"Épingle enregistrée pour",
+"Enter your own price for":"Entrez votre propre prix pour",
+"Choose your own time for":"Choisissez votre propre durée pour",
+"Enter the city in":"Entrez la ville en","You can only add or remove":"Vous pouvez seulement ajouter ou retirer",
+"Let":"Laissez","(incl.":"(incl."
+});
+Object.assign(FR,{
+"A school with that name already exists in that province.":"Une école portant ce nom existe déjà dans cette province.",
+"Add at least one service you offer.":"Ajoutez au moins un service que vous offrez.",
+"Availability confirmation is being installed — please review your days in My Dashboard → Availability and save.":"La confirmation des disponibilités est en cours d’installation — examinez vos jours dans Mon tableau de bord → Disponibilités et enregistrez.",
+"Bookings open up to 6 months ahead. Please choose an earlier day.":"Les réservations sont ouvertes jusqu’à 6 mois à l’avance. Choisissez un jour plus tôt.",
+"Choose a provider to message.":"Choisissez un fournisseur à qui écrire.",
+"Choose the province for this provincial admin.":"Choisissez la province pour cet administrateur provincial.",
+"Choose the school's province or territory.":"Choisissez la province ou le territoire de l’école.",
+"Enter a valid manager email, or leave it blank.":"Entrez un courriel de gestionnaire valide, ou laissez vide.",
+"Enter the flight school's name.":"Entrez le nom de l’école de pilotage.",
+"Enter valid company notification emails (comma-separated), or leave blank.":"Entrez des courriels de notification d’entreprise valides (séparés par des virgules), ou laissez vide.",
+"Enter your display name, city, and province.":"Entrez votre nom affiché, votre ville et votre province.",
+"Enter your friend's email address.":"Entrez l’adresse courriel de votre ami.",
+"Enter your name, a valid email, and a message for the pilot.":"Entrez votre nom, un courriel valide et un message pour le pilote.",
+"Full Admin panel access is limited to admin@dronemapcanada.ca, the backup dronemapcanada@gmail.com, and on@dronemapcanada.ca. Other province admins get Province desk only.":"L’accès complet au panneau d’administration est limité à admin@dronemapcanada.ca, au compte de secours dronemapcanada@gmail.com et à on@dronemapcanada.ca. Les autres administrateurs provinciaux obtiennent seulement le bureau provincial.",
+"Full Admin panel access is limited to admin@dronemapcanada.ca, the backup dronemapcanada@gmail.com, and on@dronemapcanada.ca.":"L’accès complet au panneau d’administration est limité à admin@dronemapcanada.ca, au compte de secours dronemapcanada@gmail.com et à on@dronemapcanada.ca.",
+"Hire a Pilot is being installed — please try again shortly.":"Embaucher un pilote est en cours d’installation — réessayez sous peu.",
+"Invites are available to the platform admin and to the provincial admin holding the province desk.":"Les invitations sont offertes à l’administrateur de la plateforme et à l’administrateur provincial titulaire du bureau provincial.",
+"Locations couldn't be loaded. Please try again.":"Les lieux n’ont pas pu être chargés. Veuillez réessayer.",
+"Messaging is blocked between you and this provider.":"La messagerie est bloquée entre vous et ce fournisseur.",
+"No account found for that person yet — invite them first; the type applies when they sign up.":"Aucun compte trouvé pour cette personne pour le moment — invitez-la d’abord; le type s’appliquera à son inscription.",
+"No pending invite for that email — send a new invitation instead. (If the invite was sent before the account-type update, the database migration may still need to run.)":"Aucune invitation en attente pour ce courriel — envoyez plutôt une nouvelle invitation. (Si l’invitation a été envoyée avant la mise à jour des types de compte, la migration de la base de données doit peut-être encore être exécutée.)",
+"No pending invite for that email.":"Aucune invitation en attente pour ce courriel.",
+"One of those flight schools isn't available — pick again.":"Une de ces écoles de pilotage n’est pas disponible — choisissez de nouveau.",
+"Only the platform admin or a province desk can remove accounts.":"Seul l’administrateur de la plateforme ou un bureau provincial peut retirer des comptes.",
+"Only the platform admin or a province desk can remove invites.":"Seul l’administrateur de la plateforme ou un bureau provincial peut retirer des invitations.",
+"Pick one of the flight schools assigned to this reviewer.":"Choisissez une des écoles de pilotage assignées à cet évaluateur.",
+"Platform-admin invites for new accounts need the one-time database update (2026-12-20-account-type-invites.sql) run in Supabase. Granting an existing account works now.":"Les invitations d’administrateur de la plateforme pour de nouveaux comptes nécessitent la mise à jour unique de la base de données (2026-12-20-account-type-invites.sql) dans Supabase. L’octroi à un compte existant fonctionne dès maintenant.",
+"Province and the provider's account email are required.":"La province et le courriel du compte du fournisseur sont requis.",
+"Province desks can only remove pilot/candidate and reviewer/provider accounts. Ask the platform admin for admin accounts.":"Les bureaux provinciaux peuvent seulement retirer les comptes pilote/candidat et évaluateur/fournisseur. Demandez à l’administrateur de la plateforme pour les comptes d’administrateur.",
+"Province desks can only switch accounts between pilot/candidate and reviewer/provider. Ask the platform admin for admin-role changes.":"Les bureaux provinciaux peuvent seulement basculer les comptes entre pilote/candidat et évaluateur/fournisseur. Demandez à l’administrateur de la plateforme pour les changements de rôle d’administrateur.",
+"Province desks cannot invite a platform admin. Full Admin panel access stays with the platform admin.":"Les bureaux provinciaux ne peuvent pas inviter un administrateur de la plateforme. L’accès complet au panneau d’administration reste à l’administrateur de la plateforme.",
+"Referrals are being installed — please try again shortly.":"Les recommandations sont en cours d’installation — réessayez sous peu.",
+"Service area pins can only be managed for your own province.":"Les épingles de zone de service peuvent seulement être gérées pour votre propre province.",
+"Service area pins couldn't be saved. Please try again.":"Les épingles de zone de service n’ont pas pu être enregistrées. Veuillez réessayer.",
+"Tax invoicing update is being installed — please try again shortly.":"La mise à jour de la facturation des taxes est en cours d’installation — réessayez sous peu.",
+"That account no longer exists.":"Ce compte n’existe plus.",
+"That action is platform-admin only. Province desks can send invitations for their own province.":"Cette action est réservée à l’administrateur de la plateforme. Les bureaux provinciaux peuvent envoyer des invitations pour leur propre province.",
+"That email already has a Drone Map Canada reviewer/admin account, so no invite was sent.":"Ce courriel a déjà un compte évaluateur/administrateur Drone Map Canada, donc aucune invitation n’a été envoyée.",
+"That email already has a pending Drone Map Canada invite, so no duplicate was sent. The admins can resend the existing invite from Invites & referrals.":"Ce courriel a déjà une invitation Drone Map Canada en attente, donc aucun doublon n’a été envoyé. Les administrateurs peuvent renvoyer l’invitation existante depuis Invitations et recommandations.",
+"That email already has a pending Drone Map Canada invite, so no duplicate was sent.":"Ce courriel a déjà une invitation Drone Map Canada en attente, donc aucun doublon n’a été envoyé.",
+"That meeting location is no longer available — pick another location.":"Ce lieu de rencontre n’est plus disponible — choisissez un autre lieu.",
+"That provider hasn't created an account yet — use email/invite instead.":"Ce fournisseur n’a pas encore créé de compte — utilisez plutôt le courriel ou l’invitation.",
+"That provider is already complete, or is outside your province.":"Ce fournisseur est déjà complet, ou il est hors de votre province.",
+"That provider is not in your province yet.":"Ce fournisseur n’est pas encore dans votre province.",
+"That provider isn't available for messages.":"Ce fournisseur n’est pas disponible pour les messages.",
+"That referral code isn't recognized.":"Ce code de recommandation n’est pas reconnu.",
+"That review could not be removed — please try again.":"Cet avis n’a pas pu être retiré — veuillez réessayer.",
+"That's your own email — enter your friend's email instead.":"C’est votre propre courriel — entrez plutôt celui de votre ami.",
+"This is your own pilot profile.":"C’est votre propre profil de pilote.",
+"This pilot isn't accepting inquiries right now.":"Ce pilote n’accepte pas de demandes pour le moment.",
+"This provider has turned off messages from other providers.":"Ce fournisseur a désactivé les messages des autres fournisseurs.",
+"Those GPS coordinates don't look like a place in Canada — check latitude and longitude.":"Ces coordonnées GPS ne semblent pas être un endroit au Canada — vérifiez la latitude et la longitude.",
+"Too many inquiries — please wait an hour and try again.":"Trop de demandes — attendez une heure et réessayez.",
+"Type the account's email exactly to confirm removal.":"Tapez exactement le courriel du compte pour confirmer le retrait.",
+"We couldn't remove that account. It may be partially cleaned up — check Account types before retrying.":"Nous n’avons pas pu retirer ce compte. Il est peut-être partiellement nettoyé — vérifiez Types de compte avant de réessayer.",
+"We couldn't remove that account. Please try again shortly.":"Nous n’avons pas pu retirer ce compte. Réessayez sous peu.",
+"You already have an account with this email — sign in and your invite will be applied automatically.":"Vous avez déjà un compte avec ce courriel — connectez-vous et votre invitation s’appliquera automatiquement.",
+"You can't change your own platform-admin access here.":"Vous ne pouvez pas changer votre propre accès d’administrateur de la plateforme ici.",
+"You can't message yourself.":"Vous ne pouvez pas vous écrire à vous-même."
+});
+FR_PATTERNS.push(
+[/^(.+) has not signed up yet — ask them to create that desk account first, then assign Stripe reuse\.$/,"$1 ne s’est pas encore inscrit — demandez-lui de créer d’abord ce compte de bureau, puis assignez la réutilisation de Stripe."],
+[/^(.+) already has a Drone Map Canada account \((.+)\), so no invite was sent\. They can sign in at dronemapcanada\.ca\/login\.$/,"$1 a déjà un compte Drone Map Canada ($2), donc aucune invitation n’a été envoyée. Il peut se connecter à dronemapcanada.ca/login."],
+[/^(.+) already has a pending invite\. No duplicate was created — use Resend invite instead\.$/,"$1 a déjà une invitation en attente. Aucun doublon n’a été créé — utilisez plutôt Renvoyer l’invitation."],
+[/^(.+) has no account yet — they must sign up first, then grant desk view\.$/,"$1 n’a pas encore de compte — il doit d’abord s’inscrire, puis accordez l’accès au bureau."],
+[/^(.+) is already the provincial admin for (.+)\.$/,"$1 est déjà l’administrateur provincial pour $2."],
+[/^(.+) already has a claimed profile\. Use Relink account on their provider card with an existing account email\.$/,"$1 a déjà un profil réclamé. Utilisez Relier le compte sur sa carte de fournisseur avec un courriel de compte existant."],
+[/^(.+) does not offer (.+), so this booking cannot be moved to them\.$/,"$1 n’offre pas $2, donc cette réservation ne peut pas lui être déplacée."],
+[/^(.+) is not a reviewer account, so it has no provider Stripe account to reuse\.$/,"$1 n’est pas un compte d’évaluateur, donc il n’a pas de compte Stripe de fournisseur à réutiliser."],
+[/^A (.+) booking cannot be reassigned\.$/,"Une réservation $1 ne peut pas être réassignée."],
+[/^No account exists for (.+) yet — ask them to sign up first, then relink\.$/,"Aucun compte n’existe encore pour $1 — demandez-lui de s’inscrire d’abord, puis reliez."],
+[/^No account exists for (.+) yet\.$/,"Aucun compte n’existe encore pour $1."],
+[/^No desk account is assigned for (.+) yet — assign the desk email first\.$/,"Aucun compte de bureau n’est encore assigné pour $1 — assignez d’abord le courriel du bureau."],
+[/^No provincial admin is assigned for (.+) yet — assign the desk email first\.$/,"Aucun administrateur provincial n’est encore assigné pour $1 — assignez d’abord le courriel du bureau."],
+[/^Province desks can only remove invites in their own province \((.+)\)\.$/,"Les bureaux provinciaux peuvent seulement retirer les invitations de leur propre province ($1)."],
+[/^Province desks invite for their own province \((.+)\) only\.$/,"Les bureaux provinciaux invitent seulement pour leur propre province ($1)."],
+[/^That account is not in your province \((.+)\), so your desk can't remove it\. Ask the platform admin\.$/,"Ce compte n’est pas dans votre province ($1), donc votre bureau ne peut pas le retirer. Demandez à l’administrateur de la plateforme."],
+[/^That account is not in your province \((.+)\)\.$/,"Ce compte n’est pas dans votre province ($1)."],
+[/^That invite is for (.+), not your province \((.+)\)\.$/,"Cette invitation est pour $1, pas pour votre province ($2)."],
+[/^This account has (\d+) paid\/completed booking\(s\) and (\d+) payout record\(s\), so it can't be fully deleted — booking and payout records must be kept\. You can anonymize and disable it instead\.$/,"Ce compte a $1 réservation(s) payée(s)/terminée(s) et $2 dossier(s) de versement, donc il ne peut pas être entièrement supprimé — les dossiers de réservation et de versement doivent être conservés. Vous pouvez plutôt l’anonymiser et le désactiver."]
+);
+Object.assign(FR,{"My Dashboard":"Mon tableau de bord","Admin, action, target, province…":"Administrateur, action, cible, province…"});
 function applyLanguage(){
   if(_applyingLang)return;_applyingLang=true;
   try{
@@ -4038,6 +4408,12 @@ function applyLanguage(){
     if(!window._origTitle||window._origTitleFor!==document.title&&LANG!=="fr")window._origTitle=document.title;
     if(LANG==="fr"&&window._origTitle){let t=window._origTitle;Object.keys(FR).sort((a,b)=>b.length-a.length).forEach(k=>{t=t.split(k).join(FR[k]);});document.title=t;}
     else if(window._origTitle)document.title=window._origTitle;
+    document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"],meta[property="og:title"],meta[name="twitter:title"]').forEach(el=>{
+      let m=_origAttr.get(el);if(!m){m={};_origAttr.set(el,m);}
+      const cur=el.getAttribute("content")||"";
+      if(!("content" in m)||(LANG!=="fr"&&m.content!==cur))m.content=cur;
+      el.setAttribute("content",LANG==="fr"?translateString(m.content):m.content);
+    });
     const btn=$("#langToggle");
     if(btn){btn.querySelectorAll("[data-lang-opt]").forEach(o=>o.classList.toggle("active",o.dataset.langOpt===LANG));btn.setAttribute("aria-label",LANG==="fr"?"Switch to English":"Passer au français");}
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
@@ -5227,7 +5603,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bf"});
+      customAttribution:"Build 2026-12-20bg"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7146,7 +7522,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bf"});
+      customAttribution:"Build 2026-12-20bg"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

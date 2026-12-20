@@ -254,7 +254,7 @@ async function pilotInquiry(req, res, user) {
     const [owner] = await db(
       `profiles?id=eq.${pilot.user_id}&select=email,display_name`);
     const url = `${siteUrl()}/hire-a-pilot/profile`;
-    const subject = `New Hire a Pilot inquiry for ${pilot.display_name}`;
+    const subject = `New Hire a Pilot inquiry for ${pilot.display_name} / Nouvelle demande Embaucher un pilote pour ${pilot.display_name}`;
     const text = `${name} sent you a Hire a Pilot inquiry on Drone Map Canada.\n\n` +
       `Service: ${row.service_title || "General inquiry"}\n` +
       `Location: ${row.location || "Not specified"}\n` +
@@ -262,15 +262,27 @@ async function pilotInquiry(req, res, user) {
       `Budget: ${row.budget || "Not specified"}\n\n${message}\n\n` +
       `Reply to ${name} at ${email}${row.requester_phone ? " or " + row.requester_phone : ""}, ` +
       `or view it in your pilot profile: ${url}\n\n` +
-      `--- Français ---\n${name} vous a envoyé une demande Embaucher un pilote sur Drone Map Canada. ` +
-      `Répondez à ${email} ou consultez votre profil de pilote : ${url}`;
+      `--- Français ---\n${name} vous a envoyé une demande Embaucher un pilote sur Drone Map Canada.\n\n` +
+      `Service : ${row.service_title || "Demande générale"}\n` +
+      `Lieu : ${row.location || "Non précisé"}\n` +
+      `Date préférée : ${row.preferred_date || "Flexible"}\n` +
+      `Budget : ${row.budget || "Non précisé"}\n\n${message}\n\n` +
+      `Répondez à ${name} à ${email}${row.requester_phone ? " ou au " + row.requester_phone : ""}, ` +
+      `ou consultez votre profil de pilote : ${url}`;
     const html = `<p><b>${escH(name)}</b> sent you a Hire a Pilot inquiry on Drone Map Canada.</p>` +
       `<p>Service: ${escH(row.service_title || "General inquiry")}<br>` +
       `Location: ${escH(row.location || "Not specified")}<br>` +
       `Preferred date: ${row.preferred_date || "Flexible"}<br>` +
       `Budget: ${escH(row.budget || "Not specified")}</p><p>${escH(message)}</p>` +
       `<p>Reply to ${escH(name)} at ${escH(email)}, or view it in your pilot profile: ` +
-      `<a href="${url}">${url}</a></p>`;
+      `<a href="${url}">${url}</a></p><hr><div lang="fr-CA">` +
+      `<p><b>${escH(name)}</b> vous a envoyé une demande Embaucher un pilote sur Drone Map Canada.</p>` +
+      `<p>Service : ${escH(row.service_title || "Demande générale")}<br>` +
+      `Lieu : ${escH(row.location || "Non précisé")}<br>` +
+      `Date préférée : ${row.preferred_date || "Flexible"}<br>` +
+      `Budget : ${escH(row.budget || "Non précisé")}</p><p>${escH(message)}</p>` +
+      `<p>Répondez à ${escH(name)} à ${escH(email)}, ou consultez votre profil de pilote : ` +
+      `<a href="${url}">${url}</a></p></div>`;
     if (owner?.email)
       await sendEmail({ to: owner.email, subject, text, html }).catch(() => {});
     await sendEmail({ to: "admin@dronemapcanada.ca",
