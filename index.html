@@ -1615,7 +1615,10 @@ const PROVINCES=[["BC","British Columbia",53.7,-127.6,6],["AB","Alberta",55.0,-1
    (BC's south/north edges and pins were clipped). fitBounds with
    these bounds shows the whole province/territory plus its pins at
    any container size, phone or desktop. */
-const CANADA_BOUNDS=[-141.0,41.7,-52.0,70.0];
+/* Default framing: populated Canada, zoomed in — BC to Atlantic,
+   Ontario whole, southern tip near the bottom. The full-territory
+   bounds (-141..-52, up to 70N) rendered as a tiny globe. */
+const CANADA_BOUNDS=[-128.0,41.5,-52.0,62.0];
 const PROVINCE_BOUNDS={
  BC:[-139.1,48.3,-114.0,60.0],AB:[-120.0,49.0,-110.0,60.0],
  SK:[-110.0,49.0,-101.4,60.0],MB:[-102.0,49.0,-88.9,60.0],
@@ -3489,7 +3492,7 @@ const FR={
 "Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","Create customer account":"Créer un compte client","Join as a reviewer":"Joindre comme évaluateur","Create reviewer account":"Créer un compte évaluateur","Create your reviewer account — then set up your profile, services and your own prices.":"Créez votre compte évaluateur — puis configurez votre profil, vos services et vos propres prix.","Create your customer account to book flight reviews and training.":"Créez votre compte client pour réserver des examens en vol et de la formation.","You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Vous vous joignez comme évaluateur / fournisseur. Après la création de votre compte, vous configurerez votre profil, ajouterez vos services et fixerez vos propres prix.","Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer.":"Compte client — pour réserver des examens en vol et de la formation. Les évaluateurs se joignent séparément avec Devenir évaluateur.","Are you a flight reviewer?":"Êtes-vous un évaluateur de vol?","Join as a reviewer instead":"Joindre plutôt comme évaluateur","Just booking training?":"Vous réservez simplement une formation?","My bookings":"Mes réservations","Account":"Compte","My Dashboard":"Mon tableau de bord","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Manage":"Gérer","Log out":"Se déconnecter","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","My Dashboard":"Mon tableau de bord",
 "Verified Canadian drone flight reviewers":"Évaluateurs de vol de drone canadiens vérifiés","Drone flight reviews and training,":"Évaluations de vol et formation en drone,","mapped across Canada":"partout au Canada","Find a verified reviewer near you, pick a time, and pay once. No account needed — book as a guest.":"Trouvez un évaluateur vérifié près de chez vous, choisissez un moment et payez une seule fois. Aucun compte requis — réservez comme invité.","Verified reviewers":"Évaluateurs vérifiés","Escrow":"Fiducie","Protected payments":"Paiements protégés","Provinces with reviewers":"Provinces avec évaluateurs","Province":"Province","All provinces":"Toutes les provinces","City or aerodrome":"Ville ou aérodrome","Service":"Service","All services":"Tous les services","Search":"Rechercher",
 "Credentials checked":"Titres vérifiés","Independent reviewers with verified credentials.":"Évaluateurs indépendants aux titres vérifiés.","Card, Apple Pay or Google Pay via Stripe.":"Carte, Apple Pay ou Google Pay via Stripe.","Payment held until your session is complete.":"Paiement conservé jusqu’à la fin de votre séance.","Completed bookings only, screened first.":"Réservations terminées seulement, vérifiées d’abord.","Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.":"Drone Map Canada est une plateforme privée. Elle n’est pas Transports Canada et n’est ni affiliée à Transports Canada, ni cautionnée ou approuvée par Transports Canada. Les évaluateurs indépendants offrent leurs services conformément aux exigences de Transports Canada et au Règlement de l’aviation canadien.","Transport Canada disclaimer":"Avis concernant Transports Canada","Secure checkout":"Paiement sécurisé","Pay by card, Apple Pay, or Google Pay through Stripe. We never see or store your card number.":"Payez par carte, Apple Pay ou Google Pay via Stripe. Nous ne voyons ni ne conservons jamais votre numéro de carte.","Paid after your session":"Payé après votre séance","Your payment is held until the reviewer confirms the session is complete.":"Votre paiement est conservé jusqu’à ce que l’évaluateur confirme que la séance est terminée.","Real, screened reviews":"Avis réels et vérifiés","Only completed bookings can be reviewed, and every review is screened before it appears.":"Seules les réservations terminées peuvent être évaluées, et chaque avis est vérifié avant sa publication.",
-"Drone reviewers across Canada":"Évaluateurs de drone partout au Canada","Reviewers & training providers":"Évaluateurs et fournisseurs de formation","Filters":"Filtres","All provinces & territories":"Toutes les provinces et tous les territoires","All Canada":"Tout le Canada","No reviewers here yet":"Aucun évaluateur ici pour l’instant","No reviewers match your search. Try another province or clear the filters to see every reviewer.":"Aucun évaluateur ne correspond à votre recherche. Essayez une autre province ou effacez les filtres.","Clear filters":"Effacer les filtres","Verified":"Vérifié","No reviews yet":"Aucun avis pour l’instant","View profile & services":"Voir le profil et les services","From":"À partir de",
+"Flight reviewers across Canada":"Évaluateurs de vol partout au Canada","Reviewers & training providers":"Évaluateurs et fournisseurs de formation","Filters":"Filtres","All provinces & territories":"Toutes les provinces et tous les territoires","All Canada":"Tout le Canada","No reviewers here yet":"Aucun évaluateur ici pour l’instant","No reviewers match your search. Try another province or clear the filters to see every reviewer.":"Aucun évaluateur ne correspond à votre recherche. Essayez une autre province ou effacez les filtres.","Clear filters":"Effacer les filtres","Verified":"Vérifié","No reviews yet":"Aucun avis pour l’instant","View profile & services":"Voir le profil et les services","From":"À partir de",
 "Built for RPAS pilots":"Conçu pour les pilotes de SATP","How Drone Map Canada works":"Comment fonctionne Drone Map Canada","Find a reviewer on the map":"Trouvez un évaluateur sur la carte","Zoom into your province, compare services and prices, and open the reviewer nearest your operating area.":"Zoomez sur votre province, comparez les services et les prix, et ouvrez l’évaluateur le plus près de votre zone d’opération.","Pick a time and pay once":"Choisissez un moment et payez une seule fois","Choose a date and time and pay the full fee. We hold your payment safely — the reviewer is only paid after your session.":"Choisissez une date et une heure et payez le montant complet. Nous conservons votre paiement en sécurité — l’évaluateur n’est payé qu’après votre séance.","Do your session":"Faites votre séance","Meet your reviewer, complete your session, and you are done. Payment is released to them automatically.":"Rencontrez votre évaluateur, terminez votre séance, et c’est fait. Le paiement lui est versé automatiquement.",
 "Pilot reviews":"Avis des pilotes","What pilots say":"Ce que disent les pilotes","No published reviews yet.":"Aucun avis publié pour l’instant.","We would rather show nothing than invent ratings. After a completed booking, pilots can leave a review here — screened before it appears.":"Nous préférons ne rien afficher plutôt que d’inventer des notes. Après une réservation terminée, les pilotes peuvent laisser un avis ici — vérifié avant publication.",
 "Questions":"Questions","Flight review booking FAQ":"FAQ sur la réservation d’une évaluation de vol","Do I need an account to book?":"Ai-je besoin d’un compte pour réserver?","No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.":"Non — la réservation comme invité est possible avec votre nom et votre courriel. Créer un compte est facultatif; utilisez le même courriel plus tard et votre réservation apparaîtra dans Mes réservations.","Are reviewers aligned with Transport Canada?":"Les évaluateurs sont-ils alignés avec Transports Canada?","Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.":"Les évaluateurs de vol doivent détenir le certificat requis de Transports Canada avec la qualification d’évaluateur pour l’évaluation offerte et être affiliés à un fournisseur de formation autodéclaré auprès de Transports Canada. Drone Map Canada est une plateforme privée, pas Transports Canada.","When does the reviewer get paid?":"Quand l’évaluateur est-il payé?","After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.":"Après votre séance. Vous payez à la réservation, nous conservons l’argent en sécurité, et l’évaluateur est payé une fois la séance confirmée terminée.",
@@ -4230,7 +4233,7 @@ function viewHome(params){
       </form>
       <div class="hero-map">
         <div class="hero-map-head">
-          <div><h2>Drone reviewers across Canada</h2>
+          <div><h2>Flight reviewers across Canada</h2>
           <p class="count-line">${reviewerCount} reviewer${reviewerCount===1?"":"s"} on the map · ${results.length} service${results.length===1?"":"s"}</p></div>
         </div>
         <div class="map-shell">
@@ -4595,16 +4598,17 @@ function initMap(results,province,opts={}){
     syncMapToggle();
   }else{
     mapboxgl.accessToken=MAPBOX_PUBLIC_TOKEN;
-    const frame0={center:[-96.5,55.8],zoom:2.4}; /* Canada; fitBounds refines below */
+    const frame0={center:[-94,52.5],zoom:3.4}; /* Canada; fitBounds refines below */
     map=new mapboxgl.Map({
       container:el,
       style:MAPBOX_STYLES[_mapBaseMode],
       center:frame0.center,zoom:frame0.zoom,
+      projection:"mercator", /* flat map, never the globe view */
       minZoom:1,maxZoom:18,
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20aq"});
+      customAttribution:"Build 2026-12-20ar"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4771,7 +4775,12 @@ function initMap(results,province,opts={}){
       {padding:pad,maxZoom:maxZoom||9,
        duration:animate?800:0,essential:true});
   };
-  const fitCanada=animate=>fitBounds(CANADA_BOUNDS,animate,5);
+  const fitCanada=animate=>{
+    const b=CANADA_BOUNDS.slice();
+    pinCoords.forEach(c=>{ /* never frame a provider pin out */
+      b[0]=Math.min(b[0],c.lng-0.5);b[2]=Math.max(b[2],c.lng+0.5);
+      b[1]=Math.min(b[1],c.lat-0.4);b[3]=Math.max(b[3],c.lat+0.4);});
+    fitBounds(b,animate,5);};
   const fitProvince=animate=>{
     const b=(PROVINCE_BOUNDS[prov[0]]||CANADA_BOUNDS).slice();
     /* Union with this province's pins so no provider/service pin
