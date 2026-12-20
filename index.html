@@ -1566,7 +1566,7 @@ header{overflow:visible}
 .nav-name-label{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.nav-manage-wrap{display:none}.nav-name-label{max-width:72px}}
 </style>
-<style>/* Compass logo + land acknowledgement */.logo-img{width:44px;height:44px;object-fit:contain;flex:0 0 auto;border-radius:8px;background:#081726}.foot-logo .logo-img{width:48px;height:48px}.land-ack{max-width:820px;margin:44px auto 0;padding:22px 24px 4px;text-align:center;font-size:13.5px;line-height:1.75;font-style:italic;color:#e3d3ac;border-top:1px solid rgba(242,193,78,.28)}@media(max-width:640px){.logo-img{width:38px;height:38px}.land-ack{margin-top:32px;padding:16px 8px 0;font-size:12.5px}}</style><style>/* Design-system tidy 2026-12-20bd: consistent titles, boxes, rows platform-wide */
+<style>/* Compass logo + land acknowledgement */.logo-img{width:44px;height:44px;object-fit:contain;flex:0 0 auto;border-radius:8px;background:#081726}.foot-logo .logo-img{width:48px;height:48px}.land-ack{max-width:820px;margin:44px auto 0;padding:22px 24px 4px;text-align:center;font-size:13.5px;line-height:1.75;font-style:italic;color:#e3d3ac;border-top:1px solid rgba(242,193,78,.28)}@media(max-width:640px){.logo-img{width:38px;height:38px}.land-ack{margin-top:32px;padding:16px 8px 0;font-size:12.5px}}.auth-panel .logo{align-items:center}.auth-panel .logo-img{width:56px;height:56px;aspect-ratio:1/1;object-fit:contain;object-position:center;flex:0 0 auto;background:#081726;border-radius:10px;padding:4px;box-sizing:border-box}@media(max-width:860px){.auth-panel .logo-img{width:48px;height:48px}}</style><style>/* Design-system tidy 2026-12-20bd: consistent titles, boxes, rows platform-wide */
 :root{--ds-gap:16px;--ds-pad:20px;--ds-radius:10px;--ds-border:#284763;--ds-label:#8fb3cc}
 .panel,.booking,.booking-card,.review-card,.auth-card,.modal,.sheet,.empty{border-radius:var(--ds-radius);border:1px solid var(--ds-border)}
 .panel,.booking,.booking-card,.review-card{padding:var(--ds-pad);margin-top:var(--ds-gap)}
@@ -5677,7 +5677,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bv"});
+      customAttribution:"Build 2026-12-20bw"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7823,7 +7823,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bv"});
+      customAttribution:"Build 2026-12-20bw"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
