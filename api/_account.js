@@ -50,10 +50,21 @@ export async function deleteAccount(req, res, user) {
       `&select=id,status,candidate_id,provider_user_id`);
     [providerRow] = await db(
       `provider_profiles?user_id=eq.${user.id}&select=id`);
+    // NOTE: payouts has no provider_id column — querying it made the
+    // safety check throw for every account, so self-delete always
+    // failed closed. Match payouts by user ids plus this provider's
+    // booking ids instead.
     payouts = await db(
-      `payouts?or=(provider_user_id.eq.${user.id},admin_user_id.eq.${user.id}` +
-      (providerRow ? `,provider_id.eq.${providerRow.id}` : "") +
-      `)&select=id,status,provider_user_id,admin_user_id,provider_id`);
+      `payouts?or=(provider_user_id.eq.${user.id},admin_user_id.eq.${user.id})` +
+      `&select=id,status,booking_id`);
+    const bookingIds = (bookings || []).map((b) => b.id).filter(Boolean);
+    if (bookingIds.length) {
+      const byBooking = await db(
+        `payouts?booking_id=in.(${bookingIds.join(",")})&select=id,status,booking_id`);
+      const seen = new Set((payouts || []).map((x) => x.id));
+      payouts = [...(payouts || []),
+        ...(byBooking || []).filter((x) => !seen.has(x.id))];
+    }
   } catch (e) {
     console.error("delete-account safety check failed", e.message);
     return blocked(res,
@@ -227,9 +238,16 @@ export async function adminRemoveAccount(req, res, user) {
     [providerRow] = await db(
       `provider_profiles?user_id=eq.${targetId}&select=id,display_name,province`);
     payouts = await db(
-      `payouts?or=(provider_user_id.eq.${targetId},admin_user_id.eq.${targetId}` +
-      (providerRow ? `,provider_id.eq.${providerRow.id}` : "") +
-      `)&select=id,status`);
+      `payouts?or=(provider_user_id.eq.${targetId},admin_user_id.eq.${targetId})` +
+      `&select=id,status,booking_id`);
+    const bookingIds = (bookings || []).map((b) => b.id).filter(Boolean);
+    if (bookingIds.length) {
+      const byBooking = await db(
+        `payouts?booking_id=in.(${bookingIds.join(",")})&select=id,status,booking_id`);
+      const seen = new Set((payouts || []).map((x) => x.id));
+      payouts = [...(payouts || []),
+        ...(byBooking || []).filter((x) => !seen.has(x.id))];
+    }
   } catch (e) {
     console.error("admin-remove safety check failed", e.message);
     return blocked(res,
