@@ -3329,7 +3329,8 @@ Object.assign(FR,{
 "Choose a person first.":"Choisissez d’abord une personne.",
 "Loading people you can message…":"Chargement des personnes que vous pouvez contacter…",
 "As admin, you can message any verified provider below — they do not need to turn on provider messages first.":"En tant qu’administrateur, vous pouvez écrire à tout fournisseur vérifié ci-dessous — il n’a pas besoin d’activer d’abord les messages entre fournisseurs.",
-"accepts provider messages":"accepte les messages des fournisseurs"
+"accepts provider messages":"accepte les messages des fournisseurs",
+"Once installed, this is where you choose a person, write, and press Send message.":"Une fois installée, c’est ici que vous choisirez une personne, écrirez et appuierez sur Envoyer le message."
 });
 Object.assign(FR,{
 "Drag the grip handle to reorder your services — this is the order pilots see on your public profile.":"Faites glisser la poignée pour réordonner vos services — c’est l’ordre que les pilotes voient sur votre profil public.",
@@ -5059,9 +5060,13 @@ function viewMessages(params){
   const {isPlatformAdmin,isProvinceAdmin}=navAccess();
   $("#app").innerHTML=`<div class="wrap page" style="max-width:820px">
     <p class="eyebrow">Messages</p><h1>Your messages</h1>
-    <div id="msgMain"><p class="fine">Loading…</p></div></div>`;
+    <div id="msgMain"><div class="panel"><h3 style="margin-top:0">Send a message</h3>
+      <p class="fine">Choose who to message, write below, and press Send message. It lands in their My Messages inbox, with a bell notification.</p>
+      <p class="fine">Loading…</p></div></div></div>`;
   const main=$("#msgMain");
-  const fail=err=>{main.innerHTML=`<div class="empty"><h3>Messages</h3><p>${esc(err.message||"Messaging is being installed — please try again shortly.")}</p></div>`;applyLanguage();};
+  const fail=err=>{main.innerHTML=`<div class="panel"><h3 style="margin-top:0">Send a message</h3>
+    <p class="fine">${esc(err.message||"Messaging is being installed — please try again shortly.")}</p>
+    <p class="fine">Once installed, this is where you choose a person, write, and press Send message.</p></div>`;applyLanguage();};
   const composeBox=(label,placeholder)=>`
     <div class="panel"><h3>${label}</h3>
     <div class="field"><textarea id="msgBody" rows="4" maxlength="4000" placeholder="${placeholder}"></textarea></div>
