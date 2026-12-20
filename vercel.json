@@ -27,6 +27,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/help",
+      "destination": "/index.html"
+    },
+    {
       "source": "/providers/:slug",
       "destination": "/index.html"
     },
