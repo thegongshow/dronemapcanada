@@ -53,8 +53,33 @@ async function scopeOf(user) {
 }
 async function myProvider(userId) {
   const [row] = await db(
-    `provider_profiles?user_id=eq.${userId}&select=id,display_name,city,province`);
+    `provider_profiles?user_id=eq.${userId}` +
+    `&select=id,user_id,display_name,city,province&order=created_at,id&limit=1`);
   return row || null;
+}
+// The dashboard knows exactly which provider profile it is showing.
+// Resolve that profile (owner or platform admin) instead of guessing
+// from user_id, which can pick a different/duplicate profile than the
+// one on screen and make a saved location "disappear" from the list.
+async function resolveProvider(user, providerId) {
+  const pid = clean(providerId, 40);
+  if (UUID.test(pid)) {
+    const [row] = await db(
+      `provider_profiles?id=eq.${pid}` +
+      `&select=id,user_id,display_name,city,province`);
+    if (!row) return { error: "provider_not_found" };
+    if (row.user_id === user.id) return { prov: row };
+    const scope = await scopeOf(user);
+    if (scope.isAdmin) return { prov: row };
+    return { error: "provider_not_found" };
+  }
+  return { prov: await myProvider(user.id) };
+}
+async function listMine(providerId) {
+  const rows = await db(
+    `provider_locations?provider_id=eq.${providerId}&select=*` +
+    `&order=is_default.desc,sort_order,created_at`);
+  return (rows || []).map(fullLocation);
 }
 
 export async function handleLocations(req, res, user) {
@@ -76,25 +101,23 @@ export async function handleLocations(req, res, user) {
     if (!user?.id) return res.status(401).json({ error: "sign_in_required" });
 
     if (action === "loc_mine") {
-      const prov = await myProvider(user.id);
+      const { prov, error } = await resolveProvider(user, req.body?.provider_id);
+      if (error) return res.status(404).json({ error,
+        message: "We couldn't match this location list to your reviewer profile — refresh and try again." });
       if (!prov) return res.status(200).json({ locations: [], provider: null });
-      const rows = await db(
-        `provider_locations?provider_id=eq.${prov.id}&select=*&order=is_default.desc,sort_order,created_at`);
       return res.status(200).json({
-        locations: (rows || []).map(fullLocation),
+        locations: await listMine(prov.id),
         provider: { id: prov.id, city: prov.city, province: prov.province } });
     }
 
     if (action === "loc_save" || action === "loc_delete") {
-      const scope = await scopeOf(user);
-      // Owner edits own; platform admin may edit any provider's.
-      let prov = null;
-      const pid = clean(req.body?.provider_id, 40);
-      if (scope.isAdmin && UUID.test(pid)) {
-        [prov] = await db(
-          `provider_profiles?id=eq.${pid}&select=id,user_id,display_name,city,province`);
-      } else prov = await myProvider(user.id);
-      if (!prov) return res.status(404).json({ error: "provider_not_found" });
+      // Owner edits own (exact dashboard profile); platform admin may
+      // edit any provider's.
+      const { prov, error: provError } =
+        await resolveProvider(user, req.body?.provider_id);
+      if (provError || !prov) return res.status(404).json({
+        error: "provider_not_found",
+        message: "We couldn't match this save to your reviewer profile — refresh My Dashboard and try again. Nothing was saved." });
 
       if (action === "loc_delete") {
         const id = clean(req.body?.id, 40);
@@ -103,7 +126,8 @@ export async function handleLocations(req, res, user) {
           { method: "DELETE" });
         await logAudit({ user, province: prov.province,
           action: "location_delete", target: prov.display_name || prov.id });
-        return res.status(200).json({ ok: true });
+        return res.status(200).json({ ok: true,
+          locations: await listMine(prov.id) });
       }
 
       const b = req.body || {};
@@ -120,8 +144,18 @@ export async function handleLocations(req, res, user) {
           message: "Those GPS coordinates don't look like a place in Canada — check latitude and longitude." });
       const province = clean(b.province, 2).toUpperCase();
       const existing = await db(
-        `provider_locations?provider_id=eq.${prov.id}&select=id`);
-      const id = clean(b.id, 40);
+        `provider_locations?provider_id=eq.${prov.id}` +
+        `&select=id,name,lat,lng,is_default&order=created_at`);
+      let id = clean(b.id, 40);
+      // A retry of the same named pin updates it instead of creating
+      // a duplicate the provider then can't tell apart.
+      if (!UUID.test(id) && lat != null) {
+        const dupe = (existing || []).find((r) =>
+          r.lat != null && Math.abs(r.lat - lat) < 0.000001 &&
+          Math.abs(r.lng - lng) < 0.000001 &&
+          String(r.name || "").trim().toLowerCase() === name.toLowerCase());
+        if (dupe) id = dupe.id;
+      }
       if (!UUID.test(id) && (existing || []).length >= 20)
         return res.status(400).json({ error: "too_many_locations",
           message: "You can save up to 20 locations. Delete one to add another." });
@@ -139,23 +173,51 @@ export async function handleLocations(req, res, user) {
         is_default: !!b.is_default,
         updated_at: new Date().toISOString(),
       };
-      if (row.is_default)
-        await db(`provider_locations?provider_id=eq.${prov.id}&is_default=eq.true`,
-          { method: "PATCH", body: { is_default: false } }).catch(() => {});
+      // Save non-default first, then move the default flag. Clearing
+      // defaults before the insert (and swallowing its failure) could
+      // trip the one-default unique index and lose the whole save.
+      const wantDefault = row.is_default || !(existing || []).length;
+      row.is_default = false;
       let saved;
       if (UUID.test(id)) {
         [saved] = await db(
           `provider_locations?id=eq.${id}&provider_id=eq.${prov.id}`,
           { method: "PATCH", prefer: "return=representation", body: row });
-        if (!saved) return res.status(404).json({ error: "location_not_found" });
+        if (!saved) return res.status(404).json({ error: "location_not_found",
+          message: "That location no longer exists — refresh and add it again." });
       } else {
-        if (!(existing || []).length) row.is_default = true;
         [saved] = await db("provider_locations",
           { method: "POST", prefer: "return=representation", body: row });
       }
+      if (!saved?.id) throw new Error("location save returned no row");
+      let defaultWarning = null;
+      if (wantDefault) {
+        try {
+          await db(`provider_locations?provider_id=eq.${prov.id}` +
+            `&is_default=eq.true&id=neq.${saved.id}`,
+            { method: "PATCH", body: { is_default: false } });
+          [saved] = await db(
+            `provider_locations?id=eq.${saved.id}&provider_id=eq.${prov.id}`,
+            { method: "PATCH", prefer: "return=representation",
+              body: { is_default: true } });
+        } catch (e) {
+          console.error("location default flag failed", e);
+          defaultWarning =
+            "Location saved, but it couldn't be made the default — edit it and tick Default to retry.";
+          [saved] = await db(
+            `provider_locations?id=eq.${saved.id}&provider_id=eq.${prov.id}&select=*`);
+        }
+      }
+      // Read back + return the authoritative list so the dashboard
+      // shows the saved location immediately, no refresh needed.
+      const locations = await listMine(prov.id);
+      if (!locations.some((l) => l.id === saved.id))
+        throw new Error("saved location missing from read-back");
       await logAudit({ user, province: prov.province,
         action: "location_save", target: `${prov.display_name || ""} — ${name}` });
-      return res.status(200).json({ ok: true, location: fullLocation(saved) });
+      return res.status(200).json({ ok: true,
+        location: locations.find((l) => l.id === saved.id),
+        locations, ...(defaultWarning ? { warning: defaultWarning } : {}) });
     }
 
     if (action === "loc_admin_list") {
