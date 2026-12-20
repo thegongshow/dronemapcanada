@@ -2841,8 +2841,8 @@ async function wireReferPanel(){
     </div>
     <div class="row-actions"><button class="btn" type="submit" id="referSend">Send referral invite</button>
     <span class="save-status" id="referSendStatus"></span></div></form>
-    ${data.referrals&&data.referrals.length?`<h4 style="margin:20px 0 8px">Your referrals (${data.referrals.length})</h4>`+
-      data.referrals.map(r=>`<div class="svc-row"><span class="grow"><b>${esc(r.name||r.email)}</b><br><span class="meta">${esc(r.email)}${r.province?" · "+esc(r.province):""}${r.sent_at?" · sent "+esc(new Date(r.sent_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA")):""}</span></span><span class="badge ${r.status==="accepted"?"good":r.status==="expired"?"bad":"warn"}">${statusLabel(r.status)}</span>${r.status==="pending"&&r.id?`<button type="button" class="btn btn-ghost btn-sm" data-refer-remove="${esc(r.id)}" data-refer-email="${esc(r.email)}">Remove</button>`:""}</div>`).join("")
+    ${data.referrals&&data.referrals.length?`<h4 style="margin:20px 0 8px" id="referCount">Your referrals (${data.referrals.length})</h4>`+
+      data.referrals.map(r=>`<div class="svc-row" data-refer-row="${esc(r.id||"")}"><span class="grow"><b>${esc(r.name||r.email)}</b><br><span class="meta">${esc(r.email)}${r.province?" · "+esc(r.province):""}${r.sent_at?" · sent "+esc(new Date(r.sent_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA")):""}</span></span><span class="badge ${r.status==="accepted"?"good":r.status==="expired"?"bad":"warn"}">${statusLabel(r.status)}</span>${r.status==="pending"&&r.id?`<button type="button" class="btn btn-ghost btn-sm" data-refer-remove="${esc(r.id)}" data-refer-email="${esc(r.email)}">Remove</button>`:""}</div>`).join("")
       :`<p class="fine" style="margin-top:16px">No referrals sent yet — your first invite will show here with its status.</p>`}`;
   applyLanguage();
   $("#referCopy").addEventListener("click",async()=>{
@@ -2859,9 +2859,18 @@ async function wireReferPanel(){
         confirmLabel:"Remove referral",danger:true});
       if(!ok)return;
       b.disabled=true;b.textContent="Removing…";
+      const y=window.scrollY;
       try{await sbApi("/api/claim-provider",
         {action:"referral_remove",id:b.dataset.referRemove});
-        toast("Saved ✓ Pending referral removed.");wireReferPanel();
+        /* Optimistic: row + count update immediately, no manual reload. */
+        const row=b.closest("[data-refer-row]");if(row)row.remove();
+        data.referrals=(data.referrals||[]).filter(r=>String(r.id)!==String(b.dataset.referRemove));
+        const rc=$("#referCount");
+        if(rc){if(data.referrals.length)rc.textContent="Your referrals ("+data.referrals.length+")";
+          else rc.outerHTML='<p class="fine" style="margin-top:16px">No referrals sent yet — your first invite will show here with its status.</p>';}
+        applyLanguage();window.scrollTo(0,y);
+        toast("Saved ✓ Pending referral removed.");
+        await wireReferPanel();window.scrollTo(0,y);
       }catch(err){toast(err.message||"Couldn't remove that referral.",9000);
         b.disabled=false;b.textContent="Remove";}
     }));
@@ -2956,7 +2965,21 @@ function wireIncompleteOnboarding(){
       try{await sbApi("/api/claim-provider",
           {action:"admin_remove_invite",email});
         toast("Invite removed: "+email+" ✓");
-        onboardingFetchedAt=0;accountsFetchedAt=0;
+        /* Optimistic: drop the row from both caches and re-render at
+           once (counts included), then refresh from the server. */
+        const em=email.toLowerCase();
+        if(ADMIN_INVITES&&Array.isArray(ADMIN_INVITES.invites)){
+          ADMIN_INVITES.invites=ADMIN_INVITES.invites.filter(r=>(r.email||"").toLowerCase()!==em);
+          const inv=ADMIN_INVITES.invites;
+          ADMIN_INVITES.counts={pending:inv.filter(r=>r.status==="pending").length,
+            accepted:inv.filter(r=>r.status==="accepted").length,
+            expired:inv.filter(r=>r.status==="expired").length,
+            referrals:inv.filter(r=>r.is_referral).length};}
+        if(ADMIN_ONBOARDING&&Array.isArray(ADMIN_ONBOARDING.incomplete))
+          ADMIN_ONBOARDING.incomplete=ADMIN_ONBOARDING.incomplete.filter(r=>!(r.kind==="invite"&&(r.email||"").toLowerCase()===em));
+        render();window.scrollTo(0,y);
+        onboardingFetchedAt=0;accountsFetchedAt=0;invitesFetchedAt=0;
+        await sbLoadInvites(true);
         await sbLoadProviderOnboarding(true);await sbLoadAccounts(true);
         render();window.scrollTo(0,y);
       }catch(err){btn.disabled=false;btn.textContent="Remove invite";
@@ -5677,7 +5700,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bw"});
+      customAttribution:"Build 2026-12-20bx"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7823,7 +7846,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bw"});
+      customAttribution:"Build 2026-12-20bx"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
