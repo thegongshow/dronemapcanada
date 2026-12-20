@@ -22,7 +22,7 @@ function layout(title, bodyHtml, titleFr, bodyHtmlFr) {
   return `<!doctype html><html lang="en-CA"><body style="margin:0;background:${BG};font-family:'Public Sans',Arial,sans-serif;color:${INK}">
 <div style="max-width:600px;margin:0 auto;padding:32px 20px">
   <div style="background:${TEAL};border-radius:20px 20px 0 0;padding:28px 32px">
-    <img src="${siteUrl()}/logo.svg" alt="" width="40" height="40" style="display:inline-block;vertical-align:middle;border-radius:10px">
+    <img src="${siteUrl()}/logo.png" alt="Drone Map Canada" width="40" height="40" style="display:inline-block;vertical-align:middle;border-radius:10px">
     <span style="color:#fff;font-weight:800;font-size:22px;margin-left:10px">Drone Map Canada</span>
     <div style="color:#bae6fd;font-size:13px;margin-top:6px">Drone flight reviews &amp; RPAS training / Revues de vol de drone et formation sur les SATP</div>
   </div>
@@ -43,7 +43,9 @@ function layout(title, bodyHtml, titleFr, bodyHtmlFr) {
     <span lang="en-CA">Payments are held in escrow until your review is completed.</span><br>
     <span lang="fr-CA">Les paiements sont conservés en fiducie jusqu'à la fin de votre revue.</span><br>
     <span lang="en-CA">Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada.</span><br>
-    <span lang="fr-CA">Drone Map Canada est une place de marché privée. Ce n'est pas Transports Canada et elle n'est ni affiliée à Transports Canada, ni approuvée ou cautionnée par celui-ci.</span>
+    <span lang="fr-CA">Drone Map Canada est une place de marché privée. Ce n'est pas Transports Canada et elle n'est ni affiliée à Transports Canada, ni approuvée ou cautionnée par celui-ci.</span><br>
+    <span lang="en-CA">Questions? Reply to this email or write to admin@dronemapcanada.ca.</span><br>
+    <span lang="fr-CA">Des questions? Répondez à ce courriel ou écrivez à admin@dronemapcanada.ca.</span>
   </p>
 </div></body></html>`;
 }
@@ -55,7 +57,7 @@ const rows = (pairs) =>
     .join("")}</table>`;
 
 // Low-level send. Returns {sent} / {skipped} — never throws.
-export async function sendEmail({ to, subject, html, text, attachments }) {
+export async function sendEmail({ to, subject, html, text, attachments, listUnsubscribe }) {
   if (!emailConfigured() || !to) return { sent: false, skipped: "not_configured" };
   try {
     const r = await fetch("https://api.resend.com/emails", {
@@ -64,7 +66,10 @@ export async function sendEmail({ to, subject, html, text, attachments }) {
         Authorization: `Bearer ${env("RESEND_API_KEY")}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from: from(), to: [to], reply_to: replyTo(), subject, html, text, ...(attachments?.length?{attachments}:{}) }),
+      body: JSON.stringify({ from: from(), to: [to], reply_to: replyTo(), subject, html, text,
+        ...(listUnsubscribe ? { headers: {
+          "List-Unsubscribe": "<mailto:admin@dronemapcanada.ca?subject=Unsubscribe>" } } : {}),
+        ...(attachments?.length?{attachments}:{}) }),
     });
     if (!r.ok) {
       console.error("resend", r.status, await r.text());
@@ -79,33 +84,35 @@ export async function sendEmail({ to, subject, html, text, attachments }) {
 }
 
 export function welcomeProviderEmail({ name, city, province }) {
-  const subject = "Welcome to Drone Map Canada — your reviewer studio is ready / Bienvenue à Drone Map Canada — votre studio d'examinateur est prêt";
+  // One merged welcome + payout email (was two back-to-back):
+  // the guided checklist in Studio tracks these same steps.
+  const subject = "Welcome to Drone Map Canada — 3 steps left / Bienvenue à Drone Map Canada — plus que 3 étapes";
   const html = layout("Welcome aboard" + (name ? `, ${name}` : ""), `
     <p>Your reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""} is set up on Drone Map Canada.
     Pilots across Canada can now find you on the map, book a time, and pay securely — funds are held in escrow and released to you after the session is completed.</p>
-    <p><strong>Next steps:</strong></p>
+    <p><strong>Three steps left</strong> — your Studio checklist walks you through each one, and you can leave and come back any time:</p>
     <ol style="line-height:1.7">
-      <li>Add the services you offer and set your own prices in Studio → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.</li>
-      <li>Set your weekly availability.</li>
-      <li>Complete Stripe payout setup so we can pay you (70% of each booking total, including 70% of any tax collected).</li>
-      <li>Add your tax number in Studio → Profile → Taxes if you charge GST/HST/PST.</li>
+      <li><strong>Certificate:</strong> add your pilot certificate number and PDF in Studio → Profile (private — only you and the platform admin can see it) so we can verify you.</li>
+      <li><strong>Services &amp; availability:</strong> add the services you offer and set your own prices in Studio → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price. Confirm your weekly availability days (preset Monday–Friday, 7 a.m.–7 p.m.).</li>
+      <li><strong>Payouts:</strong> link your bank through Stripe in Studio → Overview → Payout setup so we can pay you (70% of each booking total, including 70% of any tax collected). Stripe will ask for identity details (name, date of birth, address) and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own needed, and you can pause and resume from the checklist.</li>
     </ol>
-    ${btn("Open your studio", "/provider")}
+    <p>Charging GST/HST/PST? Add your legal name and tax number in Studio → Profile → Taxes.</p>
+    ${btn("Open your studio checklist", "/provider")}
     <p style="color:${MUTED}">Questions? Just reply to this email.</p>`,
   "Bienvenue à bord" + (name ? `, ${name}` : ""), `
     <p>Votre profil d'examinateur${city ? ` à ${esc(city)}, ${esc(province || "")}` : ""} est configuré sur Drone Map Canada.
     Les pilotes de partout au Canada peuvent maintenant vous trouver sur la carte, réserver un moment et payer en toute sécurité — les fonds sont conservés en fiducie et vous sont versés une fois la séance terminée.</p>
-    <p><strong>Prochaines étapes :</strong></p>
+    <p><strong>Plus que trois étapes</strong> — la liste de vérification de votre Studio vous guide pour chacune, et vous pouvez partir et revenir en tout temps :</p>
     <ol style="line-height:1.7">
-      <li>Ajoutez les services que vous offrez et fixez vos propres prix dans Studio → Services — aucun service n’est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l’examen ROC-A à votre prix.</li>
-      <li>Définissez vos disponibilités hebdomadaires.</li>
-      <li>Configurez vos versements Stripe afin que nous puissions vous payer (70 % du total de chaque réservation, y compris 70 % de toute taxe perçue).</li>
-      <li>Ajoutez votre numéro de taxe dans Studio → Profil → Taxes si vous facturez la TPS, la TVH ou la TVP.</li>
+      <li><strong>Certificat :</strong> ajoutez votre numéro de certificat de pilote et le PDF dans Studio → Profil (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.</li>
+      <li><strong>Services et disponibilités :</strong> ajoutez les services que vous offrez et fixez vos propres prix dans Studio → Services — aucun service n’est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l’examen ROC-A à votre prix. Confirmez vos jours de disponibilité hebdomadaires (préréglés du lundi au vendredi, de 7 h à 19 h).</li>
+      <li><strong>Versements :</strong> liez votre compte bancaire par Stripe dans Studio → Aperçu → Configuration des versements afin que nous puissions vous payer (70 % du total de chaque réservation, y compris 70 % de toute taxe perçue). Stripe demandera vos renseignements d'identité (nom, date de naissance, adresse) et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel, avec pause et reprise possibles depuis la liste.</li>
     </ol>
-    ${btn("Ouvrir votre studio", "/provider")}
+    <p>Vous facturez la TPS, la TVH ou la TVP? Ajoutez votre nom légal et votre numéro de taxe dans Studio → Profil → Taxes.</p>
+    ${btn("Ouvrir la liste de votre studio", "/provider")}
     <p style="color:${MUTED}">Des questions? Répondez simplement à ce courriel.</p>`);
-  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Your reviewer studio is ready: ${siteUrl()}/provider — add your services and set your own prices in Studio → Services (tick ROC-A Examiner there if authorized), set availability, and complete Stripe payout setup.\n\n--- Français ---\nBienvenue à Drone Map Canada${name ? `, ${name}` : ""}. Votre studio d'examinateur est prêt : ${siteUrl()}/provider — ajoutez vos services et fixez vos propres prix dans Studio → Services (cochez Examinateur ROC-A si autorisé), définissez vos disponibilités et configurez vos versements Stripe.`;
-  return { subject, html, text };
+  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Three steps left in your studio checklist: ${siteUrl()}/provider — 1) certificate number + PDF (Studio → Profile, private), 2) your services at your own prices + confirm availability, 3) Stripe payout setup (identity + bank details, about 5 minutes).\n\n--- Français ---\nBienvenue à Drone Map Canada${name ? `, ${name}` : ""}. Plus que trois étapes dans la liste de votre studio : ${siteUrl()}/provider — 1) numéro de certificat + PDF (Studio → Profil, privé), 2) vos services à vos propres prix + confirmer les disponibilités, 3) configuration des versements Stripe (identité + coordonnées bancaires, environ 5 minutes).`;
+  return { subject, html, text, listUnsubscribe: true };
 }
 
 // Supplier of the service for invoicing: provider/school legal name
@@ -422,29 +429,33 @@ function inviteGreeting(name, companyName) {
   };
 }
 
-export function providerInviteEmail({ name, companyName, city, province }) {
+export function providerInviteEmail({ name, companyName, city, province, url }) {
   const greet = inviteGreeting(name, companyName);
-  const subject = `${greet.subjectName ? `${greet.subjectName}, you're` : "You're"} invited to Drone Map Canada — claim your reviewer profile / ${greet.subjectName ? `${greet.subjectName}, vous êtes` : "Vous êtes"} invité à Drone Map Canada — réclamez votre profil d'examinateur`;
+  const subject = `${greet.subjectName ? `${greet.subjectName}, your` : "Your"} Drone Map Canada reviewer invite / Votre invitation d'examinateur Drone Map Canada`;
+  const claimUrl = url || `${siteUrl()}/register`;
+  const claimBtn = (label) => `<p style="margin:24px 0"><a href="${esc(claimUrl)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${esc(label)}</a></p>`;
   const html = layout("Your reviewer profile is ready to claim", `
     <p>${esc(greet.en)} — a reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""}
     has been created for you on Drone Map Canada. Pilots can find you on the
-    map, book a session, and pay securely into escrow.</p>
-    <p><strong>To claim it:</strong> create your account with this email address,
-    and your profile, services, and studio link to you automatically. Then
-    we'll email you a secure link to connect your bank account so your 70%
-    payout share (including its share of any tax collected) can be paid to you.</p>
-    ${btn("Create my account", "/register")}`,
+    map and book a session with you.</p>
+    <p><strong>To claim it:</strong> use the button below and create your account
+    with this email address — your profile and studio link to you automatically,
+    and a short checklist guides you through the rest (certificate, services,
+    bank payouts). You receive 70% of each booking total after completion.</p>
+    ${claimBtn("Claim my profile & create account")}
+    <p style="color:${MUTED}">Add hello@dronemapcanada.ca to your contacts so our emails don't land in junk. This invite link expires in 30 days. Need help? Just reply to this email.</p>`,
   "Votre profil d'examinateur est prêt à être réclamé", `
     <p>${esc(greet.fr)} — un profil d'examinateur${city ? ` à ${esc(city)}, ${esc(province || "")}` : ""}
     a été créé pour vous sur Drone Map Canada. Les pilotes peuvent vous trouver sur la
-    carte, réserver une séance et payer en toute sécurité, les fonds étant conservés en fiducie.</p>
-    <p><strong>Pour le réclamer :</strong> créez votre compte avec cette adresse courriel,
-    et votre profil, vos services et votre studio seront automatiquement liés à votre compte. Nous
-    vous enverrons ensuite par courriel un lien sécurisé pour lier votre compte bancaire afin que votre part de versement de 70 %
-    (y compris sa part de toute taxe perçue) puisse vous être payée.</p>
-    ${btn("Créer mon compte", "/register")}`);
-  const text = `${greet.en},\n\nClaim your Drone Map Canada reviewer profile by signing up with this email: ${siteUrl()}/register — then we'll send a secure link to connect your bank account for payouts.\n\n--- Français ---\n${greet.fr},\n\nRéclamez votre profil d'examinateur Drone Map Canada en vous inscrivant avec cette adresse courriel : ${siteUrl()}/register — nous vous enverrons ensuite un lien sécurisé pour lier votre compte bancaire aux fins des versements.`;
-  return { subject, html, text };
+    carte et réserver une séance avec vous.</p>
+    <p><strong>Pour le réclamer :</strong> utilisez le bouton ci-dessous et créez votre compte
+    avec cette adresse courriel — votre profil et votre studio seront automatiquement liés à votre compte,
+    et une courte liste vous guidera pour la suite (certificat, services,
+    versements bancaires). Vous recevez 70 % du total de chaque réservation une fois la séance terminée.</p>
+    ${claimBtn("Réclamer mon profil et créer un compte")}
+    <p style="color:${MUTED}">Ajoutez hello@dronemapcanada.ca à vos contacts pour que nos courriels n'aboutissent pas dans les indésirables. Ce lien d'invitation expire dans 30 jours. Besoin d'aide? Répondez simplement à ce courriel.</p>`);
+  const text = `${greet.en},\n\nClaim your Drone Map Canada reviewer profile: ${claimUrl} — create your account with this email address and your profile links automatically. Link expires in 30 days; add hello@dronemapcanada.ca to your contacts.\n\n--- Français ---\n${greet.fr},\n\nRéclamez votre profil d'examinateur Drone Map Canada : ${claimUrl} — créez votre compte avec cette adresse courriel et votre profil sera lié automatiquement. Le lien expire dans 30 jours; ajoutez hello@dronemapcanada.ca à vos contacts.`;
+  return { subject, html, text, listUnsubscribe: true };
 }
 
 export function inviteEmail({ name, companyName, role, province, url, existing }) {
@@ -457,35 +468,35 @@ export function inviteEmail({ name, companyName, role, province, url, existing }
     ? `administrateur provincial${province ? ` pour ${province}` : ""}`
     : role === "platform_admin" ? "administrateur de la plateforme"
     : role === "provider" ? "examinateur" : "pilote";
-  const subject = `${greet.subjectName ? `${greet.subjectName}, you're` : "You're"} invited to join Drone Map Canada as a ${what} / ${greet.subjectName ? `${greet.subjectName}, vous êtes` : "Vous êtes"} invité à vous joindre à Drone Map Canada — rôle : ${whatFr}`;
+  const subject = `${greet.subjectName ? `${greet.subjectName}, your` : "Your"} Drone Map Canada ${what} invite / Votre invitation Drone Map Canada`;
   const next = role === "platform_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
     : role === "province_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, your province desk${province ? ` for ${esc(province)}` : ""} is assigned to you automatically. You'll then get a secure link to connect your bank account so your 25% provincial share can be paid to you.</p>`
     : role === "provider"
-    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll be guided through setting up your reviewer profile, services, and prices. Pilots can then find you on the map, book, and pay securely into escrow — you receive 70% of each booking total (including 70% of any tax collected) after completion.</p>`
+    ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, a short checklist guides you through your reviewer profile, services, and bank payouts. Pilots can then find you on the map and book — you receive 70% of each booking total after completion.</p>`
     : `<p>${existing ? "Sign in" : "Create your account"} with this email address to find a verified Canadian drone flight reviewer near you, book a time, and pay securely — your payment is held in escrow until your session is completed.</p>`;
   const nextFr = role === "platform_admin"
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous aurez un accès complet d'administrateur de la plateforme à Drone Map Canada.</p>`
     : role === "province_admin"
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, votre bureau provincial${province ? ` pour ${esc(province)}` : ""} vous sera attribué automatiquement. Vous recevrez ensuite un lien sécurisé pour lier votre compte bancaire afin que votre part provinciale de 25 % puisse vous être payée.</p>`
     : role === "provider"
-    ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous serez guidé dans la configuration de votre profil d'examinateur, de vos services et de vos prix. Les pilotes pourront ensuite vous trouver sur la carte, réserver et payer en toute sécurité, les fonds étant conservés en fiducie — vous recevez 70 % du total de chaque réservation (y compris 70 % de toute taxe perçue) une fois la séance terminée.</p>`
+    ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, une courte liste vous guidera pour votre profil d'examinateur, vos services et vos versements bancaires. Les pilotes pourront ensuite vous trouver sur la carte et réserver — vous recevez 70 % du total de chaque réservation une fois la séance terminée.</p>`
     : `<p>${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel pour trouver un examinateur canadien vérifié en revue de vol de drone près de chez vous, réserver un moment et payer en toute sécurité — votre paiement est conservé en fiducie jusqu'à la fin de votre séance.</p>`;
   const html = layout(`You're invited${greet.subjectName ? `, ${greet.subjectName}` : ""}`, `
     <p>${esc(greet.en)},</p>
     <p>You've been invited to join <strong>Drone Map Canada</strong> as a <strong>${esc(what)}</strong>.</p>
     ${next}
     <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Sign in to Drone Map Canada" : "Accept invite & create account"}</a></p>
-    <p style="color:${MUTED}">Use this email address when you sign up so your invite is applied automatically. If you weren't expecting this invitation, you can ignore this email.</p>`,
+    <p style="color:${MUTED}">Use this email address when you sign up so your invite is applied automatically.${existing ? "" : " This invite link expires in 30 days."} Add hello@dronemapcanada.ca to your contacts so our emails don't land in junk. Need help? Just reply to this email. If you weren't expecting this invitation, you can ignore it.</p>`,
   `Vous êtes invité${greet.subjectName ? `, ${greet.subjectName}` : ""}`, `
     <p>${esc(greet.fr)},</p>
     <p>Vous avez été invité à vous joindre à <strong>Drone Map Canada</strong> — rôle : <strong>${esc(whatFr)}</strong>.</p>
     ${nextFr}
     <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Se connecter à Drone Map Canada" : "Accepter l'invitation et créer un compte"}</a></p>
-    <p style="color:${MUTED}">Utilisez cette adresse courriel lorsque vous vous inscrirez afin que votre invitation soit appliquée automatiquement. Si vous ne vous attendiez pas à cette invitation, vous pouvez ignorer ce courriel.</p>`);
-  const text = `${greet.en},\n\nYou're invited to join Drone Map Canada as a ${what}. ${existing ? "Sign in" : "Create your account"} with this email address: ${url}\n\n--- Français ---\n${greet.fr},\n\nVous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}. ${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel : ${url}`;
-  return { subject, html, text };
+    <p style="color:${MUTED}">Utilisez cette adresse courriel lorsque vous vous inscrirez afin que votre invitation soit appliquée automatiquement.${existing ? "" : " Ce lien d'invitation expire dans 30 jours."} Ajoutez hello@dronemapcanada.ca à vos contacts pour que nos courriels n'aboutissent pas dans les indésirables. Besoin d'aide? Répondez simplement à ce courriel. Si vous ne vous attendiez pas à cette invitation, vous pouvez l'ignorer.</p>`);
+  const text = `${greet.en},\n\nYou're invited to join Drone Map Canada as a ${what}. ${existing ? "Sign in" : "Create your account"} with this email address: ${url}${existing ? "" : " (link expires in 30 days)"} Add hello@dronemapcanada.ca to your contacts.\n\n--- Français ---\n${greet.fr},\n\nVous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}. ${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel : ${url}${existing ? "" : " (le lien expire dans 30 jours)"} Ajoutez hello@dronemapcanada.ca à vos contacts.`;
+  return { subject, html, text, listUnsubscribe: true };
 }
 
 // Signed, expiring review link emailed after completion: candidate
@@ -521,6 +532,7 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
   const created = stage === "profile_created";
   const missEn = { profile: "Reviewer profile not created yet",
     claim: "Profile not claimed by an account yet",
+    certificate: "Certificate number / PDF not added yet",
     verify: "Credentials not verified yet",
     services: "No services yet", services_active: "Services still paused",
     stripe: "Stripe payout setup not complete",
@@ -528,6 +540,7 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
     suspended: "Profile suspended" };
   const missFr = { profile: "Profil d'examinateur pas encore créé",
     claim: "Profil pas encore réclamé par un compte",
+    certificate: "Numéro / PDF du certificat pas encore ajouté",
     verify: "Qualifications pas encore vérifiées",
     services: "Aucun service pour le moment",
     services_active: "Services encore en pause",
@@ -569,10 +582,11 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
 // server-side from hello@dronemapcanada.ca (reply-to admin@) — never
 // via the admin's own mail client. Steps are derived server-side
 // from the live onboarding record, not client input.
-export function onboardingReminderEmail({ name, missing }) {
+export function onboardingReminderEmail({ name, missing, path: nextPath }) {
   const stepsEn = {
     profile: "Create your reviewer profile: sign in and tap Become a reviewer / Studio → Start onboarding.",
     claim: "Claim your reviewer profile: sign in with this email address and open Studio → Start onboarding so the profile links to your account.",
+    certificate: "Add your pilot certificate number and PDF in Studio → Profile → Pilot certificate (private — only you and the platform admin can see it) so we can verify you.",
     verify: "Verification is pending on our side — we will verify your credentials; no action needed from you unless we reply asking for documents.",
     suspended: "Your profile is currently suspended — please reply to this email so we can resolve it with you.",
     services: "Add your services and set your own prices in Studio → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.",
@@ -583,6 +597,7 @@ export function onboardingReminderEmail({ name, missing }) {
   const stepsFr = {
     profile: "Créez votre profil d'examinateur : connectez-vous et touchez Devenir examinateur / Studio → Commencer l'inscription.",
     claim: "Réclamez votre profil d'examinateur : connectez-vous avec cette adresse courriel et ouvrez Studio → Commencer l'inscription pour lier le profil à votre compte.",
+    certificate: "Ajoutez votre numéro de certificat de pilote et le PDF dans Studio → Profil → Certificat de pilote (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.",
     verify: "La vérification est en cours de notre côté — nous vérifierons vos qualifications; aucune action requise de votre part, sauf si nous vous demandons des documents.",
     suspended: "Votre profil est actuellement suspendu — répondez à ce courriel pour que nous puissions régler la situation avec vous.",
     services: "Ajoutez vos services et fixez vos propres prix dans Studio → Services — aucun service n'est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l'examen ROC-A à votre prix.",
@@ -593,7 +608,7 @@ export function onboardingReminderEmail({ name, missing }) {
   const list = (map) => (missing || []).map((m) => map[m]).filter(Boolean);
   const en = list(stepsEn), fr = list(stepsFr);
   const needsProfile = (missing || []).some((m) => m === "profile" || m === "claim");
-  const path = needsProfile ? "/onboarding" : "/provider";
+  const path = nextPath || (needsProfile ? "/onboarding" : "/provider");
   const first = String(name || "").trim().split(/\s+/)[0];
   const subject = "Finish setting up your Drone Map Canada reviewer profile / Terminez la configuration de votre profil d'examinateur Drone Map Canada";
   const html = layout("You're almost bookable" + (first ? `, ${first}` : ""), `
@@ -607,7 +622,7 @@ export function onboardingReminderEmail({ name, missing }) {
     ${btn(needsProfile ? "Terminer l'inscription" : "Ouvrir votre studio", path)}
     <p style="color:${MUTED}">Des questions ou un blocage? Répondez simplement à ce courriel et nous vous aiderons.</p>`);
   const text = `Hi${first ? ` ${first}` : ""}, a few steps are still needed before candidates can book you on Drone Map Canada:\n- ${en.join("\n- ")}\nContinue: ${siteUrl()}${path} — questions? Just reply.\n\n--- Français ---\nBonjour${first ? ` ${first}` : ""}, il reste quelques étapes avant que les candidats puissent réserver avec vous sur Drone Map Canada :\n- ${fr.join("\n- ")}\nContinuer : ${siteUrl()}${path} — des questions? Répondez simplement.`;
-  return { subject, html, text };
+  return { subject, html, text, listUnsubscribe: true };
 }
 
 

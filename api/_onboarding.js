@@ -14,6 +14,8 @@
 // before that migration runs: profile-based incompleteness still
 // lists, and profile-created alerts still fire (recent-profile guard).
 import { db } from "./_lib.js";
+import { promoteToProvider, pendingInviteFor, inviteExpired }
+  from "./_invites.js";
 import { sendEmail, newProviderAlertEmail, adminEmail } from "./_email.js";
 
 export const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
@@ -44,10 +46,12 @@ export async function onboardingScope(user) {
   return { all: false, province: code };
 }
 
-function missingFor(row) {
+export function missingFor(row) {
   const missing = [];
   if (!row.has_profile) missing.push("profile");
   if (row.has_profile && !row.claimed) missing.push("claim");
+  if (row.has_profile && row.claimed && !row.certificate_complete)
+    missing.push("certificate");
   if (row.has_profile && !row.verified) missing.push("verify");
   if (row.suspended) missing.push("suspended");
   if (row.has_profile && !row.services_total) missing.push("services");
@@ -58,17 +62,41 @@ function missingFor(row) {
   return missing;
 }
 
+// Deep link to the exact next step, so admin reminders land the
+// provider on the right tab instead of a generic page.
+export function nextStepPath(row) {
+  const missing = row.missing || missingFor(row);
+  if (row.kind === "invite") return "/register";
+  if (missing.includes("profile") || missing.includes("claim"))
+    return "/onboarding";
+  if (missing.includes("certificate")) return "/provider?tab=profile&focus=cert";
+  if (missing.includes("services") || missing.includes("services_active"))
+    return "/provider?tab=services";
+  if (missing.includes("stripe")) return "/provider?tab=overview&focus=payout";
+  if (missing.includes("tax")) return "/provider?tab=profile";
+  return "/provider";
+}
+const stuckDays = (since) => {
+  const t = Date.parse(since || "");
+  return Number.isFinite(t)
+    ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null;
+};
+
 // Unified incomplete-provider list. Complete = claimed + verified +
 // not suspended + at least one active service + Stripe complete.
 export async function listProviderOnboarding(scope) {
-  const [providers, profiles, services, accounts, intents] =
+  const providerCols = "id,user_id,invited_email,display_name,city,province,verified,suspended,charge_taxes,legal_name,tax_number,pilot_certificate,roc_a_examiner,avatar_url,created_at";
+  const [providersRaw, profiles, services, accounts, intents, invites] =
     await Promise.all([
-      safe("provider_profiles?select=id,user_id,invited_email,display_name,city,province,verified,suspended,charge_taxes,legal_name,tax_number,pilot_certificate,roc_a_examiner,avatar_url,created_at&order=created_at.desc"),
+      safe(`provider_profiles?select=${providerCols},pilot_certificate_number,pilot_certificate_path&order=created_at.desc`)
+        .then((r) => r || safe(`provider_profiles?select=${providerCols}&order=created_at.desc`)),
       safe("profiles?select=id,email,display_name,role,province_admin_code,created_at&order=created_at.desc"),
       safe("services?select=id,provider_id,is_active"),
       safe("provider_payout_accounts?select=user_id,stripe_account_id,stripe_onboarding_complete"),
       safe("provider_onboarding?select=user_id,province,source,started_at,profile_created_at,alerted_at,created_alerted_at&order=started_at.desc"),
+      safe("role_invites?claimed_at=is.null&select=id,email,role,province,display_name,company_name,provider_id,expires_at,sent_at,resent_count,created_at&order=created_at.desc"),
     ]);
+  const providers = providersRaw;
   const profileById = new Map((profiles || []).map((x) => [x.id, x]));
   const acctByUser = new Map((accounts || []).map((x) => [x.user_id, x]));
   const svcByProvider = new Map();
@@ -99,11 +127,16 @@ export async function listProviderOnboarding(scope) {
       legal_name: p.legal_name || null,
       tax_number: p.tax_number ? "on file" : null,
       pilot_certificate: p.pilot_certificate || null,
+      certificate_complete: Boolean(p.pilot_certificate_number &&
+        p.pilot_certificate_path),
+      type_mismatch: Boolean(prof && prof.role === "candidate"),
       avatar_url: p.avatar_url || null,
       started_at: p.created_at || null, created_at: p.created_at || null,
     };
     row.missing = missingFor(row);
     row.complete = row.missing.length === 0;
+    row.next_path = nextStepPath(row);
+    row.stuck_days = stuckDays(row.started_at);
     rows.push(row);
   }
   // Accounts that started onboarding (intent record) or hold the
@@ -127,19 +160,68 @@ export async function listProviderOnboarding(scope) {
       stripe_linked: Boolean(acct?.stripe_account_id),
       stripe_complete: Boolean(acct?.stripe_onboarding_complete),
       charge_taxes: false, legal_name: null, tax_number: null,
-      pilot_certificate: null, avatar_url: null,
+      pilot_certificate: null, certificate_complete: false,
+      type_mismatch: false, avatar_url: null,
       source: intent?.source || "provider_role",
       started_at: intent?.started_at || prof.created_at || null,
       created_at: prof.created_at || null,
     };
     row.missing = missingFor(row);
     row.complete = false;
+    row.next_path = nextStepPath(row);
+    row.stuck_days = stuckDays(row.started_at);
     rows.push(row);
   };
   for (const intent of intents || [])
     addAccountRow(profileById.get(intent.user_id), intent);
   for (const prof of profiles || [])
     if (prof.role === "provider") addAccountRow(prof, intentByUser.get(prof.id));
+
+  // Invited but not signed up yet: pending provider invites with no
+  // account and no pre-created profile row (those already show as
+  // profile rows). This was a blind spot — no invite record existed.
+  const accountEmails = new Set((profiles || []).map((x) =>
+    String(x.email || "").toLowerCase()));
+  const invitedProfileEmails = new Set((providers || [])
+    .filter((x) => !x.user_id && x.invited_email)
+    .map((x) => String(x.invited_email).toLowerCase()));
+  const profileByEmail = new Map((profiles || []).map((x) =>
+    [String(x.email || "").toLowerCase(), x]));
+  for (const inv of invites || []) {
+    if (inv.role !== "provider") continue;
+    const email = String(inv.email || "").toLowerCase();
+    const acct = profileByEmail.get(email);
+    if (acct && !profileUserIds.has(acct.id))
+      addAccountRow(acct, intentByUser.get(acct.id) ||
+        { province: inv.province, source: "invite",
+          started_at: inv.sent_at || inv.created_at });
+    if (accountEmails.has(email) || invitedProfileEmails.has(email))
+      continue;
+    const row = {
+      kind: "invite", provider_id: inv.provider_id || null, user_id: null,
+      invite_id: inv.id,
+      name: inv.display_name || inv.company_name || email,
+      email, city: null, province: inv.province || null,
+      role: "provider", invite_role: inv.role,
+      has_profile: false, claimed: false, verified: false,
+      suspended: false, services_total: 0, services_active: 0,
+      stripe_linked: false, stripe_complete: false,
+      charge_taxes: false, legal_name: null, tax_number: null,
+      pilot_certificate: null, certificate_complete: false,
+      type_mismatch: false, avatar_url: null, source: "invite",
+      invite_sent_at: inv.sent_at || inv.created_at || null,
+      invite_expires_at: inv.expires_at || null,
+      invite_expired: inviteExpired(inv),
+      resent_count: inv.resent_count || 0,
+      started_at: inv.sent_at || inv.created_at || null,
+      created_at: inv.created_at || null,
+    };
+    row.missing = ["profile", "certificate", "verify", "services", "stripe"];
+    row.complete = false;
+    row.next_path = "/register";
+    row.stuck_days = stuckDays(row.started_at);
+    rows.push(row);
+  }
 
   const scoped = scope.all ? rows
     : rows.filter((r) => r.province === scope.province);
@@ -154,6 +236,8 @@ export async function listProviderOnboarding(scope) {
       no_profile: incomplete.filter((r) => !r.has_profile).length,
       unverified: incomplete.filter((r) => r.has_profile && !r.verified).length,
       no_stripe: incomplete.filter((r) => !r.stripe_complete).length,
+      invited: incomplete.filter((r) => r.kind === "invite").length,
+      invite_tracking: invites !== null,
       total_providers: scoped.filter((r) => r.has_profile).length,
     },
     incomplete,
@@ -231,6 +315,12 @@ export async function providerProfileCreated(user, { providerId } = {}) {
     : await db(`provider_profiles?user_id=eq.${user.id}&select=*`).catch(() => []);
   if (!provider || provider.user_id !== user.id)
     return { alerted: 0, reason: "no_own_profile" };
+  // Owning a reviewer profile means reviewer account type — this
+  // was the missing promotion for self-serve onboarding.
+  const [me] = await db(`profiles?id=eq.${user.id}&select=role`)
+    .catch(() => []);
+  if (me?.role === "candidate")
+    await promoteToProvider(user.id, me.role).catch(() => {});
   let shouldAlert = false, tracked = true;
   const [intent] = await db(
     `provider_onboarding?user_id=eq.${user.id}&select=user_id,created_alerted_at`)
@@ -267,4 +357,102 @@ export async function providerProfileCreated(user, { providerId } = {}) {
     city: provider.city, province: provider.province, missing })
     .catch((e) => { console.warn("new provider alert failed", e); return null; });
   return { alerted: alert?.sent || 0, tracked };
+}
+
+// Guided-checklist truth for the signed-in provider: six counted
+// steps (account, profile, certificate, services, availability,
+// payouts) plus verification/bookable state. Server-driven so the
+// checklist resumes correctly on any device — no localStorage.
+export async function myOnboardingStatus(user) {
+  const email = String(user.email || "").toLowerCase();
+  const [profile] = await db(
+    `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`)
+    .catch(() => []);
+  let [provider] = await db(
+    "provider_profiles?user_id=eq." + user.id +
+    "&select=id,display_name,city,province,verified,suspended,availability,pilot_certificate_number,pilot_certificate_path")
+    .catch(() => []);
+  if (!provider) {
+    [provider] = await db(
+      `provider_profiles?user_id=eq.${user.id}&select=id,display_name,city,province,verified,suspended,availability`)
+      .catch(() => []);
+  }
+  const [intent] = await db(
+    `provider_onboarding?user_id=eq.${user.id}&select=province,source,started_at,availability_confirmed_at`)
+    .catch(() => []);
+  const pending = await pendingInviteFor(email).catch(() => null);
+  const role = profile?.role || "candidate";
+  const isProviderPath = role === "provider" || Boolean(provider) ||
+    Boolean(intent) || pending?.role === "provider";
+  const services = provider ? await db(
+    `services?provider_id=eq.${provider.id}&select=id,is_active`)
+    .catch(() => []) : [];
+  const [acct] = await db(
+    `provider_payout_accounts?user_id=eq.${user.id}&select=stripe_account_id,stripe_onboarding_complete`)
+    .catch(() => []);
+  const avail = Array.isArray(provider?.availability)
+    ? provider.availability : [];
+  const steps = [
+    { key: "account", done: true, path: "/account" },
+    { key: "profile", done: Boolean(provider), path: "/onboarding" },
+    { key: "certificate",
+      done: Boolean(provider?.pilot_certificate_number &&
+        provider?.pilot_certificate_path),
+      path: "/provider?tab=profile&focus=cert" },
+    { key: "services",
+      done: (services || []).some((x) => x.is_active !== false),
+      path: "/provider?tab=services" },
+    { key: "availability",
+      done: Boolean(intent?.availability_confirmed_at),
+      preset: avail.length > 0,
+      path: "/provider?tab=availability" },
+    { key: "payouts", done: Boolean(acct?.stripe_onboarding_complete),
+      path: "/provider?tab=overview&focus=payout" },
+  ];
+  const next = steps.find((x) => !x.done) || null;
+  const verified = Boolean(provider?.verified);
+  return {
+    is_provider_path: isProviderPath, role,
+    name: profile?.display_name || provider?.display_name || null,
+    province: provider?.province || pending?.province ||
+      intent?.province || profile?.province_admin_code || null,
+    provider_id: provider?.id || null,
+    verified, suspended: Boolean(provider?.suspended),
+    bookable: Boolean(provider && verified && !provider.suspended &&
+      steps.every((x) => x.done)),
+    steps, total_steps: steps.length,
+    current_step: next ? steps.indexOf(next) + 1 : steps.length,
+    next_step: next ? { key: next.key, path: next.path } : null,
+    pending_invite: pending ? { role: pending.role,
+      province: pending.province || null,
+      expired: inviteExpired(pending) } : null,
+  };
+}
+
+// One-tap availability confirmation. Degrades before the migration
+// (availability_confirmed_at missing): reports migration_pending
+// and the UI sends them to the Availability tab to review/save.
+export async function confirmAvailability(user) {
+  const now = new Date().toISOString();
+  const [intent] = await db(
+    `provider_onboarding?user_id=eq.${user.id}&select=user_id`)
+    .catch(() => []);
+  try {
+    if (intent) {
+      await db(`provider_onboarding?user_id=eq.${user.id}`,
+        { method: "PATCH", body: { availability_confirmed_at: now } });
+    } else {
+      const [provider] = await db(
+        `provider_profiles?user_id=eq.${user.id}&select=province`)
+        .catch(() => []);
+      await db("provider_onboarding", { method: "POST", body: {
+        user_id: user.id, province: provider?.province || null,
+        source: "checklist", availability_confirmed_at: now } });
+    }
+    return { ok: true, confirmed_at: now };
+  } catch (e) {
+    console.warn("availability confirm skipped", e.message);
+    return { ok: false, migration_pending: true,
+      message: "Availability confirmation is being installed — please review your days in Studio → Availability and save." };
+  }
 }

@@ -20,7 +20,11 @@ import { listSchools, adminSchoolSave, adminSchoolDelete,
   providerSchoolUpdate, mySchools } from "./_schools.js";
 import { logAudit, handleAudit } from "./_audit.js";
 import { onboardingScope, listProviderOnboarding,
-  startProviderOnboarding, providerProfileCreated } from "./_onboarding.js";
+  startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
+  confirmAvailability } from "./_onboarding.js";
+import { recordInvite, promoteToProvider, demoteDeskHolder }
+  from "./_invites.js";
+import { isPlatformAdminEmail } from "./_lib.js";
 
 // Seeded owner profile: claimable by the platform admin account(s).
 const OWNER_EMAILS = ["therealrobinbloch@gmail.com", "admin@dronemapcanada.ca"];
@@ -210,6 +214,9 @@ async function relinkProfile(provider, account, patch = {}) {
       body: { provider_user_id: account.id } }).catch((e) =>
       console.warn(`${table} relink skipped:`, e.message));
   }
+  // Linked reviewer profile = reviewer account type (admin hats kept).
+  if (account.role === "candidate")
+    await promoteToProvider(account.id, account.role).catch(() => {});
 }
 
 const PROVINCE_CENTRES = { BC:[53.7,-127.6], AB:[55,-115], SK:[52.9,-106.4],
@@ -289,6 +296,8 @@ async function adminAddOrRelinkProvider(req, res, user) {
         message: `${name} already has a claimed profile. Use Relink account on their provider card with an existing account email.` });
     await db(`provider_profiles?id=eq.${existing.id}`, { method: "PATCH",
       body: { ...patch, invited_email: email } });
+    await recordInvite({ email, role: "provider", province, name,
+      providerId: existing.id, invitedBy: user.id }).catch(() => {});
     await logAudit({user,province,action:"admin_update_provider",target:email,details:name});
     return res.status(200).json({ ok: true, existing: true,
       provider_id: existing.id, email });
@@ -312,6 +321,11 @@ async function adminAddOrRelinkProvider(req, res, user) {
   // No services are created automatically: the provider adds the
   // services they offer, at their own prices, in Studio -> Services
   // after claiming this profile.
+  if (account && account.role === "candidate")
+    await promoteToProvider(account.id, account.role).catch(() => {});
+  if (!account)
+    await recordInvite({ email, role: "provider", province, name,
+      providerId: prof.id, invitedBy: user.id }).catch(() => {});
   await logAudit({user,province,action:"admin_add_provider",target:email,details:name+", "+city});
   return res.status(200).json({ ok: true, created: true,
     provider_id: prof.id, email, linked: !!account });
@@ -571,6 +585,171 @@ async function providerServiceAreasUpdate(req, res, user) {
     service_areas: areas });
 }
 
+
+// Account types: every account with its stored role, provider
+// profile, desk code and pending invite, so a mislabel is visible
+// and fixable on the SAME profiles record (no duplicates, bookings
+// / Stripe / assignments untouched). Platform admin: all accounts,
+// all transitions (platform_admin still allowlist-only). Province
+// desk/viewer: own-province provider/candidate accounts only, and
+// candidate<->provider transitions only.
+async function adminListAccounts(req, res, user) {
+  const scope = await onboardingScope(user);
+  if (!scope) return res.status(403).json({ error: "admin_only" });
+  const safe = (q) => db(q).catch(() => null);
+  const [profiles, providers, invites, intents] = await Promise.all([
+    safe("profiles?select=id,email,display_name,role,province_admin_code,created_at&order=created_at.desc"),
+    safe("provider_profiles?select=id,user_id,invited_email,display_name,city,province,verified,suspended"),
+    safe("role_invites?claimed_at=is.null&select=email,role,province,display_name,company_name,expires_at,sent_at,resent_count,created_at"),
+    safe("provider_onboarding?select=user_id,province,source,started_at"),
+  ]);
+  const provByUser = new Map((providers || []).filter((x) => x.user_id)
+    .map((x) => [x.user_id, x]));
+  const inviteByEmail = new Map((invites || []).map((x) =>
+    [String(x.email || "").toLowerCase(), x]));
+  const intentByUser = new Map((intents || []).map((x) => [x.user_id, x]));
+  let accounts = (profiles || []).map((prof) => {
+    const prov = provByUser.get(prof.id) || null;
+    const inv = inviteByEmail.get(String(prof.email || "").toLowerCase());
+    return {
+      id: prof.id, email: prof.email, name: prof.display_name || null,
+      role: prof.role, province_admin_code: prof.province_admin_code || null,
+      created_at: prof.created_at || null,
+      has_provider_profile: Boolean(prov),
+      provider_id: prov?.id || null,
+      provider_name: prov?.display_name || null,
+      province: prov?.province || inv?.province ||
+        intentByUser.get(prof.id)?.province ||
+        prof.province_admin_code || null,
+      verified: Boolean(prov?.verified), suspended: Boolean(prov?.suspended),
+      type_mismatch: Boolean(prov && prof.role === "candidate"),
+      pending_invite: inv ? { role: inv.role,
+        province: inv.province || null,
+        sent_at: inv.sent_at || inv.created_at || null,
+        expires_at: inv.expires_at || null,
+        resent_count: inv.resent_count || 0 } : null,
+    };
+  });
+  if (!scope.all)
+    accounts = accounts.filter((a) =>
+      a.province === scope.province &&
+      ["candidate", "provider"].includes(a.role));
+  return res.status(200).json({ scope: scope.all ? "all" : scope.province,
+    invite_tracking: invites !== null, accounts });
+}
+
+async function adminSetAccountType(req, res, user) {
+  const scope = await onboardingScope(user);
+  if (!scope) return res.status(403).json({ error: "admin_only" });
+  const targetId = /^[0-9a-f-]{36}$/i.test(req.body?.user_id || "")
+    ? req.body.user_id : null;
+  const targetEmail = String(req.body?.email || "").trim().toLowerCase();
+  const newRole = req.body?.role;
+  const province = String(req.body?.province || "").trim().toUpperCase();
+  if (!["candidate", "provider", "province_admin", "platform_admin"]
+      .includes(newRole))
+    return res.status(400).json({ error: "invalid_role" });
+  const [target] = targetId
+    ? await db(`profiles?id=eq.${targetId}&select=id,email,display_name,role,province_admin_code`)
+    : await db(`profiles?email=eq.${encodeURIComponent(targetEmail)}&select=id,email,display_name,role,province_admin_code`);
+  if (!target) return res.status(404).json({ error: "account_not_found",
+    message: "No account found for that person yet — invite them first; the type applies when they sign up." });
+  const [ownProvider] = await db(
+    `provider_profiles?user_id=eq.${target.id}&select=id,province,verified`)
+    .catch(() => []);
+  if (!scope.all) {
+    // Desk: candidate<->provider, own province, no admin hats.
+    if (!["candidate", "provider"].includes(newRole) ||
+        !["candidate", "provider"].includes(target.role))
+      return res.status(403).json({ error: "desk_scope",
+        message: "Province desks can only switch accounts between pilot/candidate and reviewer/provider. Ask the platform admin for admin-role changes." });
+    const [pending] = await db(
+      `role_invites?email=eq.${encodeURIComponent(target.email.toLowerCase())}&claimed_at=is.null&select=province`)
+      .catch(() => []);
+    const [intent] = await db(
+      `provider_onboarding?user_id=eq.${target.id}&select=province`)
+      .catch(() => []);
+    const targetProvince = ownProvider?.province || pending?.province ||
+      intent?.province || target.province_admin_code;
+    if (targetProvince !== scope.province)
+      return res.status(403).json({ error: "own_province_only",
+        message: `That account is not in your province (${scope.province}).` });
+  }
+  if (target.id === user.id && newRole !== target.role &&
+      (target.role === "platform_admin" || newRole === "platform_admin"))
+    return res.status(409).json({ error: "self_admin_change",
+      message: "You can't change your own platform-admin access here." });
+  const oldRole = target.role;
+  let patch = {};
+  if (newRole === "platform_admin") {
+    if (!scope.all)
+      return res.status(403).json({ error: "platform_admin_only" });
+    if (!isPlatformAdminEmail(target.email))
+      return res.status(403).json({ error: "platform_admin_allowlist",
+        message: "Full Admin panel access is limited to admin@dronemapcanada.ca, the backup dronemapcanada@gmail.com, and on@dronemapcanada.ca." });
+    patch = { role: "platform_admin" };
+  } else if (newRole === "province_admin") {
+    if (!scope.all)
+      return res.status(403).json({ error: "platform_admin_only" });
+    if (!/^[A-Z]{2}$/.test(province))
+      return res.status(400).json({ error: "province_required",
+        message: "Choose the province for this provincial admin." });
+    // Desk authority moves with the provinces row, exactly like an
+    // invite assignment; previous holder demotes provider-if-profile.
+    const [prev] = await db(
+      `provinces?code=eq.${province}&select=admin_user_id,admin_email`)
+      .catch(() => []);
+    if (prev?.admin_user_id && prev.admin_user_id !== target.id)
+      await demoteDeskHolder(prev.admin_user_id).catch(() => {});
+    patch = (oldRole === "platform_admin" || ownProvider)
+      ? { province_admin_code: province }
+      : { role: "province_admin", province_admin_code: province };
+    await db(`profiles?id=eq.${target.id}`, { method: "PATCH", body: patch });
+    await db(`provinces?code=eq.${province}`, { method: "PATCH", body: {
+      admin_user_id: target.id,
+      admin_name: target.display_name || null,
+      admin_email: target.email.toLowerCase() } });
+    patch = {};
+  } else {
+    // candidate / provider. Leaving a desk: clear the provinces
+    // row naming them; a desk-viewer code is kept on
+    // provider<->candidate (their desk view is separate), cleared
+    // when they were the province_admin identity itself.
+    if (oldRole === "province_admin" && target.province_admin_code) {
+      await db(
+        `provinces?code=eq.${target.province_admin_code}&admin_user_id=eq.${target.id}`,
+        { method: "PATCH", body: { admin_user_id: null,
+          admin_name: null, admin_email: null } }).catch(() => {});
+      patch = { role: newRole, province_admin_code: null };
+    } else {
+      patch = { role: newRole };
+    }
+    if (oldRole === "platform_admin")
+      patch.province_admin_code = target.province_admin_code || null;
+  }
+  if (Object.keys(patch).length)
+    await db(`profiles?id=eq.${target.id}`, { method: "PATCH", body: patch });
+  // A manual reassign supersedes any pending invite for them.
+  await db(`role_invites?email=eq.${encodeURIComponent(target.email.toLowerCase())}&claimed_at=is.null`,
+    { method: "PATCH", body: { claimed_at: new Date().toISOString(),
+      claimed_by: target.id, token_hash: null } }).catch(() => {});
+  const [updated] = await db(
+    `profiles?id=eq.${target.id}&select=id,email,display_name,role,province_admin_code`);
+  await logAudit({ user, province: province || ownProvider?.province ||
+      target.province_admin_code || scope.province,
+    action: "account_type_change", target: target.email,
+    details: `${oldRole} -> ${updated?.role || newRole}` +
+      (newRole === "province_admin" ? ` (${province})` : "") });
+  return res.status(200).json({ ok: true, account: {
+    id: updated.id, email: updated.email, name: updated.display_name,
+    role: updated.role,
+    province_admin_code: updated.province_admin_code || null,
+    has_provider_profile: Boolean(ownProvider),
+    provider_id: ownProvider?.id || null,
+    type_mismatch: Boolean(ownProvider && updated.role === "candidate"),
+  }, old_role: oldRole });
+}
+
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
@@ -768,7 +947,9 @@ export default async function handler(req, res) {
   // self-service (own account only); the list is platform admin
   // (all provinces) or province desk/viewer (own province only).
   if (["provider_onboarding_start", "provider_profile_created",
-       "admin_provider_onboarding"].includes(req.body?.action)) {
+       "admin_provider_onboarding", "my_onboarding_status",
+       "confirm_availability", "admin_list_accounts",
+       "admin_set_account_type"].includes(req.body?.action)) {
     try {
       if (req.body.action === "provider_onboarding_start")
         return res.status(200).json(await startProviderOnboarding(user, {
@@ -777,6 +958,14 @@ export default async function handler(req, res) {
         return res.status(200).json(await providerProfileCreated(user, {
           providerId: /^[0-9a-f-]{36}$/i.test(req.body.provider_id || "")
             ? req.body.provider_id : null }));
+      if (req.body.action === "my_onboarding_status")
+        return res.status(200).json(await myOnboardingStatus(user));
+      if (req.body.action === "confirm_availability")
+        return res.status(200).json(await confirmAvailability(user));
+      if (req.body.action === "admin_list_accounts")
+        return await adminListAccounts(req, res, user);
+      if (req.body.action === "admin_set_account_type")
+        return await adminSetAccountType(req, res, user);
       const scope = await onboardingScope(user);
       if (!scope) return res.status(403).json({ error: "admin_only" });
       return res.status(200).json(await listProviderOnboarding(scope));
@@ -813,9 +1002,12 @@ export default async function handler(req, res) {
       `provider_profiles?user_id=eq.${user.id}&select=*`);
     if (linked) {
       await backfill(linked.id, user.id);
+      const promoted = profile?.role === "candidate"
+        ? await promoteToProvider(user.id, profile.role).catch(() => false)
+        : false;
       return res.status(200).json({
         claimed: true, already_linked: true, backfilled: true,
-        provider_id: linked.id });
+        promoted, provider_id: linked.id });
     }
 
     // 2. Admin-invited / unlinked profile for this email. Match
@@ -858,14 +1050,12 @@ export default async function handler(req, res) {
       });
     }
     if (via === "invite") {
+      // One merged welcome + payout-steps email (checklist covers
+      // the bank link; no second payout email back-to-back).
       await sendEmail({ to: user.email, ...welcomeProviderEmail({
         name: target.display_name, city: target.city,
         province: target.province }) });
     }
-    // Bank-link setup email so the provider can actually get paid.
-    await emailPayoutSetup({ userId: user.id, email: user.email,
-      name: target.display_name, role: "provider",
-      province: target.province });
     return res.status(200).json({
       claimed: true, provider_id: target.id, via });
   } catch (e) {

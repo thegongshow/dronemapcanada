@@ -4,23 +4,31 @@
 // reviewer, or provincial admin for that province only. No platform
 // admin invites and no admin actions (list/interim/desk-viewer/remove)
 // for province desks; enforced here, not just hidden in the UI.
-// { email, name?, company_name?, role: "candidate"|"provider"|"province_admin", province? }
-// Invites anyone to join Drone Map Canada by email with a sign-up link
-// (email prefilled, intended role carried in the link):
-//  - candidate: just the invite email; default role on sign-up.
-//  - provider: invite email; lands in reviewer onboarding after sign-up
-//    (an admin-created invited profile, if one exists, is claimed instead).
-//  - province_admin: reserves the province for that email
-//    (provinces.admin_email) so /api/claim-invite promotes them on first
-//    sign-in; if they already have an account, assigned immediately.
-// Returns { sent, skipped?, invite_url, existing_account, assigned? } —
-// invite_url is always returned so the admin can copy/share it manually
-// while transactional email (Resend) is not yet configured.
+// { email, name?, company_name?, role, province?, provider_id? }
+// Every invite type creates a server-side pending record
+// (role_invites) with a single-use token link (30-day expiry), so
+// the assigned account type survives sign-up on any device — email
+// or Google. Existing accounts are applied immediately (never a
+// silent demotion: a candidate invite to a provider/admin returns
+// a conflict). Province_admin also reserves the provinces row;
+// platform_admin stays allowlist-gated.
+// Actions: list_province_admins, admin_assign_interim_provinces,
+// admin_grant_desk_viewer, remove_province_admin (platform only),
+// resend_invite / copy_invite_link { email } (rotate token; resend
+// emails from hello@, copy just returns the fresh link).
+// Returns { sent, invite_url, existing_account, assigned, conflict?,
+// already_higher?, migration_pending? } — invite_url is always
+// returned so the admin can copy/share it manually. Before the
+// 2026-12-20 migration runs, records degrade to the legacy
+// /register?invite=… link and migration_pending is reported.
 import { configured, notConfigured, db, requireUser, siteUrl,
   isPlatformAdminEmail, enforcePlatformAdminAllowlist } from "./_lib.js";
 import { sendEmail, inviteEmail } from "./_email.js";
 import { emailPayoutSetup } from "./_connect.js";
 import { logAudit } from "./_audit.js";
+import { recordInvite, pendingInviteFor, rotateInviteToken,
+  legacyInviteUrl, promoteToProvider, demoteDeskHolder, ROLE_RANK }
+  from "./_invites.js";
 
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 const ROLES = ["candidate", "provider", "province_admin", "platform_admin"];
@@ -78,6 +86,9 @@ export default async function handler(req, res) {
       if (role === "province_admin" && province !== deskProvince)
         return res.status(403).json({ error: "own_province_only",
           message: `You can only invite a provincial admin for your own province (${deskProvince}).` });
+      if (province && province !== deskProvince)
+        return res.status(403).json({ error: "own_province_only",
+          message: `Province desks invite for their own province (${deskProvince}) only.` });
     }
 
     // List every provincial assignment for the Platform -> Provinces
@@ -115,9 +126,7 @@ export default async function handler(req, res) {
             (province_desk_viewers[code] ||= []).push(pr.email.toLowerCase());
             continue;
           }
-          await db(`profiles?id=eq.${pr.id}`, { method: "PATCH", body:
-            { role: "candidate", province_admin_code: null } })
-            .catch(() => {});
+          await demoteDeskHolder(pr.id).catch(() => {});
           continue;
         }
         province_admins[code] = pr.email.toLowerCase();
@@ -176,6 +185,38 @@ export default async function handler(req, res) {
       }
       await logAudit({user,action:"assign_interim_provinces",details:JSON.stringify({assigned,skipped})});
       return res.status(200).json({ ok: true, assigned, skipped });
+    }
+
+    // Resend / copy a fresh token link for a pending invite.
+    // Rotating invalidates the previous link; expiry restarts.
+    if (action === "resend_invite" || action === "copy_invite_link") {
+      const pending = await pendingInviteFor(email);
+      if (!pending)
+        return res.status(404).json({ error: "no_pending_invite",
+          message: "No pending invite for that email — send a new invitation instead. (If the invite was sent before the account-type update, the database migration may still need to run.)" });
+      if (deskProvince && pending.province &&
+          pending.province !== deskProvince)
+        return res.status(403).json({ error: "own_province_only",
+          message: `That invite is for ${pending.province}, not your province (${deskProvince}).` });
+      if (deskProvince && pending.role === "platform_admin")
+        return res.status(403).json({ error: "platform_admin_only" });
+      const { invite_url } = await rotateInviteToken(pending,
+        { countResend: action === "resend_invite" });
+      let mail = { sent: false, skipped: "copy_only" };
+      if (action === "resend_invite") {
+        mail = await sendEmail({ to: email,
+          ...inviteEmail({ name: pending.display_name || "",
+            companyName: pending.company_name || "",
+            role: pending.role, province: pending.province,
+            url: invite_url, existing: false }) });
+      }
+      await logAudit({ user, province: pending.province || deskProvince,
+        action: action === "resend_invite" ? "invite_resend"
+          : "invite_link_copied",
+        target: email, details: pending.role });
+      return res.status(200).json({ ...mail, invite_url,
+        role: pending.role, province: pending.province || null,
+        resent: action === "resend_invite" });
     }
 
     const [existing] = await db(
@@ -242,8 +283,7 @@ export default async function handler(req, res) {
       if (targetId) {
         const [tp] = await db(`profiles?id=eq.${targetId}&select=role,province_admin_code`);
         if (tp && tp.role === "province_admin" && tp.province_admin_code === province)
-          await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
-            body: { role: "candidate", province_admin_code: null } });
+          await demoteDeskHolder(targetId);
         else if (tp && tp.province_admin_code === province)
           await db(`profiles?id=eq.${targetId}`, { method: "PATCH",
             body: { province_admin_code: null } });
@@ -256,6 +296,7 @@ export default async function handler(req, res) {
     // (checked above). Existing account is promoted immediately; a
     // new account is reserved by email in role_invites and promoted
     // by /api/claim-invite on sign-in — never by the link alone.
+    let conflict = null, alreadyHigher = false;
     if (role === "platform_admin") {
       if (!isPlatformAdminEmail(email))
         return res.status(403).json({ error: "platform_admin_allowlist",
@@ -264,17 +305,11 @@ export default async function handler(req, res) {
         await db(`profiles?id=eq.${existing.id}`, { method: "PATCH",
           body: { role: "platform_admin" } });
         assigned = true;
-      } else {
-        try {
-          await db(`role_invites?email=eq.${encodeURIComponent(email)}&role=eq.platform_admin`,
-            { method: "DELETE" }).catch(() => {});
-          await db("role_invites", { method: "POST", body: {
-            email, role: "platform_admin", invited_by: user.id } });
-        } catch (e) {
-          return res.status(503).json({ error: "invite_storage_missing",
-            message: "Platform-admin invites for new accounts need a one-time database update — ask Muse to run the role-invites migration. Granting an existing account works now." });
-        }
       }
+      // Record (pending for a new account, claimed for existing)
+      // happens with every other role below; a storage failure for
+      // a NEW platform admin is still a hard error, since nothing
+      // else would reserve the grant.
     }
 
     // Link an unclaimed reviewer profile to this invite: by explicit
@@ -335,10 +370,7 @@ export default async function handler(req, res) {
           const [pp] = await db(
             `profiles?id=eq.${prevId}&select=role,province_admin_code`);
           if (pp && pp.province_admin_code === province)
-            await db(`profiles?id=eq.${prevId}`, { method: "PATCH", body:
-              pp.role === "province_admin"
-                ? { role: "candidate", province_admin_code: null }
-                : { province_admin_code: null } });
+            await demoteDeskHolder(prevId);
         }
       } catch (e) { console.warn("previous admin demote skipped", e.message); }
       if (existing) {
@@ -367,17 +399,44 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "recipient_name_required",
         message: "Enter the recipient's first name and/or company name so the invitation can greet them personally." });
 
-    const invite_url = `${siteUrl()}/register?invite=${role}` +
-      (role === "province_admin" && province ? `&province=${province}` : "") +
-      `&email=${encodeURIComponent(email)}` +
-      (name ? `&name=${encodeURIComponent(name)}` : "");
+    // Existing account: apply the type now, never silently demote.
+    const inviteProvince = province || deskProvince || null;
+    if (existing && role === "provider") {
+      if (existing.role === "candidate") {
+        await promoteToProvider(existing.id, existing.role);
+        assigned = true;
+      } else if (existing.role === "provider") assigned = true;
+      else alreadyHigher = true; // province/platform hat kept
+    }
+    if (existing && role === "candidate" && existing.role !== "candidate")
+      conflict = `existing_${existing.role}`;
+
+    // Server-side record for every role. Existing + applied (or
+    // already higher) stores claimed; new accounts and conflicts
+    // stay pending for the sign-in claim.
+    const record = await recordInvite({ email, role,
+      province: inviteProvince, name: inviteName || name,
+      companyName: inviteCompanyName, providerId: linkedProvider,
+      invitedBy: user.id,
+      claimedBy: existing && !conflict ? existing.id : null });
+    if (role === "platform_admin" && !existing && !record.stored)
+      return res.status(503).json({ error: "invite_storage_missing",
+        message: "Platform-admin invites for new accounts need the one-time database update (2026-12-20-account-type-invites.sql) run in Supabase. Granting an existing account works now." });
+
+    const invite_url = existing
+      ? `${siteUrl()}/login`
+      : record.invite_url || legacyInviteUrl({ role,
+          province: inviteProvince, email, name: inviteName || name });
     const mail = await sendEmail({ to: email,
       ...inviteEmail({ name: inviteName, companyName: inviteCompanyName,
-        role, province, url: invite_url,
+        role, province: inviteProvince, url: invite_url,
         existing: Boolean(existing) }) });
-    await logAudit({user,province,action:"invite_"+role,target:email,details:[name,companyName].filter(Boolean).join(" / ")});
-    return res.status(200).json({ ...mail, invite_url, role, province,
+    await logAudit({user,province:inviteProvince,action:"invite_"+role,target:email,details:[name,companyName].filter(Boolean).join(" / ")});
+    return res.status(200).json({ ...mail, invite_url, role,
+      province: inviteProvince,
       existing_account: Boolean(existing), assigned,
+      conflict, already_higher: alreadyHigher,
+      migration_pending: record.migration_pending,
       linked_provider: linkedProvider });
   } catch (e) {
     console.error(e);

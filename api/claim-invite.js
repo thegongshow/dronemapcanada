@@ -1,12 +1,46 @@
 // POST /api/claim-invite  Auth: Supabase JWT.
-// If a province was reserved for this user's email by a platform-admin
-// invite (provinces.admin_email, admin_user_id still null), promote the
-// user to province_admin for that province and link the province row.
-// Idempotent; never demotes a platform admin. Called on every sign-in
-// sync, so an invited provincial admin lands on their desk automatically.
+// Confirmed-email safety net for every invite type, called on every
+// sign-in sync: platform-admin reservation (role_invites), province
+// reserved for this email (provinces.admin_email), pending
+// provider/candidate invite (role_invites), and self-heal for a
+// candidate who already owns a provider profile. Precedence
+// platform > province > provider > candidate; never demotes a
+// higher role. The token path (/api/accept-invite) is the shortcut;
+// this claim is what makes the assigned type survive sign-up on any
+// device, with email or Google.
 import { configured, notConfigured, db, requireUser,
   isPlatformAdminEmail, enforcePlatformAdminAllowlist } from "./_lib.js";
 import { emailPayoutSetup } from "./_connect.js";
+import { pendingInviteFor, inviteExpired, applyInviteToAccount,
+  selfHealProviderRole } from "./_invites.js";
+
+const nextFor = (role) =>
+  role === "platform_admin" ? "platform"
+  : role === "province_admin" ? "admin"
+  : role === "provider" ? "onboarding" : "bookings";
+
+// Pending provider/candidate invite + self-heal, after the
+// platform/province paths above have had precedence. Returns a
+// response object when something was claimed/healed, else null.
+async function claimPendingAndHeal(user, email) {
+  const [profile] = await db(
+    `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`)
+    .catch(() => []);
+  if (!profile) return null;
+  const pending = await pendingInviteFor(email);
+  if (pending && !inviteExpired(pending) &&
+      ["provider", "candidate"].includes(pending.role)) {
+    const applied = await applyInviteToAccount(pending, user, profile);
+    return { claimed: true, role: applied.role,
+      invite_role: pending.role, province: pending.province || null,
+      kept_existing: applied.kept_existing,
+      next: nextFor(applied.role) };
+  }
+  if (await selfHealProviderRole(user.id, profile.role))
+    return { claimed: true, self_healed: true, role: "provider",
+      next: "provider" };
+  return null;
+}
 
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
@@ -36,7 +70,7 @@ export default async function handler(req, res) {
         await db(`role_invites?id=eq.${grant.id}`, { method: "PATCH",
           body: { claimed_at: new Date().toISOString(), claimed_by: user.id } })
           .catch(() => {});
-        return res.status(200).json({ claimed: true, role: "platform_admin" });
+        return res.status(200).json({ claimed: true, role: "platform_admin", next: "platform" });
       }
     } catch (e) { /* role_invites migration not run yet */ }
     // Sign-up lock: self sign-up is candidate/provider only.
@@ -61,15 +95,20 @@ export default async function handler(req, res) {
     const reservedRows = await db(
       `provinces?admin_email=eq.${encodeURIComponent(email)}&select=code,admin_user_id`);
     const [reserved] = reservedRows || [];
-    if (!reserved) return res.status(200).json({ claimed: false });
+    if (!reserved) {
+      const claimed = await claimPendingAndHeal(user, email);
+      return res.status(200).json(claimed || { claimed: false });
+    }
     // Interim multi-province coverage: rows already naming this user
     // (Robin West / Scott East) are assignments, not reservations —
     // never overwrite their primary province code or re-email setup.
     if ((reservedRows || []).every((r) => r.admin_user_id === user.id))
       return res.status(200).json({ claimed: true, already: true,
         provinces: reservedRows.map((r) => r.code) });
-    if (reserved.admin_user_id && reserved.admin_user_id !== user.id)
-      return res.status(200).json({ claimed: false });
+    if (reserved.admin_user_id && reserved.admin_user_id !== user.id) {
+      const claimed = await claimPendingAndHeal(user, email);
+      return res.status(200).json(claimed || { claimed: false });
+    }
     const code = reserved.code;
     const [profile] = await db(
       `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`);
@@ -91,7 +130,14 @@ export default async function handler(req, res) {
     // Bank-link setup email so the new provincial admin can get paid.
     await emailPayoutSetup({ userId: user.id, email,
       name: profile?.display_name, role: "province_admin", province: code });
-    return res.status(200).json({ claimed: true, province: code });
+    // Stamp any pending invite record for this email as claimed
+    // (province precedence already applied above).
+    const pending = await pendingInviteFor(email).catch(() => null);
+    if (pending && !inviteExpired(pending))
+      await applyInviteToAccount(pending, user,
+        { ...profile, role: patch.role || profile?.role }).catch(() => {});
+    return res.status(200).json({ claimed: true, province: code,
+      role: patch.role || profile?.role, next: "admin" });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: "claim_invite_failed" });

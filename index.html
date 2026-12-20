@@ -1819,8 +1819,181 @@ function wireAuditSearch(){
     document.querySelectorAll("[data-audit-row]").forEach(r=>
       r.style.display=r.dataset.search.includes(q)?"":"none");});
 }
+
+/* Combined account type: stored role is the source of truth;
+   provider profile + desk code are extra hats shown alongside,
+   never instead of it. */
+function accountTypeLabel(role,hasProvider,deskCode){
+  const base={candidate:"Pilot / candidate",provider:"Reviewer / provider",
+    province_admin:"Provincial admin",platform_admin:"Platform admin"}[role]||role||"Pilot / candidate";
+  const hats=[];
+  if(hasProvider&&role!=="provider")hats.push("Reviewer / provider");
+  if(deskCode&&role!=="province_admin")hats.push("Province desk ("+deskCode+")");
+  if(role==="province_admin"&&deskCode)hats.push(deskCode);
+  return [base,...hats].join(" · ");
+}
+const roleBadgeHTML=(role,hasProvider,deskCode)=>
+  `<span class="badge">${esc(accountTypeLabel(role,hasProvider,deskCode))}</span>`;
+
+/* Guided onboarding checklist: one next step, server-driven
+   (my_onboarding_status), resumable on any device. Rendered at the
+   top of /onboarding and Studio Overview. */
+let MY_ONBOARDING=null,myOnboardingFetchedAt=0;
+async function loadMyOnboarding(force){
+  if(!SB_LIVE||!sbUser)return null;
+  if(!force&&MY_ONBOARDING&&Date.now()-myOnboardingFetchedAt<20000)
+    return MY_ONBOARDING;
+  try{MY_ONBOARDING=await sbApi("/api/claim-provider",
+    {action:"my_onboarding_status"});myOnboardingFetchedAt=Date.now();}
+  catch(e){console.warn("onboarding status failed",e);}
+  return MY_ONBOARDING;
+}
+const CHECKLIST_STEPS={
+  account:{title:"Account created",desc:"You're signed in — your account type is set.",cta:"View account"},
+  profile:{title:"Create your reviewer profile",desc:"Name, province, city and your pilot certificate type. Takes about a minute.",cta:"Create profile"},
+  certificate:{title:"Add your pilot certificate",desc:"Certificate number + PDF, private — only you and the platform admin can see it. This is what we verify.",cta:"Add certificate"},
+  services:{title:"Add your services & prices",desc:"Only the services you offer, at your own prices — nothing is added automatically.",cta:"Add services"},
+  availability:{title:"Confirm your availability",desc:"Preset Monday–Friday, 7 a.m.–7 p.m. One tap if that works, or change your days.",cta:"Confirm days"},
+  payouts:{title:"Set up payouts (Stripe)",desc:"Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.",cta:"Set up payouts"},
+};
+function onboardingChecklistHTML(){
+  return `<div class="panel" id="onboardChecklist" style="margin-bottom:18px">
+    <h3 style="margin-bottom:6px">Getting set up as a reviewer</h3>
+    <p class="fine">Loading your checklist…</p></div>`;
+}
+function renderChecklistInto(el,st,forceShow){
+  if(!el)return;
+  if(!st||(!st.is_provider_path&&!forceShow)){el.remove();return;}
+  const next=st.next_step;
+  const stepNo=next?st.current_step:st.total_steps;
+  el.innerHTML=`<h3 style="margin-bottom:4px">Getting set up as a reviewer</h3>
+    <p class="fine" style="margin-bottom:12px">${st.bookable
+      ?"You're bookable — pilots can find you, book, and pay. ✓"
+      :`Step ${stepNo} of ${st.total_steps} — one step at a time. Your progress is saved, so you can leave and finish later on any device.`}</p>
+    ${st.steps.map(step=>{const meta=CHECKLIST_STEPS[step.key]||{};
+      const isNext=next&&next.key===step.key;
+      return `<div class="svc-row" style="${isNext?"border:1.5px solid var(--sky,#0284c7);border-radius:12px;padding:10px 12px":""}">
+      <span aria-hidden="true" style="font-size:18px">${step.done?"✓":"○"}</span>
+      <span class="grow"><b>${esc(meta.title||step.key)}</b>${step.done?' <span class="badge good">Done</span>':""}<br>
+      <span class="meta">${esc(meta.desc||"")}</span></span>
+      ${isNext&&step.key==="availability"
+        ?`<button type="button" class="btn btn-sm" id="checkAvailConfirm">These days look good</button>
+          <a class="btn btn-ghost btn-sm" href="/provider?tab=availability">Change days</a>`
+        :isNext?`<a class="btn btn-sm" href="${esc(step.path)}">${esc(meta.cta||"Continue")}</a>`:""}
+      </div>`;}).join("")}
+    ${st.provider_id&&!st.verified&&!st.suspended?`<p class="fine" style="margin-top:12px"><b>Verification:</b> once your certificate is in, the platform team verifies your credentials — your listings go live after that. No action needed while you wait, unless we reply asking for documents.</p>`:""}
+    ${st.suspended?`<p class="fine" style="margin-top:12px;color:#b91c1c"><b>Your profile is suspended</b> — please reply to any Drone Map Canada email so we can resolve it with you.</p>`:""}`;
+  const confirmBtn=el.querySelector("#checkAvailConfirm");
+  if(confirmBtn)confirmBtn.addEventListener("click",async()=>{
+    confirmBtn.disabled=true;confirmBtn.textContent="Saving…";
+    try{const r=await sbApi("/api/claim-provider",{action:"confirm_availability"});
+      if(r&&r.ok){toast("Availability confirmed — Monday–Friday, 7 a.m.–7 p.m. ✓");
+        MY_ONBOARDING=null;await loadMyOnboarding(true);
+        renderChecklistInto(el,MY_ONBOARDING);applyLanguage();}
+      else{toast((r&&r.message)||"Please review your days and save.",8000);
+        navigateTo("/provider?tab=availability");}
+    }catch(err){confirmBtn.disabled=false;confirmBtn.textContent="These days look good";
+      toast(err.message||"Could not confirm availability.");}});
+}
+async function wireOnboardingChecklist(forceShow){
+  const el=document.querySelector("#onboardChecklist");if(!el)return;
+  const st=await loadMyOnboarding(true);
+  renderChecklistInto(el,st,forceShow);applyLanguage();
+}
+
+/* Account types (Admin -> Providers, and scoped on the province
+   desk): stored type per account, mismatch badges, reassign on the
+   same record with confirmation. Scroll/search survive re-render. */
+let ADMIN_ACCOUNTS=null,accountsFetchedAt=0,accountTypeSearch="";
+async function sbLoadAccounts(force){
+  if(!SB_LIVE||!sbUser||!sbProfile)return;
+  if(sbProfile.role!=="platform_admin"&&!sbProfile.province_admin_code)return;
+  if(!force&&Date.now()-accountsFetchedAt<30000)return;
+  accountsFetchedAt=Date.now();
+  try{const r=await sbApi("/api/claim-provider",{action:"admin_list_accounts"});
+    if(r&&Array.isArray(r.accounts)){
+      const before=JSON.stringify(ADMIN_ACCOUNTS);ADMIN_ACCOUNTS=r;
+      if(JSON.stringify(ADMIN_ACCOUNTS)!==before&&
+         /^\/(platform|admin)/.test(location.pathname))render();}
+  }catch(e){console.warn("accounts load failed",e);}
+}
+function accountTypesHTML(){
+  const data=ADMIN_ACCOUNTS;
+  if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">Account types</h3><p class="fine">Loading accounts…</p></div>`;
+  const isPlatform=data.scope==="all";
+  const q=accountTypeSearch.toLowerCase();
+  const rows=(data.accounts||[]).filter(a=>!q||
+    [a.name,a.email,a.role,a.province].filter(Boolean).join(" ")
+      .toLowerCase().includes(q));
+  const roleOptions=isPlatform
+    ?[["candidate","Pilot / candidate"],["provider","Reviewer / provider"],
+      ["province_admin","Provincial admin"],["platform_admin","Admin panel (full access)"]]
+    :[["candidate","Pilot / candidate"],["provider","Reviewer / provider"]];
+  return `<div class="panel" style="margin-bottom:18px" id="accountTypesPanel">
+    <h3 style="margin-bottom:6px">Account types (${rows.length})</h3>
+    <p class="fine" style="margin-bottom:12px">The account type stored for each person — the same type they see on their Account page. Reassigning changes the type on the same account; bookings, Stripe and assignments are untouched.${data.invite_tracking?"":" <b>Invite tracking is being installed</b> — run the 2026-12-20-account-type-invites migration in Supabase so new invites are recorded."}</p>
+    <div class="field" style="max-width:420px;margin-bottom:10px"><label for="acctSearch">Search accounts</label>
+    <input id="acctSearch" type="search" placeholder="Name, email, type, province…" value="${esc(accountTypeSearch)}"></div>
+    <div id="acctList">${rows.length?rows.map(a=>`<div class="svc-row prov-row">
+      <span class="grow"><b>${esc(a.name||a.email)}</b> ${roleBadgeHTML(a.role,a.has_provider_profile,a.province_admin_code)}
+      ${a.type_mismatch?'<span class="badge bad">Type mismatch — has reviewer profile</span>':""}
+      ${a.pending_invite?`<span class="badge warn">Invited as ${esc(a.pending_invite.role)}</span>`:""}<br>
+      <span class="meta">${esc(a.email)}${a.province?" · "+esc(a.province):""}${a.has_provider_profile?" · Reviewer profile"+(a.verified?" (verified)":" (unverified)"):" · No reviewer profile"}</span></span>
+      <select data-acct-role="${esc(a.id)}" aria-label="New account type for ${esc(a.email)}">
+        ${roleOptions.map(o=>`<option value="${o[0]}" ${o[0]===a.role?"selected":""}>${o[1]}</option>`).join("")}</select>
+      ${isPlatform?`<select data-acct-prov="${esc(a.id)}" aria-label="Province for ${esc(a.email)}" style="display:none">
+        ${PROVINCES.map(pr=>`<option value="${pr[0]}" ${pr[0]===(a.province_admin_code||a.province)?"selected":""}>${pr[1]}</option>`).join("")}</select>`:""}
+      <button class="btn btn-ghost btn-sm" data-acct-apply="${esc(a.id)}"
+        data-acct-email="${esc(a.email)}" data-acct-current="${esc(a.role)}"
+        data-acct-verified="${a.verified?"1":""}">Apply</button>
+    </div>`).join(""):'<p class="fine">No accounts match.</p>'}</div></div>`;
+}
+function wireAccountTypes(){
+  const search=document.querySelector("#acctSearch");
+  if(search)search.addEventListener("input",()=>{
+    accountTypeSearch=search.value;
+    const y=window.scrollY,pos=search.selectionStart;
+    render();window.scrollTo(0,y);
+    const again=document.querySelector("#acctSearch");
+    if(again){again.focus();try{again.setSelectionRange(pos,pos);}catch(e){}}});
+  document.querySelectorAll("[data-acct-role]").forEach(sel=>{
+    const sync=()=>{const prov=document.querySelector(
+      `[data-acct-prov="${sel.dataset.acctRole}"]`);
+      if(prov)prov.style.display=sel.value==="province_admin"?"":"none";};
+    sel.addEventListener("change",sync);sync();});
+  document.querySelectorAll("[data-acct-apply]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      const id=btn.dataset.acctApply,email=btn.dataset.acctEmail;
+      const sel=document.querySelector(`[data-acct-role="${id}"]`);
+      const provSel=document.querySelector(`[data-acct-prov="${id}"]`);
+      const role=sel?sel.value:"",province=provSel?provSel.value:undefined;
+      const label={candidate:"Pilot / candidate",provider:"Reviewer / provider",
+        province_admin:"Provincial admin",platform_admin:"Admin panel (full access)"}[role]||role;
+      if(role===btn.dataset.acctCurrent&&role!=="province_admin")
+        return toast("That is already their account type.");
+      const warn=role==="candidate"&&btn.dataset.acctVerified
+        ?" They have a verified reviewer profile — it stays in place, but their account type becomes Pilot / candidate."
+        :role==="platform_admin"?" This gives FULL access to everything."
+        :role==="province_admin"?" This hands them the province desk, including the 25% provincial share.":"";
+      if(!await confirmAction({title:"Change account type?",
+        body:`Change <b>${esc(email)}</b> to <b>${esc(label)}</b>${role==="province_admin"?" for <b>"+esc(provName(province))+"</b>":""}? Same account — bookings, Stripe and assignments are untouched.${warn}`,
+        confirmLabel:"Yes, change type",danger:role==="platform_admin"}))return;
+      btn.disabled=true;btn.textContent="Saving…";
+      const y=window.scrollY;
+      try{const r=await sbApi("/api/claim-provider",
+          {action:"admin_set_account_type",user_id:id,role,province});
+        toast("Account type updated for "+email+" ✓");
+        accountsFetchedAt=0;onboardingFetchedAt=0;
+        await sbLoadAccounts(true);await sbLoadProviderOnboarding(true);
+        render();window.scrollTo(0,y);
+      }catch(err){btn.disabled=false;btn.textContent="Apply";
+        toast(err.message||"Could not change account type.",9000);}
+    }));
+}
+
 const onboardingMissingLabel=m=>({
   profile:"Profile not created yet",claim:"Profile not claimed yet",
+  certificate:"Certificate not added yet",
   verify:"Not verified yet",suspended:"Suspended",
   services:"No services yet",services_active:"Services paused",
   stripe:"Stripe not linked",tax:"Tax details incomplete"}[m]||m);
@@ -1829,22 +2002,57 @@ function incompleteOnboardingHTML(provFilter){
   if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">New / incomplete provider onboarding</h3><p class="fine">Loading new provider sign-ups…</p></div>`;
   const rows=(data.incomplete||[]).filter(r=>!provFilter||r.province===provFilter);
   const head=`<h3 style="margin-bottom:6px">New / incomplete provider onboarding (${rows.length})</h3>
-    <p class="fine" style="margin-bottom:12px">Everyone who started becoming a reviewer but is not bookable yet — no profile yet, not verified, services paused, or Stripe not linked. New providers also trigger an email alert to the platform admin and their provincial admin.${data.intent_tracking?"":" <b>Onboarding intent tracking is being installed</b> — profile-based rows still show; run the provider-onboarding migration to also capture accounts with no profile yet."}</p>`;
+    <p class="fine" style="margin-bottom:12px">Everyone who started becoming a reviewer but is not bookable yet — no profile yet, not verified, services paused, or Stripe not linked. New providers also trigger an email alert to the platform admin and their provincial admin.${data.intent_tracking?"":" <b>Onboarding intent tracking is being installed</b> — profile-based rows still show; run the provider-onboarding migration to also capture accounts with no profile yet."}${data.invite_tracking===false?" <b>Invite tracking is being installed</b> — run the 2026-12-20-account-type-invites migration in Supabase so invited-but-not-signed-up reviewers show here.":""}</p>`;
   if(!rows.length)return `<div class="panel" style="margin-bottom:18px">${head}<p class="fine">No incomplete providers right now. ✓</p></div>`;
   return `<div class="panel" style="margin-bottom:18px">${head}<div id="onboardList">`+
     rows.map(r=>`<div class="svc-row prov-row" data-onboard-row>
       ${avatarHTML({name:r.name,avatarUrl:r.avatar_url},"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
       <span class="grow"><b>${esc(r.name)}</b>
-      ${r.has_profile?(r.suspended?'<span class="badge bad">Suspended</span>':r.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'):'<span class="badge warn">No profile yet</span>'}
-      ${r.stripe_complete?'<span class="badge good">Stripe linked</span>':'<span class="badge warn">Stripe not linked</span>'}<br>
-      <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
+      ${r.kind==="invite"?'<span class="badge warn">Invited — not signed up yet</span>':""}
+      ${r.invite_expired?'<span class="badge bad">Invite expired</span>':""}
+      ${r.role?roleBadgeHTML(r.role,r.has_profile,null):""}
+      ${r.type_mismatch?'<span class="badge bad">Type mismatch — has reviewer profile</span>':""}
+      ${r.has_profile?(r.suspended?'<span class="badge bad">Suspended</span>':r.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'):r.kind==="invite"?"":'<span class="badge warn">No profile yet</span>'}
+      ${r.kind==="invite"?"":r.stripe_complete?'<span class="badge good">Stripe linked</span>':'<span class="badge warn">Stripe not linked</span>'}
+      ${r.stuck_days!=null&&r.stuck_days>=3?`<span class="badge warn">Stuck ${r.stuck_days} days</span>`:""}<br>
+      <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.kind==="invite"&&r.invite_sent_at?" · Invite sent "+esc(String(r.invite_sent_at).slice(0,10))+(r.resent_count?" · resent "+r.resent_count+"×":""):r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
       ${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
-      ${r.email?`<button class="btn btn-ghost btn-sm" data-onboard-email="${esc(r.email)}" data-onboard-name="${esc(r.name)}" data-onboard-missing="${esc((r.missing||[]).map(m=>onboardingMissingLabel(m)).join(" · "))}">Email them</button>`:""}
-      ${r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}
+      ${r.kind==="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Resend invite</button>
+      <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>`:""}
+      ${r.kind!=="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-onboard-email="${esc(r.email)}" data-onboard-name="${esc(r.name)}" data-onboard-missing="${esc((r.missing||[]).map(m=>onboardingMissingLabel(m)).join(" · "))}">Send next-step link</button>`:""}
+      ${r.kind!=="invite"&&r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(location.origin+(r.next_path||"/onboarding"))}">Copy next-step link</button>`:""}
+      ${r.kind!=="invite"&&r.email&&r.has_profile&&!r.claimed?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}
       ${r.provider_id&&isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-onboard-verify="${esc(r.provider_id)}" data-verified="${r.verified?"1":""}">${r.verified?"Unverify":"Verify"}</button>`:""}
     </div>`).join("")+"</div></div>";
 }
 function wireIncompleteOnboarding(){
+  document.querySelectorAll("[data-invite-resend]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      const email=btn.dataset.inviteResend;
+      if(!await confirmAction({title:"Resend invite to "+(btn.dataset.onboardName||email)+"?",
+        body:"Sends a fresh invite link from hello@dronemapcanada.ca (replies go to admin@dronemapcanada.ca), valid 30 days. The previous link stops working.",
+        confirmLabel:"Yes, resend invite"}))return;
+      btn.disabled=true;const label=btn.textContent;btn.textContent="Sending…";
+      const y=window.scrollY;
+      try{const r=await sbApi("/api/invite",{action:"resend_invite",email});
+        toast(r&&r.sent?"Invite resent from hello@dronemapcanada.ca ✓"
+          :"Invite link refreshed — use Copy link to send it yourself.");
+        onboardingFetchedAt=0;await sbLoadProviderOnboarding(true);
+        render();window.scrollTo(0,y);
+      }catch(err){btn.disabled=false;btn.textContent=label;
+        toast(err.message||"Could not resend invite.",9000);}
+    }));
+  document.querySelectorAll("[data-invite-copy]").forEach(btn=>
+    btn.addEventListener("click",async()=>{
+      btn.disabled=true;
+      try{const r=await sbApi("/api/invite",
+          {action:"copy_invite_link",email:btn.dataset.inviteCopy});
+        const ok=await copyTextToClipboard(r.invite_url);
+        toast(ok?"Fresh invite link copied — the previous link no longer works."
+          :"Copy failed — resend the invite by email instead.",8000);
+      }catch(err){toast(err.message||"Could not copy invite link.",9000);}
+      btn.disabled=false;
+    }));
   document.querySelectorAll("[data-onboard-email]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       const email=btn.dataset.onboardEmail;
@@ -1854,7 +2062,7 @@ function wireIncompleteOnboarding(){
       btn.disabled=true;const label=btn.textContent;btn.textContent="Sending…";
       try{
         const r=await sbApi("/api/send-email",{type:"onboarding_reminder",target_email:email});
-        if(r&&r.sent)toast("Reminder sent from hello@dronemapcanada.ca ✓");
+        if(r&&r.sent)toast("Next-step link sent from hello@dronemapcanada.ca ✓");
         else toast((r&&r.message)||"Email could not be sent — please try again.");
       }catch(err){toast(err.message||"Email could not be sent.");}
       btn.disabled=false;btn.textContent=label;
@@ -2030,19 +2238,31 @@ async function sbApi(path, body){
     throw new Error(e&&e.name==="TimeoutError"?"request timed out — please try again":(e.message||"network error"));
   }
   const j = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.message||j.error||("HTTP "+r.status));
+  if(!r.ok){const e=new Error(j.message||j.error||("HTTP "+r.status));
+    e.code=j.error||null;e.status=r.status;e.data=j;throw e;}
   return j;
 }
 function homeRouteForRole(){
   const u = currentUser(), role = sbProfile ? sbProfile.role : (u && u.role);
-  /* An invited reviewer with no studio yet lands in onboarding. */
-  try{ const inv=JSON.parse(localStorage.getItem("dmc_invite")||"null");
-    if(inv && inv.role==="provider" && role==="candidate" && !(u&&u.providerId)) return "onboarding";
-  }catch(e){}
+  /* Server-driven routing: the stored account type decides. An
+     invited reviewer (role provider, no profile yet) lands in
+     onboarding/checklist; with a profile, Studio checklist. The
+     email-bound localStorage hint is only a pre-migration fallback
+     and never routes a different account. */
   if(role==="platform_admin") return "platform";
   if(role==="province_admin") return "admin";
-  if(role==="provider" || (u && u.providerId)) return "provider";
+  if(role==="provider") return (u&&u.providerId)?"provider":"onboarding";
+  if(u&&u.providerId) return "provider";
+  try{ const inv=JSON.parse(localStorage.getItem("dmc_invite")||"null");
+    if(inv && inv.role==="provider" && role==="candidate" &&
+       inv.email && u && inv.email===u.email.toLowerCase())
+      return "onboarding";
+  }catch(e){}
   return "bookings";
+}
+function clearInviteHint(){
+  try{localStorage.removeItem("dmc_invite");
+      localStorage.removeItem("dmc_invite_token");}catch(e){}
 }
 async function sbSyncProfile(){
   if(!SB_LIVE || !sbUser){ sbProfile=null; return; }
@@ -2053,18 +2273,36 @@ async function sbSyncProfile(){
     prof = data; if(!prof) await new Promise(r=>setTimeout(r,600));
   }
   sbProfile = prof;
-  /* Claim a province reserved for this email by an admin invite, if any. */
+  /* Invite token carried through Google sign-in: claim it now
+     (server checks the account email matches the invite). A
+     mismatch keeps the token for the right account. */
+  try{ const tok=localStorage.getItem("dmc_invite_token");
+    if(tok){try{await sbApi("/api/accept-invite",{action:"claim",token:tok});
+        clearInviteHint();
+      }catch(e){if(e.code!=="invite_email_mismatch")clearInviteHint();}}
+  }catch(e){}
+  /* Claim any invite reserved for this email (platform, province,
+     provider, candidate) + self-heal candidate-with-profile. */
   try{ const ci = await sbApi("/api/claim-invite",{});
-    if(ci && ci.claimed && !ci.already){
+    if(ci && ci.claimed){
       const pr = await sb.from("profiles").select("*").eq("id",sbUser.id).maybeSingle();
       if(pr.data) sbProfile = pr.data;
-      if(ci.role==="platform_admin") toast("Welcome — you now have admin panel access.");
-      else if(ci.province){
-        DB.provinceAdmins[ci.province]=(sbUser.email||"").toLowerCase();
-        toast("Welcome — you're the provincial admin for "+ci.province+".");
+      if(!ci.already){
+        clearInviteHint();
+        if(ci.role==="platform_admin") toast("Welcome — you now have admin panel access.");
+        else if(ci.province&&ci.next==="admin"){
+          DB.provinceAdmins[ci.province]=(sbUser.email||"").toLowerCase();
+          toast("Welcome — you're the provincial admin for "+ci.province+".");
+        }else if(ci.invite_role==="provider"||ci.self_healed)
+          toast("Welcome — your account type is Reviewer / provider.");
       }
     }
   }catch(e){ /* invite stays claimable on next sign-in */ }
+  /* Drop a stale invite hint for a different account. */
+  try{ const inv=JSON.parse(localStorage.getItem("dmc_invite")||"null");
+    if(inv&&inv.email&&sbUser.email&&
+       inv.email!==sbUser.email.toLowerCase())clearInviteHint();
+  }catch(e){}
   /* Claim an admin-invited provider profile matching this email, if any. */
   const ownCols="id,user_id,display_name,city,province,lat,lng,bio,years_experience,verified,suspended,rating,review_count,avatar_url,credentials,languages,service_area,service_areas,availability,pilot_certificate,roc_a_examiner,charge_taxes,tax_rates,created_at";
   let {data:pp,error:ppErr} = await sb.from("provider_profiles").select(ownCols).eq("user_id",sbUser.id).maybeSingle();
@@ -2183,7 +2421,7 @@ function updateChrome(){
        '<a href="/account">Account</a>'+
        `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
       :`<a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>`);
-  const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{try{localStorage.removeItem("dmc_user_panel");}catch(e){}if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;MY_PROVIDER=null;MY_SERVICES=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");navigateTo("/");render();});
+  const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{try{localStorage.removeItem("dmc_user_panel");}catch(e){}clearInviteHint();MY_ONBOARDING=null;if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;MY_PROVIDER=null;MY_SERVICES=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");navigateTo("/");render();});
   const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on;};
   show("#footBookings",!!u);show("#footAccount",!!u);show("#footBecome",canBecomeReviewer);
   show("#footStudio",hasStudio);show("#footProvince",isProvinceAdmin);show("#footPlatform",isPlatformAdmin);
@@ -2386,6 +2624,112 @@ function translateString(v){
   if(!out){for(const [re,repl] of FR_PATTERNS){if(re.test(t)){out=t.replace(re,repl);break;}}}
   return out?v.replace(t,out):v;
 }
+
+/* Batch 1 (2026-12-20): onboarding checklist, account types,
+   invite token, resend confirmation — full FR coverage. */
+Object.assign(FR,{
+"Getting set up as a reviewer":"Configuration de votre compte d’évaluateur",
+"Loading your checklist…":"Chargement de votre liste…",
+"You're bookable — pilots can find you, book, and pay. ✓":"Vous pouvez recevoir des réservations — les pilotes peuvent vous trouver, réserver et payer. ✓",
+"Account created":"Compte créé",
+"You're signed in — your account type is set.":"Vous êtes connecté — votre type de compte est défini.",
+"View account":"Voir le compte",
+"Create your reviewer profile":"Créez votre profil d’évaluateur",
+"Name, province, city and your pilot certificate type. Takes about a minute.":"Nom, province, ville et type de certificat de pilote. Environ une minute.",
+"Create profile":"Créer le profil",
+"Add your pilot certificate":"Ajoutez votre certificat de pilote",
+"Certificate number + PDF, private — only you and the platform admin can see it. This is what we verify.":"Numéro de certificat + PDF, privé — seuls vous et l’administrateur de la plateforme pouvez le voir. C’est ce que nous vérifions.",
+"Add certificate":"Ajouter le certificat",
+"Add your services & prices":"Ajoutez vos services et vos prix",
+"Only the services you offer, at your own prices — nothing is added automatically.":"Seulement les services que vous offrez, à vos propres prix — rien n’est ajouté automatiquement.",
+"Add services":"Ajouter des services",
+"Confirm your availability":"Confirmez vos disponibilités",
+"Preset Monday–Friday, 7 a.m.–7 p.m. One tap if that works, or change your days.":"Préréglé du lundi au vendredi, de 7 h à 19 h. Un toucher si cela vous convient, ou modifiez vos jours.",
+"Confirm days":"Confirmer les jours",
+"These days look good":"Ces jours me conviennent",
+"Change days":"Modifier les jours",
+"Set up payouts (Stripe)":"Configurez vos versements (Stripe)",
+"Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.":"Stripe demande vos renseignements d’identité et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel. Vous pouvez faire une pause et reprendre ici.",
+"Set up payouts":"Configurer les versements",
+"Done":"Terminé",
+"Verification:":"Vérification :",
+"once your certificate is in, the platform team verifies your credentials — your listings go live after that. No action needed while you wait, unless we reply asking for documents.":"une fois votre certificat reçu, l’équipe de la plateforme vérifie vos titres — vos annonces sont mises en ligne ensuite. Aucune action requise pendant l’attente, sauf si nous vous demandons des documents.",
+"Your profile is suspended":"Votre profil est suspendu",
+"please reply to any Drone Map Canada email so we can resolve it with you.":"répondez à un courriel de Drone Map Canada pour que nous puissions régler la situation avec vous.",
+"Availability confirmed — Monday–Friday, 7 a.m.–7 p.m. ✓":"Disponibilités confirmées — du lundi au vendredi, de 7 h à 19 h. ✓",
+"Availability confirmed ✓":"Disponibilités confirmées ✓",
+"Please review your days and save.":"Vérifiez vos jours et enregistrez.",
+"Could not confirm availability.":"Impossible de confirmer les disponibilités.",
+"Optional — make your profile shine (can add later in Studio)":"Optionnel — faites briller votre profil (à ajouter plus tard dans Studio)",
+"Reviewer profile created — your account type is now Reviewer / provider. Follow the Studio checklist: certificate, your services at your own prices, then payouts. Nothing is added automatically.":"Profil d’évaluateur créé — votre type de compte est maintenant Évaluateur / fournisseur. Suivez la liste du Studio : certificat, vos services à vos propres prix, puis les versements. Rien n’est ajouté automatiquement.",
+"Welcome — your account type is Reviewer / provider.":"Bienvenue — votre type de compte est Évaluateur / fournisseur.",
+"Account types":"Types de compte",
+"Loading accounts…":"Chargement des comptes…",
+"The account type stored for each person — the same type they see on their Account page. Reassigning changes the type on the same account; bookings, Stripe and assignments are untouched.":"Le type de compte enregistré pour chaque personne — le même qu’elle voit sur sa page Compte. La réassignation change le type sur le même compte; les réservations, Stripe et les assignations sont inchangés.",
+"Invite tracking is being installed":"Le suivi des invitations est en cours d’installation",
+"run the 2026-12-20-account-type-invites migration in Supabase so new invites are recorded.":"exécutez la migration 2026-12-20-account-type-invites dans Supabase pour que les nouvelles invitations soient enregistrées.",
+"Search accounts":"Rechercher des comptes",
+"Name, email, type, province…":"Nom, courriel, type, province…",
+"Type mismatch — has reviewer profile":"Type incorrect — possède un profil d’évaluateur",
+"Type mismatch":"Type incorrect",
+"Reviewer profile":"Profil d’évaluateur",
+"No reviewer profile":"Aucun profil d’évaluateur",
+"verified":"vérifié","unverified":"non vérifié",
+"No accounts match.":"Aucun compte ne correspond.",
+"Apply":"Appliquer",
+"That is already their account type.":"C’est déjà leur type de compte.",
+"Change account type?":"Changer le type de compte?",
+"Yes, change type":"Oui, changer le type",
+"Could not change account type.":"Impossible de changer le type de compte.",
+"Pilot / candidate":"Pilote / candidat",
+"Reviewer / provider":"Évaluateur / fournisseur",
+"Provincial admin":"Administrateur provincial",
+"Platform admin":"Administrateur de la plateforme",
+"Admin panel (full access)":"Panneau d’administration (accès complet)",
+"Invited — not signed up yet":"Invité — pas encore inscrit",
+"Invite expired":"Invitation expirée",
+"Certificate not added yet":"Certificat pas encore ajouté",
+"Resend invite":"Renvoyer l’invitation",
+"Copy link":"Copier le lien",
+"Send next-step link":"Envoyer le lien de la prochaine étape",
+"Copy next-step link":"Copier le lien de la prochaine étape",
+"Next-step link sent from hello@dronemapcanada.ca ✓":"Lien de la prochaine étape envoyé depuis hello@dronemapcanada.ca ✓",
+"Invite resent from hello@dronemapcanada.ca ✓":"Invitation renvoyée depuis hello@dronemapcanada.ca ✓",
+"Invite link refreshed — use Copy link to send it yourself.":"Lien d’invitation renouvelé — utilisez Copier le lien pour l’envoyer vous-même.",
+"Could not resend invite.":"Impossible de renvoyer l’invitation.",
+"Fresh invite link copied — the previous link no longer works.":"Nouveau lien d’invitation copié — l’ancien lien ne fonctionne plus.",
+"Copy failed — resend the invite by email instead.":"Échec de la copie — renvoyez plutôt l’invitation par courriel.",
+"Could not copy invite link.":"Impossible de copier le lien d’invitation.",
+"Yes, resend invite":"Oui, renvoyer l’invitation",
+"Not sure / no province yet":"Pas certain / aucune province pour le moment",
+"For a reviewer, their province pre-fills onboarding and scopes follow-up to that province desk.":"Pour un évaluateur, sa province préremplit l’inscription et limite le suivi à ce bureau provincial.",
+"Checking your invite link…":"Vérification de votre lien d’invitation…",
+"Choose a password below — no confirmation email needed — or continue with Google using that same email.":"Choisissez un mot de passe ci-dessous — aucun courriel de confirmation requis — ou continuez avec Google en utilisant le même courriel.",
+"This invite link is no longer valid. Sign in with the invited email, or ask for a new invite.":"Ce lien d’invitation n’est plus valide. Connectez-vous avec le courriel invité, ou demandez une nouvelle invitation.",
+"We couldn't check your invite link — you can still sign up with the invited email and it will be applied automatically.":"Nous n’avons pas pu vérifier votre lien d’invitation — vous pouvez quand même vous inscrire avec le courriel invité et il sera appliqué automatiquement.",
+"Signed up but no confirmation email? Check your junk folder, then":"Inscrit mais aucun courriel de confirmation? Vérifiez vos indésirables, puis",
+"resend confirmation email":"renvoyez le courriel de confirmation",
+"Enter your email address first, then resend.":"Entrez d’abord votre adresse courriel, puis renvoyez.",
+"Confirmation email is available on the live site.":"Le courriel de confirmation est disponible sur le site en ligne.",
+"Could not resend confirmation email.":"Impossible de renvoyer le courriel de confirmation.",
+"Account created — check your email (and junk folder) to confirm, then log in. No email? Use “resend confirmation email” on the login page.":"Compte créé — vérifiez votre courriel (et vos indésirables) pour confirmer, puis connectez-vous. Aucun courriel? Utilisez « renvoyez le courriel de confirmation » sur la page de connexion.",
+});
+FR_PATTERNS.push(
+ [/^Step (\d+) of (\d+) — one step at a time\. Your progress is saved, so you can leave and finish later on any device\.$/,
+  "Étape $1 de $2 — une étape à la fois. Votre progression est enregistrée; vous pouvez partir et terminer plus tard sur n’importe quel appareil."],
+ [/^Stuck (\d+) days$/,"Bloqué depuis $1 jours"],
+ [/^Invite sent (.+)$/,"Invitation envoyée le $1"],
+ [/^Invited as (.+)$/,"Invité comme $1"],
+ [/^Account types \((\d+)\)$/,"Types de compte ($1)"],
+ [/^Account type updated for (.+) ✓$/,"Type de compte mis à jour pour $1 ✓"],
+ [/^Confirmation email resent to (.+) — check your inbox and junk folder\.$/,
+  "Courriel de confirmation renvoyé à $1 — vérifiez votre boîte de réception et vos indésirables."],
+ [/^resend again in (\d+)s$/,"renvoyer dans $1 s"],
+ [/^Province desk \((.+)\)$/,"Bureau provincial ($1)"],
+ [/^Resend invite to (.+)\?$/,"Renvoyer l’invitation à $1?"],
+ [/^Email (.+)\?$/,"Écrire à $1?"]
+);
+
 let _applyingLang=false;
 function applyLanguage(){
   if(_applyingLang)return;_applyingLang=true;
@@ -2904,7 +3248,7 @@ function initMap(results,province,opts={}){
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
     bounceAtZoomLimits:false,zoomAnimation:false,
     markerZoomAnimation:false,fadeAnimation:false});
-  map.attributionControl.addAttribution('Build 2026-12-18a');
+  map.attributionControl.addAttribution('Build 2026-12-20a');
   let _mapZooming=false,_mapUserMoved=false,_pendingBaseMode=false;
   map.on("zoomstart",()=>{_mapZooming=true;_mapUserMoved=true;});
   map.on("dragstart",()=>{_mapUserMoved=true;});
@@ -3394,9 +3738,12 @@ function viewProvider(id,params){
 
 /* ---------- Account views ---------- */
 function viewAuth(mode,params){
+  const inviteToken=params&&params.get("invite_token")||"";
+  if(inviteToken)try{localStorage.setItem("dmc_invite_token",inviteToken);}catch(e){}
   const inviteRole=params&&["candidate","provider","province_admin"].includes(params.get("invite"))?params.get("invite"):null;
   const inviteProvRaw=params&&params.get("province")||"";const inviteProv=PROVINCES.some(pr=>pr[0]===inviteProvRaw.toUpperCase())?inviteProvRaw.toUpperCase():"";
-  if(inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:inviteRole,province:inviteProv}));}catch(e){}
+  const inviteEmailHint=params&&params.get("email")?params.get("email").trim().toLowerCase():"";
+  if(inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:inviteRole,province:inviteProv,email:inviteEmailHint}));}catch(e){}
   const inviteWhat=inviteRole==="province_admin"?("provincial admin"+(inviteProv?" for "+inviteProv:"")):inviteRole==="provider"?"reviewer":"pilot";
   /* Arriving via "Become a reviewer" (signed out -> sign-in first) or a
      reviewer invite: show the distinct reviewer image, not the home hero. */
@@ -3412,6 +3759,7 @@ function viewAuth(mode,params){
     <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
     ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>. Use the email address this invite was issued for so it's applied automatically.</div>`:""}
+    ${inviteToken&&mode!=="forgot"?`<div class="auth-note" id="inviteTokenNote" style="margin:0 0 16px">Checking your invite link…</div>`:""}
     ${mode!=="forgot"&&mode!=="reset"?`<div id="gisBtn" style="display:flex;justify-content:center"></div><button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
     <p class="fine" style="text-align:center;margin:8px 0 0">Created your account with Google? Use <b>Continue with Google</b> — email/password sign-in won't work for a Google account unless you first use Forgot password to set a password.</p>
     <div class="or-divider"><span>OR</span></div>`:""}
@@ -3419,10 +3767,47 @@ function viewAuth(mode,params){
     <div class="field" ${mode==="reset"?"hidden":""}><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="off" ${mode==="reset"?"":"required"} placeholder="you@example.com" value="${esc(inviteRole&&params?params.get("email")||"":"")}"></div>
     ${mode!=="forgot"?`<div class="field"><label for="aPw">${mode==="reset"?"New password":"Password"}</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'?'new-password':'current-password'}" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
     <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
+    ${mode==="login"||mode==="register"?`<p class="fine" style="text-align:center">Signed up but no confirmation email? Check your junk folder, then <button type="button" id="resendConfirm" style="background:none;border:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit">resend confirmation email</button>.</p>`:""}
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:mode==="forgot"?`Remembered it? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
     <div class="auth-note">Reviewers, provincial admins, and the platform admin sign in here and land on their own workspace.</div>
    </form></div></div>`;
   const pt=$("#pwToggle");if(pt)pt.addEventListener("click",()=>{const i=$("#aPw");i.type=i.type==="password"?"text":"password";pt.setAttribute("aria-label",i.type==="password"?"Show password":"Hide password");});
+  /* Token invite: prefill from the server record (email-bound). */
+  let tokenInvite=null;
+  if(inviteToken&&SB_LIVE){
+    fetch("/api/accept-invite",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:"peek",token:inviteToken})})
+    .then(async r=>{const j=await r.json().catch(()=>({}));
+      const note=$("#inviteTokenNote");if(!note)return;
+      if(r.ok&&j.ok){tokenInvite=j;
+        const what=j.role==="province_admin"?("provincial admin"+(j.province?" for "+j.province:""))
+          :j.role==="platform_admin"?"platform admin":j.role==="provider"?"reviewer":"pilot";
+        note.innerHTML="You're invited to join as a <b>"+esc(what)+"</b> with <b>"+esc(j.email)+"</b>. Choose a password below — no confirmation email needed — or continue with Google using that same email.";
+        const em=$("#aEmail");if(em)em.value=j.email;
+        const nm=$("#aName");if(nm&&j.name&&!nm.value)nm.value=j.name;
+        try{localStorage.setItem("dmc_invite",JSON.stringify(
+          {role:j.role,province:j.province||"",email:j.email}));}catch(e){}
+      }else{note.textContent=j.message||"This invite link is no longer valid. Sign in with the invited email, or ask for a new invite.";
+        clearInviteHint();}
+      applyLanguage();})
+    .catch(()=>{const note=$("#inviteTokenNote");
+      if(note)note.textContent="We couldn't check your invite link — you can still sign up with the invited email and it will be applied automatically.";});
+  }
+  const rc=$("#resendConfirm");
+  if(rc)rc.addEventListener("click",async()=>{
+    const email=$("#aEmail").value.trim().toLowerCase();
+    if(!email)return toast("Enter your email address first, then resend.");
+    if(!SB_LIVE)return toast("Confirmation email is available on the live site.");
+    rc.disabled=true;const label=rc.textContent;let wait=60;
+    try{const {error}=await sb.auth.resend({type:"signup",email,
+        options:{emailRedirectTo:location.origin+"/login"}});
+      if(error)throw error;
+      toast("Confirmation email resent to "+email+" — check your inbox and junk folder.",8000);
+    }catch(err){toast(err.message||"Could not resend confirmation email.",8000);}
+    const tick=()=>{if(wait<=0){rc.disabled=false;rc.textContent=label;return;}
+      rc.textContent="resend again in "+wait+"s";wait--;setTimeout(tick,1000);};
+    tick();});
   const gb=$("#googleBtn");
   const oauthFallback=async()=>{if(!SB_LIVE)return toast("Google sign-in isn't available right now — please use email.");
     try{const ret=sessionStorage.getItem("dmc_return");if(ret)localStorage.setItem("dmc_return",ret);}catch(e){}
@@ -3455,12 +3840,31 @@ function viewAuth(mode,params){
           const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/reset-password"});
           if(error)throw error; toast("Reset link sent to "+email); return;
         }
+        if(mode==="register"&&inviteToken){
+          /* Invite token = mailbox proof: pre-verified account,
+             role applied server-side, then normal sign-in. */
+          let acc;
+          try{acc=await sbApi("/api/accept-invite",
+            {token:inviteToken,password:$("#aPw").value,
+             name:$("#aName")?$("#aName").value.trim():""});}
+          catch(err){
+            if(err.code==="existing_account"){
+              toast(err.message,9000);navigateTo("/login");return;}
+            throw err;}
+          clearInviteHint();
+          const {data,error}=await sb.auth.signInWithPassword(
+            {email:acc.email,password:$("#aPw").value});
+          if(error)throw error;sbUser=data.user;
+          await sbSyncProfile();await sbLoadUserData();
+          toast("Welcome to Drone Map Canada.");
+          navigateTo("/"+(acc.next||homeRouteForRole()));render();return;
+        }
         if(mode==="register"){
           const {data,error}=await sb.auth.signUp({email,password:$("#aPw").value,
             options:{data:{display_name:$("#aName").value.trim()},
                      emailRedirectTo:location.origin+location.pathname}});
           if(error)throw error;
-          if(!data.session){toast("Account created — check your email to confirm, then log in.");navigateTo("/login");return;}
+          if(!data.session){toast("Account created — check your email (and junk folder) to confirm, then log in. No email? Use “resend confirmation email” on the login page.",10000);navigateTo("/login");return;}
           sbUser=data.user;
         }else{
           const {data,error}=await sb.auth.signInWithPassword({email,password:$("#aPw").value});
@@ -3788,7 +4192,8 @@ function viewBookingConfirmed(params){
 function viewAccount(){
   const u=currentUser();if(!u){navigateTo("/login");return;}
   const role=effectiveRole()||u.role||"candidate";
-  const roleLabel={candidate:"Pilot / candidate",provider:"Reviewer / provider",province_admin:"Provincial admin",platform_admin:"Platform admin"}[role]||role;
+  const roleLabel=accountTypeLabel(role,!!u.providerId,
+    SB_LIVE&&sbProfile?sbProfile.province_admin_code:null);
   const provider=(sbUser&&sbUser.app_metadata&&sbUser.app_metadata.provider)||"";
   const providers=(sbUser&&sbUser.app_metadata&&sbUser.app_metadata.providers)||[];
   const isGoogle=provider==="google"||providers.includes("google");
@@ -3886,9 +4291,11 @@ function viewOnboarding(){
       await sbLoadCatalog();
       toast("Your reviewer profile has been linked to your account.");
       navigateTo("/provider");render();}}).catch(()=>{});
-  const onboardProv=(SB_LIVE&&sbProfile&&sbProfile.province_admin_code)||"BC";
+  const onboardProv=(MY_ONBOARDING&&MY_ONBOARDING.province)||
+    (SB_LIVE&&sbProfile&&sbProfile.province_admin_code)||"BC";
   document.title="Become a reviewer — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap page onboard-page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
+  ${onboardingChecklistHTML()}
   <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live. No services are added for you — after creating your profile, add the services you offer and set your own prices in Studio → Services.</p>
   <div class="onboard-layout"><div class="hero-img"><img src="${IMG.reviewer}" alt="Flight reviewer assessing a pilot flying a drone in Canada"></div>
   <form class="panel" id="onboardForm"><div class="form-grid">
@@ -3896,12 +4303,21 @@ function viewOnboarding(){
     <div class="field"><label for="oCert">Pilot Certificate</label><select id="oCert"><option>Advanced Operations with Flight Reviewer Rating</option><option>Level 1 Complex with Flight Reviewer Rating</option></select></div>
     <div class="field"><label for="oProv">Province</label><select id="oProv">${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===onboardProv?"selected":""}>${p[1]}</option>`).join("")}</select></div>
     <div class="field"><label for="oCity">City / aerodrome</label><input id="oCity" type="text" required placeholder="${exampleCityPlaceholder(onboardProv)}"></div>
+    <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> ROC-A Examiner — I am an authorized ROC-A examiner</label><p class="fine" style="margin-top:4px">Ticking this shows “ROC-A Examiner” on your profile and service card. To make the ROC-A Exam bookable, add it yourself in Studio → Services and set your own price.</p></div>
+    <details class="field full"><summary style="cursor:pointer;font-weight:700">Optional — make your profile shine (can add later in Studio)</summary>
+    <div class="form-grid" style="margin-top:12px">
     <div class="field"><label for="oIndustrySince">In the industry since (year)</label><input id="oIndustrySince" type="number" min="1950" max="2100" placeholder="e.g. 2015"></div>
     <div class="field"><label for="oReviewerSince">Reviewing / training since (year)</label><input id="oReviewerSince" type="number" min="1950" max="2100" placeholder="e.g. 2020"></div>
     <div class="field"><label for="oArea">Service area</label><input id="oArea" type="text" placeholder="Region you serve"></div>
-    <div class="field full"><label><input type="checkbox" id="oRoca" style="width:auto"> ROC-A Examiner — I am an authorized ROC-A examiner</label><p class="fine" style="margin-top:4px">Ticking this shows “ROC-A Examiner” on your profile and service card. To make the ROC-A Exam bookable, add it yourself in Studio → Services and set your own price.</p></div>
     <div class="field full"><label for="oBio">Bio</label><textarea id="oBio" placeholder="Tell pilots about your experience…"></textarea></div>
+    </div></details>
   </div><div class="row-actions"><button class="btn" type="submit">Create reviewer profile</button></div></form></div></div>`;
+  wireOnboardingChecklist(true).then(()=>{
+    const provSel=$("#oProv");
+    if(provSel&&MY_ONBOARDING&&MY_ONBOARDING.province&&
+       PROVINCES.some(pr=>pr[0]===MY_ONBOARDING.province)){
+      provSel.value=MY_ONBOARDING.province;
+      provSel.dispatchEvent(new Event("change"));}});
   wireCityPlaceholder($("#oProv"),$("#oCity"));
   $("#oProv").addEventListener("change",()=>{
     if(SB_LIVE)sbApi("/api/claim-provider",
@@ -3941,9 +4357,11 @@ function viewOnboarding(){
            Studio -> Services. */
         currentUser().providerId=prof.id;
         sbApi("/api/send-email",{type:"welcome_provider",name:prof.display_name,city:prof.city,province:prov}).catch(()=>{});
-        /* Alert platform + provincial admins: new profile to verify. */
-        sbApi("/api/claim-provider",{action:"provider_profile_created",provider_id:prof.id}).catch(()=>{});
-        await sbSyncProfile();await sbLoadCatalog();toast("Reviewer profile created. Add your services and set your own prices in Studio → Services — nothing is added automatically. Listings go live once the platform team verifies your credentials.",9000);
+        /* Promote candidate -> provider + alert admins, BEFORE sync
+           so the account type already reads Reviewer / provider. */
+        await sbApi("/api/claim-provider",{action:"provider_profile_created",provider_id:prof.id}).catch(()=>{});
+        MY_ONBOARDING=null;
+        await sbSyncProfile();await sbLoadCatalog();toast("Reviewer profile created — your account type is now Reviewer / provider. Follow the Studio checklist: certificate, your services at your own prices, then payouts. Nothing is added automatically.",9000);
         navigateTo("/provider");render();
       }catch(err){toast(err.message||"Could not create profile.");}
       return;
@@ -4339,14 +4757,14 @@ function viewStudio(params){
   const paid=myPayouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.providerCents,0);
   const myServices=orderedServices(SERVICES.filter(s=>s.providerId===p.id));
   let body="";
-  if(tab==="overview")body=`<div class="stat-cards">
+  if(tab==="overview")body=`${onboardingChecklistHTML()}<div class="stat-cards">
       <div class="stat-card"><b>${money(pending)}</b><span>Payouts pending</span></div>
       <div class="stat-card"><b>${money(paid)}</b><span>Payouts paid</span></div>
       <div class="stat-card"><b>${myBookings.filter(b=>b.status==="scheduled").length}</b><span>Upcoming sessions</span></div>
       <div class="stat-card"><b>${myServices.length}</b><span>Services listed</span></div></div>
     ${(()=>{const nxt=myBookings.filter(b=>b.status==="scheduled").sort((a,b)=>a.date.localeCompare(b.date))[0];
       return nxt?`<h2 style="margin-top:28px">Next session</h2>${bookingCard(nxt,{providerView:true})}`:"";})()}
-    ${payoutSetupPanel("provider")}
+    <div id="payoutSetupAnchor">${payoutSetupPanel("provider")}</div>
     <h2 style="margin-top:28px">Payouts</h2>${payoutTable(myPayouts)}`;
   if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords",privateContact:true});
   if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
@@ -4373,7 +4791,8 @@ function viewStudio(params){
     body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3><p class="fine" style="margin-bottom:12px">Tick the days you are available. Booking hours are 7:00 a.m. – 7:00 p.m. on ticked days. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.</p>
     ${days.map((d,i)=>{const a=avail.find(x=>x.day===i);return `<div class="avail-row"><label><input type="checkbox" id="avOn${i}" ${a?"checked":""}> ${d}</label>
       <input type="time" id="avStart${i}" value="07:00" min="07:00" max="19:00" readonly aria-label="Booking start time"><input type="time" id="avEnd${i}" value="19:00" min="07:00" max="19:00" readonly aria-label="Booking end time"><span></span></div>`;}).join("")}
-    <div class="row-actions"><button class="btn" type="submit">Save availability</button></div></form>`;
+    <div class="row-actions"><button class="btn" type="submit">Save availability</button>
+    <button class="btn btn-ghost" type="button" id="availConfirmBtn">These days look good</button></div></form>`;
   }
   if(tab==="profile")body=`<div class="panel photo-panel">${avatarHTML(p)}
       <div><h3>Profile photo</h3><p>This photo shows on your service cards, your public profile and the map, so pilots can put a face to your name. A clear, square headshot works best — we crop and resize it for you.</p>
@@ -4418,7 +4837,19 @@ function viewStudio(params){
     <p class="sub">Your bookings, payouts, services, availability, and profile — everything in the tabs below.</p>
     <div class="tabs">${[["overview","Overview"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
-  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);if(tab==="records")wireRecords(myBookings,{id:"studioRecords",privateContact:true});
+  wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();
+  const focusEl=params.get("focus")==="cert"?document.querySelector("#certPanel")
+    :params.get("focus")==="payout"?document.querySelector("#payoutSetupAnchor"):null;
+  if(focusEl)setTimeout(()=>focusEl.scrollIntoView({behavior:"smooth",block:"start"}),80);
+  const availConfirm=$("#availConfirmBtn");
+  if(availConfirm)availConfirm.addEventListener("click",async()=>{
+    availConfirm.disabled=true;
+    try{const r=await sbApi("/api/claim-provider",{action:"confirm_availability"});
+      if(r&&r.ok){MY_ONBOARDING=null;toast("Availability confirmed ✓");}
+      else toast((r&&r.message)||"Save your days to confirm availability.",8000);
+    }catch(err){toast(err.message||"Could not confirm availability.");}
+    availConfirm.disabled=false;});
+  if(tab==="records")wireRecords(myBookings,{id:"studioRecords",privateContact:true});
   if(tab==="profile"&&SB_LIVE)sbApi("/api/claim-provider",{action:"provider_tax_get",provider_id:p.id})
     .then(r=>{if(!r)return;p.legalName=r.legal_name||"";p.taxNumber=r.tax_number||"";p.chargeTaxes=!!r.charge_taxes;
       if(r.tax_rates&&r.tax_rates.length)p.taxRates=r.tax_rates;
@@ -4549,6 +4980,8 @@ function viewStudio(params){
       if(error)return toast("Availability couldn't be saved: "+error.message);
     }
     p.availability=chosen;saveDB();
+    if(SB_LIVE&&chosen.length){MY_ONBOARDING=null;
+      sbApi("/api/claim-provider",{action:"confirm_availability"}).catch(()=>{});}
     toast(chosen.length?"Availability saved — only your ticked days are bookable."
       :"Availability saved — no days ticked, so you are not bookable.");render();});
   const photoInput=$("#pfPhoto");
@@ -4697,7 +5130,8 @@ function inviteFormHTML(scopeProv){
           <option value="provider">Reviewer / provider</option>
           <option value="province_admin">Provincial admin</option>${scopeProv?"":`
           <option value="platform_admin">Admin panel (full access)</option>`}</select></div>
-        <div class="field" id="invProvField" style="display:none"><label for="invProv">Province / territory</label><select id="invProv">${(scopeProv?PROVINCES.filter(pr=>pr[0]===scopeProv):PROVINCES).map(pr=>`<option value="${pr[0]}">${pr[1]}</option>`).join("")}</select></div>
+        <div class="field" id="invProvField" style="display:none"><label for="invProv">Province / territory</label><select id="invProv">${scopeProv?"":'<option value="">Not sure / no province yet</option>'}${(scopeProv?PROVINCES.filter(pr=>pr[0]===scopeProv):PROVINCES).map(pr=>`<option value="${pr[0]}">${pr[1]}</option>`).join("")}</select>
+        <p class="fine" style="margin-top:4px">For a reviewer, their province pre-fills onboarding and scopes follow-up to that province desk.</p></div>
       </div>
       <div class="row-actions"><button class="btn" type="submit" id="invBtn">Send invitation</button></div>
       <div id="invResult"></div>
@@ -4705,7 +5139,7 @@ function inviteFormHTML(scopeProv){
 }
 function wireInviteForm(scopeProv){
   const invRoleEl=$("#invRole");
-  if(invRoleEl){const syncInvProv=()=>{$("#invProvField").style.display=invRoleEl.value==="province_admin"?"":"none";};
+  if(invRoleEl){const syncInvProv=()=>{$("#invProvField").style.display=["province_admin","provider"].includes(invRoleEl.value)?"":"none";};
     invRoleEl.addEventListener("change",syncInvProv);syncInvProv();}
   const invForm=$("#inviteForm");
   if(invForm)invForm.addEventListener("submit",async e=>{
@@ -4721,10 +5155,16 @@ function wireInviteForm(scopeProv){
     const btn=$("#invBtn");btn.disabled=true;btn.textContent="Sending…";
     try{
       if(!SB_LIVE)throw new Error("Invites need the live site.");
-      const res=await sbApi("/api/invite",{email,name,company_name:companyName,role,province:role==="province_admin"?province:undefined});
+      const res=await sbApi("/api/invite",{email,name,company_name:companyName,role,province:["province_admin","provider"].includes(role)&&province?province:undefined});
       if(role==="province_admin"){DB.provinceAdmins[province]=email;saveDB();}
       const what=role==="province_admin"?("provincial admin for "+province):role==="platform_admin"?"platform admin (full access)":role==="provider"?"reviewer":"pilot";
-      $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✓ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${res.existing_account?`<br><span class="meta">They already have an account${res.assigned?" — role assigned now, effective on their next refresh":""}; the link takes them to sign in.</span>`:`<br><span class="meta">When they sign up with this email, their role is applied automatically.</span>`}</div>`;
+      const outcome=res.conflict
+        ?`<br><span class="meta"><b>Not changed:</b> they already have a higher account type (${esc(res.conflict.replace("existing_","").replace(/_/g," "))}) — invites never demote anyone. Use Admin → Providers → Account types to change it deliberately.</span>`
+        :res.existing_account
+        ?`<br><span class="meta">They already have an account${res.assigned?" — <b>account type assigned now</b>, effective on their next refresh":res.already_higher?" — they keep their higher admin type":""}; the link takes them to sign in.</span>`
+        :`<br><span class="meta">Invite recorded — when they sign up with this email (link, Google, or plain sign-up), their account type is applied automatically. Link expires in 30 days; resend any time from Admin → Providers.</span>`;
+      $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✓ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${outcome}${res.migration_pending?`<br><span class="meta"><b>Database update pending:</b> run 2026-12-20-account-type-invites.sql in Supabase so invites are recorded server-side; until then this legacy link still works if they sign up with this email.</span>`:""}</div>`;
+      onboardingFetchedAt=0;accountsFetchedAt=0;
       toast(res.sent?"Invitation sent to "+email:"Invite link ready to copy.");
     }catch(err){toast(err.message||"Could not send invitation.");}
     btn.disabled=false;btn.textContent="Send invitation";
@@ -4732,7 +5172,7 @@ function wireInviteForm(scopeProv){
 }
 function viewProvinceDesk(){
   const prov=effectiveProvince();
-  sbLoadProviderOnboarding();
+  sbLoadProviderOnboarding();sbLoadAccounts();
   const bookings=DB.bookings.filter(b=>b.province===prov);
   const payouts=DB.payouts.filter(x=>x.province===prov);
   document.title="Province desk — Drone Map Canada";
@@ -4744,6 +5184,7 @@ function viewProvinceDesk(){
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share pending</span></div>
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share paid</span></div></div>
     <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
+    ${accountTypesHTML()}
     ${deskServiceAreasHTML(prov)}
     <h2 style="margin-top:28px">Provincial bookings</h2>
     <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…"></div>
@@ -4767,7 +5208,7 @@ function viewProvinceDesk(){
     ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
     </div>`;
-  wirePayoutSetup();wireIncompleteOnboarding();wireDeskServiceAreas(prov);wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireDeskServiceAreas(prov);wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
@@ -4928,7 +5369,7 @@ function viewPlatform(params){
     <h2 style="margin:22px 0 10px">${payProv==="ALL"?"All payouts":esc(provName(payProv))+" payouts"} (${filtered.length})</h2>
     <div id="payList">${payoutTable(filtered,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"",true)}</div>`;
   }
-  if(tab==="providers")body=incompleteOnboardingHTML()+`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
+  if(tab==="providers"){sbLoadAccounts();body=incompleteOnboardingHTML()+accountTypesHTML()+`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add a provider manually</h3>
       <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with no services — the provider adds their own services and prices in Studio after claiming it. <b>No email is sent</b> — you'll get a sign-up link to copy and send to them yourself. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
       <div class="form-grid">
@@ -4949,7 +5390,10 @@ function viewPlatform(params){
       <div id="apResult">${lastProviderInvite?inviteLinkBoxHTML(lastProviderInvite.email,lastProviderInvite.name):""}</div>
     </form><div class="field" style="max-width:360px;margin-bottom:12px"><label for="provSearch">Search providers</label><input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
     <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
-      <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}<br>
+      <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}
+      ${(()=>{const a=ADMIN_ACCOUNTS&&(ADMIN_ACCOUNTS.accounts||[]).find(x=>x.provider_id===p.id);
+        return a?roleBadgeHTML(a.role,true,a.province_admin_code)+(a.type_mismatch?' <span class="badge bad">Type mismatch</span>':"")
+          :p.userId?"":'<span class="badge warn">Invited — not signed up yet</span>';})()}<br>
       <span class="meta">${esc(p.city)}, ${p.province} · ${SERVICES.filter(s=>s.providerId===p.id).length} services<br><span>Pilot Certificate: <b>${p.pilotCertificate==="level_1_complex"?"Level 1 Complex with Flight Reviewer Rating":"Advanced Operations with Flight Reviewer Rating"}</b></span><br><span data-cert-for="${p.id}">Pilot certificate: loading…</span>${p.invitedEmail&&!p.userId?` · <span class="badge warn">Invited: ${esc(p.invitedEmail)}</span>`:""}<br><span class="prov-schools">Flight schools (private, assign one or more): ${schoolCheckboxesHTML(p.id,p.province)}</span> <button class="btn btn-ghost btn-sm" data-school-assign="${p.id}">Save schools</button><br>${stripeActivityLine(ADMIN_STRIPE&&(ADMIN_STRIPE.providers||[]).find(r=>r.provider_id===p.id))}</span></span>
       <span data-cert-btn-for="${p.id}" style="display:contents"></span>
       <button class="btn btn-ghost btn-sm" data-prov-act="verify" data-id="${p.id}">${p.verified?"Unverify":"Verify"}</button>
@@ -4957,7 +5401,7 @@ function viewPlatform(params){
       ${p.invitedEmail&&!p.userId?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(p.invitedEmail,p.name))}">Copy invite link</button>`:""}<input type="email" id="link-${p.id}" placeholder="Reviewer account email" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;width:210px"><button class="btn btn-ghost btn-sm" data-prov-link="${p.id}">${p.userId?"Relink account":"Link account"}</button>
       <button class="btn btn-ghost btn-sm" data-clear-bookings="${p.id}">Clear bookings${DB.bookings.some(b=>b.providerId===p.id)?" ("+DB.bookings.filter(b=>b.providerId===p.id).length+")":""}</button>
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
-      <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";
+      <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";}
   if(tab==="activity"){sbLoadAuditLog();body=auditLogHTML();}
   if(tab==="reviews"){
     const rf=["pending","approved","rejected","all"].includes(params.get("revStatus"))?params.get("revStatus"):"pending";
@@ -5130,7 +5574,7 @@ function viewPlatform(params){
       render();
     }catch(err){btn.disabled=false;btn.textContent=label;
       toast(err.message||"Could not give desk view.");}}));
-  wireIncompleteOnboarding();
+  wireIncompleteOnboarding();wireAccountTypes();
   const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
     const q=ps2.value.toLowerCase();
     document.querySelectorAll(".prov-row").forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?"":"none");});
