@@ -1307,6 +1307,20 @@ header .wrap{max-width:1440px}
 @media(max-width:1100px){#mainNav{flex-wrap:nowrap;justify-content:flex-end}}
 @media(max-width:1020px){#mainNav .nav-soon{display:none}}
 </style>
+<style>/* FAQ dark accordion 2026-12-20y */
+.faq-page{max-width:820px;margin:0 auto;padding:56px 0 72px}
+.faq-page h2{margin-bottom:28px}
+.faq-list{border-top:1px solid var(--line)}
+.faq-item{border-bottom:1px solid var(--line)}
+.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 4px;cursor:pointer;list-style:none;font-size:18px;font-weight:700;color:var(--ink)}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary:hover{color:#fff}
+.faq-chev{flex:none;width:34px;height:34px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--accent-text);transition:transform .2s}
+.faq-chev svg{width:18px;height:18px}
+.faq-item[open] .faq-chev{transform:rotate(180deg)}
+.faq-item .faq-answer{padding:0 54px 24px 4px;color:var(--muted);line-height:1.65;font-size:15.5px}
+@media(max-width:640px){.faq-page{padding:36px 0 52px}.faq-item summary{font-size:16.5px;padding:18px 2px}.faq-item .faq-answer{padding:0 2px 20px;font-size:15px}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -3589,13 +3603,13 @@ function providerCardHTML(group){
     </div></a>`;
 }
 
-function faqSectionHTML(){return `<section class="how faq-section" aria-label="Frequently asked questions">
+function faqSectionHTML(){return `<section class="faq-page" aria-label="Frequently asked questions">
       <p class="eyebrow">Questions</p>
       <h2>Flight review booking FAQ</h2>
-      <div class="steps">
-        <div class="step"><h3>Do I need an account to book?</h3><p>No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.</p></div>
-        <div class="step"><h3>Are reviewers aligned with Transport Canada?</h3><p>Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.</p></div>
-        <div class="step"><h3>When does the reviewer get paid?</h3><p>After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.</p></div>
+      <div class="faq-list">
+        <details class="faq-item" open><summary><span>Do I need an account to book?</span><span class="faq-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary><p class="faq-answer">No — guest booking is available with your name and email. Creating an account is optional; use the same email later and your booking will appear in My bookings.</p></details>
+        <details class="faq-item"><summary><span>Are reviewers aligned with Transport Canada?</span><span class="faq-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary><p class="faq-answer">Flight reviewers must hold the required Transport Canada certificate with a flight reviewer rating for the review offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace, not Transport Canada.</p></details>
+        <details class="faq-item"><summary><span>When does the reviewer get paid?</span><span class="faq-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary><p class="faq-answer">After your session. You pay when you book, we hold the money safely, and the reviewer is paid once they confirm the session is complete.</p></details>
       </div>
     </section>`;}
 function viewFAQ(){
@@ -4081,7 +4095,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20x"});
+      customAttribution:"Build 2026-12-20y"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
