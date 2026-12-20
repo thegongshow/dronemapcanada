@@ -1946,7 +1946,7 @@ function renderChecklistInto(el,st,forceShow){
       ${isNext&&step.key==="availability"
         ?`<button type="button" class="btn btn-sm" id="checkAvailConfirm">These days look good</button>
           <a class="btn btn-ghost btn-sm" href="/provider?tab=availability">Change days</a>`
-        :isNext?`<a class="btn btn-sm" href="${esc(step.path)}">${esc(meta.cta||"Continue")}</a>`:""}
+        :isNext?`<a class="btn btn-sm" href="${esc(step.key==="profile"?"/onboarding?focus=profile":step.path)}">${esc(meta.cta||"Continue")}</a>`:""}
       </div>`;}).join("")}
     ${st.provider_id&&!st.verified&&!st.suspended?`<p class="fine" style="margin-top:12px"><b>Verification:</b> once your certificate is in, the platform team verifies your credentials — your listings go live after that. No action needed while you wait, unless we reply asking for documents.</p>`:""}
     ${st.suspended?`<p class="fine" style="margin-top:12px;color:#b91c1c"><b>Your profile is suspended</b> — please reply to any Drone Map Canada email so we can resolve it with you.</p>`:""}`;
@@ -2987,7 +2987,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest('a[href^="/"]');
   if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
   const href=a.getAttribute("href");
-  if(!/^\/(?:$|\?|services\/|providers\/|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|onboarding$|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
+  if(!/^\/(?:$|\?|services\/|providers\/|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
   e.preventDefault();navigateTo(href);
 });
 window.addEventListener("popstate",render);
@@ -3613,7 +3613,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20e"});
+      customAttribution:"Build 2026-12-20f"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4649,6 +4649,15 @@ function viewOnboarding(){
       provSel.value=MY_ONBOARDING.province;
       provSel.dispatchEvent(new Event("change"));}});
   wireCityPlaceholder($("#oProv"),$("#oCity"));
+  /* Checklist "Create profile" lands here with ?focus=profile: the
+     form sits below the checklist, so scroll to it and focus the
+     first empty field — otherwise the button looks dead. */
+  if(new URLSearchParams(location.search).get("focus")==="profile"){
+    setTimeout(()=>{const form=$("#onboardForm");if(!form)return;
+      form.scrollIntoView({behavior:"smooth",block:"start"});
+      const target=$("#oName").value.trim()?$("#oCity"):$("#oName");
+      setTimeout(()=>{try{target.focus({preventScroll:true});}catch(e){}},450);
+    },500);}
   $("#oProv").addEventListener("change",()=>{
     if(SB_LIVE)sbApi("/api/claim-provider",
       {action:"provider_onboarding_start",source:"onboarding",

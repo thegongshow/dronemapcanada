@@ -394,7 +394,8 @@ export async function myOnboardingStatus(user) {
     ? provider.availability : [];
   const steps = [
     { key: "account", done: true, path: "/account" },
-    { key: "profile", done: Boolean(provider), path: "/onboarding" },
+    { key: "profile", done: Boolean(provider),
+      path: "/onboarding?focus=profile" },
     { key: "certificate",
       done: Boolean(provider?.pilot_certificate_number &&
         provider?.pilot_certificate_path),
