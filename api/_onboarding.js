@@ -300,6 +300,10 @@ export async function startProviderOnboarding(user, { province, source } = {}) {
     `profiles?id=eq.${user.id}&select=display_name,role`).catch(() => []);
   if (me?.role === "platform_admin" || me?.role === "province_admin")
     return { started: false, admin: true };
+  // Joining as a reviewer sets the account type immediately, not
+  // only once a profile exists. Customer accounts stay candidate.
+  if (me?.role === "candidate")
+    await promoteToProvider(user.id, me.role).catch(() => {});
   let first = false, tracked = true;
   const [intent] = await db(
     `provider_onboarding?user_id=eq.${user.id}&select=user_id,province,alerted_at`)

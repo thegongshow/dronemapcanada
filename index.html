@@ -1437,7 +1437,7 @@ footer{background:linear-gradient(180deg,transparent,#050f1d 18%);border-top:1px
 .hbar{min-width:0}
 #mainNav{flex:1 1 auto;min-width:0;overflow:hidden;justify-content:flex-end}
 @media(max-width:1180px){#mainNav a[data-find-training],#mainNav a[href="/help"]{display:none}}
-@media(max-width:980px){#mainNav a[href="/account"],#mainNav a[href="/onboarding"]{display:none}}
+@media(max-width:980px){#mainNav a[href="/account"],#mainNav .btn-reviewer{display:none}}
 @media(max-width:860px){#mainNav{overflow:visible}}
 </style>
 <style>/* Corporate panel refinement 2026-12-20ag: flatter opaque boxes, less pill bulk, layout unchanged */
@@ -1477,12 +1477,21 @@ header{overflow:visible}
 #mainNav a,#mainNav button{box-sizing:border-box}
 .btn{font-weight:600;letter-spacing:.01em;line-height:1.2}
 .btn:focus-visible,.btn-outline:focus-visible,.btn-ghost:focus-visible,#mainNav a:focus-visible,.lang-toggle:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
-#mainNav .btn.auth-link,#mainNav #logoutBtn{height:40px;min-height:40px;padding:0 16px!important;font-size:14px;border-radius:8px;white-space:nowrap}
+#mainNav .btn.auth-link,#mainNav .btn-reviewer,#mainNav #logoutBtn{height:40px;min-height:40px;padding:0 16px!important;font-size:14px;line-height:1;border-radius:7px;border-width:1px;border-style:solid;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;vertical-align:middle}
+#mainNav .btn-reviewer{background:rgba(185,28,28,.16);border-color:#dc2626;color:#fecaca;font-weight:700}
+#mainNav .btn-reviewer:hover{background:rgba(220,38,38,.28);border-color:#f87171;color:#fff}
+/* Matched sharp buttons: pairs share height/radius/border sitewide */
+.btn{border-radius:7px;border-width:1px;border-style:solid;border-color:transparent;box-sizing:border-box}
+.btn-ghost{border-color:#31597c}
+.row-actions{align-items:stretch}
+.row-actions .btn{min-height:44px}
+.row-actions .btn-sm{min-height:36px}
 #mainNav .btn-ghost.auth-link{background:transparent;border:1px solid #31597c;color:#dbeafe}
 #mainNav .btn-ghost.auth-link:hover{background:#102a44;color:#fff;border-color:#38658c}
 #mainNav .btn.auth-link:not(.btn-ghost),#mainNav #logoutBtn{background:#0277b6;border:1px solid #1b8ac4;color:#fff}
 #mainNav .btn.auth-link:not(.btn-ghost):hover,#mainNav #logoutBtn:hover{background:#0284c7}
 .tabs,.admin-groups,.admin-subtabs{overflow:visible}
+@media(max-width:1320px){#mainNav .nav-soon{display:none}}
 @media(max-width:860px){.hbar{min-height:60px;padding:8px 0}#mainNav{padding:4px 2px;margin:-4px 0}}
 </style>
 </head>
@@ -1494,8 +1503,8 @@ header{overflow:visible}
     <nav id="mainNav" aria-label="Main">
       <a href="/" data-find-training>Find training</a>
       <a href="/help">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>
-      <a href="/onboarding">Become a reviewer</a>
-      <a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>
+      <a class="btn btn-reviewer" href="/register?join=reviewer">Become a reviewer</a>
+      <a class="btn btn-ghost auth-link" href="/login">Sign in</a><a class="btn auth-link" href="/register?join=customer" style="color:#fff">Create customer account</a>
     </nav>
     <button type="button" class="lang-toggle" id="langToggle" aria-label="Passer au français"><span data-lang-opt="en">EN</span><span class="lang-sep" aria-hidden="true">|</span><span data-lang-opt="fr">FR</span></button>
   </div>
@@ -3135,7 +3144,7 @@ function updateChrome(){
   if(nav&&restoring)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/help">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span><button class="btn btn-ghost" disabled aria-busy="true" style="padding:9px 18px">Loading…</button>`;
   else if(nav)nav.innerHTML=`<a href="/" data-find-training>Find training</a><a href="/help">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>`+
     (u?'<a href="/bookings">My bookings</a>':"")+
-    (canBecomeReviewer?'<a href="/onboarding">Become a reviewer</a>':"")+
+    (canBecomeReviewer?`<a class="btn btn-reviewer" href="${u?"/onboarding":"/register?join=reviewer"}">Become a reviewer</a>`:"")+
     (u?(hasStudio?'<a href="/provider">My Dashboard</a>':"")+
        (isProvinceAdmin?'<a href="/admin">Province desk</a>':"")+
        (isPlatformAdmin?'<a href="/platform">Admin panel</a>':"")+
@@ -3143,9 +3152,10 @@ function updateChrome(){
        '<span class="msg-bell-wrap"><button type="button" class="msg-bell" id="msgBell" aria-label="Notifications" title="Notifications" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="msg-badge" id="msgBadge" hidden></span></button><span id="notifPanelHost"></span></span>'+
        '<a href="/account">Account</a>'+
        `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
-      :`<a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>`);
+      :`<a class="btn btn-ghost auth-link" href="/login">Sign in</a><a class="btn auth-link" href="/register?join=customer" style="color:#fff">Create customer account</a>`);
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{try{localStorage.removeItem("dmc_user_panel");}catch(e){}clearInviteHint();MY_ONBOARDING=null;if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;MY_PROVIDER=null;MY_SERVICES=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");navigateTo("/");render();});
   const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on;};
+  const fb=$("#footBecome a");if(fb)fb.href=u?"/onboarding":"/register?join=reviewer";
   show("#footBookings",!!u);show("#footMessages",!!u);show("#footAccount",!!u);show("#footBecome",canBecomeReviewer);
   show("#footStudio",hasStudio);show("#footProvince",isProvinceAdmin);show("#footPlatform",isPlatformAdmin);
   show("#footPartners",hasStudio||isProvinceAdmin||isPlatformAdmin);
@@ -3347,7 +3357,7 @@ let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(
 const FR={
 "Before you book":"Avant de réserver","Recommended documents & steps before your flight review":"Documents recommandés et étapes avant votre évaluation de vol","Age 16+":"16 ans et plus","Age 18+":"18 ans et plus","Bring to your review":"À apporter à votre évaluation","Documents checklist":"Liste de documents","Advanced Operations":"Opérations avancées","Level 1 Complex Operations":"Opérations complexes de niveau 1",
 
-"Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","My bookings":"Mes réservations","Account":"Compte","My Dashboard":"Mon tableau de bord","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","My Dashboard":"Mon tableau de bord",
+"Skip to main content":"Aller au contenu principal","Find training":"Trouver une formation","Become a reviewer":"Devenir évaluateur","Sign in":"Se connecter","Create account":"Créer un compte","Create customer account":"Créer un compte client","Join as a reviewer":"Joindre comme évaluateur","Create reviewer account":"Créer un compte évaluateur","Create your reviewer account — then set up your profile, services and your own prices.":"Créez votre compte évaluateur — puis configurez votre profil, vos services et vos propres prix.","Create your customer account to book flight reviews and training.":"Créez votre compte client pour réserver des examens en vol et de la formation.","You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Vous vous joignez comme évaluateur / fournisseur. Après la création de votre compte, vous configurerez votre profil, ajouterez vos services et fixerez vos propres prix.","Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer.":"Compte client — pour réserver des examens en vol et de la formation. Les évaluateurs se joignent séparément avec Devenir évaluateur.","Are you a flight reviewer?":"Êtes-vous un évaluateur de vol?","Join as a reviewer instead":"Joindre plutôt comme évaluateur","Just booking training?":"Vous réservez simplement une formation?","My bookings":"Mes réservations","Account":"Compte","My Dashboard":"Mon tableau de bord","Province desk":"Bureau provincial","Admin panel":"Panneau d’administration","Activity log":"Journal d’activité","Search activity":"Rechercher dans l’activité","Who did what — every platform and provincial admin change, newest first.":"Qui a fait quoi — chaque changement des administrateurs de la plateforme et provinciaux, du plus récent au plus ancien.","No admin activity recorded yet.":"Aucune activité d’administration enregistrée pour le moment.","Loading admin activity…":"Chargement de l’activité d’administration…","Browse":"Explorer","Explore":"Explorer","Legal":"Mentions légales","Privacy Policy":"Politique de confidentialité","Terms of Service":"Conditions d’utilisation","For partners":"Pour les partenaires","My Dashboard":"Mon tableau de bord",
 "Verified Canadian drone flight reviewers":"Évaluateurs de vol de drone canadiens vérifiés","Drone flight reviews and training,":"Évaluations de vol et formation en drone,","mapped across Canada":"partout au Canada","Find a verified reviewer near you, pick a time, and pay once. No account needed — book as a guest.":"Trouvez un évaluateur vérifié près de chez vous, choisissez un moment et payez une seule fois. Aucun compte requis — réservez comme invité.","Verified reviewers":"Évaluateurs vérifiés","Escrow":"Fiducie","Protected payments":"Paiements protégés","Provinces with reviewers":"Provinces avec évaluateurs","Province":"Province","All provinces":"Toutes les provinces","City or aerodrome":"Ville ou aérodrome","Service":"Service","All services":"Tous les services","Search":"Rechercher",
 "Credentials checked":"Titres vérifiés","Independent reviewers with verified credentials.":"Évaluateurs indépendants aux titres vérifiés.","Card, Apple Pay or Google Pay via Stripe.":"Carte, Apple Pay ou Google Pay via Stripe.","Payment held until your session is complete.":"Paiement conservé jusqu’à la fin de votre séance.","Completed bookings only, screened first.":"Réservations terminées seulement, vérifiées d’abord.","Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.":"Drone Map Canada est une plateforme privée. Elle n’est pas Transports Canada et n’est ni affiliée à Transports Canada, ni cautionnée ou approuvée par Transports Canada. Les évaluateurs indépendants offrent leurs services conformément aux exigences de Transports Canada et au Règlement de l’aviation canadien.","Transport Canada disclaimer":"Avis concernant Transports Canada","Secure checkout":"Paiement sécurisé","Pay by card, Apple Pay, or Google Pay through Stripe. We never see or store your card number.":"Payez par carte, Apple Pay ou Google Pay via Stripe. Nous ne voyons ni ne conservons jamais votre numéro de carte.","Paid after your session":"Payé après votre séance","Your payment is held until the reviewer confirms the session is complete.":"Votre paiement est conservé jusqu’à ce que l’évaluateur confirme que la séance est terminée.","Real, screened reviews":"Avis réels et vérifiés","Only completed bookings can be reviewed, and every review is screened before it appears.":"Seules les réservations terminées peuvent être évaluées, et chaque avis est vérifié avant sa publication.",
 "Drone reviewers across Canada":"Évaluateurs de drone partout au Canada","Reviewers & training providers":"Évaluateurs et fournisseurs de formation","Filters":"Filtres","All provinces & territories":"Toutes les provinces et tous les territoires","All Canada":"Tout le Canada","No reviewers here yet":"Aucun évaluateur ici pour l’instant","No reviewers match your search. Try another province or clear the filters to see every reviewer.":"Aucun évaluateur ne correspond à votre recherche. Essayez une autre province ou effacez les filtres.","Clear filters":"Effacer les filtres","Verified":"Vérifié","No reviews yet":"Aucun avis pour l’instant","View profile & services":"Voir le profil et les services","From":"À partir de",
@@ -4448,7 +4458,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ai"});
+      customAttribution:"Build 2026-12-20aj"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4934,16 +4944,21 @@ function viewAuth(mode,params){
   /* Arriving via "Become a reviewer" (signed out -> sign-in first) or a
      reviewer invite: show the distinct reviewer image, not the home hero. */
   let returnRoute="";try{returnRoute=sessionStorage.getItem("dmc_return")||"";}catch(e){}
-  const reviewerIntent=inviteRole==="provider"||returnRoute.startsWith("onboarding");
-  document.title=(mode==="register"?"Create your account":mode==="forgot"||mode==="reset"?"Reset password":"Sign in")+" — Drone Map Canada";
+  const joinRole=params&&["reviewer","customer"].includes(params.get("join"))?params.get("join"):null;
+  const reviewerIntent=inviteRole==="provider"||joinRole==="reviewer"||returnRoute.startsWith("onboarding");
+  const customerIntent=!reviewerIntent&&!inviteRole&&(joinRole==="customer"||mode==="register");
+  if(joinRole==="reviewer"&&mode!=="forgot")try{sessionStorage.setItem("dmc_return","onboarding");}catch(e){}
+  if(joinRole==="customer")try{sessionStorage.removeItem("dmc_return");clearInviteHint();}catch(e){}
+  document.title=(mode==="register"?(reviewerIntent?"Join as a reviewer":"Create customer account"):mode==="forgot"||mode==="reset"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
    <div class="auth-panel"><a class="logo" href="/" style="color:#f6f9f7"><span class="logo-tile" aria-hidden="true">D</span>Drone Map Canada</a>
     <h2>${reviewerIntent?"Become a reviewer on Drone Map Canada":"Drone flight reviews and training, mapped across Canada"}</h2>
     <p>${reviewerIntent?"Create your reviewer profile, set your own prices, and get paid securely after each completed review.":"Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection."}</p>
     <img src="${reviewerIntent?IMG.reviewer:IMG.login}" alt="${reviewerIntent?"Flight reviewer assessing a pilot flying a drone in Canada":"Flight reviewer flying a DJI Mini 5 Pro drone in Canada"}" onerror="this.remove()"></div>
    <form class="auth-card" id="authForm">
-    <h2>${mode==="register"?"Create your account":mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
-    <p class="count-line" style="margin-bottom:20px">${mode==="register"?"Sign up to get started":mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
+    <h2>${mode==="register"?(reviewerIntent?"Join as a reviewer":"Create customer account"):mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
+    <p class="count-line" style="margin-bottom:20px">${mode==="register"?(reviewerIntent?"Create your reviewer account — then set up your profile, services and your own prices.":"Create your customer account to book flight reviews and training."):mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
+    ${mode==="register"&&!inviteRole&&!inviteToken?`<div class="auth-note" style="margin:0 0 16px">${reviewerIntent?"You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer."}</div>`:""}
     ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>.${refCode?" A reviewer referred you — create your account and your reviewer onboarding will be set up automatically.":" Use the email address this invite was issued for so it's applied automatically."}</div>`:""}
     ${inviteToken&&mode!=="forgot"?`<div class="auth-note" id="inviteTokenNote" style="margin:0 0 16px">Checking your invite link…</div>`:""}
     ${mode!=="forgot"&&mode!=="reset"?`<div id="gisBtn" style="display:flex;justify-content:center"></div><button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
@@ -4952,9 +4967,9 @@ function viewAuth(mode,params){
     ${mode==="register"?`<div class="field"><label for="aName">Full name</label><input id="aName" type="text" autocomplete="off" required placeholder="Your name" value="${esc(inviteRole&&params?params.get("name")||"":"")}"></div>`:""}
     <div class="field" ${mode==="reset"?"hidden":""}><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="off" ${mode==="reset"?"":"required"} placeholder="you@example.com" value="${esc(inviteRole&&params?params.get("email")||"":"")}"></div>
     ${mode!=="forgot"?`<div class="field"><label for="aPw">${mode==="reset"?"New password":"Password"}</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'?'new-password':'current-password'}" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
-    <button class="btn" type="submit">${mode==="register"?"Create account":mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
+    <button class="btn" type="submit">${mode==="register"?(reviewerIntent?"Create reviewer account":"Create customer account"):mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
     ${mode==="login"||mode==="register"?`<p class="fine" style="text-align:center">Signed up but no confirmation email? Check your junk folder, then <button type="button" id="resendConfirm" style="background:none;border:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit">resend confirmation email</button>.</p>`:""}
-    <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:mode==="forgot"?`Remembered it? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="/register" style="font-weight:700;text-decoration:underline">Create one</a> · <a href="/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
+    <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="/login${reviewerIntent?"?join=reviewer":""}" style="font-weight:700;text-decoration:underline">Log in</a><br>${reviewerIntent?`Just booking training? <a href="/register?join=customer" style="font-weight:700;text-decoration:underline">Create customer account</a>`:`Are you a flight reviewer? <a href="/register?join=reviewer" style="font-weight:700;text-decoration:underline">Join as a reviewer instead</a>`}`:mode==="forgot"?`Remembered it? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="/register?join=customer" style="font-weight:700;text-decoration:underline">Create customer account</a> · <a href="/register?join=reviewer" style="font-weight:700;text-decoration:underline">Become a reviewer</a> · <a href="/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
     <div class="auth-note">Reviewers, provincial admins, and the platform admin sign in here and land on their own workspace.</div>
    </form></div></div>`;
   const pt=$("#pwToggle");if(pt)pt.addEventListener("click",()=>{const i=$("#aPw");i.type=i.type==="password"?"text":"password";pt.setAttribute("aria-label",i.type==="password"?"Show password":"Hide password");});
@@ -5046,6 +5061,7 @@ function viewAuth(mode,params){
           navigateTo("/"+(acc.next||homeRouteForRole()));render();return;
         }
         if(mode==="register"){
+          if(reviewerIntent&&!inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:"provider",province:"",email}));sessionStorage.setItem("dmc_return","onboarding");}catch(e){}
           const {data,error}=await sb.auth.signUp({email,password:$("#aPw").value,
             options:{data:{display_name:$("#aName").value.trim()},
                      emailRedirectTo:location.origin+location.pathname}});
