@@ -7,6 +7,10 @@
   ],
   "rewrites": [
     {
+      "source": "/sitemap-dynamic.xml",
+      "destination": "/api/create-checkout?sitemap=1"
+    },
+    {
       "source": "/logo.png",
       "destination": "/api/create-checkout?logo=1"
     },
@@ -118,6 +122,24 @@
         {
           "key": "X-Frame-Options",
           "value": "SAMEORIGIN"
+        }
+      ]
+    },
+    {
+      "source": "/(logo.png|robots.txt|sitemap.xml)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(.*\\.(?:png|webp|svg|jpg|jpeg|ico))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
     }

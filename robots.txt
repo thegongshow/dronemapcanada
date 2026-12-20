@@ -1,5 +1,19 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
+Disallow: /platform
+Disallow: /provider
+Disallow: /account
+Disallow: /bookings
+Disallow: /messages
+Disallow: /onboarding
+Disallow: /booking-confirmed
+Disallow: /review
+Disallow: /hire-a-pilot/profile
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
 
+Sitemap: https://www.dronemapcanada.ca/sitemap-dynamic.xml
 Sitemap: https://www.dronemapcanada.ca/sitemap.xml

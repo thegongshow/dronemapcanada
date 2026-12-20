@@ -13,15 +13,20 @@
 <meta name="theme-color" content="#0b1b2e">
 <link rel="canonical" href="https://www.dronemapcanada.ca/">
 <link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/">
+<link rel="alternate" hreflang="fr-CA" href="https://www.dronemapcanada.ca/?lang=fr">
 <link rel="alternate" hreflang="x-default" href="https://www.dronemapcanada.ca/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Drone Map Canada">
 <meta property="og:locale" content="en_CA">
+<meta property="og:locale:alternate" content="fr_CA">
 <meta property="og:title" content="Drone Map Canada | Transport Canada Flight Reviewers &amp; RPAS Training">
 <meta property="og:description" content="Find verified Canadian drone flight reviewers on the map, book a time, and pay securely with escrow protection. Guest booking available — account optional.">
 <meta property="og:url" content="https://www.dronemapcanada.ca/">
 <meta property="og:image" content="https://www.dronemapcanada.ca/logo.png?v=20261220av">
 <meta property="og:image:alt" content="Drone Map Canada compass logo with drone and maple leaf">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="384">
+<meta property="og:image:height" content="384">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Drone Map Canada | Flight Reviewers &amp; RPAS Training">
 <meta name="twitter:description" content="Book Advanced and Level 1 Complex flight reviews, ROC-A exams and RPAS prep training with verified Canadian reviewers.">
@@ -31,9 +36,10 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"Organization","@id":"https://www.dronemapcanada.ca/#organization","name":"Drone Map Canada","url":"https://www.dronemapcanada.ca/","logo":"https://www.dronemapcanada.ca/logo.png?v=20261220av","email":"admin@dronemapcanada.ca","areaServed":{"@type":"Country","name":"Canada"},"description":"Canadian marketplace for booking Transport Canada flight reviewers and RPAS training providers."},
-{"@type":"WebSite","@id":"https://www.dronemapcanada.ca/#website","url":"https://www.dronemapcanada.ca/","name":"Drone Map Canada","publisher":{"@id":"https://www.dronemapcanada.ca/#organization"},"inLanguage":"en-CA"},
+{"@type":"WebSite","@id":"https://www.dronemapcanada.ca/#website","url":"https://www.dronemapcanada.ca/","name":"Drone Map Canada","publisher":{"@id":"https://www.dronemapcanada.ca/#organization"},"inLanguage":["en-CA","fr-CA"],"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://www.dronemapcanada.ca/?q={search_term_string}"},"query-input":"required name=search_term_string"}},
 {"@type":"WebPage","@id":"https://www.dronemapcanada.ca/#webpage","url":"https://www.dronemapcanada.ca/","name":"Transport Canada Flight Reviewers & RPAS Training in Canada","isPartOf":{"@id":"https://www.dronemapcanada.ca/#website"},"about":{"@id":"https://www.dronemapcanada.ca/#organization"},"inLanguage":"en-CA"},
-{"@type":"Service","name":"Drone flight reviews and RPAS training booking","provider":{"@id":"https://www.dronemapcanada.ca/#organization"},"areaServed":{"@type":"Country","name":"Canada"},"serviceType":["Advanced Operations flight review","Level 1 Complex flight review","ROC-A exam","RPAS prep training"]},
+{"@type":"Service","name":"Drone flight reviews and RPAS training booking","provider":{"@id":"https://www.dronemapcanada.ca/#organization"},"areaServed":{"@type":"Country","name":"Canada"},"serviceType":["Advanced Operations flight review","Level 1 Complex flight review","ROC-A exam","RPAS prep training","SFOC preparation"],"url":"https://www.dronemapcanada.ca/"},
+{"@type":"Service","name":"Hire a drone pilot in Canada","provider":{"@id":"https://www.dronemapcanada.ca/#organization"},"areaServed":{"@type":"Country","name":"Canada"},"serviceType":["Real estate drone photography","Thermal drone operations","Drone mapping and surveying","Drone infrastructure inspection"],"url":"https://www.dronemapcanada.ca/hire-a-pilot"},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Do I need an account to book a flight review?","acceptedAnswer":{"@type":"Answer","text":"No. You can book as a guest with your name and email. Creating an account is optional; if you create one later with the same email, your booking appears in My bookings."}},
 {"@type":"Question","name":"Are the flight reviewers aligned with Transport Canada?","acceptedAnswer":{"@type":"Answer","text":"Reviewers offering flight reviews must hold the required Transport Canada pilot certificate with a flight reviewer rating for the review type offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace and is not Transport Canada."}},
@@ -42,6 +48,8 @@
 ]}
 ]}
 </script>
+<link rel="preconnect" href="https://api.mapbox.com" crossorigin>
+<link rel="dns-prefetch" href="https://api.mapbox.com">
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -3477,15 +3485,43 @@ function promptAction({title,body="",label="",placeholder="",initial="",
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localDateISO=d=>{const x=d||new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");};
-function setSEO(title,description,path){
+function setSEO(title,description,path,opts){
+  opts=opts||{};
+  const cleanPath="/"+String(path||"").replace(/^\//,"").split("?")[0];
+  const base="https://www.dronemapcanada.ca"+(cleanPath==="/"?"":cleanPath);
+  const frUrl=base+"?lang=fr";
+  const isFr=(typeof LANG!=="undefined"&&LANG==="fr");
+  const url=isFr?frUrl:(base||"https://www.dronemapcanada.ca/");
+  let desc=String(description||"").replace(/\s+/g," ").trim();
+  if(!desc)desc="Drone Map Canada — verified Canadian drone flight reviewers, RPAS training and hireable drone pilots, mapped across Canada.";
+  if(desc.length>160)desc=desc.slice(0,157).replace(/\s+\S*$/,"")+"…";
   document.title=title;
+  window._origTitle=title;window._origTitleFor=title;
   const set=(sel,val)=>{const el=document.querySelector(sel);if(el)el.setAttribute("content",val);};
-  set('meta[name="description"]',description);
-  set('meta[property="og:title"]',title);set('meta[property="og:description"]',description);
-  set('meta[name="twitter:title"]',title);set('meta[name="twitter:description"]',description);
-  const url="https://www.dronemapcanada.ca/"+String(path||"").replace(/^\//,"");
+  set('meta[name="description"]',desc);
+  set('meta[property="og:title"]',title);set('meta[property="og:description"]',desc);
+  set('meta[property="og:type"]',opts.type||"website");
+  set('meta[property="og:locale"]',isFr?"fr_CA":"en_CA");
+  set('meta[property="og:locale:alternate"]',isFr?"en_CA":"fr_CA");
+  set('meta[name="twitter:title"]',title);set('meta[name="twitter:description"]',desc);
   set('meta[property="og:url"]',url);
+  set('meta[name="robots"]',opts.noindex?"noindex,nofollow":"index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1");
+  if(opts.image){set('meta[property="og:image"]',opts.image);set('meta[name="twitter:image"]',opts.image);}
   const can=document.querySelector('link[rel="canonical"]');if(can)can.setAttribute("href",url);
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(el=>{
+    const h=el.getAttribute("hreflang");
+    el.setAttribute("href",h==="fr-CA"?frUrl:(base||"https://www.dronemapcanada.ca/"));});
+  let dyn=document.getElementById("dmc-jsonld-dynamic");
+  if(opts.jsonld){
+    if(!dyn){dyn=document.createElement("script");dyn.type="application/ld+json";dyn.id="dmc-jsonld-dynamic";document.head.appendChild(dyn);}
+    dyn.textContent=JSON.stringify(opts.jsonld);
+  }else if(dyn)dyn.remove();
+  if(isFr&&typeof applyLanguage==="function")applyLanguage();
+}
+function routeSEO(parts){
+  const priv=["login","forgot-password","reset-password","booking-confirmed","review","bookings","onboarding","provider","admin","platform","account","messages"];
+  const isPriv=priv.includes(parts[0])||(parts[0]==="hire-a-pilot"&&parts[1]==="profile")||(parts[0]==="register"&&location.search.length>1);
+  if(isPriv)setSEO("Drone Map Canada","Drone Map Canada account page.","/"+parts.join("/"),{noindex:true});
 }
 /* Branded service graphic: site logo with the service name under it (inline SVG, 4/3) */
 function serviceArt(svc){
@@ -3682,7 +3718,7 @@ window.addEventListener("beforeunload",e=>{
 function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" aria-hidden="true">★</span> ${(Number(s.rating)||0).toFixed(1)} (${n} review${n===1?"":"s"})`:"No reviews yet";}
 
 /* ---------- Language (EN default / FR, every page incl. Admin) ---------- */
-let LANG="en";try{LANG=localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){}
+let LANG="en";try{const _ql=new URLSearchParams(location.search).get("lang");LANG=_ql==="fr"?"fr":_ql==="en"?"en":localStorage.getItem("dmc_lang")==="fr"?"fr":"en";if(_ql)localStorage.setItem("dmc_lang",LANG);}catch(e){}
 const FR={
 "Locations":"Lieux","Add a location":"Ajouter un lieu","Edit location":"Modifier le lieu","Location name":"Nom du lieu","Search address or place":"Rechercher une adresse ou un lieu","Start typing an address…":"Commencez à taper une adresse…","Address":"Adresse","Street address or place description":"Adresse municipale ou description du lieu","City":"Ville","Province":"Province","Postal code":"Code postal","Latitude":"Latitude","Longitude":"Longitude","Public display":"Affichage public","City area only (exact address private until booking)":"Secteur de la ville seulement (adresse exacte privée jusqu'à la réservation)","Exact pin and address public":"Épingle et adresse exactes publiques","Notes for the pilot (parking / access / meeting point)":"Notes pour le pilote (stationnement / accès / point de rencontre)","Default location — pre-selected when pilots book":"Lieu par défaut — présélectionné lors de la réservation","Click the map or drag the pin to set the exact spot. Coordinates update automatically — or type them above.":"Cliquez sur la carte ou déplacez l'épingle pour fixer l'endroit exact. Les coordonnées se mettent à jour automatiquement — ou tapez-les ci-dessus.","Use my location (GPS)":"Utiliser ma position (GPS)","Save location":"Enregistrer le lieu","New location":"Nouveau lieu","No locations yet":"Aucun lieu pour le moment","Loading locations…":"Chargement des lieux…","Delete location":"Supprimer le lieu","Meeting location":"Lieu de rencontre","Flight-review locations":"Lieux d'évaluation de vol","Exact address and parking / access notes are sent to you once your booking is confirmed.":"L'adresse exacte et les notes de stationnement / d'accès vous sont envoyées une fois votre réservation confirmée.","(exact address sent after booking)":"(adresse exacte envoyée après la réservation)","City area public":"Secteur de la ville public","Exact pin public":"Épingle exacte publique","Default":"Par défaut","Locations are being installed":"Les lieux sont en cours d'installation","Add the places where you conduct flight reviews. Search an address, click or drag the pin on the map, use your GPS, or type coordinates — then name the location and add parking / access / meeting notes. Pilots choose a location when they book; the exact address and your notes are sent to them only after their booking is confirmed, unless you choose exact public display.":"Ajoutez les endroits où vous effectuez vos évaluations de vol. Recherchez une adresse, cliquez ou déplacez l'épingle sur la carte, utilisez votre GPS ou tapez des coordonnées — puis nommez le lieu et ajoutez des notes de stationnement / d'accès / de rencontre. Les pilotes choisissent un lieu lors de la réservation; l'adresse exacte et vos notes ne leur sont envoyées qu'après la confirmation de leur réservation, sauf si vous choisissez l'affichage public exact.","Add your first flight-review location below. Until then, pilots see your city and service-area pins, and you confirm the exact meeting place after booking.":"Ajoutez votre premier lieu d'évaluation de vol ci-dessous. D'ici là, les pilotes voient votre ville et vos épingles de zone de service, et vous confirmez le lieu de rencontre exact après la réservation.","Named locations providers set for their sessions, with exact address and notes. City-area locations keep their exact address private from the public until a booking confirms.":"Lieux nommés définis par les fournisseurs pour leurs séances, avec adresse exacte et notes. Les lieux en mode secteur de la ville gardent leur adresse exacte privée jusqu'à la confirmation d'une réservation.","Providers add locations in My Dashboard → Locations.":"Les fournisseurs ajoutent des lieux dans Mon tableau de bord → Lieux.","Give this location a name pilots will recognize.":"Donnez à ce lieu un nom que les pilotes reconnaîtront.","flight-review location":"lieu d'évaluation de vol","Those GPS coordinates don't look like a place in Canada — check latitude and longitude.":"Ces coordonnées GPS ne semblent pas être un lieu au Canada — vérifiez la latitude et la longitude.","Saved ✓ Location saved.":"Enregistré ✓ Lieu enregistré.","Ready — add a location, then Save location.":"Prêt — ajoutez un lieu, puis Enregistrez le lieu.","Not saved yet — click Save location when ready.":"Pas encore enregistré — cliquez sur Enregistrer le lieu quand vous êtes prêt.","Editing a saved location — click Save location to keep changes.":"Modification d’un lieu enregistré — cliquez sur Enregistrer le lieu pour conserver les changements.","Saved ✓ Location saved —":"Enregistré ✓ Lieu enregistré —","is in your list above.":"figure dans votre liste ci-dessus.","Locations couldn't be loaded":"Les lieux n'ont pas pu être chargés","The save didn't confirm — your location was not added. Please try Save location again.":"L'enregistrement n'a pas été confirmé — votre lieu n'a pas été ajouté. Veuillez réessayer d'enregistrer le lieu.","Location deleted.":"Lieu supprimé.","e.g. Kelowna flying field — north gate":"p. ex. Terrain de vol de Kelowna — barrière nord",
 "Coordinates (paste from Google Maps)":"Coordonnées (collez depuis Google Maps)","49.8880, -119.4960 or paste a Google Maps link":"49.8880, -119.4960 ou collez un lien Google Maps","Apply coordinates":"Appliquer les coordonnées","Right-click Google Maps and copy the coordinates, then paste here — they apply automatically. Example: 49.888046, -119.496000. A plus code or Maps link works too. Then Save location.":"Cliquez avec le bouton droit sur Google Maps, copiez les coordonnées, puis collez-les ici — elles s’appliquent automatiquement. Exemple : 49.888046, -119.496000. Un code plus ou un lien Google Maps fonctionne aussi. Puis Enregistrez le lieu.","Coordinates applied ✓ Pin moved — check the address, then Save location.":"Coordonnées appliquées ✓ Épingle déplacée — vérifiez l’adresse, puis Enregistrez le lieu.","Those coordinates don't look right — paste exactly like 49.888046, -119.496000 (right-click Google Maps to copy them), a plus code, or a Google Maps link.":"Ces coordonnées semblent incorrectes — collez exactement comme 49.888046, -119.496000 (clic droit sur Google Maps pour les copier), un code plus ou un lien Google Maps.","Those coordinates are outside Canada — check the latitude and longitude.":"Ces coordonnées sont hors du Canada — vérifiez la latitude et la longitude.","Paste coordinates first, then Apply coordinates.":"Collez d’abord des coordonnées, puis Appliquer les coordonnées.",
@@ -4504,7 +4540,7 @@ FR_PATTERNS.push(
 [/^That invite is for (.+), not your province \((.+)\)\.$/,"Cette invitation est pour $1, pas pour votre province ($2)."],
 [/^This account has (\d+) paid\/completed booking\(s\) and (\d+) payout record\(s\), so it can't be fully deleted — booking and payout records must be kept\. You can anonymize and disable it instead\.$/,"Ce compte a $1 réservation(s) payée(s)/terminée(s) et $2 dossier(s) de versement, donc il ne peut pas être entièrement supprimé — les dossiers de réservation et de versement doivent être conservés. Vous pouvez plutôt l’anonymiser et le désactiver."]
 );
-Object.assign(FR,{"My Dashboard":"Mon tableau de bord","Admin, action, target, province…":"Administrateur, action, cible, province…"});
+Object.assign(FR,{"Drone Flight Reviewer in":"Évaluateur de vol de drone à","Drone Pilot in":"Pilote de drone à","Pilot profile":"Profil du pilote","Hire a Pilot | Drone Map Canada":"Embaucher un pilote | Drone Map Canada","FAQ | Drone Map Canada":"FAQ | Drone Map Canada","Help | Drone Map Canada":"Aide | Drone Map Canada","Join Drone Map Canada":"Rejoindre Drone Map Canada","My Dashboard":"Mon tableau de bord","Admin, action, target, province…":"Administrateur, action, cible, province…"});
 function applyLanguage(){
   if(_applyingLang)return;_applyingLang=true;
   try{
@@ -4547,6 +4583,7 @@ document.addEventListener("click",e=>{const sk=e.target.closest(".skip-link");if
   const keepY=window.scrollY;
   LANG=LANG==="fr"?"en":"fr";
   try{localStorage.setItem("dmc_lang",LANG);}catch(err){}
+  try{const u=new URL(location.href);if(LANG==="fr")u.searchParams.set("lang","fr");else u.searchParams.delete("lang");history.replaceState(null,"",u.pathname+u.search+u.hash);}catch(err){}
   lt.blur();
   render();applyLanguage();
   /* Language switch must never move the reader: restore exact
@@ -4683,6 +4720,7 @@ function renderRoute(){
   if(typeof SB_FAILED!=="undefined"&&SB_FAILED){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Couldn’t load Drone Map Canada</h3><p>Please check your connection and refresh. Booking is unavailable until the site loads fully.</p><button class="btn" onclick="location.reload()">Refresh</button></div></div>';return;}
   if(isAuthCallback()){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Signing you in…</h3><p>One moment while we finish your Google sign-in.</p></div></div>';return;}
   const {parts,params}=parseRoute();
+  routeSEO(parts);
   _preserveScrollY=null;/* render() owns all scroll positioning */
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="hire-a-pilot"&&a.dataset.nav==="pilots")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||((parts[0]==="login"||parts[0]==="account")&&a.dataset.nav==="account")));
@@ -4730,6 +4768,7 @@ function renderRoute(){
     if(parts[0]==="admin")return viewProvinceDesk(params);
     if(parts[0]==="platform")return viewPlatform(params);
   }
+  setSEO("Page not found | Drone Map Canada","This page does not exist on Drone Map Canada.",location.pathname,{noindex:true});
   $("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>404 — Page not found</h3><p>The page you are looking for doesn't exist or has been moved.</p><a class="btn" href="/">Go home</a></div></div>`;
 }
 window.addEventListener("hashchange",()=>{canonicalizeHashRoute();render();});
@@ -4993,7 +5032,13 @@ function viewPilotProfile(slug){
     const u=currentUser();
     setSEO(p.name+" — Drone Pilot in "+p.city+", "+provName(p.province)+" | Drone Map Canada",
       (p.bio||"Experienced Canadian drone pilot offering "+services.map(s=>s.title).join(", ")+"."),
-      "/hire-a-pilot/"+p.slug);
+      "/hire-a-pilot/"+p.slug,{type:"profile",image:p.photoUrl||undefined,
+        jsonld:{"@context":"https://schema.org","@type":"ProfessionalService",
+          name:p.businessName||p.name,url:"https://www.dronemapcanada.ca/hire-a-pilot/"+p.slug,
+          description:p.bio||undefined,
+          address:{"@type":"PostalAddress",addressLocality:p.city,addressRegion:p.province,addressCountry:"CA"},
+          areaServed:{"@type":"Country",name:"Canada"},
+          makesOffer:services.map(s=>({"@type":"Offer",itemOffered:{"@type":"Service",name:s.title}}))}});
     $("#app").innerHTML=`<div class="wrap detail">
       <p class="crumbs"><a href="/hire-a-pilot">← Back to pilots</a></p>
       <div class="profile-head">${avatarHTML({...p,avatarUrl:p.photoUrl})}
@@ -5726,7 +5771,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bz"});
+      customAttribution:"Build 2026-12-20ca"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5974,7 +6019,16 @@ function viewService(id,params){
   if(!s){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Service not found</h3><p>This listing may have been removed.</p><a class="btn" href="/">Browse training</a></div></div>`;return;}
   const p=providerById(s.providerId);
   if(!p||!s.available||!isPublicProvider(p)){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Service not available</h3><p>This listing isn't accepting bookings right now.</p><a class="btn" href="/">Browse training</a></div></div>`;return;}
-  setSEO(s.title+" in "+s.city+", "+provName(s.province)+" | Drone Map Canada",s.desc+" Book with "+p.name+" in "+s.city+", "+provName(s.province)+". Guest booking available; payment held in escrow.",serviceUrl(s));
+  setSEO(s.title+" in "+s.city+", "+provName(s.province)+" | Drone Map Canada",s.desc+" Book with "+p.name+" in "+s.city+", "+provName(s.province)+". Guest booking available; payment held in escrow.",serviceUrl(s),
+    {jsonld:{"@context":"https://schema.org","@type":"Service",name:s.title,
+      description:s.desc||undefined,url:"https://www.dronemapcanada.ca"+serviceUrl(s),
+      provider:{"@type":"ProfessionalService",name:p.name,
+        url:"https://www.dronemapcanada.ca/providers/"+providerSlug(p),
+        address:{"@type":"PostalAddress",addressLocality:p.city,addressRegion:p.province,addressCountry:"CA"}},
+      areaServed:{"@type":"City",name:s.city},
+      offers:{"@type":"Offer",priceCurrency:"CAD",price:s.price,
+        availability:"https://schema.org/InStock",
+        url:"https://www.dronemapcanada.ca"+serviceUrl(s)}}});
   const today=new Date();today.setHours(0,0,0,0);
   /* Bookable horizon: 6 months ahead (server enforces the same cap). */
   const horizon=new Date(today.getFullYear(),today.getMonth()+6,1);
@@ -6270,7 +6324,19 @@ function viewProvider(id,params){
     :reviewedBookings.length?`<p class="fine" style="margin:10px 0 16px">${reviewedBookings.map(b=>{const r=DB.reviews.find(x=>x.bookingId===b.id);return `Your review for ${esc(b.serviceTitle)} is ${esc(r.status)}${r.status==="pending"?" — awaiting screening":""}.`;}).join(" ")}</p>`
     :me?`<p class="fine" style="margin:10px 0 16px">You can leave a review here after completing a booking with ${esc(p.name)}.</p>`
     :`<p class="fine" style="margin:10px 0 16px">Completed a booking with ${esc(p.name)}? <a href="/login" style="font-weight:700;text-decoration:underline">Sign in</a> to leave a review.</p>`;
-  setSEO(p.name+" — Drone Flight Reviewer in "+p.city+", "+provName(p.province)+" | Drone Map Canada",p.bio,"/providers/"+providerSlug(p));
+  setSEO(p.name+" — Drone Flight Reviewer in "+p.city+", "+provName(p.province)+" | Drone Map Canada",
+    p.bio||("Verified drone flight reviewer in "+p.city+", "+provName(p.province)+". Book Advanced and Level 1 Complex flight reviews, ROC-A exams and RPAS prep training."),
+    "/providers/"+providerSlug(p),{type:"profile",image:p.avatarUrl||undefined,
+      jsonld:{"@context":"https://schema.org","@type":"ProfessionalService",
+        name:p.name,url:"https://www.dronemapcanada.ca/providers/"+providerSlug(p),
+        description:p.bio||undefined,image:p.avatarUrl||undefined,
+        address:{"@type":"PostalAddress",addressLocality:p.city,addressRegion:p.province,addressCountry:"CA"},
+        areaServed:{"@type":"Country",name:"Canada"},
+        ...(Number(p.reviews)>0?{aggregateRating:{"@type":"AggregateRating",
+          ratingValue:Number(p.rating)||0,reviewCount:Number(p.reviews)}}:{}),
+        makesOffer:services.map(s=>({"@type":"Offer",priceCurrency:"CAD",price:s.price,
+          itemOffered:{"@type":"Service",name:s.title,
+            url:"https://www.dronemapcanada.ca"+serviceUrl(s)}}))}});
   $("#app").innerHTML=`
   <div class="wrap detail">
     <p class="crumbs"><a href="/">← Back to training</a></p>
@@ -7872,7 +7938,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bz"});
+      customAttribution:"Build 2026-12-20ca"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
