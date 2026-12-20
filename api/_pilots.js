@@ -253,6 +253,7 @@ async function pilotSave(req, res, user) {
       city: clean(a.city, 80),
       province: clean(a.province, 2).toUpperCase(),
     })).filter((a) => a.city && PROVINCES.includes(a.province));
+  let stage = "load_existing";
   try {
     const existing = await myPilotRow(user.id);
     let slug = existing?.slug;
@@ -295,6 +296,7 @@ async function pilotSave(req, res, user) {
       updated_at: new Date().toISOString(),
     };
     let row;
+    stage = existing ? "update_profile" : "insert_profile";
     if (existing) {
       [row] = await db(`pilot_profiles?id=eq.${existing.id}`, {
         method: "PATCH", prefer: "return=representation", body: payload });
@@ -302,22 +304,38 @@ async function pilotSave(req, res, user) {
       [row] = await db("pilot_profiles", {
         method: "POST", prefer: "return=representation", body: payload });
     }
-    await db(`pilot_services?pilot_id=eq.${row.id}`, { method: "DELETE" });
+    // Replace services insert-first: if the insert fails the old
+    // services stay intact instead of being deleted first.
+    stage = "load_services";
+    const oldServices = await db(
+      `pilot_services?pilot_id=eq.${row.id}&select=id`).catch(() => []);
+    stage = "insert_services";
     await db("pilot_services", { method: "POST",
       body: services.map((s) => ({ ...s, pilot_id: row.id })) });
+    const oldIds = (oldServices || []).map((x) => x.id).filter(Boolean);
+    if (oldIds.length) {
+      stage = "remove_old_services";
+      await db(`pilot_services?id=in.(${oldIds.join(",")})`,
+        { method: "DELETE" });
+    }
     // Pilot is its own account type: only a plain candidate is
     // re-typed; reviewer/admin/desk hats are never removed.
     const { me } = await scopeOf(user);
     if (me?.role === "candidate")
       await db(`profiles?id=eq.${user.id}`, {
         method: "PATCH", body: { role: "pilot" } }).catch(() => {});
+    stage = "readback";
     const [pilot] = await loadPilots([row]);
+    if (!pilot || (pilot.services || []).length !== services.length)
+      throw new Error("pilot services readback mismatch");
+    pilot.trustedReviewer = !!row.verified && !existing?.verified;
     return res.status(200).json({ ok: true, pilot,
       account_type: me?.role === "candidate" ? "pilot" : me?.role });
   } catch (e) {
     if (isMissingTable(e)) return installing(res);
-    console.error("pilot save failed", e);
-    return res.status(500).json({ error: "pilot_save_failed",
+    console.error("pilot save failed", stage, e);
+    return res.status(500).json({ error: "pilot_save_failed", stage,
+      detail: clean(e?.message, 300) || undefined,
       message: "Your pilot profile couldn't be saved. Please try again." });
   }
 }

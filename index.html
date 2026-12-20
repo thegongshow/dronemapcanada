@@ -3577,11 +3577,14 @@ function markSaved(key){
   if(typeof applyLanguage==="function")applyLanguage();}
 function markSaveError(key,msg){
   const sec=_saveSections.get(key);if(sec)sec.pendingSnap=null;
-  _dmcDirty.add(key);
+  if(!(sec&&sec.opts&&sec.opts.neutralDirty))_dmcDirty.add(key);
+  else _dmcDirty.delete(key);
   document.querySelectorAll('[data-save-status="'+key+'"]').forEach(el=>{
     el.textContent=msg||"Couldn't save — please try again.";el.className="save-status error";});
   document.querySelectorAll('[data-save-btn="'+key+'"]').forEach(b=>{
-    b.disabled=false;b.classList.add("save-dirty");
+    b.disabled=false;
+    if(sec&&sec.opts&&sec.opts.neutralDirty)b.classList.remove("save-dirty");
+    else b.classList.add("save-dirty");
     if(b.dataset.saveLabel)b.textContent=b.dataset.saveLabel;});
   if(typeof applyLanguage==="function")applyLanguage();}
 function wireSaveSection(root,btn,key,label,opts){
@@ -3594,20 +3597,28 @@ function wireSaveSection(root,btn,key,label,opts){
   if(!status){status=document.createElement("span");
     status.dataset.saveStatus=key;status.className="save-status";
     btn.insertAdjacentElement("afterend",status);}
-  const sec={root,btn,status,baseline:_fieldSnapshot(root),pendingSnap:null,
+  const sec={root,btn,status,opts:opts||{},baseline:_fieldSnapshot(root),pendingSnap:null,
     savedAt:(()=>{try{return sessionStorage.getItem("dmc-saved-"+key);}catch(e){return null;}})(),
     refresh:null};
   sec.refresh=(forceSnap)=>{
     if(forceSnap){sec.baseline=_fieldSnapshot(root);sec.pendingSnap=null;}
     const dirty=_fieldSnapshot(root)!==sec.baseline;
-    if(dirty){_dmcDirty.add(key);btn.disabled=false;btn.classList.add("save-dirty");
-      if(btn.textContent!=="Saving…"){
-        status.textContent="Unsaved changes — click Save to keep them.";
-        status.className="save-status dirty";}}
+    if(dirty){btn.disabled=false;
+      if(opts&&opts.neutralDirty){_dmcDirty.delete(key);
+        btn.classList.remove("save-dirty");
+        if(btn.textContent!=="Saving…"){
+          status.textContent=opts.dirtyText||
+            "Not saved yet — click Save when ready.";
+          status.className="save-status neutral";}}
+      else{_dmcDirty.add(key);btn.classList.add("save-dirty");
+        if(btn.textContent!=="Saving…"){
+          status.textContent="Unsaved changes — click Save to keep them.";
+          status.className="save-status dirty";}}}
     else{_dmcDirty.delete(key);btn.classList.remove("save-dirty");
       if(opts&&opts.disableUntilDirty)btn.disabled=true;else btn.disabled=false;
       if(btn.textContent==="Saving…")btn.textContent=label;
-      status.textContent=sec.savedAt?("Saved ✓ "+sec.savedAt):"No unsaved changes.";
+      status.textContent=sec.savedAt?("Saved ✓ "+sec.savedAt)
+        :((opts&&opts.cleanText)||"No unsaved changes.");
       status.className="save-status"+(sec.savedAt?" saved":"");}
     if(typeof applyLanguage==="function")applyLanguage();
     return dirty;};
@@ -3620,7 +3631,7 @@ function wireSaveSection(root,btn,key,label,opts){
       btn.disabled=true;btn.textContent="Saving…";
       status.textContent="Saving…";status.className="save-status";
       if(typeof applyLanguage==="function")applyLanguage();
-      setTimeout(()=>{if(_dmcDirty.has(key)&&btn.isConnected&&btn.disabled
+      setTimeout(()=>{if(sec.pendingSnap!=null&&btn.isConnected&&btn.disabled
         &&btn.textContent==="Saving…"){sec.pendingSnap=null;btn.disabled=false;
         btn.textContent=label;sec.refresh();}},12000);
     }});
@@ -4224,7 +4235,7 @@ Object.assign(FR,{
 "Experienced Canadian drone pilot offering":"Pilote de drone canadien expérimenté offrant",
 "Quote request sent ✓":"Demande de soumission envoyée ✓",
 "Your inquiry couldn't be sent.":"Votre demande n’a pas pu être envoyée.",
-"Create pilot profile":"Créer le profil de pilote","Keep at least one service.":"Gardez au moins un service.",
+"Create pilot profile":"Créer le profil de pilote","Keep at least one service.":"Gardez au moins un service.","Ready — add your services, then Create pilot profile.":"Prêt — ajoutez vos services, puis créez le profil de pilote.","Not saved yet — click Create pilot profile when ready.":"Pas encore enregistré — cliquez sur Créer le profil de pilote quand vous êtes prêt.","Not saved yet — click Save pilot profile when ready.":"Pas encore enregistré — cliquez sur Enregistrer le profil de pilote quand vous êtes prêt.","Add at least one service with a title.":"Ajoutez au moins un service avec un titre.","Enter a price for flat-rate or hourly services, or choose Request quote.":"Entrez un prix pour les services à tarif fixe ou horaire, ou choisissez Demander un devis.","Saved ✓ Pilot profile saved — your services are listed below. Awaiting verification before it goes live on the map.":"Enregistré ✓ Profil de pilote enregistré — vos services sont listés ci-dessous. En attente de vérification avant l'affichage sur la carte.","Saved ✓ Your pilot profile and services are live on the map.":"Enregistré ✓ Votre profil de pilote et vos services sont en ligne sur la carte.",
 "Couldn't update inquiry.":"Impossible de mettre à jour la demande.",
 "Your pilot profile couldn't be saved.":"Votre profil de pilote n’a pas pu être enregistré.",
 "Pilot profiles open shortly.":"Les profils de pilote ouvriront sous peu.",
@@ -5156,7 +5167,13 @@ function viewPilotEditor(){
       $("#pilotServices").insertAdjacentHTML("beforeend",pilotServiceRowHTML({}));
       wireRows();$("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));applyLanguage();});
     wireSaveSection($("#pilotForm"),$("#ppSave"),"pilotProfile",
-      pilot?"Save pilot profile":"Create pilot profile");
+      pilot?"Save pilot profile":"Create pilot profile",
+      {neutralDirty:true,
+       cleanText:pilot?"No unsaved changes."
+         :"Ready — add your services, then Create pilot profile.",
+       dirtyText:pilot
+         ?"Not saved yet — click Save pilot profile when ready."
+         :"Not saved yet — click Create pilot profile when ready."});
     document.querySelectorAll("[data-inq-status]").forEach(b=>
       b.addEventListener("click",async()=>{
         try{await sbApi("/api/claim-provider",{action:"pilot_inquiry_status",
@@ -5182,6 +5199,11 @@ function viewPilotEditor(){
             :Math.round(+r.querySelector(".ps-price").value*100),
           active:r.querySelector(".ps-active").checked}))
           .filter(s=>s.title);
+        if(!services.length)throw new Error("Add at least one service with a title.");
+        const badPrice=services.find(s=>s.price_unit!=="quote"&&
+          !(s.price_cents>0));
+        if(badPrice)throw new Error(
+          "Enter a price for flat-rate or hourly services, or choose Request quote.");
         const r=await sbApi("/api/claim-provider",{action:"pilot_save",
           display_name:$("#ppName").value.trim(),
           business_name:$("#ppBusiness").value.trim(),
@@ -5194,13 +5216,17 @@ function viewPilotEditor(){
           photo_url:$("#ppPhoto").value.trim(),
           availability_note:$("#ppAvail").value.trim(),
           service_areas:areas,accept_inquiries:$("#ppAccept").checked,services});
+        if(!r.pilot||!(r.pilot.services||[]).length)
+          throw new Error("Your pilot profile couldn't be saved.");
         markSaved("pilotProfile");
-        toast(r.pilot&&r.pilot.verified
-          ?"Saved ✓ Your pilot profile is live."
-          :"Saved ✓ Pilot profile saved — awaiting verification before it goes live.",9000);
+        toast(r.pilot.verified
+          ?"Saved ✓ Your pilot profile and services are live on the map."
+          :"Saved ✓ Pilot profile saved — your services are listed below. Awaiting verification before it goes live on the map.",9000);
         PILOTS_LOADED=false;
         await sbSyncProfile().catch(()=>{});
-        viewPilotEditor();
+        const keepY=window.scrollY;
+        renderEditor(r.pilot,inquiries);
+        requestAnimationFrame(()=>window.scrollTo(0,keepY));
       }catch(err){markSaveError("pilotProfile",err.message||"Couldn't save — please try again.");
         toast(err.message||"Your pilot profile couldn't be saved.",9000);
         btn.disabled=false;btn.textContent=pilot?"Save pilot profile":"Create pilot profile";}
@@ -5700,7 +5726,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20by"});
+      customAttribution:"Build 2026-12-20bz"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7846,7 +7872,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20by"});
+      customAttribution:"Build 2026-12-20bz"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
