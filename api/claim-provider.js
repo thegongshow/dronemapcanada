@@ -423,7 +423,8 @@ const KNOWN_AREA_COORDS = {
   "smiths falls|ON": [44.9045, -76.0233], "smith falls|ON": [44.9045, -76.0233],
   "westport|ON": [44.6795, -76.3965], "sharbot lake|ON": [44.7739, -76.6872],
   "napanee|ON": [44.2501, -76.9494], "greater napanee|ON": [44.2501, -76.9494],
-  "picton|ON": [43.9638, -77.1425], "kingston|ON": [44.2312, -76.486],
+  "picton|ON": [43.9638, -77.1425], "kingston|ON": [44.2312, -76.486], "omemee|ON": [44.299, -78.559],
+  "omimi|ON": [44.299, -78.559],
   "belleville|ON": [44.1628, -77.3832], "brockville|ON": [44.5895, -75.6843],
   "cornwall|ON": [45.0213, -74.73],
   "saint thomas|ON": [42.774, -81.193], "pickering|ON": [43.8384, -79.0868],
@@ -548,11 +549,12 @@ async function providerServiceAreasUpdate(req, res, user) {
     return res.status(403).json({ error: "desk_only",
       message: "Service area pins can only be managed for your own province." });
   }
-  // Home city is already a pin; never duplicate it as an extra area.
-  const homePlace = parseCityProvince(prov.city, prov.province);
-  areas = areas.filter((a) => !(a.province === homePlace.province &&
-    normPlace(a.city) === normPlace(homePlace.city)))
-    .sort(compareServiceAreas);
+  // Universal rule: where somebody lives does not mean they already
+  // have a pin there. A service-area pin matching the home city is
+  // allowed and stored like any other pin (the client map dedupes
+  // it visually into the single home pin). Only true duplicates of
+  // an existing service pin are removed, by sanitizeServiceAreas.
+  areas = areas.sort(compareServiceAreas);
   // Enforce the cap without silent truncation. A removal-only save
   // (e.g. a provider removing a pin a provincial admin added) may
   // keep more than their own cap so pins are never lost by editing.
