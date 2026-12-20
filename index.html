@@ -37,7 +37,7 @@
 {"@type":"Question","name":"Do I need an account to book a flight review?","acceptedAnswer":{"@type":"Answer","text":"No. You can book as a guest with your name and email. Creating an account is optional; if you create one later with the same email, your booking appears in My bookings."}},
 {"@type":"Question","name":"Are the flight reviewers aligned with Transport Canada?","acceptedAnswer":{"@type":"Answer","text":"Reviewers offering flight reviews must hold the required Transport Canada pilot certificate with a flight reviewer rating for the review type offered and be affiliated with a Transport Canada self-declared training provider. Drone Map Canada is a private marketplace and is not Transport Canada."}},
 {"@type":"Question","name":"How does escrow payment work?","acceptedAnswer":{"@type":"Answer","text":"You pay when you book and the payment is held in escrow. It is released as soon as the reviewer submits the completion details."}},
-{"@type":"Question","name":"What services can I book?","acceptedAnswer":{"@type":"Answer","text":"Depending on the reviewer, services include Advanced Operations flight reviews, Level 1 Complex flight reviews, ROC-A exams, and prep training."}}
+{"@type":"Question","name":"What services can I book?","acceptedAnswer":{"@type":"Answer","text":"Depending on the reviewer, services include Advanced Operations flight reviews, Level 1 Complex flight reviews, ROC-A exams, prep training, and SFOC preparation."}}
 ]}
 ]}
 </script>
@@ -1477,18 +1477,19 @@ let PROVIDERS=[
  {id:"scott-stren",name:"Scott Stren",city:"Toronto",province:"ON",lat:43.653,lng:-79.383,bio:"Toronto-based flight reviewer with 2 years of experience preparing GTA pilots for Advanced and Level 1 Complex operations.",years:2,reviewerSince:2024,verified:true,rating:0,reviews:0,credentials:["Transport Canada Flight Reviewer","Level 1 Complex with Flight Reviewer Rating","ROC-A Examiner"],languages:["English"],availability:[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"}))}
 ];
 const OFFERINGS=[
- {key:"roc-a",title:"ROC-A Exam",category:"Exam",price:45,unit:"flat",durationMin:40,duration:"40 min",desc:"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",includes:["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]},
- {key:"l1-review",title:"Level 1 Complex Flight Review",category:"Flight review",price:450,unit:"flat",durationMin:150,duration:"2.5 hr",desc:"Complete your Level 1 Complex flight review with a Transport Canada flight reviewer, including the required flight exercises and knowledge verification for complex operations.",includes:["Full Level 1 Complex flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
- {key:"l1-prep",title:"Level 1 Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Level 1 Complex flight review: practice exercises, procedures, and a mock review so there are no surprises on the day.",includes:["Practice flight exercises","Procedures and checklist coaching","Mock review with feedback"]},
- {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",price:250,unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
- {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",price:175,unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
+ {key:"roc-a",title:"ROC-A Exam",category:"Exam",unit:"flat",durationMin:40,duration:"40 min",desc:"Sit your Restricted Operator Certificate – Aeronautical (ROC-A) exam with an authorized examiner. Required for pilots operating in controlled airspace with airband radio.",includes:["ROC-A written/oral exam","Examiner-signed documentation","Results submitted for your certificate"]},
+ {key:"l1-review",title:"Level 1 Complex Flight Review",category:"Flight review",unit:"flat",durationMin:150,duration:"2.5 hr",desc:"Complete your Level 1 Complex flight review with a Transport Canada flight reviewer, including the required flight exercises and knowledge verification for complex operations.",includes:["Full Level 1 Complex flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
+ {key:"l1-prep",title:"Level 1 Prep Training",category:"Prep training",unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Level 1 Complex flight review: practice exercises, procedures, and a mock review so there are no surprises on the day.",includes:["Practice flight exercises","Procedures and checklist coaching","Mock review with feedback"]},
+ {key:"adv-review",title:"Advanced Flight Review",category:"Flight review",unit:"flat",durationMin:90,duration:"1.5 hr",desc:"Complete your Advanced Operations flight review with a Transport Canada flight reviewer after passing the Advanced exam.",includes:["Advanced flight review","Required flight exercises","Transport Canada reference documentation","Debrief and next steps"]},
+ {key:"sfoc-prep",title:"SFOC Preparation",category:"Training",unit:"flat",durationMin:60,duration:"1 hr",desc:"Get help preparing your Special Flight Operations Certificate (SFOC) application — planning the operation, safety case, and supporting documents before you submit to Transport Canada.",includes:["SFOC application planning and review","Safety case and risk assessment guidance","Supporting document checklist"]},
+ {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
 const IMG={hero:"/hero-curtis.svg?v=20261215c",login:"/login-curtis.svg?v=20261215c",reviewer:"/signup-curtis.svg?v=20261215c"};
+/* No seed/auto services: SERVICES only ever holds real provider-added
+   rows from the DB catalogue (or the owner's own rows). A new profile
+   starts with zero services and no prices until the provider adds
+   their own in Studio. */
 let SERVICES=[];
-PROVIDERS.forEach(p=>OFFERINGS.forEach(o=>{
-  const dur=(p.id==="scott-stren"&&o.key==="adv-review")?"2 hr":o.duration;
-  SERVICES.push({id:p.id+"-"+o.key,providerId:p.id,...o,duration:dur,city:p.city,province:p.province,lat:p.lat,lng:p.lng,img:p.city==="Kelowna"?IMG.kelowna:IMG.toronto,rating:0,reviews:0,verified:p.verified,available:true});
-}));
 
 /* ---------- Local state ---------- */
 const DB_KEY="dmc_v2";
@@ -1500,7 +1501,7 @@ function initialDB(){
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem(DB_KEY))||initialDB();}catch(e){DB=initialDB();}
-PROVIDERS=DB.providers;SERVICES=DB.services;
+PROVIDERS=DB.providers;SERVICES=(DB.services||[]).filter(x=>!/^(robin-bloch|scott-stren)-/.test(x.id||"")&&!["robin-bloch","scott-stren"].includes(x.providerId));DB.services=SERVICES;
 let MY_PROVIDER=null,MY_SERVICES=null; /* own profile, merged into Studio below */
 function saveDB(){DB.providers=PROVIDERS;DB.services=SERVICES;
   try{const cleanProviders=PROVIDERS.filter(x=>!(MY_PROVIDER&&x.id===MY_PROVIDER.id&&!x.verified)).map(({taxNumber,legalName,invitedEmail,pilotCertificate,...rest})=>rest);
@@ -1619,7 +1620,10 @@ function isFlightReviewBooking(b){const sv=SERVICES.find(x=>x.id===b.serviceId);
    Only checked days are stored, so an unchecked day = not available
    that day. Empty array = no days available. */
 function normalizeAvailability(a){if(!Array.isArray(a))return [];
-  return a.map(x=>({day:+x.day,start:"07:00",end:"19:00"}))
+  const ok=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t||"").slice(0,5));
+  return a.map(x=>{const start=ok(x.start)?String(x.start).slice(0,5):"07:00";
+    const end=ok(x.end)?String(x.end).slice(0,5):"19:00";
+    return {day:+x.day,start,end:end>start?end:"19:00"};})
     .filter(x=>Number.isInteger(x.day)&&x.day>=0&&x.day<=6&&/^\d{2}:\d{2}$/.test(x.start)&&/^\d{2}:\d{2}$/.test(x.end)&&x.end>x.start)
     .sort((x,y)=>x.day-y.day);}
 /* Experience auto-updates yearly from start years. Legacy rows only
@@ -1919,8 +1923,8 @@ const CHECKLIST_STEPS={
   account:{title:"Account created",desc:"You're signed in — your account type is set.",cta:"View account"},
   profile:{title:"Create your reviewer profile",desc:"Name, province, city and your pilot certificate type. Takes about a minute.",cta:"Create profile"},
   certificate:{title:"Add your pilot certificate",desc:"Certificate number + PDF, private — only you and the platform admin can see it. This is what we verify.",cta:"Add certificate"},
-  services:{title:"Add your services & prices",desc:"Only the services you offer, at your own prices — nothing is added automatically.",cta:"Add services"},
-  availability:{title:"Confirm your availability",desc:"Preset Monday–Friday, 7 a.m.–7 p.m. One tap if that works, or change your days.",cta:"Confirm days"},
+  services:{title:"Add your services & prices",desc:"You choose your own prices — add only the services you offer and set the price for each. Nothing is added for you.",cta:"Add services"},
+  availability:{title:"Confirm your availability",desc:"Preset Monday–Friday, 7 a.m.–7 p.m. One tap if that works, or set your own days and start/end times for each day.",cta:"Confirm days"},
   payouts:{title:"Set up payouts (Stripe)",desc:"Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.",cta:"Set up payouts"},
 };
 function onboardingChecklistHTML(){
@@ -2793,10 +2797,10 @@ Object.assign(FR,{
 "Certificate number + PDF, private — only you and the platform admin can see it. This is what we verify.":"Numéro de certificat + PDF, privé — seuls vous et l’administrateur de la plateforme pouvez le voir. C’est ce que nous vérifions.",
 "Add certificate":"Ajouter le certificat",
 "Add your services & prices":"Ajoutez vos services et vos prix",
-"Only the services you offer, at your own prices — nothing is added automatically.":"Seulement les services que vous offrez, à vos propres prix — rien n’est ajouté automatiquement.",
+"You choose your own prices — add only the services you offer and set the price for each. Nothing is added for you.":"Vous choisissez vos propres prix — ajoutez seulement les services que vous offrez et fixez le prix de chacun. Rien n’est ajouté pour vous.",
 "Add services":"Ajouter des services",
 "Confirm your availability":"Confirmez vos disponibilités",
-"Preset Monday–Friday, 7 a.m.–7 p.m. One tap if that works, or change your days.":"Préréglé du lundi au vendredi, de 7 h à 19 h. Un toucher si cela vous convient, ou modifiez vos jours.",
+"Preset Monday–Friday, 7 a.m.–7 p.m. One tap if that works, or set your own days and start/end times for each day.":"Préréglé du lundi au vendredi, de 7 h à 19 h. Un toucher si cela vous convient, ou définissez vos propres jours et heures de début et de fin pour chaque jour.",
 "Confirm days":"Confirmer les jours",
 "These days look good":"Ces jours me conviennent",
 "Change days":"Modifier les jours",
@@ -3632,7 +3636,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20g"});
+      customAttribution:"Build 2026-12-20h"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -3815,6 +3819,9 @@ function serviceRequirements(s){
    "l1-prep":{req:["Training only — this does not replace the Level 1 Complex ground school, exam or flight review",...common],
      bring:["Your questions and any exam/ground-school results so far","Your drone and batteries if flight practice is planned — confirm with your provider"],
      not:["A flight review or certificate","Ground school, exam or Transport Canada fees","Drone rental, unless your provider confirms otherwise"]},
+   "sfoc-prep":{req:["Preparation help only — Transport Canada decides whether an SFOC is issued",...common],
+     bring:["Your operation details, aircraft information, and any draft SFOC documents","Site information and your safety/risk planning so far"],
+     not:["Transport Canada application or issuance fees","An SFOC or any approval — only Transport Canada can issue one","Legal advice"]},
    "adv-prep":{req:["Training only — this does not replace the Advanced exam or flight review",...common],
      bring:["Your questions and any exam result so far","Your drone and batteries if flight practice is planned — confirm with your provider"],
      not:["A flight review or certificate","Exam or Transport Canada fees","Drone rental, unless your provider confirms otherwise"]}
@@ -5125,15 +5132,17 @@ function viewStudio(params){
     <h2 style="margin-top:28px">Payouts</h2>${payoutTable(myPayouts)}`;
   if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords",privateContact:true});
   if(tab==="bookings")body=myBookings.length?[...myBookings].sort((a,b)=>((a.status==="scheduled"?0:1)-(b.status==="scheduled"?0:1))||String(a.date||"").localeCompare(String(b.date||""))).map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
-  if(tab==="services")body=`<p class="sub">Services are never added to your profile automatically — add only the services you offer, at your own prices. Use ↑ and ↓ to reorder your services — this is the order pilots see on your public profile.</p>
+  if(tab==="services")body=`<p class="sub">You choose your own prices — add only the services you offer and set the price for each. Nothing is added for you. Use ↑ and ↓ to reorder your services — this is the order pilots see on your public profile.</p>
     <div class="panel"><h3 style="margin-bottom:8px">ROC-A Examiner</h3>
       <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="svcRoca" style="width:auto;margin-top:3px" ${(p.rocAExaminer||(p.credentials||[]).includes("ROC-A Examiner"))?"checked":""}>
       <span><b>ROC-A Examiner</b> — enable the ROC-A Exam service on my profile and service card<br>
       <span class="fine">Tick this if you are an authorized ROC-A examiner: “ROC-A Examiner” shows on your profile and service card. If you already added the ROC-A Exam service below, ticking activates it; if not, add it below and set your own price. Unticking removes the credential and pauses the ROC-A Exam service.</span></span></label></div>
     <div class="panel"><h3 style="margin-bottom:8px">Add a service</h3>
-      <p class="fine" style="margin-bottom:12px">Choose an offering and enter your own price — no price is filled in for you.</p>
+      <p class="fine" style="margin-bottom:12px">Choose an offering, then set your own price and duration — no price is filled in or suggested for you.</p>
       <div class="form-grid"><div class="field"><label for="svcPreset">Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title} (${o.duration})</option>`).join("")}</select></div>
-      <div class="field"><label for="svcPrice">Your price (CAD)</label><input id="svcPrice" type="number" min="1" step="1" placeholder="Enter your price"></div></div>
+      <div class="field"><label for="svcPrice">Your price (CAD)</label><input id="svcPrice" type="number" min="1" step="1" placeholder="Enter your price"></div>
+      <div class="field"><label for="svcUnit">Price is</label><select id="svcUnit"><option value="flat">Flat rate</option><option value="hour">Per hour</option></select></div>
+      <div class="field"><label for="svcDuration">Duration (minutes)</label><input id="svcDuration" type="number" min="15" step="5" placeholder="e.g. 60"></div></div>
       <div class="row-actions"><button class="btn" id="svcAdd">Add service</button></div></div>
     ${myServices.length?"":`<div class="empty"><h3>No services yet</h3><p>Add your first service above and set your own price. Nothing is added to your profile automatically.</p></div>`}
     ${myServices.map((s,i)=>`<div class="svc-row"><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.category)} · ${esc(s.duration)} · ${s.available?"Active":"Paused"}</span></span><b>${priceLabel(s)}</b>
@@ -5145,9 +5154,9 @@ function viewStudio(params){
   if(tab==="availability"){
     const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const avail=p.availability==null?[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"})):normalizeAvailability(p.availability);
-    body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3><p class="fine" style="margin-bottom:12px">Tick the days you are available. Booking hours are 7:00 a.m. – 7:00 p.m. on ticked days. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.</p>
+    body=`<form class="panel" id="availForm"><h3 style="margin-bottom:8px">Weekly availability</h3><p class="fine" style="margin-bottom:12px">Tick the days you are available and set your own start and end time for each day. Pilots can only book inside the hours you set. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.</p>
     ${days.map((d,i)=>{const a=avail.find(x=>x.day===i);return `<div class="avail-row"><label><input type="checkbox" id="avOn${i}" ${a?"checked":""}> ${d}</label>
-      <input type="time" id="avStart${i}" value="07:00" min="07:00" max="19:00" readonly aria-label="Booking start time"><input type="time" id="avEnd${i}" value="19:00" min="07:00" max="19:00" readonly aria-label="Booking end time"><span></span></div>`;}).join("")}
+      <label class="fine">Start <input type="time" id="avStart${i}" value="${a?a.start:"07:00"}" step="900" aria-label="Start time ${d}"></label><label class="fine">End <input type="time" id="avEnd${i}" value="${a?a.end:"19:00"}" step="900" aria-label="End time ${d}"></label><span></span></div>`;}).join("")}
     <div class="row-actions"><button class="btn" type="submit">Save availability</button>
     <button class="btn btn-ghost" type="button" id="availConfirmBtn">These days look good</button></div></form>`;
   }
@@ -5248,24 +5257,27 @@ function viewStudio(params){
     const o=OFFERINGS.find(x=>x.key===$("#svcPreset").value);
     const price=+$("#svcPrice").value;
     if(!(price>0)){toast("Enter your own price for "+o.title+" — services are added at the price you set.");$("#svcPrice").focus();return;}
+    const durationMin=Math.round(+$("#svcDuration").value);
+    if(!(durationMin>=15)){toast("Enter the duration in minutes for "+o.title+" (at least 15).");$("#svcDuration").focus();return;}
+    const unit=$("#svcUnit").value==="hour"?"hour":"flat";
     const existingSvc=SERVICES.find(x=>x.providerId===p.id&&x.offeringKey===o.key);
     if(existingSvc&&existingSvc.available)
       return toast("You already offer "+o.title+". Pause or delete the existing one first.");
     if(SB_LIVE){
       add.disabled=true;add.textContent="Adding…";
-      const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session"};
+      const typeMap={"roc-a":"roc_a_exam","l1-review":"flight_review","l1-prep":"prep_session","adv-review":"flight_review","adv-prep":"prep_session","sfoc-prep":"training"};
       /* services has no display_name column (that's provider_profiles) —
          asking PostgREST to return it failed the whole insert. Return the
          real service columns mapServiceRow needs. A paused copy of the
          same offering is reactivated at the entered price, not duplicated. */
       const svcCols="id,provider_id,provider_user_id,provider_name,title,description,includes,service_type,offering_key,price_cents,price_unit,duration_min,is_active,province,city,lat,lng,image_url,sort_order,rating,review_count";
       const {data,error}=existingSvc
-        ? await sb.from("services").update({price_cents:Math.round(price*100),
-            is_active:!!p.verified}).eq("id",existingSvc.id).select(svcCols).single()
+        ? await sb.from("services").update({price_cents:Math.round(price*100),price_unit:unit,duration_min:durationMin,
+            title:o.title,description:o.desc,includes:o.includes,is_active:!!p.verified}).eq("id",existingSvc.id).select(svcCols).single()
         : await sb.from("services").insert({
             provider_id:p.id,provider_user_id:p.userId||currentUser().id,provider_name:p.name,
             title:o.title,description:o.desc,includes:o.includes,service_type:typeMap[o.key],
-            offering_key:o.key,price_cents:Math.round(price*100),price_unit:o.unit,duration_min:o.durationMin,
+            offering_key:o.key,price_cents:Math.round(price*100),price_unit:unit,duration_min:durationMin,
             is_active:!!p.verified,province:p.province,city:p.city,lat:p.lat,lng:p.lng}).select(svcCols).single();
       if(error){add.disabled=false;add.textContent="Add service";
         return toast("Service couldn't be added: "+error.message);}
@@ -5273,9 +5285,9 @@ function viewStudio(params){
       if(existingSvc)Object.assign(existingSvc,mapServiceRow(data,byId));
       else SERVICES.push(mapServiceRow(data,byId));
     }else if(existingSvc){
-      existingSvc.price=price;existingSvc.priceCents=Math.round(price*100);existingSvc.available=true;
+      existingSvc.price=price;existingSvc.priceCents=Math.round(price*100);existingSvc.unit=unit;existingSvc.durationMin=durationMin;existingSvc.duration=fmtDuration(durationMin);existingSvc.available=true;
     }else{
-      SERVICES.push({id:p.id+"-"+o.key+"-"+uid(),providerId:p.id,offeringKey:o.key,...o,price,city:p.city,province:p.province,lat:p.lat,lng:p.lng,rating:0,reviews:0,verified:p.verified,available:true});
+      SERVICES.push({id:p.id+"-"+o.key+"-"+uid(),providerId:p.id,offeringKey:o.key,...o,price,unit,durationMin,duration:fmtDuration(durationMin),city:p.city,province:p.province,lat:p.lat,lng:p.lng,rating:0,reviews:0,verified:p.verified,available:true});
     }
     if(o.key==="roc-a"&&!p.rocAExaminer){p.rocAExaminer=true;
       if(!(p.credentials||[]).includes("ROC-A Examiner"))p.credentials=[...(p.credentials||[]),"ROC-A Examiner"];
@@ -5304,15 +5316,18 @@ function viewStudio(params){
       modal(`<h3>Edit price</h3><p class="fine" style="margin:8px 0 14px">${esc(s.title)} — pilots see this price before booking.</p>
       <div class="field"><label for="svcPriceEdit">Price (CAD${s.unit==="hourly"?" per hour":""})</label>
       <input id="svcPriceEdit" type="number" min="1" step="1" value="${s.price}"></div>
+      <div class="field"><label for="svcDurationEdit">Duration (minutes)</label>
+      <input id="svcDurationEdit" type="number" min="15" step="5" value="${s.durationMin||60}"></div>
       <div class="row-actions"><button type="button" class="btn" id="svcPriceSave">Save price</button>
       <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
       $("#svcPriceSave").addEventListener("click",async()=>{
-        const v=+$("#svcPriceEdit").value;
+        const v=+$("#svcPriceEdit").value,dur=Math.round(+$("#svcDurationEdit").value);
         if(!(v>0))return toast("Enter a price above $0.");
+        if(!(dur>=15))return toast("Enter a duration of at least 15 minutes.");
         if(SB_LIVE){const {error}=await sb.from("services")
-          .update({price_cents:Math.round(v*100)}).eq("id",s.id);
+          .update({price_cents:Math.round(v*100),duration_min:dur}).eq("id",s.id);
           if(error)return toast("Price couldn't be saved: "+error.message);}
-        s.price=v;s.priceCents=Math.round(v*100);saveDB();closeModal();
+        s.price=v;s.priceCents=Math.round(v*100);s.durationMin=dur;s.duration=fmtDuration(dur);saveDB();closeModal();
         toast("Price updated.");render();});
       return;}
     if(btn.dataset.svc==="toggle"){
@@ -5342,7 +5357,7 @@ function viewStudio(params){
     p.availability=chosen;saveDB();
     if(SB_LIVE&&chosen.length){MY_ONBOARDING=null;
       sbApi("/api/claim-provider",{action:"confirm_availability"}).catch(()=>{});}
-    toast(chosen.length?"Availability saved — only your ticked days are bookable."
+    toast(chosen.length?"Availability saved — pilots can book only on your ticked days, inside the hours you set."
       :"Availability saved — no days ticked, so you are not bookable.");render();});
   const photoInput=$("#pfPhoto");
   if(photoInput)photoInput.addEventListener("change",async()=>{
@@ -5476,6 +5491,20 @@ Object.assign(FR,{
 "Choose an offering and enter your own price — no price is filled in for you.":"Choisissez un service et entrez votre propre prix — aucun prix n’est rempli pour vous.",
 "Add your first service above and set your own price. Nothing is added to your profile automatically.":"Ajoutez votre premier service ci-dessus et fixez votre propre prix. Rien n’est ajouté automatiquement à votre profil.",
 "Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live. No services are added for you — after creating your profile, add the services you offer and set your own prices in Studio → Services.":"Créez votre profil d’évaluateur. Il commence non vérifié; l’équipe de la plateforme vérifie vos titres avant la mise en ligne. Aucun service n’est ajouté pour vous — après la création de votre profil, ajoutez les services que vous offrez et fixez vos propres prix dans Studio → Services."});
+Object.assign(FR,{
+"You choose your own prices — add only the services you offer and set the price for each. Nothing is added for you.":"Vous choisissez vos propres prix — ajoutez seulement les services que vous offrez et fixez le prix de chacun. Rien n’est ajouté pour vous.",
+"Choose an offering, then set your own price and duration — no price is filled in or suggested for you.":"Choisissez un service, puis fixez votre propre prix et votre durée — aucun prix n’est rempli ni suggéré pour vous.",
+"Price is":"Le prix est","Flat rate":"Tarif fixe","Per hour":"Par heure","Duration (minutes)":"Durée (minutes)",
+"SFOC Preparation":"Préparation au COAS","Training":"Formation",
+"Get help preparing your Special Flight Operations Certificate (SFOC) application — planning the operation, safety case, and supporting documents before you submit to Transport Canada.":"Obtenez de l’aide pour préparer votre demande de certificat d’opérations aériennes spécialisées (COAS) — planification de l’opération, dossier de sécurité et documents à l’appui avant l’envoi à Transports Canada.",
+"SFOC application planning and review":"Planification et révision de la demande de COAS",
+"Safety case and risk assessment guidance":"Conseils sur le dossier de sécurité et l’évaluation des risques",
+"Supporting document checklist":"Liste de documents à l’appui",
+"Weekly availability":"Disponibilités hebdomadaires",
+"Tick the days you are available and set your own start and end time for each day. Pilots can only book inside the hours you set. Days left unticked are not bookable. Your choices are saved to your profile and stay set when you come back.":"Cochez les jours où vous êtes disponible et définissez vos propres heures de début et de fin pour chaque jour. Les pilotes peuvent seulement réserver dans les heures que vous définissez. Les jours non cochés ne sont pas réservables. Vos choix sont enregistrés dans votre profil et restent en place à votre retour.",
+"Start":"Début","End":"Fin","Save availability":"Enregistrer les disponibilités","These days look good":"Ces jours me conviennent",
+"End time must be after start time on every ticked day.":"L’heure de fin doit être après l’heure de début pour chaque jour coché.",
+"Availability saved — pilots can book only on your ticked days, inside the hours you set.":"Disponibilités enregistrées — les pilotes peuvent réserver seulement les jours cochés, dans les heures que vous avez définies."});
 function inviteFormHTML(scopeProv){
   return `<form class="panel" id="inviteForm" style="max-width:640px">
       <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>

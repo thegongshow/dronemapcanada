@@ -73,10 +73,9 @@ export default async function handler(req, res) {
       [service] = await db(
         `services?id=eq.${encodeURIComponent(service_id)}&is_active=eq.true&select=*`
       );
-    } catch (e) { console.warn("service lookup failed, trying seed catalogue", e.message); }
-    // Seed catalogue fallback: until providers/services are seeded in the DB,
-    // the front end lists these slug-id services (Robin Bloch / Scott Stren).
-    if (!service) service = SEED_SERVICES[service_id] || null;
+    } catch (e) { console.warn("service lookup failed", e.message); }
+    // No seed/auto services: only a real provider-added DB service,
+    // at the provider's own price, can be booked.
     if (!service) return res.status(404).json({ error: "service_not_found" });
 
     // Resolve the reviewer's account from their provider profile.
@@ -132,7 +131,7 @@ export default async function handler(req, res) {
     const toMin = (t) => { const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + m; };
     const startMin = toMin(scheduled_time);
     const endMin = startMin + (service.duration_min || 60);
-    const conflicts = service.seed ? [] : await db(
+    const conflicts = await db(
       `bookings?provider_id=eq.${service.provider_id}` +
         `&scheduled_date=eq.${scheduled_date}` +
         `&status=in.(pending_payment,scheduled)&select=id,created_at,status,scheduled_time,duration_min`
@@ -148,23 +147,25 @@ export default async function handler(req, res) {
     // Taxes: provider opt-in with a tax number; rates stored per provider.
     let prov = null;
     try {
-      if (service.seed) throw new Error("seed service: no tax profile");
       [prov] = await db(
         `provider_profiles?id=eq.${service.provider_id}` +
           `&select=display_name,city,province,legal_name,charge_taxes,tax_number,tax_rates,availability,verified,suspended`
       );
     } catch { /* tax migration not run yet: charge no tax */ }
     // Availability is a hard rule: only days the reviewer ticked in
-    // Studio are bookable, and booking hours are 7:00 a.m.-7:00 p.m.
-    // An unticked day, a session outside 7-7, or no days set = not
-    // available. Stored legacy hours are ignored.
+    // Studio are bookable, inside that day's own start/end times
+    // (legacy rows without valid hours fall back to 7:00-19:00).
     if (prov && (prov.suspended || prov.verified === false))
       return res.status(409).json({ error: "provider_unavailable",
         message: "This reviewer is not accepting bookings right now." });
     if (prov && Array.isArray(prov.availability)) {
       const weekday = new Date(scheduled_date + "T12:00:00Z").getUTCDay();
       const slot = prov.availability.find((a) => Number(a.day) === weekday);
-      if (!slot || startMin < 7 * 60 || endMin > 19 * 60)
+      const okT = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t||"").slice(0,5));
+      const dayStart = slot && okT(slot.start) ? toMin(slot.start) : 7 * 60;
+      const dayEnd = slot && okT(slot.end) && toMin(slot.end) > dayStart
+        ? toMin(slot.end) : 19 * 60;
+      if (!slot || startMin < dayStart || endMin > dayEnd)
         return res.status(409).json({ error: "provider_unavailable",
           message: "This reviewer is not available at that day/time." });
     }
@@ -377,24 +378,3 @@ function serviceSlug(service){
     .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
   return slug||encodeURIComponent(service.id);
 }
-
-// Mirrors the front-end seed catalogue in index.html (prices in cents).
-const SEED_PROVIDERS = {
-  "robin-bloch": { provider_name: "Robin Bloch", city: "Kelowna", province: "BC" },
-  "scott-stren": { provider_name: "Scott Stren", city: "Toronto", province: "ON" },
-};
-const SEED_OFFERINGS = {
-  "roc-a": { title: "ROC-A Exam", price_cents: 4500, duration_min: 40 },
-  "l1-review": { title: "Level 1 Complex Flight Review", price_cents: 45000, duration_min: 150 },
-  "l1-prep": { title: "Level 1 Prep Training", price_cents: 17500, duration_min: 60 },
-  "adv-review": { title: "Advanced Flight Review", price_cents: 25000, duration_min: 90 },
-  "adv-prep": { title: "Advanced Prep Training", price_cents: 17500, duration_min: 60 },
-};
-const SEED_SERVICES = {};
-for (const [pid, prov] of Object.entries(SEED_PROVIDERS))
-  for (const [key, off] of Object.entries(SEED_OFFERINGS)) {
-    const id = `${pid}-${key}`;
-    SEED_SERVICES[id] = { id, seed: true, provider_id: null, provider_user_id: null,
-      ...prov, ...off,
-      duration_min: pid === "scott-stren" && key === "adv-review" ? 120 : off.duration_min };
-  }
