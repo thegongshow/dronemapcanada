@@ -13,7 +13,7 @@
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, welcomeProviderEmail } from "./_email.js";
 import { emailPayoutSetup, refreshOnboardingStatus, fetchConnectStatus } from "./_connect.js";
-import { myBookings, adminClearBookings, adminReassignBooking } from "./_bookings.js";
+import { myBookings, adminClearBookings, adminReassignBooking, adminResolveDispute } from "./_bookings.js";
 import { deleteAccount, adminRemoveAccount, adminRemoveInvite } from "./_account.js";
 import { submitReview, submitReviewByLink, listReviews, deleteReview } from "./_reviews.js";
 import { listSchools, adminSchoolSave, adminSchoolDelete,
@@ -1032,6 +1032,7 @@ export default async function handler(req, res) {
   }
   if (req.body?.action === "admin_clear_bookings") return adminClearBookings(req, res);
   if (req.body?.action === "admin_reassign_booking") return adminReassignBooking(req, res);
+  if (req.body?.action === "admin_resolve_dispute") return adminResolveDispute(req, res);
   if (req.body?.action === "admin_remove_account" ||
       req.body?.action === "admin_remove_invite") {
     try {

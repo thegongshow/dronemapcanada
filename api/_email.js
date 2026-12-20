@@ -738,6 +738,38 @@ export function disputeCandidateEmail({ booking, reason }) {
   return { subject, html, text };
 }
 
+export function disputeResolvedEmail({ booking, resolution, refundCents, note }) {
+  const b = booking;
+  const refunded = resolution === "refund";
+  const subject = refunded
+    ? `Dispute resolved — refund issued: ${b.service_title || "your booking"} / Litige résolu — remboursement émis : ${b.service_title || "votre réservation"}`
+    : `Dispute resolved: ${b.service_title || "your booking"} / Litige résolu : ${b.service_title || "votre réservation"}`;
+  const en = refunded
+    ? `We reviewed the dispute and issued a refund of ${money(refundCents)} to the original payment method through Stripe. Timing depends on Stripe and your financial institution.`
+    : "We reviewed the dispute and resolved it in favour of releasing the booking payment. The booking is no longer disputed.";
+  const fr = refunded
+    ? `Nous avons examiné le litige et émis un remboursement de ${money(refundCents)} vers le mode de paiement original au moyen de Stripe. Le délai dépend de Stripe et de votre institution financière.`
+    : "Nous avons examiné le litige et décidé de libérer le paiement de la réservation. La réservation ne fait plus l'objet d'un litige.";
+  const html = layout("Your dispute has been resolved", `
+    <p>${esc(en)}</p>
+    ${rows([["Service", b.service_title || "—"],["Reviewer", b.provider_name || "—"],
+      ["Scheduled", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
+      ...(refunded ? [["Refund", money(refundCents)]] : []),
+      ...(note ? [["Admin note", note]] : [])])}
+    <p style="color:${MUTED}">Questions? Reply to this email to reach Drone Map Canada support.</p>
+    ${btn("View my bookings", "/bookings")}`,
+  "Votre litige a été résolu", `
+    <p>${esc(fr)}</p>
+    ${rows([["Service", b.service_title || "—"],["Examinateur", b.provider_name || "—"],
+      ["Prévu le", `${b.scheduled_date || ""} ${String(b.scheduled_time || "").slice(0, 5)}`],
+      ...(refunded ? [["Remboursement", money(refundCents)]] : []),
+      ...(note ? [["Note de l'administrateur", note]] : [])])}
+    <p style="color:${MUTED}">Des questions? Répondez à ce courriel pour joindre le soutien de Drone Map Canada.</p>
+    ${btn("Voir mes réservations", "/bookings")}`);
+  const text = `${en} ${note || ""} ${siteUrl()}/bookings\n\n--- Français ---\n${fr} ${note || ""} ${siteUrl()}/bookings`;
+  return { subject, html, text };
+}
+
 export function completionEmail({ booking, value }) {
   const b = booking;
   const subject = `Session completed: ${b.service_title || "your flight review"} / Séance terminée : ${b.service_title || "votre revue de vol"}`;

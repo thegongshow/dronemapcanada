@@ -3899,6 +3899,7 @@ function _frSubstring(t){
   }
   return t.replace(_frSubRe,m=>FR[m]||m);
 }
+Object.assign(FR,{"Resolve dispute":"Résoudre le litige","Resolve this dispute":"Résoudre ce litige","Resolution":"Résolution","Refund candidate (full amount)":"Rembourser le candidat (montant total)","Refund candidate (partial amount)":"Rembourser le candidat (montant partiel)","Release payment / return booking to normal":"Libérer le paiement / rétablir la réservation","Partial refund amount (CAD)":"Montant du remboursement partiel (CAD)","Note to candidate and reviewer (optional)":"Note au candidat et à l'examinateur (facultatif)","Yes, resolve dispute":"Oui, résoudre le litige","Cancel — keep disputed":"Annuler — garder le litige","Resolving…":"Résolution en cours…","Dispute resolved — refund issued through Stripe.":"Litige résolu — remboursement émis au moyen de Stripe.","Dispute resolved — booking returned to normal.":"Litige résolu — réservation rétablie.","Could not resolve dispute.":"Impossible de résoudre le litige.","Enter a partial refund amount.":"Entrez un montant de remboursement partiel."});
 function translateString(v){
   const t=v.trim();if(!t)return v;
   let out=FR[t]||FR[t.replace(/’/g,"'")]||FR[t.replace(/'/g,"’")];
@@ -5771,7 +5772,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ca"});
+      customAttribution:"Build 2026-12-20cb"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7938,7 +7939,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20ca"});
+      customAttribution:"Build 2026-12-20cb"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -8936,7 +8937,7 @@ function viewPlatform(params){
     body=(testBk.length?`<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Test bookings — cleanup list (nothing deleted yet)</h3><p class="fine" style="margin-bottom:8px">${testBk.length} likely test booking${testBk.length===1?"":"s"} (${money(testBk.reduce((a,b)=>a+(b.totalCents||0),0))} total). Review this list, then remove them one by one with Remove below when you are ready — removing a booking does not refund any payment.</p><ul class="fine" style="margin:0;padding-left:18px;line-height:1.7">${testBk.map(b=>`<li>${esc(b.serviceTitle)} · ${esc(b.candidateName||"—")}${b.candidateEmail?` (${esc(b.candidateEmail)})`:""} with ${esc(b.providerName)} · ${esc(b.date)} ${esc(b.time)} · ${money(b.totalCents)} · ${esc(b.status)}</li>`).join("")}</ul></div>`:"")
     +(DB.bookings.length?`<p class="sub">For a scheduled booking, you can submit the completion details on the reviewer's behalf — same required fields, record, and payout trigger as the provider dashboard. Use Reassign to move a booking to a different reviewer if the original provider can't do it — the payment follows the booking to the new reviewer.</p><div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}${b.candidateEmail?`<br><span class="meta">${esc(b.candidateEmail)}</span>`:""}${b.candidatePhone?`<br><span class="meta">${esc(b.candidatePhone)}</span>`:""}${b.notes?`<br><span class="meta">Notes: ${esc(b.notes)}</span>`:""}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}${b.completionResult?`<br><span class="meta">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"} ${b.completionSchoolName?` · ${esc(b.completionSchoolName)}`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}</span>`:""}</td>
-    <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button><button class="btn btn-ghost btn-sm" data-reassign-booking="${b.id}">Reassign</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
+    <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button><button class="btn btn-ghost btn-sm" data-reassign-booking="${b.id}">Reassign</button>`:""}${b.status==="disputed"?`<button class="btn btn-sm" data-resolve-dispute="${b.id}">Resolve dispute</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
     :`<div class="empty"><h3>No bookings yet</h3><p>All bookings across Canada will appear here.</p></div>`);}
   if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true});
   if(tab==="payouts"){
@@ -9305,6 +9306,47 @@ function viewPlatform(params){
         closeModal(true);toast("Booking reassigned to "+np.name+" — payment follows, emails sent.");render();
       }catch(err){yes.disabled=false;yes.textContent="Yes, reassign booking";
         toast(err.message||"Could not reassign booking.");}
+    });}));
+
+  document.querySelectorAll("[data-resolve-dispute]").forEach(btn=>btn.addEventListener("click",()=>{
+    const bk=DB.bookings.find(x=>x.id===btn.dataset.resolveDispute);if(!bk)return;
+    modal(`<h3>Resolve this dispute</h3>
+      <p class="body" style="margin:10px 0 4px"><b>${esc(bk.serviceTitle)}</b> for <b>${esc(bk.candidateName)}</b> with <b>${esc(bk.providerName)}</b> (${money(bk.totalCents)}).${bk.disputeReason?` Reason: ${esc(bk.disputeReason)}`:""}</p>
+      <div class="field" style="margin-top:12px"><label for="disputeResolution">Resolution</label>
+      <select id="disputeResolution">
+        <option value="refund">Refund candidate (full amount)</option>
+        <option value="refund_partial">Refund candidate (partial amount)</option>
+        <option value="release">Release payment / return booking to normal</option>
+      </select></div>
+      <div class="field" id="disputeRefundAmtWrap" style="display:none"><label for="disputeRefundAmt">Partial refund amount (CAD)</label>
+      <input id="disputeRefundAmt" type="number" min="0.01" step="0.01" placeholder="e.g. 25.00"></div>
+      <div class="field"><label for="disputeNote">Note to candidate and reviewer (optional)</label>
+      <input id="disputeNote" type="text" placeholder="e.g. Session did not take place"></div>
+      <p class="fine">A full refund reverses any payout transfers already sent, then refunds the original payment method through Stripe. A partial refund after payout release must be handled manually in Stripe. Releasing returns a completed booking to completed and retries payout release.</p>
+      <div class="row-actions"><button class="btn" id="disputeResolveYes">Yes, resolve dispute</button>
+      <button class="btn btn-ghost" id="disputeResolveNo">Cancel — keep disputed</button></div>`);
+    const sel=$("#disputeResolution");
+    sel.addEventListener("change",()=>{$("#disputeRefundAmtWrap").style.display=sel.value==="refund_partial"?"":"none";});
+    $("#disputeResolveNo").addEventListener("click",()=>closeModal());
+    $("#disputeResolveYes").addEventListener("click",async()=>{
+      const yes=$("#disputeResolveYes");yes.disabled=true;yes.textContent="Resolving…";
+      try{
+        if(!SB_LIVE)throw new Error("Dispute resolution needs the live site.");
+        const payload={action:"admin_resolve_dispute",booking_id:bk.id,
+          resolution:sel.value==="release"?"release":"refund",
+          note:$("#disputeNote").value.trim()};
+        if(sel.value==="refund_partial"){
+          const amt=Math.round(parseFloat($("#disputeRefundAmt").value)*100);
+          if(!amt||amt<=0)throw new Error("Enter a partial refund amount.");
+          payload.refund_cents=amt;
+        }
+        const res=await sbApi("/api/claim-provider",payload);
+        try{await sbLoadUserData();}catch(e){console.warn(e);}
+        closeModal(true);
+        toast(res.resolution==="refund"?"Dispute resolved — refund issued through Stripe.":"Dispute resolved — booking returned to normal.",6000);
+        render();
+      }catch(err){yes.disabled=false;yes.textContent="Yes, resolve dispute";
+        toast(err.message||"Could not resolve dispute.",7000);}
     });}));
   document.querySelectorAll("[data-del-booking]").forEach(btn=>btn.addEventListener("click",async()=>{
     const bk=DB.bookings.find(x=>x.id===btn.dataset.delBooking);

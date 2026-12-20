@@ -14,8 +14,9 @@
 // on provider_user_id being populated; either drifting makes a real
 // booking invisible to the reviewer/province desk. No admin has to
 // "assign" a booking — it routes automatically by provider + province.
-import { configured, notConfigured, db, requireUser } from "./_lib.js";
-import { sendEmail, bookingReassignedEmail } from "./_email.js";
+import { configured, notConfigured, db, requireUser, stripe, isPlatformAdminEmail } from "./_lib.js";
+import { sendEmail, bookingReassignedEmail, disputeResolvedEmail } from "./_email.js";
+import { releaseOne } from "./_release.js";
 import { logAudit } from "./_audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -316,5 +317,148 @@ export async function adminReassignBooking(req, res) {
     console.error(e);
     return res.status(500).json({ error: "reassign_failed",
       message: "The booking could not be reassigned — please try again." });
+  }
+}
+
+
+// Platform-admin dispute resolution. Routed via POST
+// /api/claim-provider {action:"admin_resolve_dispute", booking_id,
+// resolution:"release"|"refund", refund_cents?, note?}.
+//  - release: completed bookings return to completed and payout release
+//    is retried; not-yet-completed bookings return to scheduled.
+//  - refund: full or partial Stripe refund to the original payment
+//    method. If payout transfers already went out, a FULL refund first
+//    reverses those transfers; a partial refund after release is
+//    refused (manual Stripe handling) rather than guessing a split.
+// Idempotency keys make a retried admin click safe. Audit-logged and
+// candidate + reviewer emailed. Booking/payout status writes degrade
+// to the pre-migration constraint values if the dispute-resolution
+// migration has not run yet.
+export async function adminResolveDispute(req, res) {
+  if (!configured()) return notConfigured(res);
+  if (req.method !== "POST") return res.status(405).json({ error: "method" });
+  const user = await requireUser(req);
+  if (!user?.id) return res.status(401).json({ error: "sign_in_required" });
+  try {
+    const [profile] = await db(`profiles?id=eq.${user.id}&select=role`);
+    if (profile?.role !== "platform_admin" && !isPlatformAdminEmail(user.email))
+      return res.status(403).json({ error: "platform_admin_only" });
+    const bookingId = String(req.body?.booking_id || "");
+    const resolution = String(req.body?.resolution || "");
+    const note = String(req.body?.note || "").trim().slice(0, 500);
+    if (!UUID.test(bookingId) || !["release", "refund"].includes(resolution))
+      return res.status(400).json({ error: "bad_resolution" });
+    const [booking] = await db(`bookings?id=eq.${bookingId}&select=*`);
+    if (!booking) return res.status(404).json({ error: "booking_not_found" });
+    if (booking.status !== "disputed")
+      return res.status(400).json({ error: "not_disputed",
+        message: `This booking is ${booking.status}, not disputed.` });
+    const [payout] = await db(`payouts?booking_id=eq.${bookingId}&select=*`)
+      .catch(() => []);
+    const now = new Date().toISOString();
+    let refund = null, release = null;
+
+    if (resolution === "refund") {
+      const total = Number(booking.total_cents || 0);
+      const refundCents = req.body?.refund_cents == null
+        ? total : Math.round(Number(req.body.refund_cents));
+      if (!total || !Number.isFinite(refundCents) ||
+          refundCents <= 0 || refundCents > total)
+        return res.status(400).json({ error: "bad_refund_amount",
+          message: "Refund must be between $0.01 and the booking total." });
+      if (!booking.stripe_payment_intent_id)
+        return res.status(400).json({ error: "no_payment_intent",
+          message: "No Stripe payment is recorded for this booking, so it cannot be refunded here. Check Stripe manually." });
+      const transfers = [
+        ["provider", payout?.provider_transfer_id || payout?.stripe_transfer_id,
+          payout?.provider_cents],
+        ["province", payout?.admin_transfer_id, payout?.admin_cents],
+      ].filter(([, id]) => id);
+      if (transfers.length && refundCents < total)
+        return res.status(400).json({ error: "partial_after_release",
+          message: "Payout transfers already went out, so a partial refund needs manual handling in Stripe. A full refund here reverses the transfers first." });
+      // Reverse released transfers before refunding the charge, so the
+      // platform is not left funding both sides. A failed reversal
+      // stops the refund with the real Stripe error.
+      for (const [share, transferId, cents] of transfers) {
+        await stripe(`transfers/${encodeURIComponent(transferId)}/reversals`,
+          { ...(cents > 0 ? { amount: cents } : {}),
+            metadata: { booking_id: bookingId, share, reason: "dispute_refund" } },
+          { idempotencyKey: `dispute_${bookingId}_reverse_${share}` });
+      }
+      refund = await stripe("refunds",
+        { payment_intent: booking.stripe_payment_intent_id,
+          amount: refundCents,
+          reason: "requested_by_customer",
+          metadata: { booking_id: bookingId, resolution: "dispute_refund" } },
+        { idempotencyKey: `dispute_${bookingId}_refund_${refundCents}` });
+      const full = refundCents >= total;
+      for (const body of [
+        { status: full ? "cancelled" : "completed",
+          dispute_resolved_at: now, dispute_resolution: "refund",
+          dispute_refund_cents: refundCents, stripe_refund_id: refund.id },
+        { status: full ? "cancelled" : "completed" },
+      ]) {
+        try {
+          await db(`bookings?id=eq.${bookingId}&status=eq.disputed`,
+            { method: "PATCH", body }); break;
+        } catch (e) { console.warn("dispute refund booking patch fallback:", e.message); }
+      }
+      if (payout?.id && full) {
+        for (const body of [{ status: "refunded" }, { status: "failed" }]) {
+          try {
+            await db(`payouts?id=eq.${payout.id}`, { method: "PATCH", body });
+            break;
+          } catch (e) { console.warn("dispute refund payout patch fallback:", e.message); }
+        }
+      }
+      booking.status = full ? "cancelled" : "completed";
+      await logAudit({ user, province: booking.province,
+        action: "resolve_dispute_refund", target: bookingId,
+        details: `${refundCents} cents refunded${transfers.length ? ", transfers reversed" : ""}${note ? " — " + note : ""}` });
+      var refundCentsOut = refundCents;
+    } else {
+      const completed = Boolean(booking.completion_date &&
+        booking.completion_result);
+      const next = completed ? "completed" : "scheduled";
+      for (const body of [
+        { status: next, dispute_resolved_at: now,
+          dispute_resolution: "release" },
+        { status: next },
+      ]) {
+        try {
+          await db(`bookings?id=eq.${bookingId}&status=eq.disputed`,
+            { method: "PATCH", body }); break;
+        } catch (e) { console.warn("dispute release booking patch fallback:", e.message); }
+      }
+      booking.status = next;
+      if (completed && payout?.id) release = await releaseOne(payout, user.id);
+      await logAudit({ user, province: booking.province,
+        action: "resolve_dispute_release", target: bookingId,
+        details: `returned to ${next}${note ? " — " + note : ""}` });
+    }
+
+    const notice = disputeResolvedEmail({ booking, resolution,
+      refundCents: typeof refundCentsOut !== "undefined" ? refundCentsOut : 0,
+      note });
+    if (booking.candidate_email)
+      await sendEmail({ to: booking.candidate_email, ...notice })
+        .catch((e) => console.warn("dispute resolved candidate email skipped:", e.message));
+    try {
+      const providerEmail = booking.provider_user_id
+        ? (await db(`profiles?id=eq.${booking.provider_user_id}&select=email`))[0]?.email
+        : null;
+      if (providerEmail) await sendEmail({ to: providerEmail, ...notice });
+    } catch (e) { console.warn("dispute resolved provider email skipped:", e.message); }
+
+    return res.status(200).json({ ok: true, booking_id: bookingId,
+      resolution, status: booking.status,
+      refund_id: refund?.id || null,
+      refund_cents: typeof refundCentsOut !== "undefined" ? refundCentsOut : null,
+      payout_release: release });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: "resolve_dispute_failed",
+      message: `The dispute could not be resolved: ${e.message}` });
   }
 }
