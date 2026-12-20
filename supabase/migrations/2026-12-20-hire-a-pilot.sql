@@ -2,7 +2,7 @@
 -- Pilot profiles are separate from reviewer provider_profiles: an
 -- account may hold either or both. Request-quote inquiries only;
 -- no payments are taken for pilot work in this phase.
--- Run once in Supabase SQL editor. Expected: 6 rows, ok = true.
+-- Run once in Supabase SQL editor. Expected: 7 rows, ok = true. Safe to rerun (az grant fix).
 
 create table if not exists public.pilot_profiles (
   id uuid primary key default gen_random_uuid(),
@@ -100,6 +100,8 @@ alter table public.pilot_inquiries enable row level security;
 revoke all on public.pilot_profiles from anon, authenticated;
 revoke all on public.pilot_services from anon, authenticated;
 revoke all on public.pilot_inquiries from anon, authenticated;
+grant all on public.pilot_profiles, public.pilot_services, public.pilot_inquiries to service_role;
+notify pgrst, 'reload schema';
 
 select 'pilot_profiles_table' as check_name,
   to_regclass('public.pilot_profiles') is not null as ok
@@ -116,6 +118,7 @@ union all select 'pilot_rls_enabled',
     where oid in ('public.pilot_profiles'::regclass,
                   'public.pilot_services'::regclass,
                   'public.pilot_inquiries'::regclass))
+union all select 'pilot_service_role_grant', has_table_privilege('service_role','public.pilot_profiles','select') and has_table_privilege('service_role','public.pilot_services','select') and has_table_privilege('service_role','public.pilot_inquiries','select')
 union all select 'pilot_indexes',
   (select count(*) >= 5 from pg_indexes
     where schemaname = 'public' and indexname like 'pilot_%_idx');

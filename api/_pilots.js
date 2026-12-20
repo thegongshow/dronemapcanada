@@ -16,7 +16,7 @@ export const PILOT_CATEGORIES = [
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 const clean = (v, n) => String(v ?? "").trim().slice(0, n);
 const isMissingTable = (e) =>
-  /pilot_(profiles|services|inquiries)|relation .* does not exist|42P01|PGRST205/i
+  /relation .* does not exist|42P01|PGRST205|Could not find the table/i
     .test(e?.message || "");
 const installing = (res) => res.status(503).json({
   error: "migration_pending", installing: true,
