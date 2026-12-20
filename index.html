@@ -3780,7 +3780,13 @@ window.addEventListener("popstate",()=>{
   _preserveScrollY=_backendScroll[url]||0;render();});
 let map=null,_preserveScrollY=null,_userMarker=null,_scrollToTraining=false;
 let _mapMarkers=[],_mapTooltipEl=null,_mapToggleEl=null,_mapGen=0,
-    _mapUserMoved=false,_mapBaseMode="satellite",_mapLabelOriginals={},
+    _mapUserMoved=false,
+    /* Street map is the default (Robin, 2026-12-20); a visitor's own
+       Satellite/Street toggle choice is remembered in localStorage. */
+    _mapBaseMode=(function(){try{
+      return localStorage.getItem("dmc-map-base")==="satellite"
+        ?"satellite":"street";}catch(e){return "street";}})(),
+    _mapLabelOriginals={},
     _mapLoaded=false,_mapFailed=false,_mapRetryUsed=false,_mapInitArgs=null;
 /* Backend pages (Admin panel, Province desk, My Dashboard, My bookings, Account,
    onboarding) must never jump back to the top on re-render: actions, tab
@@ -4294,9 +4300,13 @@ function mapFraming(width,height){
 }
 function syncMapToggle(){
   if(!_mapToggleEl)return;
+  _mapToggleEl.setAttribute("aria-label",
+    LANG==="fr"?"Style de carte":"Map style");
   _mapToggleEl.querySelectorAll("button[data-layer]").forEach(b=>{
     const on=b.dataset.layer===_mapBaseMode;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on);
+    b.textContent=b.dataset.layer==="street"
+      ?(LANG==="fr"?"Plan":"Street"):"Satellite";
   });
 }
 function createMapToggleControl(){
@@ -4305,7 +4315,7 @@ function createMapToggleControl(){
       const d=document.createElement("div");
       d.className="mapboxgl-ctrl map-toggle";
       d.setAttribute("role","group");d.setAttribute("aria-label","Map style");
-      d.innerHTML='<button type="button" data-layer="satellite" aria-pressed="true">Satellite</button><button type="button" data-layer="street" aria-pressed="false">Street</button>';
+      d.innerHTML='<button type="button" data-layer="satellite" aria-pressed="false">Satellite</button><button type="button" data-layer="street" aria-pressed="true">Street</button>';
       ["click","dblclick","wheel","touchstart"].forEach(ev=>
         d.addEventListener(ev,e=>e.stopPropagation()));
       d.querySelectorAll("button[data-layer]").forEach(btn=>
@@ -4313,6 +4323,7 @@ function createMapToggleControl(){
           const mode=btn.dataset.layer==="street"?"street":"satellite";
           if(mode===_mapBaseMode)return;
           _mapBaseMode=mode;syncMapToggle();
+          try{localStorage.setItem("dmc-map-base",mode);}catch(e){}
           /* DOM pins/popups survive setStyle; style.load re-applies
              the French label expressions. No new map load. */
           m.setStyle(MAPBOX_STYLES[mode]);
@@ -4422,7 +4433,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ag"});
+      customAttribution:"Build 2026-12-20ah"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
