@@ -27,6 +27,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/messages",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/hire-a-pilot/:slug",
+      "destination": "/index.html"
+    },
+    {
       "source": "/help",
       "destination": "/index.html"
     },

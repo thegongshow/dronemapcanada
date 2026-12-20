@@ -1,0 +1,385 @@
+// Hire a Pilot marketplace MVP (2026-12-20).
+// Folded into /api/claim-provider as pilot_* actions — Vercel
+// functions are 12/12, so no new endpoint file.
+// Pilot profiles are separate from reviewer provider_profiles; an
+// account may hold either or both. Request-quote only: no payment
+// is taken for pilot work in this phase.
+import { db, siteUrl } from "./_lib.js";
+import { sendEmail } from "./_email.js";
+import { logAudit } from "./_audit.js";
+
+export const PILOT_CATEGORIES = [
+  "real-estate", "thermal", "mapping", "construction", "agriculture",
+  "infrastructure", "search-rescue", "cinematography", "events",
+  "environmental", "other",
+];
+const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
+const clean = (v, n) => String(v ?? "").trim().slice(0, n);
+const isMissingTable = (e) =>
+  /pilot_(profiles|services|inquiries)|relation .* does not exist|42P01|PGRST205/i
+    .test(e?.message || "");
+const installing = (res) => res.status(503).json({
+  error: "migration_pending", installing: true,
+  message: "Hire a Pilot is being installed — please try again shortly.",
+});
+const escH = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slugify = (s) => clean(s, 80).toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "pilot";
+
+function publicPilot(p, services) {
+  return {
+    id: p.id, slug: p.slug, name: p.display_name,
+    businessName: p.business_name || "", city: p.city,
+    province: p.province, lat: p.lat, lng: p.lng,
+    bio: p.bio || "", photoUrl: p.photo_url || "",
+    credentials: p.credentials || "",
+    insuranceStatus: p.insurance_status || "",
+    experienceYears: p.experience_years,
+    aircraft: p.aircraft || "",
+    languages: Array.isArray(p.languages) ? p.languages : ["English"],
+    availabilityNote: p.availability_note || "",
+    serviceAreas: Array.isArray(p.service_areas) ? p.service_areas : [],
+    verified: !!p.verified, suspended: !!p.suspended,
+    acceptInquiries: p.accept_inquiries !== false,
+    services: (services || []).map((s) => ({
+      id: s.id, categoryKey: s.category_key, title: s.title,
+      description: s.description || "",
+      priceCents: s.price_cents, priceUnit: s.price_unit,
+      active: s.is_active !== false, sortOrder: s.sort_order || 0,
+    })),
+  };
+}
+
+async function loadPilots(rows) {
+  if (!rows?.length) return [];
+  const ids = rows.map((p) => p.id).join(",");
+  const services = await db(
+    `pilot_services?pilot_id=in.(${ids})&select=*&order=sort_order,created_at`);
+  const byPilot = new Map();
+  (services || []).forEach((s) => {
+    if (!byPilot.has(s.pilot_id)) byPilot.set(s.pilot_id, []);
+    byPilot.get(s.pilot_id).push(s);
+  });
+  return rows.map((p) => publicPilot(p, byPilot.get(p.id)));
+}
+
+export async function pilotPublic(req, res) {
+  try {
+    const slug = clean(req.body?.slug, 100);
+    const rows = slug
+      ? await db(`pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=*`)
+      : await db("pilot_profiles?verified=eq.true&suspended=eq.false&select=*&order=display_name");
+    const visible = (rows || []).filter((p) => p.verified && !p.suspended);
+    return res.status(200).json({ pilots: await loadPilots(visible) });
+  } catch (e) {
+    if (isMissingTable(e))
+      return res.status(200).json({ pilots: [], installing: true });
+    console.error("pilot public failed", e);
+    return res.status(500).json({ error: "pilot_failed" });
+  }
+}
+
+async function scopeOf(user) {
+  const [me] = await db(
+    `profiles?id=eq.${user.id}&select=role,email,province_admin_code`);
+  return {
+    me,
+    isAdmin: me?.role === "platform_admin",
+    desk: me?.province_admin_code ||
+      (me?.role === "province_admin" ? null : null),
+  };
+}
+
+async function myPilotRow(userId) {
+  const [row] = await db(`pilot_profiles?user_id=eq.${userId}&select=*`);
+  return row || null;
+}
+
+async function pilotMine(req, res, user) {
+  try {
+    const row = await myPilotRow(user.id);
+    if (!row) return res.status(200).json({ pilot: null, inquiries: [] });
+    const [pilot] = await loadPilots([row]);
+    const inquiries = await db(
+      `pilot_inquiries?pilot_id=eq.${row.id}&select=*&order=created_at.desc&limit=100`);
+    return res.status(200).json({ pilot, inquiries: inquiries || [] });
+  } catch (e) {
+    if (isMissingTable(e)) return installing(res);
+    console.error("pilot mine failed", e);
+    return res.status(500).json({ error: "pilot_failed" });
+  }
+}
+
+async function pilotSave(req, res, user) {
+  const b = req.body || {};
+  const name = clean(b.display_name, 120);
+  const city = clean(b.city, 80);
+  const province = clean(b.province, 2).toUpperCase();
+  if (!name || !city || !PROVINCES.includes(province))
+    return res.status(400).json({ error: "invalid_profile",
+      message: "Enter your display name, city, and province." });
+  const services = (Array.isArray(b.services) ? b.services : []).slice(0, 20)
+    .map((s, i) => ({
+      category_key: PILOT_CATEGORIES.includes(s.category_key)
+        ? s.category_key : "other",
+      title: clean(s.title, 120),
+      description: clean(s.description, 600) || null,
+      price_cents: s.price_unit === "quote" || s.price_cents == null ||
+        s.price_cents === "" ? null
+        : Math.max(0, Math.min(100000000, Math.round(+s.price_cents || 0))),
+      price_unit: ["flat", "hour", "quote"].includes(s.price_unit)
+        ? s.price_unit : "quote",
+      is_active: s.active !== false, sort_order: i,
+    }))
+    .filter((s) => s.title);
+  if (!services.length)
+    return res.status(400).json({ error: "service_required",
+      message: "Add at least one service you offer." });
+  const areas = (Array.isArray(b.service_areas) ? b.service_areas : [])
+    .slice(0, 12).map((a) => ({
+      city: clean(a.city, 80),
+      province: clean(a.province, 2).toUpperCase(),
+    })).filter((a) => a.city && PROVINCES.includes(a.province));
+  try {
+    const existing = await myPilotRow(user.id);
+    let slug = existing?.slug;
+    if (!slug) {
+      const base = slugify(name) + "-" + slugify(city);
+      slug = base;
+      for (let i = 2; i < 50; i++) {
+        const clash = await db(
+          `pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=id`);
+        if (!clash?.length) break;
+        slug = `${base}-${i}`;
+      }
+    }
+    const lat = Number.isFinite(+b.lat) && b.lat !== "" ? +b.lat : null;
+    const lng = Number.isFinite(+b.lng) && b.lng !== "" ? +b.lng : null;
+    const payload = {
+      user_id: user.id, slug, display_name: name,
+      business_name: clean(b.business_name, 160) || null,
+      city, province,
+      lat: lat != null && lat >= 41 && lat <= 84 ? lat : null,
+      lng: lng != null && lng >= -142 && lng <= -52 ? lng : null,
+      bio: clean(b.bio, 3000) || null,
+      photo_url: /^https:\/\//.test(clean(b.photo_url, 500))
+        ? clean(b.photo_url, 500) : null,
+      credentials: clean(b.credentials, 600) || null,
+      insurance_status: clean(b.insurance_status, 200) || null,
+      experience_years: b.experience_years === "" || b.experience_years == null
+        ? null : Math.max(0, Math.min(80, Math.round(+b.experience_years || 0))),
+      aircraft: clean(b.aircraft, 600) || null,
+      languages: (Array.isArray(b.languages) ? b.languages : ["English"])
+        .map((x) => clean(x, 40)).filter(Boolean).slice(0, 6),
+      availability_note: clean(b.availability_note, 600) || null,
+      service_areas: areas,
+      accept_inquiries: b.accept_inquiries !== false,
+      updated_at: new Date().toISOString(),
+    };
+    let row;
+    if (existing) {
+      [row] = await db(`pilot_profiles?id=eq.${existing.id}`, {
+        method: "PATCH", prefer: "return=representation", body: payload });
+    } else {
+      [row] = await db("pilot_profiles", {
+        method: "POST", prefer: "return=representation", body: payload });
+    }
+    await db(`pilot_services?pilot_id=eq.${row.id}`, { method: "DELETE" });
+    await db("pilot_services", { method: "POST",
+      body: services.map((s) => ({ ...s, pilot_id: row.id })) });
+    // Pilot is its own account type: only a plain candidate is
+    // re-typed; reviewer/admin/desk hats are never removed.
+    const { me } = await scopeOf(user);
+    if (me?.role === "candidate")
+      await db(`profiles?id=eq.${user.id}`, {
+        method: "PATCH", body: { role: "pilot" } }).catch(() => {});
+    const [pilot] = await loadPilots([row]);
+    return res.status(200).json({ ok: true, pilot,
+      account_type: me?.role === "candidate" ? "pilot" : me?.role });
+  } catch (e) {
+    if (isMissingTable(e)) return installing(res);
+    console.error("pilot save failed", e);
+    return res.status(500).json({ error: "pilot_save_failed",
+      message: "Your pilot profile couldn't be saved. Please try again." });
+  }
+}
+
+async function pilotInquiry(req, res, user) {
+  const b = req.body || {};
+  if (clean(b.website, 100)) // honeypot
+    return res.status(200).json({ ok: true });
+  const name = clean(b.requester_name, 120);
+  const email = clean(b.requester_email, 200).toLowerCase();
+  const message = clean(b.message, 4000);
+  const slug = clean(b.slug, 100);
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !message || !slug)
+    return res.status(400).json({ error: "invalid_inquiry",
+      message: "Enter your name, a valid email, and a message for the pilot." });
+  try {
+    const [pilot] = await db(
+      `pilot_profiles?slug=eq.${encodeURIComponent(slug)}&select=*`);
+    if (!pilot || !pilot.verified || pilot.suspended ||
+        pilot.accept_inquiries === false)
+      return res.status(404).json({ error: "pilot_unavailable",
+        message: "This pilot isn't accepting inquiries right now." });
+    if (user && pilot.user_id === user.id)
+      return res.status(400).json({ error: "own_profile",
+        message: "This is your own pilot profile." });
+    const since = new Date(Date.now() - 3600e3).toISOString();
+    const recent = await db(
+      `pilot_inquiries?requester_email=eq.${encodeURIComponent(email)}` +
+      `&created_at=gte.${since}&select=id`);
+    if ((recent || []).length >= 5)
+      return res.status(429).json({ error: "rate_limited",
+        message: "Too many inquiries — please wait an hour and try again." });
+    const [row] = await db("pilot_inquiries", {
+      method: "POST", prefer: "return=representation",
+      body: {
+        pilot_id: pilot.id,
+        requester_user_id: user?.id || null,
+        requester_name: name, requester_email: email,
+        requester_phone: clean(b.requester_phone, 40) || null,
+        service_title: clean(b.service_title, 160) || null,
+        category_key: PILOT_CATEGORIES.includes(b.category_key)
+          ? b.category_key : null,
+        location: clean(b.location, 160) || null,
+        preferred_date: /^\d{4}-\d{2}-\d{2}$/.test(b.preferred_date || "")
+          ? b.preferred_date : null,
+        budget: clean(b.budget, 80) || null,
+        message,
+      } });
+    // Notify the pilot (and admin) from hello@; contact details go
+    // only to the pilot/admin, never public.
+    const [owner] = await db(
+      `profiles?id=eq.${pilot.user_id}&select=email,display_name`);
+    const url = `${siteUrl()}/hire-a-pilot/profile`;
+    const subject = `New Hire a Pilot inquiry for ${pilot.display_name}`;
+    const text = `${name} sent you a Hire a Pilot inquiry on Drone Map Canada.\n\n` +
+      `Service: ${row.service_title || "General inquiry"}\n` +
+      `Location: ${row.location || "Not specified"}\n` +
+      `Preferred date: ${row.preferred_date || "Flexible"}\n` +
+      `Budget: ${row.budget || "Not specified"}\n\n${message}\n\n` +
+      `Reply to ${name} at ${email}${row.requester_phone ? " or " + row.requester_phone : ""}, ` +
+      `or view it in your pilot profile: ${url}\n\n` +
+      `--- Français ---\n${name} vous a envoyé une demande Embaucher un pilote sur Drone Map Canada. ` +
+      `Répondez à ${email} ou consultez votre profil de pilote : ${url}`;
+    const html = `<p><b>${escH(name)}</b> sent you a Hire a Pilot inquiry on Drone Map Canada.</p>` +
+      `<p>Service: ${escH(row.service_title || "General inquiry")}<br>` +
+      `Location: ${escH(row.location || "Not specified")}<br>` +
+      `Preferred date: ${row.preferred_date || "Flexible"}<br>` +
+      `Budget: ${escH(row.budget || "Not specified")}</p><p>${escH(message)}</p>` +
+      `<p>Reply to ${escH(name)} at ${escH(email)}, or view it in your pilot profile: ` +
+      `<a href="${url}">${url}</a></p>`;
+    if (owner?.email)
+      await sendEmail({ to: owner.email, subject, text, html }).catch(() => {});
+    await sendEmail({ to: "admin@dronemapcanada.ca",
+      subject: `[Hire a Pilot] ${subject}`, text, html }).catch(() => {});
+    return res.status(200).json({ ok: true, inquiry_id: row.id });
+  } catch (e) {
+    if (isMissingTable(e)) return installing(res);
+    console.error("pilot inquiry failed", e);
+    return res.status(500).json({ error: "inquiry_failed",
+      message: "Your inquiry couldn't be sent. Please try again." });
+  }
+}
+
+async function pilotInquiryStatus(req, res, user) {
+  const id = clean(req.body?.inquiry_id, 40);
+  const status = clean(req.body?.status, 20);
+  if (!/^[0-9a-f-]{36}$/i.test(id) ||
+      !["new", "contacted", "closed"].includes(status))
+    return res.status(400).json({ error: "invalid_status" });
+  try {
+    const mine = await myPilotRow(user.id);
+    const { isAdmin } = await scopeOf(user);
+    const [inq] = await db(`pilot_inquiries?id=eq.${id}&select=*`);
+    if (!inq || (!isAdmin && (!mine || inq.pilot_id !== mine.id)))
+      return res.status(403).json({ error: "pilot_only" });
+    await db(`pilot_inquiries?id=eq.${id}`,
+      { method: "PATCH", body: { status } });
+    return res.status(200).json({ ok: true, status });
+  } catch (e) {
+    if (isMissingTable(e)) return installing(res);
+    return res.status(500).json({ error: "inquiry_failed" });
+  }
+}
+
+async function pilotAdminList(req, res, user) {
+  try {
+    const { isAdmin, desk } = await scopeOf(user);
+    if (!isAdmin && !desk)
+      return res.status(403).json({ error: "admin_only" });
+    const rows = await db("pilot_profiles?select=*&order=created_at.desc");
+    const scoped = isAdmin ? rows : (rows || []).filter((p) =>
+      p.province === desk ||
+      (Array.isArray(p.service_areas) &&
+        p.service_areas.some((a) => a.province === desk)));
+    const pilots = await loadPilots(scoped || []);
+    const ids = (scoped || []).map((p) => p.id);
+    let inquiries = [];
+    if (ids.length)
+      inquiries = await db(
+        `pilot_inquiries?pilot_id=in.(${ids.join(",")})&select=*&order=created_at.desc&limit=200`);
+    // Account emails for admin/desk follow-up only.
+    const userIds = [...new Set((scoped || []).map((p) => p.user_id))];
+    const profiles = userIds.length ? await db(
+      `profiles?id=in.(${userIds.join(",")})&select=id,email,role`) : [];
+    const byId = new Map((profiles || []).map((x) => [x.id, x]));
+    pilots.forEach((p, i) => {
+      p.accountEmail = byId.get(scoped[i].user_id)?.email || "";
+      p.accountRole = byId.get(scoped[i].user_id)?.role || "";
+    });
+    return res.status(200).json({
+      pilots, inquiries: inquiries || [], scope: isAdmin ? "all" : desk });
+  } catch (e) {
+    if (isMissingTable(e))
+      return res.status(200).json({ pilots: [], inquiries: [], installing: true });
+    console.error("pilot admin list failed", e);
+    return res.status(500).json({ error: "pilot_failed" });
+  }
+}
+
+async function pilotAdminModerate(req, res, user) {
+  const { isAdmin } = await scopeOf(user);
+  if (!isAdmin) return res.status(403).json({ error: "platform_admin_only" });
+  const id = clean(req.body?.pilot_id, 40);
+  if (!/^[0-9a-f-]{36}$/i.test(id))
+    return res.status(400).json({ error: "invalid_pilot" });
+  const patch = {};
+  if (typeof req.body.verified === "boolean") patch.verified = req.body.verified;
+  if (typeof req.body.suspended === "boolean") patch.suspended = req.body.suspended;
+  if (!Object.keys(patch).length)
+    return res.status(400).json({ error: "nothing_to_change" });
+  try {
+    const [row] = await db(`pilot_profiles?id=eq.${id}`, {
+      method: "PATCH", prefer: "return=representation",
+      body: { ...patch, updated_at: new Date().toISOString() } });
+    if (!row) return res.status(404).json({ error: "pilot_not_found" });
+    await logAudit({ user, province: row.province,
+      action: patch.suspended ? "pilot_suspend"
+        : patch.verified ? "pilot_verify" : "pilot_moderate",
+      target: row.display_name }).catch(() => {});
+    const [pilot] = await loadPilots([row]);
+    return res.status(200).json({ ok: true, pilot });
+  } catch (e) {
+    if (isMissingTable(e)) return installing(res);
+    return res.status(500).json({ error: "pilot_failed" });
+  }
+}
+
+export async function handlePilots(req, res, user) {
+  const action = String(req.body?.action || "");
+  if (action === "pilot_public") return pilotPublic(req, res);
+  if (action === "pilot_inquiry") return pilotInquiry(req, res, user);
+  if (!user?.email)
+    return res.status(401).json({ error: "sign_in_required" });
+  if (action === "pilot_mine") return pilotMine(req, res, user);
+  if (action === "pilot_save") return pilotSave(req, res, user);
+  if (action === "pilot_inquiry_status")
+    return pilotInquiryStatus(req, res, user);
+  if (action === "pilot_admin_list") return pilotAdminList(req, res, user);
+  if (action === "pilot_admin_moderate")
+    return pilotAdminModerate(req, res, user);
+  return res.status(400).json({ error: "unknown_action" });
+}

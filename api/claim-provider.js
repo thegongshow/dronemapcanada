@@ -21,6 +21,7 @@ import { listSchools, adminSchoolSave, adminSchoolDelete,
 import { logAudit, handleAudit } from "./_audit.js";
 import { handleMessages } from "./_messages.js";
 import { handleReferrals } from "./_referrals.js";
+import { handlePilots } from "./_pilots.js";
 import { onboardingScope, listProviderOnboarding,
   startProviderOnboarding, providerProfileCreated, myOnboardingStatus,
   confirmAvailability } from "./_onboarding.js";
@@ -650,7 +651,7 @@ async function adminSetAccountType(req, res, user) {
   const targetEmail = String(req.body?.email || "").trim().toLowerCase();
   const newRole = req.body?.role;
   const province = String(req.body?.province || "").trim().toUpperCase();
-  if (!["candidate", "provider", "province_admin", "platform_admin"]
+  if (!["candidate", "provider", "pilot", "province_admin", "platform_admin"]
       .includes(newRole))
     return res.status(400).json({ error: "invalid_role" });
   const [target] = targetId
@@ -791,6 +792,13 @@ export default async function handler(req, res) {
     }
   }
 
+  // Hire a Pilot: public directory + guest quote inquiries need no
+  // sign-in; everything else is checked inside handlePilots.
+  if (["pilot_public", "pilot_inquiry"].includes(req.body?.action)) {
+    try { return await handlePilots(req, res, await requireUser(req)); }
+    catch (e) { console.error("pilot action failed", e);
+      return res.status(500).json({ error: "pilot_failed" }); }
+  }
   if (req.body?.action === "submit_review_link") {
     try { return await submitReviewByLink(req, res); }
     catch (e) { console.error("review link submit failed", e);
@@ -978,6 +986,8 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "onboarding_failed" });
     }
   }
+  if (String(req.body?.action || "").startsWith("pilot_"))
+    return handlePilots(req, res, user);
   if (String(req.body?.action || "").startsWith("msg_"))
     return handleMessages(req, res, user);
   if (["my_referrals", "referral_send", "referral_claim",

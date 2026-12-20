@@ -252,7 +252,7 @@ export async function adminRemoveAccount(req, res, user) {
     if (!scope.all) {
       // Province desk: own-province candidate/provider accounts only,
       // never admin/desk holders (checked above/below as well).
-      if (!["candidate", "provider"].includes(target.role))
+      if (!["candidate", "provider", "pilot"].includes(target.role))
         return res.status(403).json({ error: "desk_scope",
           message: "Province desks can only remove pilot/candidate and reviewer/provider accounts. Ask the platform admin for admin accounts." });
       const [pending] = await db(

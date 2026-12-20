@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" type="image/png" href="/logo.png?v=20261220at">
-<link rel="apple-touch-icon" href="/logo.png?v=20261220at">
+<link rel="icon" type="image/png" href="/logo.png?v=20261220av">
+<link rel="apple-touch-icon" href="/logo.png?v=20261220av">
 <title>Drone Map Canada | Transport Canada Flight Reviewers &amp; RPAS Training</title>
 <meta name="description" content="Find verified Canadian drone flight reviewers and RPAS training providers on a map of Canada. Book Advanced and Level 1 Complex flight reviews, ROC-A exams and prep training — guest booking available, payment held in escrow.">
 <meta name="keywords" content="drone flight review Canada, Transport Canada flight reviewer, RPAS training Canada, Advanced flight review, Level 1 Complex flight review, ROC-A exam, drone pilot certification Canada">
@@ -20,17 +20,17 @@
 <meta property="og:title" content="Drone Map Canada | Transport Canada Flight Reviewers &amp; RPAS Training">
 <meta property="og:description" content="Find verified Canadian drone flight reviewers on the map, book a time, and pay securely with escrow protection. Guest booking available — account optional.">
 <meta property="og:url" content="https://www.dronemapcanada.ca/">
-<meta property="og:image" content="https://www.dronemapcanada.ca/logo.png?v=20261220at">
+<meta property="og:image" content="https://www.dronemapcanada.ca/logo.png?v=20261220av">
 <meta property="og:image:alt" content="Drone Map Canada compass logo with drone and maple leaf">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Drone Map Canada | Flight Reviewers &amp; RPAS Training">
 <meta name="twitter:description" content="Book Advanced and Level 1 Complex flight reviews, ROC-A exams and RPAS prep training with verified Canadian reviewers.">
-<meta name="twitter:image" content="https://www.dronemapcanada.ca/logo.png?v=20261220at">
+<meta name="twitter:image" content="https://www.dronemapcanada.ca/logo.png?v=20261220av">
 <meta name="geo.region" content="CA">
 <meta name="geo.placename" content="Canada">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"Organization","@id":"https://www.dronemapcanada.ca/#organization","name":"Drone Map Canada","url":"https://www.dronemapcanada.ca/","logo":"https://www.dronemapcanada.ca/logo.png?v=20261220at","email":"admin@dronemapcanada.ca","areaServed":{"@type":"Country","name":"Canada"},"description":"Canadian marketplace for booking Transport Canada flight reviewers and RPAS training providers."},
+{"@type":"Organization","@id":"https://www.dronemapcanada.ca/#organization","name":"Drone Map Canada","url":"https://www.dronemapcanada.ca/","logo":"https://www.dronemapcanada.ca/logo.png?v=20261220av","email":"admin@dronemapcanada.ca","areaServed":{"@type":"Country","name":"Canada"},"description":"Canadian marketplace for booking Transport Canada flight reviewers and RPAS training providers."},
 {"@type":"WebSite","@id":"https://www.dronemapcanada.ca/#website","url":"https://www.dronemapcanada.ca/","name":"Drone Map Canada","publisher":{"@id":"https://www.dronemapcanada.ca/#organization"},"inLanguage":"en-CA"},
 {"@type":"WebPage","@id":"https://www.dronemapcanada.ca/#webpage","url":"https://www.dronemapcanada.ca/","name":"Transport Canada Flight Reviewers & RPAS Training in Canada","isPartOf":{"@id":"https://www.dronemapcanada.ca/#website"},"about":{"@id":"https://www.dronemapcanada.ca/#organization"},"inLanguage":"en-CA"},
 {"@type":"Service","name":"Drone flight reviews and RPAS training booking","provider":{"@id":"https://www.dronemapcanada.ca/#organization"},"areaServed":{"@type":"Country","name":"Canada"},"serviceType":["Advanced Operations flight review","Level 1 Complex flight review","ROC-A exam","RPAS prep training"]},
@@ -1555,7 +1555,7 @@ header{overflow:visible}
 <a class="skip-link" href="#app">Skip to main content</a>
 <header>
   <div class="wrap hbar">
-    <a class="logo" href="/"><img class="logo-img" src="/logo.png?v=20261220at" alt="" aria-hidden="true">Drone Map Canada</a>
+    <a class="logo" href="/"><img class="logo-img" src="/logo.png?v=20261220av" alt="" aria-hidden="true">Drone Map Canada</a>
     <nav id="mainNav" aria-label="Main">
       <a href="/" data-find-training>Find training</a>
       <a href="/help">Help</a><span class="nav-soon" aria-disabled="true">Hire a Pilot<span class="soon-badge">Coming soon</span></span>
@@ -1572,7 +1572,7 @@ header{overflow:visible}
   <div class="wrap">
     <div class="foot-grid">
       <div>
-        <a class="logo foot-logo" href="/"><img class="logo-img" src="/logo.png?v=20261220at" alt="" aria-hidden="true">Drone Map Canada</a>
+        <a class="logo foot-logo" href="/"><img class="logo-img" src="/logo.png?v=20261220av" alt="" aria-hidden="true">Drone Map Canada</a>
         <p>Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.</p>
       </div>
       <div><h4>Explore</h4><ul>
@@ -2365,8 +2365,8 @@ function wireAuditSearch(){wireBackendSearch("#auditSearch","audit");}
    provider profile + desk code are extra hats shown alongside,
    never instead of it. */
 function accountTypeLabel(role,hasProvider,deskCode){
-  const base={candidate:"Pilot / candidate",provider:"Reviewer / provider",
-    province_admin:"Provincial admin",platform_admin:"Platform admin"}[role]||role||"Pilot / candidate";
+  const base={candidate:"Customer",provider:"Reviewer / provider",pilot:"Pilot offering services",
+    province_admin:"Provincial admin",platform_admin:"Platform admin"}[role]||role||"Customer";
   const hats=[];
   if(hasProvider&&role!=="provider")hats.push("Reviewer / provider");
   if(deskCode&&role!=="province_admin")hats.push("Province desk ("+deskCode+")");
@@ -2719,7 +2719,10 @@ function wireInvitesTracking(){
   apply();
 }
 function referPanelHTML(){
-  return `<div class="panel" id="referPanel"><h3 style="margin-bottom:6px">Refer a friend</h3>
+  return `<div class="panel"><h3 style="margin-bottom:6px">Hire a Pilot</h3>
+    <p class="body">Offer drone work services too — real estate, thermal, mapping, inspections. Your free pilot profile is separate from your reviewer profile; you can hold both.</p>
+    <div class="row-actions"><a class="btn" href="/hire-a-pilot/profile">Create Hire a Pilot profile</a><a class="btn btn-ghost" href="/hire-a-pilot">Browse pilots</a></div></div>`
+  + `<div class="panel" id="referPanel"><h3 style="margin-bottom:6px">Refer a friend</h3>
     <p class="fine" style="margin-bottom:12px">Know another flight reviewer or trainer? Send them your personal referral link, or email them an invite from Drone Map Canada — it will say you referred them, and the admins can see they joined through you. They create their account, set their own prices, and get paid after each completed session.</p>
     <div id="referBody"><p class="fine">Loading your referral link…</p></div></div>`;
 }
@@ -3044,6 +3047,7 @@ function homeRouteForRole(){
   if(role==="platform_admin") return "platform";
   if(role==="province_admin") return "admin";
   if(role==="provider") return (u&&u.providerId)?"provider":"onboarding";
+  if(role==="pilot"&&!(u&&u.providerId)) return "hire-a-pilot/profile";
   if(u&&u.providerId) return "provider";
   try{ const inv=JSON.parse(localStorage.getItem("dmc_invite")||"null");
     if(inv && inv.role==="provider" && role==="candidate" &&
@@ -3370,7 +3374,7 @@ function serviceArt(svc){
   </g>
   <circle cx="690" cy="60" r="7" fill="#0284c7"/>
   <g>
-    <image href="/logo.png?v=20261220at" x="198" y="128" width="72" height="72"/>
+    <image href="/logo.png?v=20261220av" x="198" y="128" width="72" height="72"/>
     <text x="288" y="176" font-family="'Bricolage Grotesque',sans-serif" font-size="37" font-weight="700" letter-spacing="-.5" fill="#f6f9f7">Drone Map Canada</text>
   </g>
   <rect x="368" y="232" width="64" height="5" rx="2.5" fill="#0284c7"/>
@@ -3507,6 +3511,79 @@ const FR={
 "Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance.","Add to calendar": "Ajouter au calendrier", "Main": "Principal", "Mobile": "Mobile", "Loading…": "Chargement…", "Restoring your session.": "Restauration de votre session.", "Signing you in…": "Connexion en cours…", "One moment while we finish your Google sign-in.": "Un instant, nous terminons votre connexion Google.", "Logged out.": "Session fermée.", "Cancel": "Annuler", "Close": "Fermer", "Yes, make this change": "Oui, apporter ce changement", "Nothing will change unless you confirm.": "Rien ne changera à moins que vous confirmiez.", "Cancel — keep as is": "Annuler — tout garder tel quel", "404 — Page not found": "404 — Page introuvable", "Go home": "Retour à l’accueil", "British Columbia": "Colombie-Britannique", "Quebec": "Québec", "New Brunswick": "Nouveau-Brunswick", "Prince Edward Island": "Île-du-Prince-Édouard", "Newfoundland and Labrador": "Terre-Neuve-et-Labrador", "Northwest Territories": "Territoires du Nord-Ouest", "Satellite": "Satellite", "Street": "Rues", "Loading map…": "Chargement de la carte…", "Find my location": "Trouver ma position", "Filter reviewers": "Filtrer les évaluateurs", "Clear all": "Tout effacer", "Show reviewers": "Afficher les évaluateurs", "Available this month": "Disponible ce mois-ci", "Has open days set": "A des journées libres définies", "Provider rating": "Note du fournisseur", "Any": "Peu importe", "All": "Toutes", "Welcome back": "Bon retour", "Create your account": "Créez votre compte", "Reset password": "Réinitialiser le mot de passe", "Set a new password": "Définir un nouveau mot de passe", "New password": "Nouveau mot de passe", "Set new password": "Définir le nouveau mot de passe", "Choose a new password for your account": "Choisissez un nouveau mot de passe pour votre compte", "Password updated — you are signed in.": "Mot de passe mis à jour — vous êtes connecté.", "Choose a password of at least 6 characters.": "Choisissez un mot de passe d’au moins 6 caractères.", "Sign up to get started": "Inscrivez-vous pour commencer", "Enter your email to receive a reset link": "Entrez votre courriel pour recevoir un lien de réinitialisation", "Log in to your account": "Connectez-vous à votre compte", "Continue with Google": "Continuer avec Google", "Full name": "Nom complet", "Password": "Mot de passe", "Show password": "Afficher le mot de passe", "Hide password": "Masquer le mot de passe", "Send reset link": "Envoyer le lien de réinitialisation", "Log in": "Se connecter", "Already have an account?": "Vous avez déjà un compte?", "Don't have an account?": "Vous n’avez pas de compte?", "Create one": "Créez-en un", "Forgot password?": "Mot de passe oublié?", "Remembered it?": "Vous vous en souvenez?", "Your name": "Votre nom", "Become a reviewer on Drone Map Canada": "Devenez évaluateur sur Drone Map Canada", "Create your reviewer profile, set your own prices, and get paid securely after each completed review.": "Créez votre profil d’évaluateur, fixez vos propres prix et soyez payé en toute sécurité après chaque évaluation terminée.", "Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.": "Trouvez un évaluateur vérifié près de votre zone d’opération, réservez un moment et payez en toute sécurité avec protection en fiducie.", "Your account": "Votre compte", "Name": "Nom", "Account type": "Type de compte", "Pilot / candidate": "Pilote / candidat", "Reviewer / provider": "Évaluateur / fournisseur", "Provincial admin": "Administrateur provincial", "Delete account": "Supprimer le compte","Delete your account?":"Supprimer votre compte?","This permanently deletes your Drone Map Canada sign-in and profile. Completed records are detached and anonymized. This cannot be undone.":"Cela supprime définitivement votre connexion et votre profil Drone Map Canada. Les dossiers terminés sont détachés et anonymisés. Cette action est irréversible.","Yes, delete my account":"Oui, supprimer mon compte","Are you absolutely sure?":"Êtes-vous absolument certain?","Final check: your account will be deleted right away and cannot be restored. Choose Cancel to keep your account.":"Dernière vérification : votre compte sera supprimé immédiatement et ne pourra pas être restauré. Choisissez Annuler pour conserver votre compte.","Yes, permanently delete":"Oui, supprimer définitivement", "Delete my account": "Supprimer mon compte", "Type your account email to confirm": "Tapez le courriel de votre compte pour confirmer", "Reviewer bookings": "Réservations de l’évaluateur", "Candidate workspace": "Espace du candidat", "Bookings assigned to you as a reviewer.": "Réservations qui vous sont assignées comme évaluateur.", "Sessions you booked as a pilot.": "Séances que vous avez réservées comme pilote.", "Assigned upcoming": "À venir assignées", "Held in escrow": "Conservé en fiducie", "Total bookings": "Total des réservations", "Upcoming": "À venir", "Completed": "Terminées", "Guest booking": "Réservation comme invité", "Booking received": "Réservation reçue", "Create an account (optional)": "Créer un compte (facultatif)", "Browse training": "Explorer les formations", "Reviewer onboarding": "Inscription de l’évaluateur", "Display name": "Nom affiché", "Pilot certificate": "Certificat de pilote", "Flight reviewer rating": "Qualification d’évaluateur de vol", "Flight reviewer rating:": "Qualification d’évaluateur de vol :", "Relink account": "Relier à un autre compte", "Advanced Operations": "Opérations avancées", "Level 1 Complex": "Niveau 1 complexe", "City / aerodrome": "Ville / aérodrome", "Years reviewing": "Années d’évaluation", "Service area": "Zone de service", "Bio": "Présentation", "Create reviewer profile": "Créer le profil d’évaluateur", "Overview": "Aperçu", "Services": "Services", "Availability": "Disponibilités", "Profile": "Profil", "Payouts": "Versements", "Records": "Dossiers", "Bookings": "Réservations", "Weekly availability": "Disponibilités hebdomadaires", "Sunday": "Dimanche", "Monday": "Lundi", "Tuesday": "Mardi", "Wednesday": "Mercredi", "Thursday": "Jeudi", "Friday": "Vendredi", "Saturday": "Samedi", "Save availability": "Enregistrer les disponibilités", "Profile photo": "Photo de profil", "Change photo": "Changer la photo", "Choose photo": "Choisir une photo", "Taxes": "Taxes", "Charge taxes on my services": "Facturer des taxes sur mes services", "Save profile & tax settings": "Enregistrer le profil et les paramètres de taxes", "View public profile": "Voir le profil public", "Verification pending": "Vérification en attente", "Payout setup": "Configuration des versements", "Set up payouts": "Configurer les versements", "Email me the setup link": "M’envoyer le lien de configuration par courriel", "Continue payout setup": "Poursuivre la configuration des versements", "Unlink Stripe account": "Dissocier le compte Stripe", "Receipt": "Reçu", "Raise dispute": "Signaler un différend", "Submit completion details": "Soumettre les détails d’achèvement", "Date": "Date", "Reviewer": "Évaluateur", "Status": "Statut", "Total": "Total", "Subtotal": "Sous-total", "Platform booking fee": "Frais de réservation de la plateforme", "Total paid": "Total payé", "Amount split 70/30": "Montant partagé 70/30", "No taxes charged by this reviewer.": "Aucune taxe facturée par cet évaluateur.", "Your review": "Votre avis", "How was your session?": "Comment s’est déroulée votre séance?", "Add a photo (optional)": "Ajouter une photo (facultatif)", "Remove photo": "Retirer la photo", "Submit for screening": "Soumettre pour vérification", "Submitting…": "Soumission…", "Review submitted — it will appear after screening. Thank you!": "Avis soumis — il apparaîtra après vérification. Merci!", "Flight review completion": "Achèvement de l’évaluation de vol", "Service completion": "Achèvement du service", "Date conducted": "Date de la séance", "End time": "Heure de fin", "Result": "Résultat", "Pass": "Réussite", "Fail": "Échec", "Notes": "Notes", "Submit & release payout": "Soumettre et libérer le versement", "Service not found": "Service introuvable", "Service not available": "Service non disponible", "Reviewer not found": "Évaluateur introuvable", "Candidate": "Candidat", "No written comment.": "Aucun commentaire écrit.", "Verified candidate": "Candidat vérifié", "scheduled": "prévue", "completed": "terminée", "paid": "payé", "pending payment": "paiement en attente", "pending": "en attente", "approved": "approuvé", "rejected": "rejeté", "disputed": "contesté", "cancelled": "annulé", "failed": "échoué", "Add service": "Ajouter le service", "Active": "Actif", "Paused": "En pause", "Pause": "Mettre en pause", "Activate": "Activer", "Delete": "Supprimer", "Edit price": "Modifier le prix", "Save price": "Enregistrer le prix", "Service added.": "Service ajouté.", "Price updated.": "Prix mis à jour.", "Provincial bookings": "Réservations provinciales", "Search bookings": "Rechercher des réservations", "When": "Date et heure"
 };
 Object.assign(FR,{"Your contact details":"Vos coordonnées","Phone number":"Numéro de téléphone","Your account email and this phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Le courriel de votre compte et ce numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Your email and phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Votre courriel et votre numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Notes for your reviewer (optional, private)":"Notes pour votre examinateur (facultatif, privé)","Candidate notes (private):":"Notes du candidat (privé) :","Candidate phone":"Téléphone du candidat","Enter a valid phone number so your reviewer can reach you.":"Entrez un numéro de téléphone valide afin que votre examinateur puisse vous joindre."});
+
+Object.assign(FR,{
+"Hire a Pilot":"Embaucher un pilote","Hire a pilot for ":"Embauchez un pilote pour ",
+"drone work":"vos travaux par drone","Experienced Canadian drone pilots":"Pilotes de drone canadiens expérimentés",
+"Real estate photography, thermal operations, mapping, inspections and more. Find a verified pilot near your job, compare services, and request a quote — no payment is taken here yet; you agree the job and price with the pilot.":"Photographie immobilière, opérations thermiques, cartographie, inspections et plus. Trouvez un pilote vérifié près de votre chantier, comparez les services et demandez un devis — aucun paiement n'est prélevé ici pour le moment; vous convenez du travail et du prix avec le pilote.",
+"Offer your services as a pilot — free profile":"Offrez vos services comme pilote — profil gratuit",
+"Find flight training instead":"Trouver plutôt une formation de vol",
+"Drone pilots across Canada":"Pilotes de drone partout au Canada",
+"Loading pilots…":"Chargement des pilotes…","pilots on the map":"pilotes sur la carte","pilot on the map":"pilote sur la carte",
+"All services":"Tous les services","Real Estate Photography":"Photographie immobilière",
+"Thermal Operations":"Opérations thermiques","Mapping & Surveying":"Cartographie et arpentage",
+"Construction Progress":"Suivi de construction","Agriculture":"Agriculture",
+"Infrastructure Inspection":"Inspection d'infrastructures","Search & Rescue Support":"Soutien recherche et sauvetage",
+"Cinematography":"Cinématographie","Events":"Événements","Environmental Monitoring":"Surveillance environnementale",
+"Other Drone Services":"Autres services par drone","Request quote":"Demander un devis",
+"Verified pilot":"Pilote vérifié","View profile & request quote":"Voir le profil et demander un devis",
+"Hire a Pilot is being installed":"Embaucher un pilote est en cours d'installation",
+"Pilot profiles open shortly. Flight reviews and training booking continue as usual.":"Les profils de pilotes ouvrent bientôt. Les revues de vol et la réservation de formation continuent comme d'habitude.",
+"No pilots match yet":"Aucun pilote ne correspond pour le moment",
+"Try a wider search — or be the first pilot listed in your area.":"Élargissez votre recherche — ou soyez le premier pilote inscrit dans votre région.",
+"Create a pilot profile":"Créer un profil de pilote","For companies & homeowners":"Pour les entreprises et les propriétaires",
+"How hiring a pilot works":"Comment fonctionne l'embauche d'un pilote",
+"Find a pilot":"Trouvez un pilote","Agree the job":"Convenez du travail",
+"Search the map by province, city, and service. Verified pilots show their credentials, insurance, aircraft, and service areas.":"Cherchez sur la carte par province, ville et service. Les pilotes vérifiés affichent leurs titres, leur assurance, leurs aéronefs et leurs zones de service.",
+"Tell the pilot about the job — location, date, and what you need. Your contact details go only to that pilot and the platform admin, never public.":"Décrivez le travail au pilote — lieu, date et besoins. Vos coordonnées ne vont qu'à ce pilote et à l'administrateur, jamais en public.",
+"The pilot replies and you agree scope and price together. Online payment for pilot work is coming in a later phase.":"Le pilote répond et vous convenez ensemble de la portée et du prix. Le paiement en ligne pour les travaux de pilote viendra plus tard.",
+"Back to pilots":"Retour aux pilotes","Pilot not found":"Pilote introuvable","Browse pilots":"Parcourir les pilotes",
+"Years of experience":"Années d'expérience","Services offered":"Services offerts","Languages":"Langues",
+"Availability:":"Disponibilité :","Request a quote":"Demander un devis","Your name":"Votre nom",
+"Phone (optional)":"Téléphone (facultatif)","Job location":"Lieu du travail","Preferred date":"Date souhaitée",
+"Budget (optional)":"Budget (facultatif)","About the job":"À propos du travail",
+"General inquiry":"Demande générale","Send quote request":"Envoyer la demande de devis","Sending…":"Envoi…",
+"Reviews for pilot work are coming later and will be screened before they appear publicly.":"Les avis sur les travaux de pilote viendront plus tard et seront vérifiés avant d'apparaître en public.",
+"My pilot profile":"Mon profil de pilote","Loading your pilot profile…":"Chargement de votre profil de pilote…",
+"Display name":"Nom affiché","Business name (optional)":"Nom d'entreprise (facultatif)",
+"Home city":"Ville de résidence","Service areas — one per line, City, Province":"Zones de service — une par ligne, Ville, Province",
+"Credentials":"Titres et certificats","Insurance":"Assurance","Aircraft":"Aéronefs",
+"Photo URL (optional)":"URL de la photo (facultatif)","Accept quote requests":"Accepter les demandes de devis",
+"Your services":"Vos services","Add a service":"Ajouter un service","Remove service":"Retirer le service",
+"Category":"Catégorie","Service title":"Titre du service","Your price (CAD)":"Votre prix (CAD)",
+"Pricing":"Tarification","Flat rate":"Tarif forfaitaire","Per hour":"Par heure",
+"Description (optional)":"Description (facultatif)","Active":"Actif",
+"Save pilot profile":"Enregistrer le profil de pilote","Quote requests":"Demandes de devis",
+"No quote requests yet":"Aucune demande de devis pour le moment","Mark contacted":"Marquer comme contacté",
+"Reply by email":"Répondre par courriel","Close":"Fermer",
+"Pilot setup — Step":"Configuration du pilote — Étape","of":"sur",
+"Add your name and home city":"Ajoutez votre nom et votre ville",
+"Add at least one service and your price":"Ajoutez au moins un service et votre prix",
+"Add the cities you serve":"Ajoutez les villes que vous desservez",
+"Add your credentials and insurance":"Ajoutez vos titres et votre assurance",
+"Get verified by Drone Map Canada":"Faites-vous vérifier par Drone Map Canada",
+"Everything is saved. Verification is the last step — the platform team reviews your profile before it goes live.":"Tout est enregistré. La vérification est la dernière étape — l'équipe examine votre profil avant sa mise en ligne.",
+"All done — your pilot profile is live.":"Terminé — votre profil de pilote est en ligne.",
+"What do you want to be?":"Que voulez-vous être?","Join Drone Map Canada":"Rejoindre Drone Map Canada",
+"Customer booking training":"Client réservant une formation","Flight reviewer":"Évaluateur de vol",
+"Pilot offering services":"Pilote offrant des services",
+"Book flight reviews, prep training and ROC-A exams with verified reviewers across Canada.":"Réservez des revues de vol, des formations préparatoires et des examens ROC-A auprès d'évaluateurs vérifiés partout au Canada.",
+"Offer flight reviews and training, set your own services and prices, and get paid after each completed session.":"Offrez des revues de vol et de la formation, fixez vos services et vos prix, et soyez payé après chaque séance terminée.",
+"Offer drone work — real estate photography, thermal operations, mapping, inspections and more. Free pilot profile for launch; companies request a quote from you.":"Offrez des travaux par drone — photographie immobilière, opérations thermiques, cartographie, inspections et plus. Profil de pilote gratuit au lancement; les entreprises vous demandent un devis.",
+"Create my free pilot profile":"Créer mon profil de pilote gratuit",
+"Join as a pilot — free profile":"Rejoindre comme pilote — profil gratuit",
+"Pick the account type that fits you now. You can add another profile later — a flight reviewer can also offer pilot services, and a customer can become a reviewer.":"Choisissez le type de compte qui vous convient maintenant. Vous pourrez ajouter un autre profil plus tard — un évaluateur peut aussi offrir des services de pilote, et un client peut devenir évaluateur.",
+"Join as a pilot offering services":"Rejoindre comme pilote offrant des services",
+"Create pilot account — free profile":"Créer un compte pilote — profil gratuit",
+"Offer your drone services on Drone Map Canada":"Offrez vos services de drone sur Drone Map Canada",
+"Create a free pilot profile, list the drone work you offer, and let companies request a quote from you.":"Créez un profil de pilote gratuit, inscrivez les travaux que vous offrez et laissez les entreprises vous demander un devis.",
+"Create Hire a Pilot profile":"Créer un profil Embaucher un pilote",
+"Offer drone work services — real estate photography, thermal operations, mapping, inspections and more. Creating a pilot profile is free, and it is separate from a flight-reviewer profile; you can hold both.":"Offrez des services de travaux par drone — photographie immobilière, opérations thermiques, cartographie, inspections et plus. La création d'un profil de pilote est gratuite et distincte d'un profil d'évaluateur; vous pouvez avoir les deux.",
+"Customer":"Client","Awaiting verification":"En attente de vérification",
+"Verify pilot":"Vérifier le pilote","Unverify":"Retirer la vérification",
+"Recent quote requests":"Demandes de devis récentes","No pilot profiles yet":"Aucun profil de pilote pour le moment",
+"Loading pilot profiles…":"Chargement des profils de pilotes…"
+});
 Object.assign(FR,{"Save profile":"Enregistrer le profil","Save profile & tax settings":"Enregistrer le profil et les taxes","Save availability":"Enregistrer les disponibilités","Save certificate":"Enregistrer le certificat","Save services":"Enregistrer les services","Save order":"Enregistrer l'ordre","Update account":"Mettre à jour le compte","Save message settings":"Enregistrer les réglages de messages","Save ROC-A setting":"Enregistrer le réglage ROC-A","Save desk tax profile":"Enregistrer le profil fiscal du bureau","Unsaved changes — click Save to keep them.":"Modifications non enregistrées — cliquez sur Enregistrer pour les conserver.","No unsaved changes.":"Aucune modification non enregistrée.","Saving…":"Enregistrement…","Saved ✓":"Enregistré ✓","Couldn't save — please try again.":"Enregistrement impossible — veuillez réessayer.","You have unsaved changes. Leave without saving?":"Vous avez des modifications non enregistrées. Quitter sans enregistrer?","Service order changed — click Save order to keep it.":"Ordre des services modifié — cliquez sur Enregistrer l'ordre pour le conserver.","Add service":"Ajouter le service","Create reviewer profile":"Créer le profil d'évaluateur","Hours : Minutes":"Heures : Minutes","Enter start and end Hours and Minutes on ":"Entrez les heures et minutes de début et de fin pour "});
 Object.assign(FR,{"Stripe linked": "Stripe lié", "Stripe setup incomplete": "Configuration Stripe incomplète", "Stripe not linked": "Stripe non lié", "Not claimed yet": "Pas encore réclamé", "Stripe linked status & activity": "État de liaison Stripe et activité", "Checking Stripe linked status…": "Vérification de l’état de liaison Stripe…", "providers linked": "fournisseurs liés", "provincial admins linked": "administrateurs provinciaux liés", "disputed booking(s)": "réservation(s) en différend", "Pending": "En attente", "Paid": "Payé", "bookings": "réservations", "completed": "terminées", "Dispute activity": "Activité des différends", "No disputed bookings.": "Aucune réservation en différend.", "Review in Transactions": "Examiner dans Transactions", "Please complete the verification check and try again.": "Veuillez compléter la vérification et réessayer.", "Too many booking attempts. Please wait a few minutes and try again.": "Trop de tentatives de réservation. Veuillez attendre quelques minutes et réessayer.", "We couldn't verify this booking request. Please try again.": "Nous n’avons pas pu vérifier cette demande de réservation. Veuillez réessayer.", "Last payout": "Dernier versement", "Account": "Compte", "Who has successfully linked Stripe, and their payout and dispute activity. Account numbers are masked; bank details stay with Stripe.": "Qui a lié Stripe avec succès, ainsi que leur activité de versements et de différends. Les numéros de compte sont masqués; les coordonnées bancaires restent chez Stripe."});
 Object.assign(FR,{"Same Stripe account as provider":"Même compte Stripe que le fournisseur","Provider email to reuse Stripe":"Courriel du fournisseur dont réutiliser Stripe","Use provider Stripe for desk":"Utiliser le Stripe du fournisseur pour le bureau","Desk 25% + provider 70% to the same bank. One Stripe setup.":"25 % du bureau + 70 % du fournisseur à la même banque. Une seule configuration Stripe."});
@@ -3944,7 +4021,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest('a[href^="/"]');
   if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
   const href=a.getAttribute("href");
-  if(!/^\/(?:$|\?|services\/|providers\/|faq$|help$|hire-a-pilot$|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
+  if(!/^\/(?:$|\?|services\/|providers\/|faq$|help$|hire-a-pilot(?:\/|\?|$)|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
   e.preventDefault();
   if(_dmcDirty.size&&href!==location.pathname+location.search){
     confirmAction({title:"Leave without saving?",
@@ -4038,13 +4115,22 @@ function renderRoute(){
   if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
   if(parts[0]==="faq")return viewFAQ();
   if(parts[0]==="help")return viewHelp();
-  if(parts[0]==="pilot-marketplace")return viewHirePilot();
+  if(parts[0]==="pilot-marketplace")return viewHirePilot(params);
+  if(parts[0]==="hire-a-pilot"&&parts[1]==="profile"){
+    if(!currentUser()){try{sessionStorage.setItem("dmc_return","hire-a-pilot/profile");}catch(e){}
+      return viewAuth("register",new URLSearchParams("join=pilot"));}
+    return viewPilotEditor();}
+  if(parts[0]==="hire-a-pilot"&&parts[1])return viewPilotProfile(decodeURIComponent(parts[1]));
+  if(parts[0]==="hire-a-pilot")return viewHirePilot(params);
   if(parts[0]==="services"&&parts[1])return viewService(parts[1],params);
   if(parts[0]==="providers"&&parts[1])return viewProvider(parts[1],params);
   if((parts[0]==="login"||parts[0]==="register")&&currentUser()&&(!SB_LIVE||SB_READY)){
     navigateTo("/"+homeRouteForRole());return;}
   if(parts[0]==="login")return viewAuth("login",params);
-  if(parts[0]==="register")return viewAuth("register",params);
+  if(parts[0]==="register"){
+    if(!params.get("join")&&!params.get("invite")&&!params.get("invite_token")&&!params.get("ref"))
+      return viewJoinChooser();
+    return viewAuth("register",params);}
   if(parts[0]==="forgot-password")return viewAuth("forgot");
   if(parts[0]==="reset-password")return viewAuth("reset",params);
   if(parts[0]==="booking-confirmed")return viewBookingConfirmed(params);
@@ -4188,14 +4274,449 @@ function viewHelp(){
     </section>
   </div>`;
 }
-function viewHirePilot(){
-  setSEO("Hire a Pilot — Coming soon | Drone Map Canada","A marketplace connecting Canadian drone pilots with work is coming soon to Drone Map Canada.","/hire-a-pilot");
-  $("#app").innerHTML=`<div class="wrap"><section class="how" style="text-align:center;padding:72px 0 84px">
-    <p class="eyebrow">Hire a Pilot</p>
-    <h2 style="margin-bottom:14px">Coming soon</h2>
-    <p style="max-width:560px;margin:0 auto 26px;color:var(--muted);line-height:1.65">We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.</p>
-    <a class="btn" href="/" data-find-training>Find training</a>
-  </section></div>`;
+/* ---------- Hire a Pilot marketplace (2026-12-20) ----------
+   Original Drone Map Canada directory: experienced drone pilots
+   offering work services (real estate, thermal, mapping...), separate
+   from flight-reviewer profiles. Request-quote only in this phase —
+   no payment is taken for pilot work yet. */
+const PILOT_CATEGORIES=[
+ ["real-estate","Real Estate Photography"],["thermal","Thermal Operations"],
+ ["mapping","Mapping & Surveying"],["construction","Construction Progress"],
+ ["agriculture","Agriculture"],["infrastructure","Infrastructure Inspection"],
+ ["search-rescue","Search & Rescue Support"],["cinematography","Cinematography"],
+ ["events","Events"],["environmental","Environmental Monitoring"],
+ ["other","Other Drone Services"]];
+const pilotCatLabel=k=>(PILOT_CATEGORIES.find(c=>c[0]===k)||[])[1]||"Other Drone Services";
+let PILOTS=[],PILOTS_LOADED=false,PILOTS_INSTALLING=false,MY_PILOT=undefined;
+const pilotPriceLabel=s=>s.priceUnit==="quote"||s.priceCents==null
+  ?"Request quote":money(s.priceCents)+(s.priceUnit==="hour"?"/hr":"");
+const pilotAreas=p=>providerAreas({...p,serviceAreas:p.serviceAreas||[]});
+const pilotAlsoServes=p=>(p.serviceAreas||[]).map(a=>a.city+", "+a.province).join(" · ");
+async function loadPilots(slug){
+  try{
+    const r=await sbApi("/api/claim-provider",
+      {action:"pilot_public",...(slug?{slug}:{})});
+    PILOTS_INSTALLING=!!r.installing;
+    if(!slug){PILOTS=r.pilots||[];PILOTS_LOADED=true;}
+    return r.pilots||[];
+  }catch(e){PILOTS_INSTALLING=true;return [];}
+}
+function pilotCardHTML(p){
+  const services=(p.services||[]).filter(s=>s.active);
+  const priced=services.filter(s=>s.priceCents!=null);
+  const cheapest=priced.length?priced.reduce((a,s)=>s.priceCents<a.priceCents?s:a):null;
+  return `<a class="card provider-list-card" href="/hire-a-pilot/${esc(p.slug)}"
+    aria-label="View ${esc(p.name)} pilot profile in ${esc(p.city)}, ${esc(p.province)}">
+    <div class="card-body">
+      <div class="provider-list-head">${avatarHTML({...p,avatarUrl:p.photoUrl},"avatar provider-list-avatar")}
+        <div><div class="provider-list-name${nameSizeClass(p.name)}">${esc(p.name)}${p.verified?'<span class="verified-pill">✓ Verified pilot</span>':""}</div>
+        <div class="provider-list-loc"><span class="provider-list-place">${esc(p.city)}, ${esc(provName(p.province))}</span>${p.experienceYears?`<span class="provider-list-meta">${p.experienceYears} yr${p.experienceYears===1?"":"s"} experience</span>`:""}</div>
+        ${p.businessName?`<div class="provider-list-areas"><b>${esc(p.businessName)}</b></div>`:""}
+        ${pilotAlsoServes(p)?`<div class="provider-list-areas"><b>Also serves</b> ${esc(pilotAlsoServes(p))}</div>`:""}</div>
+      </div>
+      <ul class="provider-list-services">${services.slice(0,4).map(s=>`<li><span>${esc(s.title)}</span><b>${esc(pilotPriceLabel(s))}</b></li>`).join("")}${services.length>4?`<li class="more-services"><span>+${services.length-4} more services</span></li>`:""}</ul>
+      <div class="provider-list-summary"><span class="from">${cheapest?`From <b>${esc(pilotPriceLabel(cheapest))}</b>`:"<b>Request quote</b>"}</span><span>${services.length} service${services.length===1?"":"s"}</span></div>
+      <div class="card-foot"><span class="view-book">View profile &amp; request quote <span class="arrow">→</span></span></div>
+    </div></a>`;
+}
+function pilotPopupHTML(p,list,admin,area){
+  const services=(p.services||[]).filter(s=>s.active);
+  return `<div class="provider-card">
+    <div class="provider-card-head">${avatarHTML({...p,avatarUrl:p.photoUrl},"provider-card-avatar")}
+      <div><div class="provider-card-name${nameSizeClass(p.name)}">${esc(p.name)}</div>
+      <div class="provider-card-loc">${area&&!area.primary?esc(area.city)+", "+esc(provName(area.province))+" service area · based in ":""}${esc(p.city)}, ${esc(provName(p.province))}${pilotAlsoServes(p)?`<br>Also serves ${esc(pilotAlsoServes(p))}`:""}</div></div>
+    </div>
+    <div class="provider-card-badges">${p.verified?'<span class="provider-card-verified"><i></i>Verified pilot</span>':""}</div>
+    <div class="provider-card-meta"><span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span></div>
+    <div class="provider-card-actions">
+      <a class="pc-primary" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
+      <a class="pc-secondary" href="/hire-a-pilot/${esc(p.slug)}#quote">Request quote</a>
+    </div></div>`;
+}
+function viewHirePilot(params){
+  const province=provCode(params.get("province")||""),
+        city=(params.get("city")||"").toLowerCase(),
+        category=params.get("category")||"";
+  setSEO("Hire a Pilot | Drone Map Canada",
+    "Find experienced Canadian drone pilots for real estate photography, thermal operations, mapping, inspections and more. Search by location and service, then request a quote.",
+    "/hire-a-pilot");
+  const renderList=()=>{
+    const list=PILOTS.filter(p=>{
+      const areas=pilotAreas(p);
+      return (!province||p.province===province||areas.some(a=>a.province===province))
+        &&(!city||p.city.toLowerCase().includes(city)||areas.some(a=>a.city.toLowerCase().includes(city)))
+        &&(!category||(p.services||[]).some(s=>s.active&&s.categoryKey===category));});
+    const host=$("#pilotResults");if(!host)return;
+    host.innerHTML=list.length?`<div class="grid">${list.map(pilotCardHTML).join("")}</div>`
+      :PILOTS_INSTALLING?`<div class="empty"><h3>Hire a Pilot is being installed</h3><p>Pilot profiles open shortly. Flight reviews and training booking continue as usual.</p></div>`
+      :`<div class="empty"><h3>No pilots match yet</h3><p>Try a wider search — or be the first pilot listed in your area.</p><a class="btn" href="/hire-a-pilot/profile">Create a pilot profile</a></div>`;
+    const count=$("#pilotCount");
+    if(count)count.textContent=list.length+" pilot"+(list.length===1?"":"s")+" on the map";
+    const results=list.flatMap(p=>(p.services||[]).filter(s=>s.active)
+      .map(s=>({providerId:p.id,title:s.title})));
+    initMap(results.length?results:list.map(p=>({providerId:p.id,title:"Pilot"})),
+      province||null,{lookup:id=>PILOTS.find(x=>x.id===id),
+        areas:p=>pilotAreas(p),popupHTML:pilotPopupHTML});
+    applyLanguage();
+  };
+  $ ("#app").innerHTML=`<div class="wrap">
+    <div class="hero" style="padding-bottom:6px">
+      <span class="pill"><i></i>Experienced Canadian drone pilots</span>
+      <h1>Hire a pilot for <span class="h1-accent">drone work</span></h1>
+      <p class="sub">Real estate photography, thermal operations, mapping, inspections and more. Find a verified pilot near your job, compare services, and request a quote — no payment is taken here yet; you agree the job and price with the pilot.</p>
+      <div class="row-actions"><a class="btn" href="/hire-a-pilot/profile">Offer your services as a pilot — free profile</a>
+      <a class="btn btn-ghost" href="/" data-find-training>Find flight training instead</a></div>
+    </div>
+    <form class="search-card" id="pilotSearch">
+      <div class="field"><label for="pfProvince">Province</label>
+        <select id="pfProvince"><option value="">All provinces</option>${PROVINCES.map(p=>`<option value="${p[0]}" ${p[0]===province?"selected":""}>${p[1]}</option>`).join("")}</select></div>
+      <div class="field"><label for="pfCity">City</label>
+        <input id="pfCity" type="text" placeholder="City" value="${esc(params.get("city")||"")}"></div>
+      <div class="field"><label for="pfCategory">Service</label>
+        <select id="pfCategory"><option value="">All services</option>${PILOT_CATEGORIES.map(c=>`<option value="${c[0]}" ${c[0]===category?"selected":""}>${c[1]}</option>`).join("")}</select></div>
+      <button class="btn search-btn" type="submit">Search</button>
+    </form>
+    <div class="hero-map">
+      <div class="hero-map-head"><div><h2>Drone pilots across Canada</h2>
+      <p class="count-line" id="pilotCount">Loading pilots…</p></div></div>
+      <div class="map-shell"><div id="map" role="application" aria-label="Map of drone pilots across Canada"></div>
+      <button type="button" class="find-me" id="findMe" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button></div>
+    </div>
+    <section id="pilotResults"><div class="empty"><h3>Loading pilots…</h3></div></section>
+    <section class="how" style="margin-top:34px">
+      <p class="eyebrow">For companies &amp; homeowners</p>
+      <h2>How hiring a pilot works</h2>
+      <div class="prep-grid">
+        <div class="prep-card"><span class="age">Step 1</span><h3>Find a pilot</h3><p>Search the map by province, city, and service. Verified pilots show their credentials, insurance, aircraft, and service areas.</p></div>
+        <div class="prep-card"><span class="age">Step 2</span><h3>Request a quote</h3><p>Tell the pilot about the job — location, date, and what you need. Your contact details go only to that pilot and the platform admin, never public.</p></div>
+        <div class="prep-card"><span class="age">Step 3</span><h3>Agree the job</h3><p>The pilot replies and you agree scope and price together. Online payment for pilot work is coming in a later phase.</p></div>
+      </div>
+      <p class="prep-note"><strong>Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada.</strong> Always confirm the pilot holds the certificate, insurance, and approvals your operation requires.</p>
+    </section>
+  </div>`;
+  $("#pilotSearch").addEventListener("submit",e=>{
+    e.preventDefault();
+    const q=new URLSearchParams();
+    if($("#pfProvince").value)q.set("province",$("#pfProvince").value);
+    if($("#pfCity").value.trim())q.set("city",$("#pfCity").value.trim());
+    if($("#pfCategory").value)q.set("category",$("#pfCategory").value);
+    navigateTo("/hire-a-pilot"+(q.toString()?"?"+q:""));
+    if(!q.toString())render();
+  });
+  wireFindMe();
+  if(PILOTS_LOADED)renderList();
+  else loadPilots().then(()=>{if(location.pathname==="/hire-a-pilot")renderList();});
+}
+function viewPilotProfile(slug){
+  setSEO("Pilot profile | Drone Map Canada",
+    "View this Canadian drone pilot's services, credentials and service areas, then request a quote.","/hire-a-pilot/"+slug);
+  $("#app").innerHTML=`<div class="wrap detail"><div class="empty" style="margin:40px 0"><h3>Loading pilot…</h3></div></div>`;
+  const show=p=>{
+    if(location.pathname!=="/hire-a-pilot/"+slug)return;
+    if(!p){$("#app").innerHTML=`<div class="wrap detail"><div class="empty" style="margin:40px 0"><h3>Pilot not found</h3><p>This pilot profile may not be verified yet, or the link has changed.</p><a class="btn" href="/hire-a-pilot">Browse pilots</a></div></div>`;applyLanguage();return;}
+    const services=(p.services||[]).filter(s=>s.active);
+    const u=currentUser();
+    setSEO(p.name+" — Drone Pilot in "+p.city+", "+provName(p.province)+" | Drone Map Canada",
+      (p.bio||"Experienced Canadian drone pilot offering "+services.map(s=>s.title).join(", ")+"."),
+      "/hire-a-pilot/"+p.slug);
+    $("#app").innerHTML=`<div class="wrap detail">
+      <p class="crumbs"><a href="/hire-a-pilot">← Back to pilots</a></p>
+      <div class="profile-head">${avatarHTML({...p,avatarUrl:p.photoUrl})}
+        <div><h1 class="${nameSizeClass(p.name).trim()}" style="margin:0 0 8px">${esc(p.name)}</h1>
+        <div class="meta">${esc(p.city)}, ${esc(provName(p.province))}${p.verified?' · <span class="verified">Verified pilot</span>':""}${p.businessName?` · ${esc(p.businessName)}`:""}${pilotAlsoServes(p)?`<br>Also serves ${esc(pilotAlsoServes(p))}`:""}</div></div>
+      </div>
+      <div class="stat-row">
+        ${p.experienceYears?`<div><b style="font-size:22px">${p.experienceYears}</b><br><span class="meta">Years of experience</span></div>`:""}
+        <div><b style="font-size:22px">${services.length}</b><br><span class="meta">Services offered</span></div>
+        <div><b style="font-size:22px">${esc(p.province)}</b><br><span class="meta">Province</span></div>
+        ${(p.languages||[]).length?`<div><b style="font-size:22px">${esc(p.languages.join(" / "))}</b><br><span class="meta">Languages</span></div>`:""}
+      </div>
+      ${p.bio?`<h2>About</h2><p class="body">${esc(p.bio)}</p>`:""}
+      <div class="chips">${[p.credentials,p.insuranceStatus,p.aircraft].filter(Boolean).map(c=>`<span>${esc(c)}</span>`).join("")}</div>
+      ${p.availabilityNote?`<p class="body"><b>Availability:</b> ${esc(p.availabilityNote)}</p>`:""}
+      <h2>Services offered</h2>
+      ${services.map(s=>`<div class="svc-row"><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(pilotCatLabel(s.categoryKey))}${s.description?" · "+esc(s.description):""}</span></span><b>${esc(pilotPriceLabel(s))}</b></div>`).join("")}
+      <h2 id="quote">Request a quote</h2>
+      <form class="panel" id="pilotQuoteForm" style="max-width:680px">
+        <p class="fine" style="margin-bottom:14px">Tell ${esc(p.name.split(" ")[0])} about the job. Your contact details go only to this pilot and the platform admin — never public. No payment is taken here; you agree the job and price with the pilot.</p>
+        <div class="form-grid">
+          <div class="field"><label for="qName">Your name</label><input id="qName" required value="${esc(u?u.name:"")}"></div>
+          <div class="field"><label for="qEmail">Your email</label><input id="qEmail" type="email" required value="${esc(u?u.email:"")}"></div>
+          <div class="field"><label for="qPhone">Phone (optional)</label><input id="qPhone" type="tel"></div>
+          <div class="field"><label for="qService">Service</label><select id="qService">${services.map(s=>`<option value="${esc(s.title)}" data-cat="${esc(s.categoryKey)}">${esc(s.title)}</option>`).join("")}<option value="General inquiry">General inquiry</option></select></div>
+          <div class="field"><label for="qLocation">Job location</label><input id="qLocation" placeholder="City, province"></div>
+          <div class="field"><label for="qDate">Preferred date</label><input id="qDate" type="date"></div>
+          <div class="field"><label for="qBudget">Budget (optional)</label><input id="qBudget" placeholder="e.g. $500"></div>
+          <div class="field full"><label for="qMessage">About the job</label><textarea id="qMessage" required placeholder="What do you need flown, where, and by when?"></textarea></div>
+          <input id="qWebsite" type="text" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        </div>
+        <div class="row-actions"><button class="btn" type="submit" id="qSend">Send quote request</button>
+        <span class="save-status" data-save-status="pilotQuote"></span></div>
+      </form>
+      <p class="fine">Reviews for pilot work are coming later and will be screened before they appear publicly.</p>
+    </div>`;
+    $("#pilotQuoteForm").addEventListener("submit",async e=>{
+      e.preventDefault();
+      const btn=$("#qSend");btn.disabled=true;btn.textContent="Sending…";
+      const sel=$("#qService");
+      try{
+        await sbApi("/api/claim-provider",{action:"pilot_inquiry",slug:p.slug,
+          requester_name:$("#qName").value.trim(),
+          requester_email:$("#qEmail").value.trim(),
+          requester_phone:$("#qPhone").value.trim(),
+          service_title:sel.value,
+          category_key:sel.selectedOptions[0]?.dataset.cat||"",
+          location:$("#qLocation").value.trim(),
+          preferred_date:$("#qDate").value,
+          budget:$("#qBudget").value.trim(),
+          message:$("#qMessage").value.trim(),
+          website:$("#qWebsite").value});
+        markSaved("pilotQuote");
+        toast("Quote request sent ✓ "+p.name.split(" ")[0]+" will reply by email.",9000);
+        e.target.reset();
+      }catch(err){markSaveError("pilotQuote",err.message||"Couldn't send — please try again.");
+        toast(err.message||"Your inquiry couldn't be sent.",9000);}
+      btn.disabled=false;btn.textContent="Send quote request";applyLanguage();
+    });
+    if(location.hash==="#quote")
+      setTimeout(()=>document.getElementById("quote")?.scrollIntoView({behavior:"smooth"}),60);
+    applyLanguage();
+  };
+  const cached=PILOTS.find(x=>x.slug===slug);
+  if(cached)show(cached);
+  loadPilots(slug).then(list=>show(list[0]||cached||null));
+}
+function pilotServiceRowHTML(s={}){
+  return `<div class="pilot-svc-row panel" style="margin-bottom:12px">
+    <div class="form-grid">
+      <div class="field"><label>Category</label><select class="ps-cat">${PILOT_CATEGORIES.map(c=>`<option value="${c[0]}" ${s.categoryKey===c[0]?"selected":""}>${c[1]}</option>`).join("")}</select></div>
+      <div class="field"><label>Service title</label><input class="ps-title" value="${esc(s.title||"")}" placeholder="e.g. Real Estate Photography"></div>
+      <div class="field"><label>Your price (CAD)</label><input class="ps-price" type="number" min="0" step="1" value="${s.priceCents!=null?s.priceCents/100:""}" placeholder="Leave blank for quote"></div>
+      <div class="field"><label>Pricing</label><select class="ps-unit">
+        <option value="quote" ${s.priceUnit==="quote"||!s.priceUnit?"selected":""}>Request quote</option>
+        <option value="flat" ${s.priceUnit==="flat"?"selected":""}>Flat rate</option>
+        <option value="hour" ${s.priceUnit==="hour"?"selected":""}>Per hour</option></select></div>
+      <div class="field full"><label>Description (optional)</label><input class="ps-desc" value="${esc(s.description||"")}" placeholder="What is included?"></div>
+    </div>
+    <div class="row-actions"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="ps-active" style="width:auto" ${s.active===false?"":"checked"}> Active</label>
+    <button type="button" class="btn btn-ghost btn-sm ps-remove">Remove service</button></div>
+  </div>`;
+}
+function viewPilotEditor(){
+  const u=currentUser();
+  document.title="My pilot profile — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page" style="max-width:860px">
+    <p class="eyebrow">Hire a Pilot</p><h1>My pilot profile</h1>
+    <div id="pilotEditorBody"><div class="empty"><h3>Loading your pilot profile…</h3></div></div></div>`;
+  const body=$("#pilotEditorBody");
+  const renderEditor=(pilot,inquiries)=>{
+    MY_PILOT=pilot;
+    const p=pilot||{name:u.name,city:"",province:"BC",services:[],serviceAreas:[],
+      languages:["English"],acceptInquiries:true};
+    body.innerHTML=`
+    ${pilot?`<div class="auth-note" style="margin-bottom:16px">${pilot.verified
+      ?`Your pilot profile is <b>verified and live</b>: <a href="/hire-a-pilot/${esc(pilot.slug)}" style="font-weight:700;text-decoration:underline">view it</a>.`
+      :pilot.suspended?`Your pilot profile is <b>suspended</b> — contact admin@dronemapcanada.ca.`
+      :`Your pilot profile is saved and <b>awaiting verification</b> before it appears in the directory.`}</div>`
+      :`<p class="sub">Create a pilot profile to offer drone work services — real estate, thermal, mapping, inspections and more. This is separate from a flight-reviewer profile; you can hold both. It starts unverified; the platform team verifies before it goes live. Creating a pilot profile is free. You choose your own services and prices — nothing is added for you.</p>`}
+
+    ${(()=>{const steps=[
+      {done:!!(pilot&&pilot.name&&pilot.city),label:"Add your name and home city",focus:"#ppName"},
+      {done:!!(pilot&&pilot.services&&pilot.services.length),label:"Add at least one service and your price",focus:".ps-title"},
+      {done:!!(pilot&&pilot.serviceAreas&&pilot.serviceAreas.length),label:"Add the cities you serve",focus:"#ppAreas"},
+      {done:!!(pilot&&pilot.credentials&&pilot.insuranceStatus),label:"Add your credentials and insurance",focus:"#ppCred"},
+      {done:!!(pilot&&pilot.verified),label:"Get verified by Drone Map Canada",focus:null}];
+      const doneN=steps.filter(x=>x.done).length,next=steps.find(x=>!x.done);
+      return `<div class="panel" style="margin-bottom:16px">
+        <p class="eyebrow" style="margin:0">Pilot setup — Step ${Math.min(doneN+1,steps.length)} of ${steps.length}</p>
+        <div style="height:8px;background:rgba(255,255,255,.12);border-radius:99px;margin:10px 0"><div style="height:100%;width:${doneN/steps.length*100}%;background:var(--accent);border-radius:99px"></div></div>
+        <ul style="margin:0;padding-left:20px">${steps.map(x=>`<li>${x.done?"✓":"○"} ${x.label}</li>`).join("")}</ul>
+        ${next?(next.focus?`<div class="row-actions"><button type="button" class="btn" id="ppNextStep">Next: ${next.label}</button></div>`
+          :`<p class="fine" style="margin-top:10px">Everything is saved. Verification is the last step — the platform team reviews your profile before it goes live.</p>`)
+          :`<p class="fine" style="margin-top:10px">All done — your pilot profile is live.</p>`}
+      </div>`;})()}
+    <form class="panel" id="pilotForm">
+      <div class="form-grid">
+        <div class="field"><label for="ppName">Display name</label><input id="ppName" required value="${esc(p.name||"")}"></div>
+        <div class="field"><label for="ppBusiness">Business name (optional)</label><input id="ppBusiness" value="${esc(p.businessName||"")}"></div>
+        <div class="field"><label for="ppProv">Province</label><select id="ppProv">${PROVINCES.map(pr=>`<option value="${pr[0]}" ${pr[0]===p.province?"selected":""}>${pr[1]}</option>`).join("")}</select></div>
+        <div class="field"><label for="ppCity">Home city</label><input id="ppCity" required value="${esc(p.city||"")}" placeholder="e.g. Kelowna"></div>
+        <div class="field full"><label for="ppAreas">Service areas — one per line, City, Province</label>
+          <textarea id="ppAreas" placeholder="Kelowna, BC&#10;Vernon, BC">${esc((p.serviceAreas||[]).map(a=>a.city+", "+a.province).join("\n"))}</textarea>
+          <p class="fine">Where you live does not mean you already have a pin there — add every city you serve, including your home city.</p></div>
+        <div class="field full"><label for="ppBio">Bio</label><textarea id="ppBio" placeholder="Tell companies about your experience…">${esc(p.bio||"")}</textarea></div>
+        <div class="field"><label for="ppCred">Credentials</label><input id="ppCred" value="${esc(p.credentials||"")}" placeholder="e.g. Advanced Operations, Level 1 Complex"></div>
+        <div class="field"><label for="ppInsurance">Insurance</label><input id="ppInsurance" value="${esc(p.insuranceStatus||"")}" placeholder="e.g. $2M liability insured"></div>
+        <div class="field"><label for="ppYears">Years of experience</label><input id="ppYears" type="number" min="0" max="80" value="${p.experienceYears??""}"></div>
+        <div class="field"><label for="ppAircraft">Aircraft</label><input id="ppAircraft" value="${esc(p.aircraft||"")}" placeholder="e.g. DJI Mavic 3 Thermal"></div>
+        <div class="field"><label for="ppLang">Languages</label><input id="ppLang" value="${esc((p.languages||["English"]).join(", "))}" placeholder="English, French"></div>
+        <div class="field"><label for="ppPhoto">Photo URL (optional)</label><input id="ppPhoto" type="url" value="${esc(p.photoUrl||"")}" placeholder="https://…"></div>
+        <div class="field full"><label for="ppAvail">Availability</label><input id="ppAvail" value="${esc(p.availabilityNote||"")}" placeholder="e.g. Weekdays and weekends, Okanagan-wide"></div>
+        <label class="field full" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="ppAccept" style="width:auto;margin-top:3px" ${p.acceptInquiries===false?"":"checked"}><span><b>Accept quote requests</b><br><span class="fine">Companies can send you job inquiries from your profile. Turn off any time.</span></span></label>
+      </div>
+      <h3 style="margin:22px 0 6px">Your services</h3>
+      <p class="fine" style="margin-bottom:12px">Add only the services you offer and set your own price — flat, per hour, or request quote. Nothing is filled in for you.</p>
+      <div id="pilotServices">${(p.services&&p.services.length?p.services:[{}]).map(pilotServiceRowHTML).join("")}</div>
+      <div class="row-actions"><button type="button" class="btn btn-ghost" id="ppAddService">Add a service</button></div>
+      <div class="row-actions"><button class="btn" type="submit" id="ppSave">${pilot?"Save pilot profile":"Create pilot profile"}</button>
+      <span class="save-status" data-save-status="pilotProfile"></span></div>
+    </form>
+    ${pilot?`<h2 style="margin-top:30px">Quote requests</h2>
+      ${inquiries&&inquiries.length?inquiries.map(q=>`<div class="panel" style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>${esc(q.service_title||"General inquiry")}</b>${statusBadge(q.status)}</div>
+        <p class="meta">${esc(q.requester_name)} · ${esc(q.requester_email)}${q.requester_phone?" · "+esc(q.requester_phone):""}${q.location?" · "+esc(q.location):""}${q.preferred_date?" · "+esc(q.preferred_date):""}${q.budget?" · Budget "+esc(q.budget):""}</p>
+        <p class="body">${esc(q.message)}</p>
+        <div class="row-actions">
+          <a class="btn btn-ghost btn-sm" href="mailto:${esc(q.requester_email)}">Reply by email</a>
+          ${q.status!=="contacted"?`<button type="button" class="btn btn-ghost btn-sm" data-inq-status="contacted" data-inq-id="${q.id}">Mark contacted</button>`:""}
+          ${q.status!=="closed"?`<button type="button" class="btn btn-ghost btn-sm" data-inq-status="closed" data-inq-id="${q.id}">Close</button>`:""}
+        </div></div>`).join("")
+      :`<div class="empty"><h3>No quote requests yet</h3><p>Requests from companies will appear here and arrive by email.</p></div>`}`:""}`;
+    const nextBtn=$("#ppNextStep");
+    if(nextBtn)nextBtn.addEventListener("click",()=>{
+      const steps=[["#ppName",!!(pilot&&pilot.name&&pilot.city)],
+        [".ps-title",!!(pilot&&pilot.services&&pilot.services.length)],
+        ["#ppAreas",!!(pilot&&pilot.serviceAreas&&pilot.serviceAreas.length)],
+        ["#ppCred",!!(pilot&&pilot.credentials&&pilot.insuranceStatus)]];
+      const target=(steps.find(x=>!x[1])||[])[0];
+      const el=target&&document.querySelector(target);
+      if(el){el.scrollIntoView({behavior:"smooth",block:"center"});
+        setTimeout(()=>el.focus({preventScroll:true}),350);}});
+    const wireRows=()=>document.querySelectorAll(".ps-remove").forEach(b=>{
+      b.onclick=()=>{const rows=document.querySelectorAll(".pilot-svc-row");
+        if(rows.length<=1)return toast("Keep at least one service.");
+        b.closest(".pilot-svc-row").remove();};});
+    wireRows();
+    $("#ppAddService").addEventListener("click",()=>{
+      $("#pilotServices").insertAdjacentHTML("beforeend",pilotServiceRowHTML({}));
+      wireRows();applyLanguage();});
+    wireSaveSection($("#pilotForm"),$("#ppSave"),"pilotProfile",
+      pilot?"Save pilot profile":"Create pilot profile");
+    document.querySelectorAll("[data-inq-status]").forEach(b=>
+      b.addEventListener("click",async()=>{
+        try{await sbApi("/api/claim-provider",{action:"pilot_inquiry_status",
+          inquiry_id:b.dataset.inqId,status:b.dataset.inqStatus});
+          toast("Saved ✓ Inquiry updated.");viewPilotEditor();
+        }catch(err){toast(err.message||"Couldn't update inquiry.");}}));
+    $("#pilotForm").addEventListener("submit",async e=>{
+      e.preventDefault();
+      const btn=$("#ppSave");btn.disabled=true;btn.textContent="Saving…";
+      try{
+        const prov=$("#ppProv").value,city=$("#ppCity").value.trim();
+        const coords=await geocodeCity(city,prov).catch(()=>null);
+        const areas=$("#ppAreas").value.split(/\n+/).map(line=>{
+          const parsed=resolveCityProvinceInput(line.trim(),prov);
+          return {city:parsed.city,province:parsed.province};})
+          .filter(a=>a.city);
+        const services=[...document.querySelectorAll(".pilot-svc-row")].map(r=>({
+          category_key:r.querySelector(".ps-cat").value,
+          title:r.querySelector(".ps-title").value.trim(),
+          description:r.querySelector(".ps-desc").value.trim(),
+          price_unit:r.querySelector(".ps-unit").value,
+          price_cents:r.querySelector(".ps-price").value===""?null
+            :Math.round(+r.querySelector(".ps-price").value*100),
+          active:r.querySelector(".ps-active").checked}))
+          .filter(s=>s.title);
+        const r=await sbApi("/api/claim-provider",{action:"pilot_save",
+          display_name:$("#ppName").value.trim(),
+          business_name:$("#ppBusiness").value.trim(),
+          city,province:prov,lat:coords?coords.lat:null,lng:coords?coords.lng:null,
+          bio:$("#ppBio").value.trim(),credentials:$("#ppCred").value.trim(),
+          insurance_status:$("#ppInsurance").value.trim(),
+          experience_years:$("#ppYears").value,
+          aircraft:$("#ppAircraft").value.trim(),
+          languages:$("#ppLang").value.split(",").map(x=>x.trim()).filter(Boolean),
+          photo_url:$("#ppPhoto").value.trim(),
+          availability_note:$("#ppAvail").value.trim(),
+          service_areas:areas,accept_inquiries:$("#ppAccept").checked,services});
+        markSaved("pilotProfile");
+        toast(r.pilot&&r.pilot.verified
+          ?"Saved ✓ Your pilot profile is live."
+          :"Saved ✓ Pilot profile saved — awaiting verification before it goes live.",9000);
+        PILOTS_LOADED=false;
+        await sbSyncProfile().catch(()=>{});
+        viewPilotEditor();
+      }catch(err){markSaveError("pilotProfile",err.message||"Couldn't save — please try again.");
+        toast(err.message||"Your pilot profile couldn't be saved.",9000);
+        btn.disabled=false;btn.textContent=pilot?"Save pilot profile":"Create pilot profile";}
+    });
+    applyLanguage();
+  };
+  if(!SB_LIVE){body.innerHTML=`<div class="empty"><h3>Pilot profiles are available on the live site</h3></div>`;applyLanguage();return;}
+  sbApi("/api/claim-provider",{action:"pilot_mine"})
+    .then(r=>renderEditor(r.pilot,r.inquiries))
+    .catch(err=>{body.innerHTML=`<div class="empty"><h3>Hire a Pilot is being installed</h3><p>${esc(err.message||"Pilot profiles open shortly.")}</p><a class="btn" href="/hire-a-pilot">Browse pilots</a></div>`;applyLanguage();});
+}
+function pilotAdminHTML(){
+  return `<div id="pilotAdminBody"><p class="fine">Loading pilot profiles…</p></div>`;
+}
+function wirePilotAdmin(){
+  const host=$("#pilotAdminBody");if(!host||!SB_LIVE)return;
+  sbApi("/api/claim-provider",{action:"pilot_admin_list"}).then(r=>{
+    if(r.installing){host.innerHTML=`<div class="auth-note">Hire a Pilot tables aren't installed yet — run <b>2026-12-20-hire-a-pilot.sql</b> in Supabase (expect 6 rows, ok=true), then refresh.</div>`;applyLanguage();return;}
+    const pilots=r.pilots||[],inquiries=r.inquiries||[];
+    host.innerHTML=`<p class="sub">${r.scope==="all"?"All pilot profiles across Canada. Verify a pilot to list them in the directory; suspend to hide them.":"Pilot profiles in your province. Verification and suspension are done by the platform admin."}</p>
+    ${pilots.length?pilots.map(p=>`<div class="svc-row prov-row">${avatarHTML({...p,avatarUrl:p.photoUrl},"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
+      <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified pilot</span>':'<span class="badge warn">Awaiting verification</span>'}
+      <br><span class="meta">${esc(p.city)}, ${esc(p.province)} · ${(p.services||[]).length} services${p.accountEmail?" · "+esc(p.accountEmail):""}${p.accountRole?" · "+esc(p.accountRole):""}<br>${(p.services||[]).map(s=>esc(s.title)).join(" · ")}</span></span>
+      <span class="row-actions" style="margin:0">
+        ${r.scope==="all"&&!p.verified&&!p.suspended?`<button type="button" class="btn btn-sm" data-pilot-verify="${p.id}">Verify pilot</button>`:""}
+        ${r.scope==="all"&&p.verified?`<button type="button" class="btn btn-ghost btn-sm" data-pilot-unverify="${p.id}">Unverify</button>`:""}
+        ${r.scope==="all"?`<button type="button" class="btn ${p.suspended?"btn-ghost":"btn-danger"} btn-sm" data-pilot-suspend="${p.id}" data-suspended="${p.suspended?"1":""}">${p.suspended?"Unsuspend":"Suspend"}</button>`:""}
+        ${p.verified?`<a class="btn btn-ghost btn-sm" href="/hire-a-pilot/${esc(p.slug)}">View</a>`:""}
+      </span></div>`).join("")
+    :`<div class="empty"><h3>No pilot profiles yet</h3><p>Pilots who create a Hire a Pilot profile will appear here for verification.</p></div>`}
+    <h2 style="margin-top:28px">Recent quote requests</h2>
+    ${inquiries.length?inquiries.slice(0,30).map(q=>{const p=pilots.find(x=>x.id===q.pilot_id);
+      return `<div class="panel" style="margin-bottom:10px"><b>${esc(q.service_title||"General inquiry")}</b> ${statusBadge(q.status)}
+      <p class="meta">To ${esc(p?p.name:"pilot")} · From ${esc(q.requester_name)} (${esc(q.requester_email)})${q.location?" · "+esc(q.location):""}</p>
+      <p class="body">${esc(q.message)}</p></div>`;}).join("")
+    :`<p class="fine">No quote requests yet.</p>`}`;
+    const moderate=async(id,patch)=>{
+      try{await sbApi("/api/claim-provider",
+        {action:"pilot_admin_moderate",pilot_id:id,...patch});
+        toast("Saved ✓ Pilot updated.");PILOTS_LOADED=false;wirePilotAdmin();
+      }catch(err){toast(err.message||"Couldn't update pilot.");}};
+    host.querySelectorAll("[data-pilot-verify]").forEach(b=>
+      b.addEventListener("click",()=>moderate(b.dataset.pilotVerify,{verified:true})));
+    host.querySelectorAll("[data-pilot-unverify]").forEach(b=>
+      b.addEventListener("click",()=>moderate(b.dataset.pilotUnverify,{verified:false})));
+    host.querySelectorAll("[data-pilot-suspend]").forEach(b=>
+      b.addEventListener("click",()=>moderate(b.dataset.pilotSuspend,
+        {suspended:!b.dataset.suspended})));
+    applyLanguage();
+  }).catch(err=>{host.innerHTML=`<p class="fine">${esc(err.message||"Couldn't load pilot profiles.")}</p>`;applyLanguage();});
+}
+
+/* Join chooser: new accounts pick what they want to be. Anyone can
+   add another profile later from Account / My Dashboard. */
+function viewJoinChooser(){
+  const u=currentUser();
+  document.title="Join Drone Map Canada — choose your account type";
+  setSEO("Join Drone Map Canada","Choose how you want to use Drone Map Canada: book flight training as a customer, become a flight reviewer, or offer drone work services as a pilot.","/register");
+  const cards=[
+    {href:u?"/":"/register?join=customer",title:"Customer booking training",
+     body:"Book flight reviews, prep training and ROC-A exams with verified reviewers across Canada.",
+     cta:u?"Find training":"Create customer account"},
+    {href:u?"/onboarding":"/register?join=reviewer",title:"Flight reviewer",
+     body:"Offer flight reviews and training, set your own services and prices, and get paid after each completed session.",
+     cta:"Become a reviewer"},
+    {href:"/hire-a-pilot/profile",title:"Pilot offering services",
+     body:"Offer drone work — real estate photography, thermal operations, mapping, inspections and more. Free pilot profile for launch; companies request a quote from you.",
+     cta:u?"Create my free pilot profile":"Join as a pilot — free profile"}];
+  $("#app").innerHTML=`<div class="wrap page" style="max-width:1020px">
+    <p class="eyebrow">Join Drone Map Canada</p>
+    <h1>What do you want to be?</h1>
+    <p class="sub">Pick the account type that fits you now. You can add another profile later — a flight reviewer can also offer pilot services, and a customer can become a reviewer.</p>
+    <div class="prep-grid" style="margin-top:22px">${cards.map(c=>`
+      <div class="prep-card" style="display:flex;flex-direction:column">
+        <h3>${c.title}</h3><p style="flex:1">${c.body}</p>
+        <a class="btn" href="${c.href}" style="align-self:flex-start;margin-top:14px">${c.cta}</a>
+      </div>`).join("")}</div>
+    ${u?`<p class="fine" style="margin-top:18px">You are signed in as ${esc(u.email)}. Adding a profile keeps your existing account and bookings.</p>`
+       :`<p class="fine" style="margin-top:18px">Already have an account? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a> — then add a reviewer or pilot profile from your account.</p>`}
+  </div>`;
+  applyLanguage();
 }
 function viewHome(params){
   const results=applyFilters(params);
@@ -4614,7 +5135,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20au"});
+      customAttribution:"Build 2026-12-20av"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4666,6 +5187,9 @@ function initMap(results,province,opts={}){
   if(staticBtn&&!el.contains(staticBtn))staticBtn.remove();
   const byProvider={};
   results.forEach(s=>{(byProvider[s.providerId]=byProvider[s.providerId]||[]).push(s);});
+  const lookup=opts.lookup||providerById;
+  const areasOf=opts.areas||providerAreas;
+  const popupOf=opts.popupHTML||providerPopupHTML;
   /* Providers in the same city resolve to identical coordinates and
      their pins stack exactly, hiding everyone under the top pin
      (e.g. two Toronto reviewers looked like one). Spread stacked
@@ -4696,7 +5220,7 @@ function initMap(results,province,opts={}){
     const popup=new mapboxgl.Popup({
         offset:28,maxWidth:"320px",closeButton:true,
         className:"provider-popup-wrap",focusAfterOpen:false})
-      .setHTML(providerPopupHTML(p,list,!!opts.admin,area));
+      .setHTML(popupOf(p,list,!!opts.admin,area));
     /* Tall provider cards opened from pins near a map edge were
        clipped by the map frame (services/buttons cut off). Pan the
        map just enough that the whole card sits inside the frame. */
@@ -4751,7 +5275,7 @@ function initMap(results,province,opts={}){
   };
   const pinCoords=[];
   Object.values(byProvider).forEach(list=>{
-    const s=list[0],p=providerById(s.providerId);
+    const s=list[0],p=lookup(s.providerId);
     if(!p)return;
     /* Admin pins arrive pre-expanded (one entry per area); home
        results expand here. A province filter shows only that
@@ -4759,7 +5283,7 @@ function initMap(results,province,opts={}){
     const specs=list.some(x=>x.areaCity)
       ? list.map(x=>({city:x.areaCity,province:x.areaProvince,
           lat:x.lat,lng:x.lng,primary:!!x.primary}))
-      : providerAreas(p).filter(a=>opts.admin||!province||
+      : areasOf(p).filter(a=>opts.admin||!province||
           a.province===provCode(province));
     specs.forEach(area=>{
       const c=resolveCoords(area.city,area.province,area.lat,area.lng);
@@ -5153,21 +5677,23 @@ function viewAuth(mode,params){
   /* Arriving via "Become a reviewer" (signed out -> sign-in first) or a
      reviewer invite: show the distinct reviewer image, not the home hero. */
   let returnRoute="";try{returnRoute=sessionStorage.getItem("dmc_return")||"";}catch(e){}
-  const joinRole=params&&["reviewer","customer"].includes(params.get("join"))?params.get("join"):null;
+  const joinRole=params&&["reviewer","customer","pilot"].includes(params.get("join"))?params.get("join"):null;
   const reviewerIntent=inviteRole==="provider"||joinRole==="reviewer"||returnRoute.startsWith("onboarding");
-  const customerIntent=!reviewerIntent&&!inviteRole&&(joinRole==="customer"||mode==="register");
+  const pilotIntent=!reviewerIntent&&!inviteRole&&joinRole==="pilot";
+  const customerIntent=!reviewerIntent&&!pilotIntent&&!inviteRole&&(joinRole==="customer"||mode==="register");
   if(joinRole==="reviewer"&&mode!=="forgot")try{sessionStorage.setItem("dmc_return","onboarding");}catch(e){}
   if(joinRole==="customer")try{sessionStorage.removeItem("dmc_return");clearInviteHint();}catch(e){}
-  document.title=(mode==="register"?(reviewerIntent?"Join as a reviewer":"Create customer account"):mode==="forgot"||mode==="reset"?"Reset password":"Sign in")+" — Drone Map Canada";
+  if(joinRole==="pilot"&&mode!=="forgot")try{sessionStorage.setItem("dmc_return","hire-a-pilot/profile");}catch(e){}
+  document.title=(mode==="register"?(reviewerIntent?"Join as a reviewer":pilotIntent?"Join as a pilot offering services":"Create customer account"):mode==="forgot"||mode==="reset"?"Reset password":"Sign in")+" — Drone Map Canada";
   $("#app").innerHTML=`<div class="wrap"><div class="auth-split">
-   <div class="auth-panel"><a class="logo" href="/" style="color:#f6f9f7"><img class="logo-img" src="/logo.png?v=20261220at" alt="" aria-hidden="true">Drone Map Canada</a>
-    <h2>${reviewerIntent?"Become a reviewer on Drone Map Canada":"Drone flight reviews and training, mapped across Canada"}</h2>
-    <p>${reviewerIntent?"Create your reviewer profile, set your own prices, and get paid securely after each completed review.":"Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection."}</p>
+   <div class="auth-panel"><a class="logo" href="/" style="color:#f6f9f7"><img class="logo-img" src="/logo.png?v=20261220av" alt="" aria-hidden="true">Drone Map Canada</a>
+    <h2>${reviewerIntent?"Become a reviewer on Drone Map Canada":pilotIntent?"Offer your drone services on Drone Map Canada":"Drone flight reviews and training, mapped across Canada"}</h2>
+    <p>${reviewerIntent?"Create your reviewer profile, set your own prices, and get paid securely after each completed review.":pilotIntent?"Create a free pilot profile, list the drone work you offer, and let companies request a quote from you.":"Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection."}</p>
     <img src="${reviewerIntent?IMG.reviewer:IMG.login}" alt="${reviewerIntent?"Flight reviewer assessing a pilot flying a drone in Canada":"Flight reviewer flying a DJI Mini 5 Pro drone in Canada"}" onerror="this.remove()"></div>
    <form class="auth-card" id="authForm">
-    <h2>${mode==="register"?(reviewerIntent?"Join as a reviewer":"Create customer account"):mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
-    <p class="count-line" style="margin-bottom:20px">${mode==="register"?(reviewerIntent?"Create your reviewer account — then set up your profile, services and your own prices.":"Create your customer account to book flight reviews and training."):mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
-    ${mode==="register"&&!inviteRole&&!inviteToken?`<div class="auth-note" style="margin:0 0 16px">${reviewerIntent?"You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":"Customer account — for booking flight reviews and training. Reviewers join separately with Become a reviewer."}</div>`:""}
+    <h2>${mode==="register"?(reviewerIntent?"Join as a reviewer":pilotIntent?"Join as a pilot offering services":"Create customer account"):mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
+    <p class="count-line" style="margin-bottom:20px">${mode==="register"?(reviewerIntent?"Create your reviewer account — then set up your profile, services and your own prices.":pilotIntent?"Create your pilot account — then build your free pilot profile with your services and prices.":"Create your customer account to book flight reviews and training."):mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
+    ${mode==="register"&&!inviteRole&&!inviteToken?`<div class="auth-note" style="margin:0 0 16px">${reviewerIntent?"You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":pilotIntent?"You are joining as a pilot offering services. Your pilot profile is free — after creating your account you will add your services, service areas and prices.":"Customer account — for booking flight reviews and training. Reviewers and pilots offering services join separately."}</div>`:""}
     ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>.${refCode?" A reviewer referred you — create your account and your reviewer onboarding will be set up automatically.":" Use the email address this invite was issued for so it's applied automatically."}</div>`:""}
     ${inviteToken&&mode!=="forgot"?`<div class="auth-note" id="inviteTokenNote" style="margin:0 0 16px">Checking your invite link…</div>`:""}
     ${mode!=="forgot"&&mode!=="reset"?`<div id="gisBtn" style="display:flex;justify-content:center"></div><button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
@@ -5176,7 +5702,7 @@ function viewAuth(mode,params){
     ${mode==="register"?`<div class="field"><label for="aName">Full name</label><input id="aName" type="text" autocomplete="off" required placeholder="Your name" value="${esc(inviteRole&&params?params.get("name")||"":"")}"></div>`:""}
     <div class="field" ${mode==="reset"?"hidden":""}><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="off" ${mode==="reset"?"":"required"} placeholder="you@example.com" value="${esc(inviteRole&&params?params.get("email")||"":"")}"></div>
     ${mode!=="forgot"?`<div class="field"><label for="aPw">${mode==="reset"?"New password":"Password"}</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'?'new-password':'current-password'}" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
-    <button class="btn" type="submit">${mode==="register"?(reviewerIntent?"Create reviewer account":"Create customer account"):mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
+    <button class="btn" type="submit">${mode==="register"?(reviewerIntent?"Create reviewer account":pilotIntent?"Create pilot account — free profile":"Create customer account"):mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
     ${mode==="login"||mode==="register"?`<p class="fine" style="text-align:center">Signed up but no confirmation email? Check your junk folder, then <button type="button" id="resendConfirm" style="background:none;border:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit">resend confirmation email</button>.</p>`:""}
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="/login${reviewerIntent?"?join=reviewer":""}" style="font-weight:700;text-decoration:underline">Log in</a><br>${reviewerIntent?`Just booking training? <a href="/register?join=customer" style="font-weight:700;text-decoration:underline">Create customer account</a>`:`Are you a flight reviewer? <a href="/register?join=reviewer" style="font-weight:700;text-decoration:underline">Join as a reviewer instead</a>`}`:mode==="forgot"?`Remembered it? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="/register?join=customer" style="font-weight:700;text-decoration:underline">Create customer account</a> · <a href="/register?join=reviewer" style="font-weight:700;text-decoration:underline">Become a reviewer</a> · <a href="/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
     <div class="auth-note">Reviewers, provincial admins, and the platform admin sign in here and land on their own workspace.</div>
@@ -5834,6 +6360,12 @@ function viewAccount(){
       <div class="kv"><span>Email</span><b>${esc(u.email)}</b></div>
       <div class="kv"><span>Account type</span><b>${esc(roleLabel)}</b></div>
       ${isGoogle?`<p class="fine" style="margin-top:14px"><b>Google account:</b> sign in with Continue with Google. Email/password sign-in won't work for this account unless you use Forgot password to set a password.</p>`:""}
+    </div>
+    <div class="panel">
+      <h3>Hire a Pilot</h3>
+      <p class="body">Offer drone work services — real estate photography, thermal operations, mapping, inspections and more. Creating a pilot profile is free, and it is separate from a flight-reviewer profile; you can hold both.</p>
+      <div class="row-actions"><a class="btn" href="/hire-a-pilot/profile">Create Hire a Pilot profile</a><a class="btn btn-ghost" href="/hire-a-pilot">Browse pilots</a></div>
+      <p class="fine">Already have a pilot profile? The button above opens it for editing, with your quote requests.</p>
     </div>
     <div class="panel">
       <h3>Messages</h3>
@@ -6942,7 +7474,8 @@ function viewProvinceDesk(params){
     ${invitesTrackingHTML()}
     ${accountTypesHTML()}
     ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
-    ${deskServiceAreasHTML(prov)}`;}
+    ${deskServiceAreasHTML(prov)}
+    <h2 style="margin-top:28px">Hire a Pilot in ${esc(provName(prov))}</h2>${pilotAdminHTML()}`;}
   if(tab==="bookings")body=`    <h2 style="margin-top:28px">Provincial bookings</h2>
     <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…" value="${esc(backendSearch.desk)}"></div>
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
@@ -6968,7 +7501,7 @@ function viewProvinceDesk(params){
     <p class="sub">Your province at a glance: bookings, completed-session records, reviews, and your 25% payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
     <nav class="admin-groups admin-groups--4" aria-label="Province desk sections">${deskTabs.map(t=>`<a href="/admin?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>
     ${body}</div>`;
-  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();wireDeskServiceAreas(prov);wireRecords(bookings,{id:"provinceRecords",showProvider:true});
+  wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireInvitesTracking();wireDeskServiceAreas(prov);wirePilotAdmin();wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
@@ -7129,6 +7662,7 @@ function viewPlatform(params){
   }
   if(tab==="onboarding"){body=incompleteOnboardingHTML();}
   if(tab==="invites"){sbLoadInvites();body=invitesTrackingHTML();}
+  if(tab==="pilots"){body=`<h2 style="margin:0 0 6px">Hire a Pilot profiles</h2>`+pilotAdminHTML();}
   if(tab==="accounts"){body=accountTypesHTML();}
   if(tab==="providers"){body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
       <h3 style="margin-bottom:6px">Add provider — copy link, no email sent</h3>
@@ -7196,7 +7730,7 @@ function viewPlatform(params){
   const stripeUnlinked=stripeSummary?Math.max(0,(stripeSummary.providers_total||0)-(stripeSummary.providers_linked||0))+Math.max(0,(stripeSummary.provinces_assigned||0)-(stripeSummary.provinces_linked||0)):null;
   const adminGroups=[
     {label:"Overview",note:"Where your reviewers and trainers are — and what needs you first.",tabs:[["map","Map"]]},
-    {label:"People & onboarding",note:"Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.",badge:incompleteCount,tabs:[["onboarding","Onboarding"],["providers","Providers"],["messages","Messages"],["invite","Invite by email"],["invites","Invites & referrals"],["accounts","Account types"]]},
+    {label:"People & onboarding",note:"Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.",badge:incompleteCount,tabs:[["onboarding","Onboarding"],["providers","Providers"],["pilots","Hire a Pilot"],["messages","Messages"],["invite","Invite by email"],["invites","Invites & referrals"],["accounts","Account types"]]},
     {label:"Bookings & money",note:"Bookings, completion records, and the 70/25/5 payouts.",badge:disputedCount,tabs:[["transactions","Bookings"],["records","Records"],["payouts","Payouts"]]},
     {label:"Quality",note:"Screen reviews and see who did what.",badge:pendingReviews,tabs:[["reviews","Reviews"],["activity","Activity log"]]},
     {label:"Settings",note:"Configuration you touch rarely: provincial desks and flight schools.",tabs:[["provinces","Provinces & desks"],["schools","Flight schools"]]}];
@@ -7219,6 +7753,7 @@ function viewPlatform(params){
       <a href="/platform?tab=payouts" class="${stripeUnlinked?"attn-on":""}"><b>${stripeUnlinked==null?"…":stripeUnlinked}</b><span>Stripe not linked</span></a></div>`:""}
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true});
+  if(tab==="pilots")wirePilotAdmin();
   if(tab==="activity")wireAuditSearch();
   const schoolForm=$("#schoolForm");
   if(schoolForm)schoolForm.addEventListener("submit",async e=>{
