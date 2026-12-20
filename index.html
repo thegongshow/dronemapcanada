@@ -2203,7 +2203,7 @@ function incompleteOnboardingHTML(provFilter){
       ${r.role?roleBadgeHTML(r.role,r.has_profile,null):""}
       ${r.type_mismatch?'<span class="badge bad">Type mismatch — has reviewer profile</span>':""}
       ${r.has_profile?(r.suspended?'<span class="badge bad">Suspended</span>':r.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'):r.kind==="invite"?"":'<span class="badge warn">No profile yet</span>'}
-      ${r.kind==="invite"?"":r.stripe_complete?'<span class="badge good">Stripe linked</span>':'<span class="badge warn">Stripe not linked</span>'}
+      ${r.kind==="invite"?"":r.stripe_complete?'<span class="badge good">✓ Stripe linked successfully</span>':'<span class="badge warn">Stripe not linked yet</span>'}
       ${r.stuck_days!=null&&r.stuck_days>=3?`<span class="badge warn">Stuck ${r.stuck_days} days</span>`:""}<br>
       <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.kind==="invite"&&r.invite_sent_at?" · Invite sent "+esc(String(r.invite_sent_at).slice(0,10))+(r.resent_count?" · resent "+r.resent_count+"×":""):r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
       ${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
@@ -2351,14 +2351,12 @@ const schoolCheckboxesHTML=(providerId,province)=>{
 };
 function stripeBadge(st,claimed){
   if(claimed===false)return '<span class="badge warn">Not claimed yet</span>';
-  if(st&&st.complete)return '<span class="badge good">✓ Stripe linked</span>';
-  if(st&&st.linked)return '<span class="badge warn">Stripe setup incomplete</span>';
-  return '<span class="badge bad">Stripe not linked</span>';
+  if(st&&st.complete)return '<span class="badge good">✓ Stripe linked successfully</span>';
+  return '<span class="badge warn">Stripe not linked yet</span>';
 }
 function stripeActivityLine(row){
-  if(!row)return '<span class="meta">Checking Stripe linked status…</span>';
-  const a=row.activity||{};
-  return `${stripeBadge(row.stripe,row.claimed)} <span class="meta">${row.stripe&&row.stripe.account_tail?esc(row.stripe.account_tail)+" · ":""}${a.bookings||0} bookings · ${a.completed||0} completed${a.disputed?` · <b style="color:#b91c1c">${a.disputed} disputed booking(s)</b>`:""} · Pending ${money(a.pending_cents||0)} · Paid ${money(a.paid_cents||0)}${a.last_payout_at?" · Last payout "+esc(String(a.last_payout_at).slice(0,10)):""}</span>`;
+  if(!row)return '<span class="meta">Checking Stripe status…</span>';
+  return stripeBadge(row.stripe,row.claimed);
 }
 /* Same person, two logins (e.g. Scott's reviewer account + the
    on@dronemapcanada.ca Ontario desk): let the platform admin point
@@ -2387,17 +2385,16 @@ function shareStripeHTML(code){
     <span class="meta">Their personal login sees My Dashboard + Province desk. Desk email + Stripe stay as assigned. No Admin panel.</span></div>`;
 }
 function adminStripePanel(){
-  if(!ADMIN_STRIPE)return `<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Stripe linked status &amp; activity</h3><p class="fine">Checking Stripe linked status…</p></div>`;
+  if(!ADMIN_STRIPE)return `<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Stripe status</h3><p class="fine">Checking Stripe status…</p></div>`;
   const sm=ADMIN_STRIPE.summary||{};
   const disputes=ADMIN_STRIPE.disputes||[];
-  return `<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Stripe linked status &amp; activity</h3>
-  <p class="fine" style="margin-bottom:10px">Who has successfully linked Stripe, and their payout and dispute activity. Account numbers are masked; bank details stay with Stripe.</p>
+  return `<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Stripe status</h3>
   <p class="fine" style="margin-bottom:10px"><b>${sm.providers_linked||0}/${sm.providers_total||0}</b> providers linked · <b>${sm.provinces_linked||0}/${sm.provinces_assigned||0}</b> provincial admins linked · <b>${sm.disputed||0}</b> disputed booking(s)</p>
-  <div class="table-wrap"><table><thead><tr><th>Provider</th><th>Stripe</th><th>Activity</th></tr></thead><tbody>
-  ${(ADMIN_STRIPE.providers||[]).map(r=>`<tr><td><b>${esc(r.name||"—")}</b><br><span class="meta">${esc(r.city||"")}, ${esc(r.province||"")}${r.email?" · "+esc(r.email):""}</span></td><td>${stripeBadge(r.stripe,r.claimed)}${r.stripe&&r.stripe.account_tail?`<br><span class="meta">${esc(r.stripe.account_tail)}</span>`:""}</td><td>${stripeActivityLine(r)}</td></tr>`).join("")}
+  <div class="table-wrap"><table><thead><tr><th>Provider</th><th>Stripe</th></tr></thead><tbody>
+  ${(ADMIN_STRIPE.providers||[]).map(r=>`<tr><td><b>${esc(r.name||"—")}</b><br><span class="meta">${esc(r.city||"")}, ${esc(r.province||"")}${r.email?" · "+esc(r.email):""}</span></td><td>${stripeBadge(r.stripe,r.claimed)}</td></tr>`).join("")}
   </tbody></table></div>
-  <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Province</th><th>Provincial admin</th><th>Stripe</th><th>Activity</th></tr></thead><tbody>
-  ${(ADMIN_STRIPE.provinces||[]).filter(r=>r.assigned).map(r=>`<tr><td><b>${esc(r.code)}</b> ${esc(provName(r.code))}</td><td>${esc(r.admin_email||"—")}</td><td>${stripeBadge(r.stripe,true)}${r.stripe&&r.stripe.account_tail?`<br><span class="meta">${esc(r.stripe.account_tail)}</span>`:""}</td><td>${stripeActivityLine(r)}</td></tr>`).join("")||'<tr><td colspan="4">No provincial admins assigned yet.</td></tr>'}
+  <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Province</th><th>Provincial admin</th><th>Stripe</th></tr></thead><tbody>
+  ${(ADMIN_STRIPE.provinces||[]).filter(r=>r.assigned).map(r=>`<tr><td><b>${esc(r.code)}</b> ${esc(provName(r.code))}</td><td>${esc(r.admin_email||"—")}</td><td>${stripeBadge(r.stripe,true)}</td></tr>`).join("")||'<tr><td colspan="3">No provincial admins assigned yet.</td></tr>'}
   </tbody></table></div>
   <h3 style="margin:16px 0 6px">Dispute activity</h3>
   ${disputes.length?`<ul class="fine" style="margin:0;padding-left:18px;line-height:1.7">${disputes.map(d=>`<li><b>${esc(d.service_title||"Booking")}</b> · ${esc(d.candidate_name||"—")} with ${esc(d.provider_name||"—")} · ${esc(d.city||"")}, ${esc(d.province||"")} · ${esc(d.scheduled_date||"")} · ${money(d.total_cents||0)} · Payout: ${esc(d.payout_status||"pending")}${d.dispute_reason?" · "+esc(d.dispute_reason):""} <a href="/platform?tab=transactions" style="font-weight:700;text-decoration:underline">Review in Bookings</a></li>`).join("")}</ul>`:'<p class="fine">No disputed bookings.</p>'}
@@ -2869,6 +2866,12 @@ Object.assign(FR,{
 "Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.":"Stripe demande vos renseignements d’identité et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel. Vous pouvez faire une pause et reprendre ici.",
 "Set up payouts":"Configurer les versements",
 "Done":"Terminé",
+"Stripe linked successfully":"Stripe lié avec succès",
+"✓ Stripe linked successfully":"✓ Stripe lié avec succès",
+"Stripe not linked yet":"Stripe pas encore lié",
+"Stripe status":"État de Stripe",
+"Checking Stripe status…":"Vérification de l’état de Stripe…",
+"Stripe linked successfully ✓":"Stripe lié avec succès ✓",
 "Next step:":"Prochaine étape :",
 "Next":"Suivante",
 "Continue":"Continuer",
@@ -3702,7 +3705,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20j"});
+      customAttribution:"Build 2026-12-20k"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4929,21 +4932,20 @@ function payoutTable(list,actions,detailed){
     return `<tr data-payout-row><td><b>${esc(b?b.serviceTitle:"Booking")}</b><br><span class="meta">Candidate: ${esc(b?b.candidateName:"—")}${b&&b.candidateEmail?" ("+esc(b.candidateEmail)+")":""}${b&&b.candidatePhone?" · "+esc(b.candidatePhone):""}${b&&b.notes?"<br>Candidate notes: "+esc(b.notes):""}<br>Reviewer: ${esc(po.providerName||(b?b.providerName:"—"))}<br>${b?esc(b.city)+", "+esc(b.province)+" · "+esc(b.date)+" "+esc(b.time):""}${po.createdAt?"<br>Payout created "+esc(po.createdAt):""}</span></td>
     <td><b>${esc(po.province||"—")}</b><br><span class="meta">${esc(provName(po.province))}<br>Provincial admin: ${provAdmin?esc(provAdmin):"Unassigned"}</span></td>
     <td>${money(po.grossCents)}<br><span class="meta">Subtotal ${money(po.subtotalCents??po.grossCents)}<br>Tax ${money(po.taxCents||0)}${po.platformFeeCents?`<br>Platform booking fee ${money(po.platformFeeCents)} (legacy, retained)<br>Total paid ${money(po.totalPaidCents)}`:""}</span></td>
-    <td>${money(po.providerCents)}<br><span class="meta">${po.providerTransferId?"Sent ✓<br>"+esc(po.providerTransferId):"Not sent yet"}</span></td>
-    <td>${money(po.adminCents)}<br><span class="meta">${po.adminTransferId?"Sent ✓<br>"+esc(po.adminTransferId):(provAdmin?"Not sent yet":"Held — no provincial admin assigned")}</span></td>
+    <td>${money(po.providerCents)}<br><span class="meta">${po.providerTransferId?"Sent ✓":"Not sent yet"}</span></td>
+    <td>${money(po.adminCents)}<br><span class="meta">${po.adminTransferId?"Sent ✓":(provAdmin?"Not sent yet":"Held — no provincial admin assigned")}</span></td>
     <td>${money(po.platformCents||0)}<br><span class="meta">Retained — covers Stripe fees</span></td>
     <td>${statusBadge(po.status)}${po.paidAt?`<br><span class="meta">Paid ${esc(po.paidAt)}</span>`:""}</td>
     <td>${actions?actions(po):""}</td></tr>`;}).join("")}
   </tbody></table></div>`;
   return `<div class="panel table-wrap"><table><thead><tr><th>Booking</th><th>Province</th><th>Gross</th><th>Reviewer 70%</th><th>Province 25%</th><th>Platform 5%</th><th>Status</th><th></th></tr></thead><tbody>
-  ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);return `<tr><td>${esc(b?b.serviceTitle:po.bookingId)}<br><span class="meta">${esc(po.providerName)}</span></td><td>${esc(po.province||"—")}</td><td>${money(po.grossCents)}</td><td>${money(po.providerCents)}</td><td>${money(po.adminCents)}</td><td>${money(po.platformCents||0)}</td><td>${statusBadge(po.status)}${po.reference?`<br><span class="meta">${esc(po.reference)}</span>`:""}</td><td>${actions?actions(po):""}</td></tr>`;}).join("")}
+  ${list.map(po=>{const b=DB.bookings.find(x=>x.id===po.bookingId);return `<tr><td>${esc(b?b.serviceTitle:po.bookingId)}<br><span class="meta">${esc(po.providerName)}</span></td><td>${esc(po.province||"—")}</td><td>${money(po.grossCents)}</td><td>${money(po.providerCents)}</td><td>${money(po.adminCents)}</td><td>${money(po.platformCents||0)}</td><td>${statusBadge(po.status)}</td><td>${actions?actions(po):""}</td></tr>`;}).join("")}
   </tbody></table></div>`;
 }
 function payoutSetupPanel(role){
   const share=role==="province_admin"?"25% provincial share (including its share of any tax)":"70% reviewer share (including its share of any tax)";
   return `<div class="panel payout-setup" data-payout-panel><div><h3 style="margin-bottom:4px">Payout setup</h3>
-    <p class="fine" data-payout-status>Checking payout status…</p>
-    <p class="fine">Link your financial institution through Stripe so your ${share} can be paid to your bank automatically. We never see your bank details.</p></div>
+    <p class="fine" data-payout-status>Checking Stripe status…</p></div>
     <div class="row-actions" style="margin:0" data-payout-actions><button class="btn" data-payout-setup>Set up payouts</button>
     <button class="btn btn-ghost" data-payout-email>Email me the setup link</button></div></div>`;
 }
@@ -4956,20 +4958,20 @@ async function loadPayoutStatus(){
       const status=panel.querySelector("[data-payout-status]");
       const actions=panel.querySelector("[data-payout-actions]");
       if(r.complete){
-        if(status)status.innerHTML="<b>✓ Bank linked — payouts are set up.</b> Your share will be paid automatically after a completed booking is released.";
-        if(actions)actions.innerHTML='<span class="badge good">✓ Linked</span><button class="btn btn-ghost btn-sm" data-payout-unlink>Unlink Stripe account</button>';
+        if(status)status.innerHTML="<b>✓ Stripe linked successfully</b>";
+        if(actions)actions.innerHTML='<span class="badge good">✓ Stripe linked successfully</span><button class="btn btn-ghost btn-sm" data-payout-unlink>Unlink Stripe account</button>';
       }else if(r.linked){
-        if(status)status.textContent="Payout setup started, but not finished yet — continue to link your bank.";
+        if(status)status.textContent="Stripe not linked yet";
         const btn=panel.querySelector("[data-payout-setup]");
         if(btn)btn.textContent="Continue payout setup";
         if(actions&&!actions.querySelector("[data-payout-unlink]"))
           actions.insertAdjacentHTML("beforeend",'<button class="btn btn-ghost btn-sm" data-payout-unlink>Unlink Stripe account</button>');
       }else if(status){
-        status.textContent="Not set up yet.";
+        status.textContent="Stripe not linked yet";
       }
     });
     if(r.complete&&/stripe=return/.test(location.search))
-      toast("Payouts are set up — your bank is linked. ✓");
+      toast("Stripe linked successfully ✓");
   }catch(e){
     panels.forEach(panel=>{const s=panel.querySelector("[data-payout-status]");
       if(s)s.textContent="Couldn't check payout status right now.";});
@@ -4996,7 +4998,7 @@ function wirePayoutSetup(){
       const emailOnly=btn.hasAttribute("data-payout-email");
       btn.disabled=true;
       try{const r=await sbApi("/api/connect-onboarding",{email_link:emailOnly});
-        if(r.complete){toast("Payouts are already set up — your bank is linked. ✓");loadPayoutStatus();}
+        if(r.complete){toast("Stripe linked successfully ✓");loadPayoutStatus();}
         else if(emailOnly)toast(r.emailed&&r.emailed.sent
           ?"Setup link emailed to you.":"Email isn't configured yet — use Set up payouts instead.");
         else if(r.url)location.href=r.url;
@@ -6028,7 +6030,7 @@ function viewPlatform(params){
         {action:"admin_share_payout_account",province:code,
          source_email:sourceEmail,force:true});
       toast(res.complete
-        ?code+" desk now uses the provider Stripe account "+(res.account_tail||"")+" — bank linked for both shares."
+        ?code+" desk now uses the provider Stripe account — Stripe linked successfully for both shares."
         :code+" desk assigned to the provider Stripe account "+(res.account_tail||"")+" — they finish Set up payouts once, in My Dashboard or the province desk.");
       await sbLoadAdminStripe(true);render();
     }catch(err){btn.disabled=false;btn.textContent=label;
