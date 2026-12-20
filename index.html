@@ -1494,6 +1494,31 @@ header{overflow:visible}
 @media(max-width:1320px){#mainNav .nav-soon{display:none}}
 @media(max-width:860px){.hbar{min-height:60px;padding:8px 0}#mainNav{padding:4px 2px;margin:-4px 0}}
 </style>
+<style>/* Booking month calendar + summary contrast 2026-12-20ao */
+.booking-summary{background:#0a1f35;border:1px solid #31597c;border-radius:8px;color:#eef7ff}
+.booking-summary b{color:#fff}.booking-summary span{color:#c7d9ea}
+.btn-outline:hover,.btn-ghost:hover{background:#16324f;color:#fff}
+.filters-btn,.chip,.google-btn,.date-btn,.time-btn{background:#102a44;color:#eef7ff;border:1px solid #31597c}
+.tabs a,.admin-groups a{color:#c7d9ea}.tabs a.active,.admin-groups a.active{color:#fff}
+.booking-cal{border:1px solid #284763;border-radius:8px;background:#0a1f35;padding:12px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cal-month{font-size:15px;color:#fff;text-transform:capitalize;text-align:center;flex:1}
+.cal-nav{width:38px;height:38px;flex:0 0 38px;border-radius:8px;border:1px solid #31597c;background:#102a44;color:#eef7ff;font-size:20px;line-height:1;cursor:pointer}
+.cal-nav:hover:not(:disabled){background:#16324f;color:#fff}
+.cal-nav:disabled{opacity:.3;cursor:not-allowed}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal-dows{margin-bottom:5px}
+.cal-dows span{text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;color:#8fb3cc;padding:2px 0}
+.cal-day{height:40px;border-radius:8px;border:1px solid #284763;background:#102a44;color:#eef7ff;font:inherit;font-weight:600;font-size:14px;cursor:pointer;padding:0}
+.cal-day:hover:not(:disabled){background:#16324f;border-color:#38658c}
+.cal-day.active{background:#0277b6!important;border-color:#38bdf8!important;color:#fff!important}
+.cal-day.today{border-color:#38bdf8;box-shadow:inset 0 0 0 1px #38bdf8}
+.cal-day:disabled{opacity:.32;cursor:not-allowed;background:transparent}
+.cal-day.unavail{text-decoration:line-through}
+.cal-blank{height:40px}
+.cal-horizon{margin-top:8px}
+@media(max-width:420px){.booking-cal{padding:10px}.cal-day,.cal-blank{height:38px}.cal-grid{gap:4px}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -4521,7 +4546,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20an"});
+      customAttribution:"Build 2026-12-20ao"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4759,13 +4784,19 @@ function viewService(id,params){
   const p=providerById(s.providerId);
   if(!p||!s.available||!isPublicProvider(p)){$("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Service not available</h3><p>This listing isn't accepting bookings right now.</p><a class="btn" href="/">Browse training</a></div></div>`;return;}
   setSEO(s.title+" in "+s.city+", "+provName(s.province)+" | Drone Map Canada",s.desc+" Book with "+p.name+" in "+s.city+", "+provName(s.province)+". Guest booking available; payment held in escrow.",serviceUrl(s));
-  const days=[];const today=new Date();
-  for(let i=0;i<12;i++){const d=new Date(today);d.setDate(today.getDate()+i);days.push(d);}
+  const today=new Date();today.setHours(0,0,0,0);
+  /* Bookable horizon: 6 months ahead (server enforces the same cap). */
+  const horizon=new Date(today.getFullYear(),today.getMonth()+6,1);
+  horizon.setDate(Math.min(today.getDate(),new Date(horizon.getFullYear(),horizon.getMonth()+1,0).getDate()));
   const availByDay={};normalizeAvailability(p.availability).forEach(a=>availByDay[a.day]=a);
   const dayAvail=d=>availByDay[d.getDay()]||null;
   const wanted=params.get("date");
-  let selDay=days.findIndex(d=>dayAvail(d)&&(!wanted||localDateISO(d)===wanted));
-  if(selDay<0)selDay=days.findIndex(d=>dayAvail(d));
+  let selDate=null;
+  if(wanted){const w=new Date(wanted+"T12:00:00");
+    if(!isNaN(w)&&w>=today&&w<=horizon&&dayAvail(w))selDate=new Date(w.getFullYear(),w.getMonth(),w.getDate());}
+  if(!selDate)for(let i=0;i<=200;i++){const d=new Date(today);d.setDate(today.getDate()+i);
+    if(d>horizon)break;if(dayAvail(d)){selDate=d;break;}}
+  let calCursor=new Date((selDate||today).getFullYear(),(selDate||today).getMonth(),1);
   let selTime=null;
   $("#app").innerHTML=`
   <div class="wrap detail">
@@ -4808,9 +4839,8 @@ function viewService(id,params){
         <div class="escrow">Pay now — reviewer paid after your session</div>
         <div class="booking-steps" aria-label="Booking steps"><span>1 · Choose a date</span><span>2 · Choose a time</span><span>3 · Pay securely</span></div>
         <label>Choose a date</label>
-        <div class="date-strip" id="dateStrip">${days.map((d,i)=>`
-          <button class="date-btn ${i===selDay?"active":""}" data-i="${i}" aria-pressed="${i===selDay}" aria-label="${d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"long",month:"long",day:"numeric"})}" ${dayAvail(d)?"":'disabled title="Reviewer not available this day"'}><small>${d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"short"})}</small><b>${d.getDate()}</b></button>`).join("")}
-        </div>
+        <div class="booking-cal" id="bookingCal"></div>
+        <p class="fine cal-horizon">You can book up to 6 months ahead.</p>
         <label>Start time</label>
         <div class="time-grid" id="timeGrid"></div>
         <p class="fine" id="availNote"></p>
@@ -4860,7 +4890,7 @@ function viewService(id,params){
   if(guestCreate)guestCreate.addEventListener("change",()=>{$("#guestPasswordWrap").hidden=!guestCreate.checked;});
   const updateSummary=()=>{
     const el=$("#bookingSummary");if(!el)return;
-    const d=selDay>=0?days[selDay]:null;
+    const d=selDate;
     const when=d?d.toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA",{weekday:"long",month:"long",day:"numeric"}):"";
     el.innerHTML=selTime&&d?`<b>${esc(s.title)} with ${esc(p.name)}</b><span>${esc(when)} at ${esc(fmtTime(selTime))} · ${esc(s.duration)}<br>Total due today: <b style="display:inline">${money(calcTax(s.price*100,p).totalCents)}</b> — held until your session is complete.</span>`
       :`<b>Your booking</b><span>${d?esc(when)+" — now choose a start time.":"Choose a date and time to see your total."}</span>`;
@@ -4868,13 +4898,13 @@ function viewService(id,params){
   const renderTimes=()=>{
     selTime=null;payBtn.disabled=true;payBtn.textContent="Select a time";updateSummary();
     const grid=$("#timeGrid"),note=$("#availNote");
-    const a=selDay>=0?dayAvail(days[selDay]):null;
+    const a=selDate?dayAvail(selDate):null;
     if(!a){grid.innerHTML="";note.textContent=Object.keys(availByDay).length
       ?"This reviewer is not available on the selected day — pick a day that isn't crossed out."
       :"This reviewer hasn't set any available days yet, so online booking is unavailable.";
       return;}
     const toMin=t=>{const [h,m]=t.split(":").map(Number);return h*60+m;};
-    const now=new Date(),isToday=days[selDay].toDateString()===now.toDateString();
+    const now=new Date(),isToday=selDate&&selDate.toDateString()===now.toDateString();
     const slots=[];
     for(let m=toMin(a.start);m+(s.durationMin||60)<=toMin(a.end);m+=60){
       const t=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -4888,11 +4918,34 @@ function viewService(id,params){
       payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
     }));
   };
-  document.querySelectorAll(".date-btn:not(:disabled)").forEach(b=>b.addEventListener("click",()=>{
-    selDay=+b.dataset.i;
-    document.querySelectorAll(".date-btn").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",x===b);});
-    renderTimes();
-  }));
+  const renderCalendar=()=>{
+    const box=$("#bookingCal");if(!box)return;
+    const y=calCursor.getFullYear(),m=calCursor.getMonth();
+    const locale=LANG==="fr"?"fr-CA":"en-CA";
+    const first=new Date(y,m,1),dim=new Date(y,m+1,0).getDate();
+    const monthName=first.toLocaleDateString(locale,{month:"long",year:"numeric"});
+    const canPrev=first>new Date(today.getFullYear(),today.getMonth(),1);
+    const canNext=new Date(y,m+1,1)<=horizon;
+    const dows=[...Array(7)].map((_,i)=>new Date(2024,0,7+i).toLocaleDateString(locale,{weekday:"narrow"}));
+    let cells="";
+    for(let i=0;i<first.getDay();i++)cells+='<span class="cal-blank" aria-hidden="true"></span>';
+    for(let day=1;day<=dim;day++){
+      const d=new Date(y,m,day),past=d<today,beyond=d>horizon,avail=!!dayAvail(d);
+      const disabled=past||beyond||!avail;
+      const active=!!selDate&&localDateISO(d)===localDateISO(selDate);
+      const isToday=localDateISO(d)===localDateISO(today);
+      cells+=`<button type="button" class="cal-day${active?" active":""}${isToday?" today":""}${!avail&&!past&&!beyond?" unavail":""}" data-day="${day}" aria-pressed="${active}" aria-label="${d.toLocaleDateString(locale,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}"${disabled?` disabled title="${past?"That date has passed":"Reviewer not available this day"}"`:""}>${day}</button>`;
+    }
+    box.innerHTML=`<div class="cal-head"><button type="button" class="cal-nav" id="calPrev" aria-label="Previous month"${canPrev?"":" disabled"}>\u2039</button><b class="cal-month">${esc(monthName)}</b><button type="button" class="cal-nav" id="calNext" aria-label="Next month"${canNext?"":" disabled"}>\u203a</button></div><div class="cal-grid cal-dows" aria-hidden="true">${dows.map(x=>`<span>${esc(x)}</span>`).join("")}</div><div class="cal-grid">${cells}</div>`;
+    const prev=$("#calPrev"),next=$("#calNext");
+    if(prev)prev.addEventListener("click",()=>{calCursor=new Date(y,m-1,1);renderCalendar();});
+    if(next)next.addEventListener("click",()=>{calCursor=new Date(y,m+1,1);renderCalendar();});
+    box.querySelectorAll(".cal-day:not(:disabled)").forEach(b=>b.addEventListener("click",()=>{
+      selDate=new Date(y,m,+b.dataset.day);
+      renderCalendar();renderTimes();
+    }));
+  };
+  renderCalendar();
   renderTimes();
   payBtn.addEventListener("click",async()=>{
     const me=currentUser();
@@ -4922,7 +4975,7 @@ function viewService(id,params){
         }
         const res=await sbApi("/api/create-checkout",{
           service_id:s.id,
-          scheduled_date:localDateISO(days[selDay]),
+          scheduled_date:localDateISO(selDate),
           scheduled_time:selTime+":00",
           notes:$("#notes").value.trim(),
           candidate_phone:candidatePhone,
@@ -4937,13 +4990,13 @@ function viewService(id,params){
         throw new Error("checkout_unavailable");
       }catch(err){
         payBtn.disabled=false;payBtn.textContent=`Pay ${money(calcTax(s.price*100,p).totalCents)} & book`;
-        toast(/verification check|verify this booking|Too many booking attempts/.test(err.message||"")?err.message:err.message==="guest_details_required"?"Enter your name and a valid email to book as a guest.":err.message==="candidate_phone_required"?"Enter a valid phone number so your reviewer can reach you.":err.message==="candidate_email_required"?"A valid email address is required to book.":err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
+        toast(/verification check|verify this booking|Too many booking attempts|Bookings open up to|That date has passed/.test(err.message||"")?err.message:err.message==="guest_details_required"?"Enter your name and a valid email to book as a guest.":err.message==="candidate_phone_required"?"Enter a valid phone number so your reviewer can reach you.":err.message==="candidate_email_required"?"A valid email address is required to book.":err.message==="provider_not_payable"?"This reviewer isn't accepting online payments yet.":
               err.message==="slot_taken"?"That slot is already booked. Pick another time.":err.message==="provider_unavailable"?"This reviewer is not available at that day/time. Pick a ticked day within their hours.":
               "Checkout isn't available right now. Please try again later.");
       }
       return;
     }
-    const dateIso=localDateISO(days[selDay]);
+    const dateIso=localDateISO(selDate);
     const timeLabel=fmtTime(selTime);
     if(DB.bookings.some(b=>b.serviceId===s.id&&b.date===dateIso&&b.time===timeLabel&&["pending_payment","scheduled"].includes(b.status))){toast("That slot is already booked. Pick another time.");return;}
     const u=currentUser()||{id:null,name:guestName,email:guestEmail};
@@ -6735,6 +6788,7 @@ Object.assign(FR,{
 "Start":"Début","End":"Fin","Save availability":"Enregistrer les disponibilités","These days look good":"Ces jours me conviennent",
 "End time must be after start time on every ticked day.":"L’heure de fin doit être après l’heure de début pour chaque jour coché.",
 "Availability saved — pilots can book only on your ticked days, inside the hours you set.":"Disponibilités enregistrées — les pilotes peuvent réserver seulement les jours cochés, dans les heures que vous avez définies."});
+Object.assign(FR,{"Previous month":"Mois précédent","Next month":"Mois suivant","You can book up to 6 months ahead.":"Vous pouvez réserver jusqu’à 6 mois à l’avance.","That date has passed":"Cette date est passée","Reviewer not available this day":"Évaluateur non disponible ce jour-là","That time has passed":"Cette heure est passée"});
 function inviteFormHTML(scopeProv){
   return `<form class="panel" id="inviteForm" style="max-width:640px">
       <h3 style="margin-bottom:6px">Invite someone to Drone Map Canada</h3>

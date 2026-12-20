@@ -57,6 +57,14 @@ export default async function handler(req, res) {
   if (scheduled_date < grace)
     return res.status(400).json({ error: "invalid_schedule",
       message: "That date has passed. Please choose another day." });
+  // Bookable horizon: 6 months ahead, matching the booking calendar
+  // (two extra days of grace for time zones / month-length edges).
+  const horizon = new Date();
+  horizon.setUTCMonth(horizon.getUTCMonth() + 6);
+  horizon.setUTCDate(horizon.getUTCDate() + 2);
+  if (scheduled_date > horizon.toISOString().slice(0, 10))
+    return res.status(400).json({ error: "invalid_schedule",
+      message: "Bookings open up to 6 months ahead. Please choose an earlier day." });
 
   // Bot protection for guest checkout (Turnstile when configured,
   // otherwise honeypot + timing + rate limits). Signed-in customers
