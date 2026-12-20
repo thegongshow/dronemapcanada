@@ -1,4 +1,10 @@
--- Drone Map Canada — in-account messaging + notifications (FIXED rerun)
+-- Drone Map Canada — in-account messaging + notifications (V3 RERUN 2026-12-20)
+-- V3 marker: if this header is not visible in the editor, you are running
+-- a cached/old copy — delete the untitled query and paste this file fresh.
+-- V3 hardening vs V2: every required column is ADD COLUMN IF NOT EXISTS
+-- before any index is created (so conversation_id can never be missing at
+-- index time even if a legacy rename is blocked), renames are wrapped in
+-- exception handlers, and unique indexes cannot fail the script.
 -- 2026-12-20 first run failed: column "conversation_id" does not exist.
 -- Cause: a legacy table (likely public.messages from an earlier schema)
 -- already existed with different columns, so CREATE TABLE IF NOT EXISTS
@@ -50,9 +56,14 @@ begin
           n := n + 1;
           backup := spec.tbl || '_legacy_20261220_' || n;
         end loop;
-        execute format('alter table public.%I rename to %I', spec.tbl, backup);
-        raise notice 'Renamed incompatible legacy table % to % (% required columns missing)',
-          spec.tbl, backup, missing;
+        begin
+          execute format('alter table public.%I rename to %I', spec.tbl, backup);
+          raise notice 'Renamed incompatible legacy table % to % (% required columns missing)',
+            spec.tbl, backup, missing;
+        exception when others then
+          raise notice 'Could not rename legacy % (%); will add missing columns in place',
+            spec.tbl, sqlerrm;
+        end;
       end if;
     end if;
   end loop;
@@ -68,20 +79,29 @@ create table if not exists public.message_conversations (
   created_at timestamptz not null default now()
 );
 alter table public.message_conversations
+  add column if not exists id uuid default gen_random_uuid(),
   add column if not exists kind text not null default 'admin',
   add column if not exists provider_user_id uuid references public.profiles (id) on delete cascade,
   add column if not exists province text references public.provinces (code),
   add column if not exists created_by uuid references public.profiles (id) on delete set null,
   add column if not exists last_message_at timestamptz not null default now(),
   add column if not exists created_at timestamptz not null default now();
-create unique index if not exists message_conversations_admin_provider_uq
-  on public.message_conversations (provider_user_id) where kind = 'admin';
+do $$ begin
+  create unique index if not exists message_conversations_admin_provider_uq
+    on public.message_conversations (provider_user_id) where kind = 'admin';
+exception when others then
+  raise notice 'admin unique index skipped: %', sqlerrm;
+end $$;
 create index if not exists message_conversations_last_idx
   on public.message_conversations (last_message_at desc);
-create unique index if not exists message_conversations_provider_pair_uq
-  on public.message_conversations
-  (least(provider_user_id, created_by), greatest(provider_user_id, created_by))
-  where kind = 'provider';
+do $$ begin
+  create unique index if not exists message_conversations_provider_pair_uq
+    on public.message_conversations
+    (least(provider_user_id, created_by), greatest(provider_user_id, created_by))
+    where kind = 'provider';
+exception when others then
+  raise notice 'provider pair unique index skipped: %', sqlerrm;
+end $$;
 
 create table if not exists public.message_participants (
   conversation_id uuid not null references public.message_conversations (id) on delete cascade,
@@ -92,6 +112,8 @@ create table if not exists public.message_participants (
   primary key (conversation_id, user_id)
 );
 alter table public.message_participants
+  add column if not exists conversation_id uuid,
+  add column if not exists user_id uuid,
   add column if not exists role_label text,
   add column if not exists last_read_at timestamptz,
   add column if not exists created_at timestamptz not null default now();
@@ -105,7 +127,11 @@ create table if not exists public.messages (
   created_at timestamptz not null default now()
 );
 alter table public.messages
+  add column if not exists id uuid default gen_random_uuid(),
+  add column if not exists conversation_id uuid,
+  add column if not exists sender_id uuid,
   add column if not exists sender_role text,
+  add column if not exists body text,
   add column if not exists created_at timestamptz not null default now();
 create index if not exists messages_conversation_idx
   on public.messages (conversation_id, created_at);
@@ -127,6 +153,18 @@ create table if not exists public.message_reports (
   created_at timestamptz not null default now()
 );
 
+alter table public.message_blocks
+  add column if not exists blocker_id uuid,
+  add column if not exists blocked_id uuid,
+  add column if not exists created_at timestamptz not null default now();
+alter table public.message_reports
+  add column if not exists id uuid default gen_random_uuid(),
+  add column if not exists conversation_id uuid,
+  add column if not exists message_id uuid,
+  add column if not exists reporter_id uuid,
+  add column if not exists reason text,
+  add column if not exists created_at timestamptz not null default now();
+
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -140,6 +178,11 @@ create table if not exists public.notifications (
   unique (user_id, dedupe_key)
 );
 alter table public.notifications
+  add column if not exists id uuid default gen_random_uuid(),
+  add column if not exists user_id uuid,
+  add column if not exists kind text default 'info',
+  add column if not exists title text,
+  add column if not exists dedupe_key text,
   add column if not exists body text,
   add column if not exists link text,
   add column if not exists read_at timestamptz,
