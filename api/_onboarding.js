@@ -55,7 +55,7 @@ export function missingFor(row) {
   if (row.has_profile && !row.verified) missing.push("verify");
   if (row.suspended) missing.push("suspended");
   if (row.has_profile && !row.services_total) missing.push("services");
-  else if (row.has_profile && !row.services_active) missing.push("services_active");
+  else if (row.has_profile && row.verified && !row.services_active) missing.push("services_active");
   if (!row.stripe_complete) missing.push("stripe");
   if (row.charge_taxes && (!row.legal_name || !row.tax_number))
     missing.push("tax");
@@ -401,7 +401,10 @@ export async function myOnboardingStatus(user) {
         provider?.pilot_certificate_path),
       path: "/provider?tab=profile&focus=cert" },
     { key: "services",
-      done: (services || []).some((x) => x.is_active !== false),
+      // At least ONE service completes this step. Services added
+      // before verification start inactive and activate on verify,
+      // so requiring an active one would trap new providers here.
+      done: (services || []).length >= 1,
       path: "/provider?tab=services" },
     { key: "availability",
       done: Boolean(intent?.availability_confirmed_at),
