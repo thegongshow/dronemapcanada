@@ -1562,7 +1562,61 @@ header{overflow:visible}
 .nav-name-label{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.nav-manage-wrap{display:none}.nav-name-label{max-width:72px}}
 </style>
-<style>/* Compass logo + land acknowledgement */.logo-img{width:44px;height:44px;object-fit:contain;flex:0 0 auto;border-radius:8px;background:#081726}.foot-logo .logo-img{width:48px;height:48px}.land-ack{max-width:820px;margin:44px auto 0;padding:22px 24px 4px;text-align:center;font-size:13.5px;line-height:1.75;font-style:italic;color:#e3d3ac;border-top:1px solid rgba(242,193,78,.28)}@media(max-width:640px){.logo-img{width:38px;height:38px}.land-ack{margin-top:32px;padding:16px 8px 0;font-size:12.5px}}</style></head>
+<style>/* Compass logo + land acknowledgement */.logo-img{width:44px;height:44px;object-fit:contain;flex:0 0 auto;border-radius:8px;background:#081726}.foot-logo .logo-img{width:48px;height:48px}.land-ack{max-width:820px;margin:44px auto 0;padding:22px 24px 4px;text-align:center;font-size:13.5px;line-height:1.75;font-style:italic;color:#e3d3ac;border-top:1px solid rgba(242,193,78,.28)}@media(max-width:640px){.logo-img{width:38px;height:38px}.land-ack{margin-top:32px;padding:16px 8px 0;font-size:12.5px}}</style><style>/* Design-system tidy 2026-12-20bd: consistent titles, boxes, rows platform-wide */
+:root{--ds-gap:16px;--ds-pad:20px;--ds-radius:10px;--ds-border:#284763;--ds-label:#8fb3cc}
+.panel,.booking,.booking-card,.review-card,.auth-card,.modal,.sheet,.empty{border-radius:var(--ds-radius);border:1px solid var(--ds-border)}
+.panel,.booking,.booking-card,.review-card{padding:var(--ds-pad);margin-top:var(--ds-gap)}
+.panel>*:first-child{margin-top:0}.panel>*:last-child{margin-bottom:0}
+.panel>h2,.booking>h2{font-size:22px;line-height:1.25;margin:0 0 6px}
+.panel>h3,.booking-card>h3,.review-card>h3,.section-title{font-size:19px;line-height:1.3;margin:0 0 6px}
+section>h2,.list-head h2,.hero-map-head h2{margin:0 0 8px;line-height:1.2}
+.section-sub,.panel>.fine,section>.fine,section>.sub{margin:0 0 14px;max-width:78ch;line-height:1.6}
+.fine{line-height:1.6}
+.svc-row,.mini-card,.prov-row{border-radius:var(--ds-radius);padding:14px 16px;margin-top:10px;gap:12px;align-items:flex-start}
+.svc-row .grow,.mini-card .grow,.prov-row .grow{min-width:0}
+.row-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;line-height:1.35}
+.row-title>b{font-size:16.5px;color:#fff}
+.badge{min-height:26px;padding:3px 10px;border-radius:6px;font-size:12px;line-height:1.3;white-space:normal}
+.meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px 20px;margin-top:12px}
+.meta-item{min-width:0}
+.meta-label{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ds-label);margin-bottom:2px}
+.meta-value{display:block;font-size:14px;line-height:1.45;color:#dbeafe;overflow-wrap:anywhere}
+.meta-value b{color:#fff;font-weight:650}
+.need-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(96,150,196,.18)}
+.need-row .meta-label{margin:0}
+.need-chips{display:inline-flex;flex-wrap:wrap;gap:6px}
+.need-chip{display:inline-flex;align-items:center;min-height:26px;padding:3px 10px;border-radius:6px;font-size:12.5px;font-weight:600;background:rgba(245,158,11,.12);color:#fcd34d;border:1px solid rgba(245,158,11,.35);line-height:1.3}
+.btn{min-height:42px;padding:10px 18px;border-radius:8px;line-height:1.25}
+.btn-sm{min-height:38px;padding:8px 14px;border-radius:8px;font-size:13.5px}
+.svc-row .row-actions,.prov-row .row-actions,.booking-card .row-actions,.onboard-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;width:100%;margin-top:14px}
+.svc-row .row-actions .btn,.prov-row .row-actions .btn,.booking-card .row-actions .btn,.onboard-actions .btn{width:100%;min-height:42px;margin:0}
+.onboard-actions:not(:has(button)){display:none}
+.onboard-row>.avatar{flex:0 0 48px}
+.onboard-main{flex:1 1 calc(100% - 62px)}
+.tabs,.admin-groups,.admin-subtabs{gap:6px;padding:5px;border-radius:var(--ds-radius)}
+.tabs a,.admin-groups a,.admin-subtabs a{min-height:40px;padding:9px 12px;border-radius:8px;font-size:14px;line-height:1.25}
+.form-grid{gap:var(--ds-gap)}
+.field label{font-size:13px;font-weight:600;margin-bottom:6px;line-height:1.4}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:8px}
+.field textarea{min-height:96px}
+.stat-card{padding:16px 18px;border-radius:var(--ds-radius)}
+.stat-card b{font-size:26px;line-height:1.1}
+.card-body{padding:18px}
+th,td{padding:11px 12px;vertical-align:middle}
+th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.empty{padding:36px 22px;text-align:center}
+.modal{padding:24px}.sheet{padding:22px}
+.kv{gap:16px;padding:8px 0}
+@media(max-width:640px){
+ :root{--ds-pad:16px;--ds-gap:14px}
+ .panel>h2{font-size:20px}.panel>h3,.section-title{font-size:17.5px}
+ .svc-row,.mini-card,.prov-row{padding:12px 14px}
+ .meta-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .svc-row .row-actions,.prov-row .row-actions,.booking-card .row-actions,.onboard-actions{grid-template-columns:minmax(0,1fr)}
+ .onboard-main{flex-basis:calc(100% - 62px)}
+ .empty{padding:28px 16px}.modal{padding:20px 16px}
+}
+</style></head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header>
@@ -2806,31 +2860,35 @@ async function wireReferPanel(){
 }
 function incompleteOnboardingHTML(provFilter){
   const data=ADMIN_ONBOARDING;
-  if(!data)return `<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:6px">New / incomplete provider onboarding</h3><p class="fine">Loading new provider sign-ups…</p></div>`;
+  if(!data)return `<div class="panel"><h3 class="section-title">New / incomplete provider onboarding</h3><p class="fine">Loading new provider sign-ups…</p></div>`;
   const rows=(data.incomplete||[]).filter(r=>!provFilter||r.province===provFilter);
-  const head=`<h3 style="margin-bottom:6px">New / incomplete provider onboarding (${rows.length})</h3>
-    <p class="fine" style="margin-bottom:12px">Everyone who started becoming a reviewer but is not bookable yet — no profile yet, not verified, services paused, or Stripe not linked. New providers also trigger an email alert to the platform admin and their provincial admin.${data.intent_tracking?"":" <b>Onboarding intent tracking is being installed</b> — profile-based rows still show; run the provider-onboarding migration to also capture accounts with no profile yet."}${data.invite_tracking===false?" <b>Invite tracking is being installed</b> — run the 2026-12-20-account-type-invites migration in Supabase so invited-but-not-signed-up reviewers show here.":""}</p>`;
-  if(!rows.length)return `<div class="panel" style="margin-bottom:18px">${head}<p class="fine">No incomplete providers right now. ✓</p></div>`;
-  return `<div class="panel" style="margin-bottom:18px">${head}<div id="onboardList">`+
-    rows.map(r=>`<div class="svc-row prov-row" data-onboard-row>
+  const head=`<h3 class="section-title">New / incomplete provider onboarding (${rows.length})</h3>
+    <p class="fine section-sub">Everyone who started becoming a reviewer but is not bookable yet — no profile yet, not verified, services paused, or Stripe not linked. New providers also trigger an email alert to the platform admin and their provincial admin.${data.intent_tracking?"":" <b>Onboarding intent tracking is being installed</b> — profile-based rows still show; run the provider-onboarding migration to also capture accounts with no profile yet."}${data.invite_tracking===false?" <b>Invite tracking is being installed</b> — run the 2026-12-20-account-type-invites migration in Supabase so invited-but-not-signed-up reviewers show here.":""}</p>`;
+  if(!rows.length)return `<div class="panel">${head}<p class="fine">No incomplete providers right now. ✓</p></div>`;
+  return `<div class="panel">${head}<div id="onboardList">`+
+    rows.map(r=>`<div class="svc-row prov-row onboard-row" data-onboard-row>
       ${avatarHTML({name:r.name,avatarUrl:r.avatar_url},"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
-      <span class="grow"><b>${esc(r.name)}</b>
+      <div class="grow onboard-main">
+      <div class="row-title"><b>${esc(r.name)}</b>
       ${r.kind==="invite"?'<span class="badge warn">Invited — not signed up yet</span>':""}
       ${r.invite_expired?'<span class="badge bad">Invite expired</span>':""}
       ${r.role?roleBadgeHTML(r.role,r.has_profile,null):""}
       ${r.type_mismatch?'<span class="badge bad">Type mismatch — has reviewer profile</span>':""}
       ${r.has_profile?(r.suspended?'<span class="badge bad">Suspended</span>':r.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'):r.kind==="invite"?"":'<span class="badge warn">No profile yet</span>'}
       ${r.kind==="invite"?"":r.stripe_complete?'<span class="badge good">✓ Stripe linked successfully</span>':'<span class="badge warn">Stripe not linked yet</span>'}
-      ${r.stuck_days!=null&&r.stuck_days>=3?`<span class="badge warn">Stuck ${r.stuck_days} days</span>`:""}<br>
-      <span class="meta">${esc(r.email||"No email on file")}${r.city||r.province?" · "+esc([r.city,r.province].filter(Boolean).join(", ")):" · Province not chosen yet"}${r.kind==="invite"&&r.invite_sent_at?" · Invite sent "+esc(String(r.invite_sent_at).slice(0,10))+(r.resent_count?" · resent "+r.resent_count+"×":""):r.started_at?" · Started "+esc(String(r.started_at).slice(0,10)):""}<br>
-      ${r.referred_by_name?`Referred by <b>${esc(r.referred_by_name)}</b> · `:""}${r.has_profile?`${r.services_total} services (${r.services_active} active) · `:""}Still needed: <b>${(r.missing||[]).map(m=>esc(onboardingMissingLabel(m))).join(" · ")||"—"}</b></span></span>
-      ${r.kind==="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Resend invite</button>
+      ${r.stuck_days!=null&&r.stuck_days>=3?`<span class="badge warn">Stuck ${r.stuck_days} days</span>`:""}</div>
+      <div class="meta-grid">
+      <div class="meta-item"><span class="meta-label">Email</span><span class="meta-value">${esc(r.email||"No email on file")}</span></div>
+      <div class="meta-item"><span class="meta-label">Location</span><span class="meta-value">${r.city||r.province?esc([r.city,r.province].filter(Boolean).join(", ")):"Province not chosen yet"}</span></div>
+      ${r.kind==="invite"&&r.invite_sent_at?`<div class="meta-item"><span class="meta-label">Invite sent</span><span class="meta-value">${esc(String(r.invite_sent_at).slice(0,10))}${r.resent_count?" · resent "+r.resent_count+"×":""}</span></div>`:r.started_at?`<div class="meta-item"><span class="meta-label">Started</span><span class="meta-value">${esc(String(r.started_at).slice(0,10))}</span></div>`:""}
+      ${r.referred_by_name?`<div class="meta-item"><span class="meta-label">Referred by</span><span class="meta-value"><b>${esc(r.referred_by_name)}</b></span></div>`:""}
+      ${r.has_profile?`<div class="meta-item"><span class="meta-label">Services</span><span class="meta-value">${r.services_total} (${r.services_active} active)</span></div>`:""}
+      </div>
+      <div class="need-row"><span class="meta-label">Still needed</span><span class="need-chips">${(r.missing||[]).length?(r.missing||[]).map(m=>`<span class="need-chip">${esc(onboardingMissingLabel(m))}</span>`).join(""):'<span class="need-chip">—</span>'}</span></div>
+      </div>
+      <div class="row-actions onboard-actions">${r.kind==="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Resend invite</button>
       <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
-      ${isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-invite-remove="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Remove invite</button>`:""}`:""}
-      ${r.kind!=="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-onboard-email="${esc(r.email)}" data-onboard-name="${esc(r.name)}" data-onboard-missing="${esc((r.missing||[]).map(m=>onboardingMissingLabel(m)).join(" · "))}">Send next-step link</button>`:""}
-      ${r.kind!=="invite"&&r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(location.origin+(r.next_path||"/onboarding"))}">Copy next-step link</button>`:""}
-      ${r.kind!=="invite"&&r.email&&r.has_profile&&!r.claimed?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}
-      ${r.provider_id&&isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-onboard-verify="${esc(r.provider_id)}" data-verified="${r.verified?"1":""}">${r.verified?"Unverify":"Verify"}</button>`:""}
+      ${isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-invite-remove="${esc(r.email)}" data-onboard-name="${esc(r.name)}">Remove invite</button>`:""}`:""}${r.kind!=="invite"&&r.email?`<button class="btn btn-ghost btn-sm" data-onboard-email="${esc(r.email)}" data-onboard-name="${esc(r.name)}" data-onboard-missing="${esc((r.missing||[]).map(m=>onboardingMissingLabel(m)).join(" · "))}">Send next-step link</button>`:""}${r.kind!=="invite"&&r.email&&!r.has_profile?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(location.origin+(r.next_path||"/onboarding"))}">Copy next-step link</button>`:""}${r.kind!=="invite"&&r.email&&r.has_profile&&!r.claimed?`<button class="btn btn-ghost btn-sm" data-copy-text="${esc(providerInviteUrl(r.email,r.name))}">Copy invite link</button>`:""}${r.provider_id&&isPlatformAdminUser()?`<button class="btn btn-ghost btn-sm" data-onboard-verify="${esc(r.provider_id)}" data-verified="${r.verified?"1":""}">${r.verified?"Unverify":"Verify"}</button>`:""}</div>
     </div>`).join("")+"</div></div>";
 }
 function wireIncompleteOnboarding(){
@@ -3888,7 +3946,7 @@ Object.assign(FR,{
 "Reviewer referrals":"Recommandations d’évaluateurs",
 "Referral":"Recommandation",
 "Sent by":"Envoyée par",
-"Referred by":"Recommandé par",
+"Referred by":"Recommandé par","Still needed":"Encore requis","Invite sent":"Invitation envoyée","Started":"Commencé","No email on file":"Aucun courriel au dossier","Province not chosen yet":"Province pas encore choisie",
 "No invites sent yet.":"Aucune invitation envoyée pour le moment.",
 "Loading invites…":"Chargement des invitations…",
 "Loading your referral link…":"Chargement de votre lien de recommandation…",
@@ -5163,7 +5221,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bc"});
+      customAttribution:"Build 2026-12-20bd"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7082,7 +7140,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bc"});
+      customAttribution:"Build 2026-12-20bd"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
