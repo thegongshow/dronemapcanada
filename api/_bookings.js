@@ -393,11 +393,14 @@ export async function adminResolveDispute(req, res) {
           metadata: { booking_id: bookingId, resolution: "dispute_refund" } },
         { idempotencyKey: `dispute_${bookingId}_refund_${refundCents}` });
       const full = refundCents >= total;
+      const refundNext = full ? "cancelled"
+        : (booking.completion_date && booking.completion_result
+          ? "completed" : "scheduled");
       for (const body of [
-        { status: full ? "cancelled" : "completed",
+        { status: refundNext,
           dispute_resolved_at: now, dispute_resolution: "refund",
           dispute_refund_cents: refundCents, stripe_refund_id: refund.id },
-        { status: full ? "cancelled" : "completed" },
+        { status: refundNext },
       ]) {
         try {
           await db(`bookings?id=eq.${bookingId}&status=eq.disputed`,
@@ -412,7 +415,7 @@ export async function adminResolveDispute(req, res) {
           } catch (e) { console.warn("dispute refund payout patch fallback:", e.message); }
         }
       }
-      booking.status = full ? "cancelled" : "completed";
+      booking.status = refundNext;
       await logAudit({ user, province: booking.province,
         action: "resolve_dispute_refund", target: bookingId,
         details: `${refundCents} cents refunded${transfers.length ? ", transfers reversed" : ""}${note ? " — " + note : ""}` });
