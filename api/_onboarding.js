@@ -141,7 +141,7 @@ export async function listProviderOnboarding(scope) {
   }
   // Accounts that started onboarding (intent record) or hold the
   // provider role but have no profile yet — e.g. signed up, opened
-  // Become a reviewer / Studio, never submitted the form.
+  // Become a reviewer / My Dashboard, never submitted the form.
   const intentByUser = new Map((intents || []).map((x) => [x.user_id, x]));
   const seen = new Set();
   const addAccountRow = (prof, intent) => {
@@ -454,6 +454,6 @@ export async function confirmAvailability(user) {
   } catch (e) {
     console.warn("availability confirm skipped", e.message);
     return { ok: false, migration_pending: true,
-      message: "Availability confirmation is being installed — please review your days in Studio → Availability and save." };
+      message: "Availability confirmation is being installed — please review your days in My Dashboard → Availability and save." };
   }
 }

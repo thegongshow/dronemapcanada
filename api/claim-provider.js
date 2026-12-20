@@ -1,13 +1,13 @@
 // POST /api/claim-provider
 // Auth: Supabase JWT. Links a provider profile to the signed-in user:
 //  1. Already linked -> backfill services/bookings provider_user_id
-//     (idempotent, no emails) so Studio/payouts always resolve.
+//     (idempotent, no emails) so My Dashboard/payouts always resolve.
 //  2. Invited profile matching the user's email (admin-created,
 //     user_id still null) -> claim it, promote candidate -> provider
 //     (never downgrades an admin role), welcome + bank-link emails.
 //  3. Platform admin with a seeded, unclaimed profile of their own
 //     (Robin Bloch / Kelowna, or an exact display-name match) -> link
-//     it so the admin's Provider Studio works; role stays
+//     it so the admin's Provider My Dashboard works; role stays
 //     platform_admin. Only unclaimed profiles are ever taken, and a
 //     name match must be unambiguous.
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
@@ -319,7 +319,7 @@ async function adminAddOrRelinkProvider(req, res, user) {
         invited_email: account ? null : email } });
   }
   // No services are created automatically: the provider adds the
-  // services they offer, at their own prices, in Studio -> Services
+  // services they offer, at their own prices, in My Dashboard -> Services
   // after claiming this profile.
   if (account && account.role === "candidate")
     await promoteToProvider(account.id, account.role).catch(() => {});
@@ -361,14 +361,14 @@ async function adminRelinkProvider(req, res, user) {
 // Multiple service-area pins per provider. The profile city/province
 // is the home pin; service_areas holds additional cities the
 // provider serves: [{city, province, lat, lng}]. Providers manage
-// their own list in Studio; a province desk (identity or viewer)
+// their own list in My Dashboard; a province desk (identity or viewer)
 // may add/remove pins in its own province only — the server merges
 // so other provinces' pins are never touched by a desk. Platform
 // admin may edit any provider. Column added by migration
 // 2026-12-16-provider-service-areas.sql; before it runs, saves
 // return migration_pending and lists return empty areas.
 // Pin caps: providers add up to 12 extra areas themselves in
-// Studio; provincial admins (and platform admin) can add up to 20
+// My Dashboard; provincial admins (and platform admin) can add up to 20
 // per provider from a province desk — including their own profile.
 const PROVIDER_AREA_CAP = 12;
 const ADMIN_AREA_CAP = 20;
@@ -568,7 +568,7 @@ async function providerServiceAreasUpdate(req, res, user) {
         ? "Provincial admins can add up to " + ADMIN_AREA_CAP +
           " service area pins per provider."
         : "Providers can add up to " + PROVIDER_AREA_CAP +
-          " service area pins in Studio — your provincial admin can add up to " +
+          " service area pins in My Dashboard — your provincial admin can add up to " +
           ADMIN_AREA_CAP + " for you." });
   areas = areas.slice(0, effectiveCap);
   try {
@@ -814,7 +814,7 @@ export default async function handler(req, res) {
   }
   if (req.body?.action === "my_bookings") return myBookings(req, res);
   // Tax settings live behind the server: tax_number is not readable
-  // through the public catalogue (column-level grants), so Studio
+  // through the public catalogue (column-level grants), so My Dashboard
   // reads/writes its own via here. Platform admin may set any
   // provider's (admin add-provider flow).
   if (["provider_tax_get", "provider_tax_update"].includes(req.body?.action)) {
@@ -1025,7 +1025,7 @@ export default async function handler(req, res) {
     // 2. Admin-invited / unlinked profile for this email. Match
     // case-insensitively (and ignoring stray spaces): an invited_email
     // stored as "Paul@Example.ca" must still claim for the signed-in
-    // paul@example.ca account instead of stranding them at Studio.
+    // paul@example.ca account instead of stranding them at My Dashboard.
     const unlinked = await db(
       `provider_profiles?user_id=is.null&invited_email=not.is.null&select=*`);
     let target = (unlinked || []).find((p) =>

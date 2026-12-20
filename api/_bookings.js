@@ -138,7 +138,7 @@ export async function myBookings(req, res) {
 // via POST /api/claim-provider {action:"admin_clear_bookings",
 // booking_id} or {provider_id}. Deletes the booking(s) plus their
 // payout / review / service-record rows so they disappear from the
-// candidate, reviewer Studio, province desk, and platform views.
+// candidate, reviewer My Dashboard, province desk, and platform views.
 // This does NOT refund or reverse any Stripe payment — the admin
 // confirmation in the UI says so plainly.
 export async function adminClearBookings(req, res) {

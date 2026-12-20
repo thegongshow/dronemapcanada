@@ -165,7 +165,7 @@ export const isPlatformAdminEmail = (email) =>
 // Demote a non-allowlisted platform_admin back to provider (when they
 // have a reviewer profile) or candidate, preserving province_admin_code
 // so a desk viewer (e.g. Scott: provider + ON desk view) keeps exactly
-// Studio + Province desk. Also clears any pending platform-admin
+// My Dashboard + Province desk. Also clears any pending platform-admin
 // reservation so claim-invite cannot regrant it. Returns true if demoted.
 export async function enforcePlatformAdminAllowlist(userId, email) {
   if (!userId || isPlatformAdminEmail(email)) return false;

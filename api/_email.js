@@ -85,33 +85,33 @@ export async function sendEmail({ to, subject, html, text, attachments, listUnsu
 
 export function welcomeProviderEmail({ name, city, province }) {
   // One merged welcome + payout email (was two back-to-back):
-  // the guided checklist in Studio tracks these same steps.
+  // the guided checklist in My Dashboard tracks these same steps.
   const subject = "Welcome to Drone Map Canada — 3 steps left / Bienvenue à Drone Map Canada — plus que 3 étapes";
   const html = layout("Welcome aboard" + (name ? `, ${name}` : ""), `
     <p>Your reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""} is set up on Drone Map Canada.
     Pilots across Canada can now find you on the map, book a time, and pay securely — funds are held in escrow and released to you after the session is completed.</p>
-    <p><strong>Three steps left</strong> — your Studio checklist walks you through each one, and you can leave and come back any time:</p>
+    <p><strong>Three steps left</strong> — your My Dashboard checklist walks you through each one, and you can leave and come back any time:</p>
     <ol style="line-height:1.7">
-      <li><strong>Certificate:</strong> add your pilot certificate number and PDF in Studio → Profile (private — only you and the platform admin can see it) so we can verify you.</li>
-      <li><strong>Services &amp; availability:</strong> add the services you offer and set your own prices in Studio → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price. Confirm your weekly availability days (preset Monday–Friday, 7 a.m.–7 p.m.).</li>
-      <li><strong>Payouts:</strong> link your bank through Stripe in Studio → Overview → Payout setup so we can pay you (70% of each booking total, including 70% of any tax collected). Stripe will ask for identity details (name, date of birth, address) and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own needed, and you can pause and resume from the checklist.</li>
+      <li><strong>Certificate:</strong> add your pilot certificate number and PDF in Mon tableau de bord → Profile (private — only you and the platform admin can see it) so we can verify you.</li>
+      <li><strong>Services &amp; availability:</strong> add the services you offer and set your own prices in My Dashboard → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price. Confirm your weekly availability days (preset Monday–Friday, 7 a.m.–7 p.m.).</li>
+      <li><strong>Payouts:</strong> link your bank through Stripe in My Dashboard → Overview → Payout setup so we can pay you (70% of each booking total, including 70% of any tax collected). Stripe will ask for identity details (name, date of birth, address) and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own needed, and you can pause and resume from the checklist.</li>
     </ol>
-    <p>Charging GST/HST/PST? Add your legal name and tax number in Studio → Profile → Taxes.</p>
-    ${btn("Open your studio checklist", "/provider")}
+    <p>Charging GST/HST/PST? Add your legal name and tax number in Mon tableau de bord → Profile → Taxes.</p>
+    ${btn("Open your dashboard checklist", "/provider")}
     <p style="color:${MUTED}">Questions? Just reply to this email.</p>`,
   "Bienvenue à bord" + (name ? `, ${name}` : ""), `
     <p>Votre profil d'examinateur${city ? ` à ${esc(city)}, ${esc(province || "")}` : ""} est configuré sur Drone Map Canada.
     Les pilotes de partout au Canada peuvent maintenant vous trouver sur la carte, réserver un moment et payer en toute sécurité — les fonds sont conservés en fiducie et vous sont versés une fois la séance terminée.</p>
-    <p><strong>Plus que trois étapes</strong> — la liste de vérification de votre Studio vous guide pour chacune, et vous pouvez partir et revenir en tout temps :</p>
+    <p><strong>Plus que trois étapes</strong> — la liste de vérification de votre tableau de bord vous guide pour chacune, et vous pouvez partir et revenir en tout temps :</p>
     <ol style="line-height:1.7">
-      <li><strong>Certificat :</strong> ajoutez votre numéro de certificat de pilote et le PDF dans Studio → Profil (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.</li>
-      <li><strong>Services et disponibilités :</strong> ajoutez les services que vous offrez et fixez vos propres prix dans Studio → Services — aucun service n’est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l’examen ROC-A à votre prix. Confirmez vos jours de disponibilité hebdomadaires (préréglés du lundi au vendredi, de 7 h à 19 h).</li>
-      <li><strong>Versements :</strong> liez votre compte bancaire par Stripe dans Studio → Aperçu → Configuration des versements afin que nous puissions vous payer (70 % du total de chaque réservation, y compris 70 % de toute taxe perçue). Stripe demandera vos renseignements d'identité (nom, date de naissance, adresse) et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel, avec pause et reprise possibles depuis la liste.</li>
+      <li><strong>Certificat :</strong> ajoutez votre numéro de certificat de pilote et le PDF dans Mon tableau de bord → Profil (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.</li>
+      <li><strong>Services et disponibilités :</strong> ajoutez les services que vous offrez et fixez vos propres prix dans Mon tableau de bord → Services — aucun service n’est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l’examen ROC-A à votre prix. Confirmez vos jours de disponibilité hebdomadaires (préréglés du lundi au vendredi, de 7 h à 19 h).</li>
+      <li><strong>Versements :</strong> liez votre compte bancaire par Stripe dans Mon tableau de bord → Aperçu → Configuration des versements afin que nous puissions vous payer (70 % du total de chaque réservation, y compris 70 % de toute taxe perçue). Stripe demandera vos renseignements d'identité (nom, date de naissance, adresse) et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel, avec pause et reprise possibles depuis la liste.</li>
     </ol>
-    <p>Vous facturez la TPS, la TVH ou la TVP? Ajoutez votre nom légal et votre numéro de taxe dans Studio → Profil → Taxes.</p>
-    ${btn("Ouvrir la liste de votre studio", "/provider")}
+    <p>Vous facturez la TPS, la TVH ou la TVP? Ajoutez votre nom légal et votre numéro de taxe dans Mon tableau de bord → Profil → Taxes.</p>
+    ${btn("Ouvrir la liste de votre tableau de bord", "/provider")}
     <p style="color:${MUTED}">Des questions? Répondez simplement à ce courriel.</p>`);
-  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Three steps left in your studio checklist: ${siteUrl()}/provider — 1) certificate number + PDF (Studio → Profile, private), 2) your services at your own prices + confirm availability, 3) Stripe payout setup (identity + bank details, about 5 minutes).\n\n--- Français ---\nBienvenue à Drone Map Canada${name ? `, ${name}` : ""}. Plus que trois étapes dans la liste de votre studio : ${siteUrl()}/provider — 1) numéro de certificat + PDF (Studio → Profil, privé), 2) vos services à vos propres prix + confirmer les disponibilités, 3) configuration des versements Stripe (identité + coordonnées bancaires, environ 5 minutes).`;
+  const text = `Welcome to Drone Map Canada${name ? `, ${name}` : ""}. Three steps left in your dashboard checklist: ${siteUrl()}/provider — 1) certificate number + PDF (Mon tableau de bord → Profile, private), 2) your services at your own prices + confirm availability, 3) Stripe payout setup (identity + bank details, about 5 minutes).\n\n--- Français ---\nBienvenue à Drone Map Canada${name ? `, ${name}` : ""}. Plus que trois étapes dans la liste de votre tableau de bord : ${siteUrl()}/provider — 1) numéro de certificat + PDF (Mon tableau de bord → Profil, privé), 2) vos services à vos propres prix + confirmer les disponibilités, 3) configuration des versements Stripe (identité + coordonnées bancaires, environ 5 minutes).`;
   return { subject, html, text, listUnsubscribe: true };
 }
 
@@ -275,7 +275,7 @@ export function providerBookingEmail({ booking }) {
            ["Platform share retained (5%, covers Stripe fees)", money(splitBooking(b).platformCents)]]),
     ])}
     ${b.notes ? `<p><strong>Candidate notes:</strong> ${esc(b.notes)}</p>` : ""}
-    ${btn("Open your studio", "/provider")}`,
+    ${btn("Open My Dashboard", "/provider")}`,
   "Vous avez une nouvelle réservation", `
     <p>${esc(b.candidate_name || "Un pilote")} a réservé et payé une séance avec vous. Le paiement est conservé en fiducie et libéré une fois que vous aurez marqué la séance comme terminée. Un fichier calendrier (.ics) est joint — ouvrez-le pour ajouter cette séance à votre calendrier.</p>
     ${rows([
@@ -295,7 +295,7 @@ export function providerBookingEmail({ booking }) {
            ["Part de la plateforme conservée (5 %, couvre les frais Stripe)", money(splitBooking(b).platformCents)]]),
     ])}
     ${b.notes ? `<p><strong>Notes du candidat :</strong> ${esc(b.notes)}</p>` : ""}
-    ${btn("Ouvrir votre studio", "/provider")}`);
+    ${btn("Ouvrir votre tableau de bord", "/provider")}`);
   const text = `New booking: ${b.service_title}, ${b.scheduled_date} ${String(b.scheduled_time || "").slice(0, 5)}, candidate ${b.candidate_name || ""}, email ${b.candidate_email || ""}, phone ${b.candidate_phone || ""}.${b.notes ? ` Candidate notes: ${b.notes}` : ""} ${siteUrl()}/provider\n\n--- Français ---\nNouvelle réservation : ${b.service_title}, le ${b.scheduled_date} à ${String(b.scheduled_time || "").slice(0, 5)}, candidat : ${b.candidate_name || ""}, courriel : ${b.candidate_email || ""}, téléphone : ${b.candidate_phone || ""}.${b.notes ? ` Notes du candidat : ${b.notes}` : ""} ${siteUrl()}/provider`;
   return { subject, html, text, ...(bookingIcs(b,{providerView:true})?{attachments:[bookingIcs(b,{providerView:true})]}:{}) };
 }
@@ -357,7 +357,7 @@ export function payoutReleasedEmail({ payout, booking, share }) {
            ["Total paid by candidate", money(booking.total_cents)]] : []),
       ["Your share", money(amount)],
     ])}
-    ${btn(isProvider ? "Open your studio" : "Open province desk", isProvider ? "/provider" : "/admin")}`,
+    ${btn(isProvider ? "Open My Dashboard" : "Open province desk", isProvider ? "/provider" : "/admin")}`,
   "Votre versement est en route", `
     <p>Votre ${isProvider ? "part d'examinateur de 70 %" : `part d'administrateur provincial de ${provincePct} %`} pour une réservation terminée a été libérée par l'entremise de Stripe. Elle arrive habituellement dans votre compte bancaire dans un délai de quelques jours ouvrables, selon votre institution financière.</p>
     ${rows([
@@ -371,7 +371,7 @@ export function payoutReleasedEmail({ payout, booking, share }) {
            ["Total payé par le candidat", money(booking.total_cents)]] : []),
       ["Votre part", money(amount)],
     ])}
-    ${btn(isProvider ? "Ouvrir votre studio" : "Ouvrir le bureau provincial", isProvider ? "/provider" : "/admin")}`);
+    ${btn(isProvider ? "Ouvrir votre tableau de bord" : "Ouvrir le bureau provincial", isProvider ? "/provider" : "/admin")}`);
   const text = `Payout released: ${money(amount)} for ${booking?.service_title || "a completed booking"}. ${siteUrl()}${isProvider ? "/provider" : "/admin"}\n\n--- Français ---\nVersement libéré : ${money(amount)} pour ${booking?.service_title || "une réservation terminée"}. ${siteUrl()}${isProvider ? "/provider" : "/admin"}`;
   return { subject, html, text };
 }
@@ -391,7 +391,7 @@ export function payoutSetupEmail({ name, role, province, url }) {
     stores your bank details.</p>
     ${url ? `<p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Link my bank account securely</a></p>
     <p style="color:${MUTED}">Sign in, then use the “Set up payouts” button in your
-    ${isAdmin ? "province desk" : "reviewer studio"} — Stripe's secure setup opens from there.</p>`
+    ${isAdmin ? "province desk" : "reviewer dashboard"} — Stripe's secure setup opens from there.</p>`
     : btn("Set up payouts", isAdmin ? "/admin" : "/provider")}
     <p style="color:${MUTED}">Payouts are released as soon as a session is
     marked completed, then sent to your bank automatically.</p>`,
@@ -405,7 +405,7 @@ export function payoutSetupEmail({ name, role, province, url }) {
     conserve jamais vos coordonnées bancaires.</p>
     ${url ? `<p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Lier mon compte bancaire en toute sécurité</a></p>
     <p style="color:${MUTED}">Connectez-vous, puis utilisez le bouton « Configurer les versements » dans votre
-    ${isAdmin ? "bureau provincial" : "studio d'examinateur"} — la configuration sécurisée de Stripe s'ouvrira à partir de là.</p>`
+    ${isAdmin ? "bureau provincial" : "tableau de bord d'examinateur"} — la configuration sécurisée de Stripe s'ouvrira à partir de là.</p>`
     : btn("Configurer les versements", isAdmin ? "/admin" : "/provider")}
     <p style="color:${MUTED}">Les versements sont libérés dès qu'une séance est
     marquée comme terminée, puis envoyés automatiquement à votre institution financière.</p>`);
@@ -439,7 +439,7 @@ export function providerInviteEmail({ name, companyName, city, province, url }) 
     has been created for you on Drone Map Canada. Pilots can find you on the
     map and book a session with you.</p>
     <p><strong>To claim it:</strong> use the button below and create your account
-    with this email address — your profile and studio link to you automatically,
+    with this email address — your profile and dashboard link to you automatically,
     and a short checklist guides you through the rest (certificate, services,
     bank payouts). You receive 70% of each booking total after completion.</p>
     ${claimBtn("Claim my profile & create account")}
@@ -449,7 +449,7 @@ export function providerInviteEmail({ name, companyName, city, province, url }) 
     a été créé pour vous sur Drone Map Canada. Les pilotes peuvent vous trouver sur la
     carte et réserver une séance avec vous.</p>
     <p><strong>Pour le réclamer :</strong> utilisez le bouton ci-dessous et créez votre compte
-    avec cette adresse courriel — votre profil et votre studio seront automatiquement liés à votre compte,
+    avec cette adresse courriel — votre profil et votre tableau de bord seront automatiquement liés à votre compte,
     et une courte liste vous guidera pour la suite (certificat, services,
     versements bancaires). Vous recevez 70 % du total de chaque réservation une fois la séance terminée.</p>
     ${claimBtn("Réclamer mon profil et créer un compte")}
@@ -584,26 +584,26 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
 // from the live onboarding record, not client input.
 export function onboardingReminderEmail({ name, missing, path: nextPath }) {
   const stepsEn = {
-    profile: "Create your reviewer profile: sign in and tap Become a reviewer / Studio → Start onboarding.",
-    claim: "Claim your reviewer profile: sign in with this email address and open Studio → Start onboarding so the profile links to your account.",
-    certificate: "Add your pilot certificate number and PDF in Studio → Profile → Pilot certificate (private — only you and the platform admin can see it) so we can verify you.",
+    profile: "Create your reviewer profile: sign in and tap Become a reviewer / My Dashboard → Start onboarding.",
+    claim: "Claim your reviewer profile: sign in with this email address and open My Dashboard → Start onboarding so the profile links to your account.",
+    certificate: "Add your pilot certificate number and PDF in Mon tableau de bord → Profile → Pilot certificate (private — only you and the platform admin can see it) so we can verify you.",
     verify: "Verification is pending on our side — we will verify your credentials; no action needed from you unless we reply asking for documents.",
     suspended: "Your profile is currently suspended — please reply to this email so we can resolve it with you.",
-    services: "Add your services and set your own prices in Studio → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.",
-    services_active: "Switch your services on in Studio → Services — they are still paused, so candidates cannot book you yet.",
-    stripe: "Link your bank for payouts in Studio → Overview → Payout setup (Stripe, under Drone Map Canada — you do not need your own Stripe account).",
-    tax: "Complete your tax details in Studio → Profile → Taxes: legal/company name and tax number are required to charge GST/HST/PST.",
+    services: "Add your services and set your own prices in My Dashboard → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.",
+    services_active: "Switch your services on in My Dashboard → Services — they are still paused, so candidates cannot book you yet.",
+    stripe: "Link your bank for payouts in My Dashboard → Overview → Payout setup (Stripe, under Drone Map Canada — you do not need your own Stripe account).",
+    tax: "Complete your tax details in Mon tableau de bord → Profile → Taxes: legal/company name and tax number are required to charge GST/HST/PST.",
   };
   const stepsFr = {
-    profile: "Créez votre profil d'examinateur : connectez-vous et touchez Devenir examinateur / Studio → Commencer l'inscription.",
-    claim: "Réclamez votre profil d'examinateur : connectez-vous avec cette adresse courriel et ouvrez Studio → Commencer l'inscription pour lier le profil à votre compte.",
-    certificate: "Ajoutez votre numéro de certificat de pilote et le PDF dans Studio → Profil → Certificat de pilote (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.",
+    profile: "Créez votre profil d'examinateur : connectez-vous et touchez Devenir examinateur / Mon tableau de bord → Commencer l'inscription.",
+    claim: "Réclamez votre profil d'examinateur : connectez-vous avec cette adresse courriel et ouvrez Mon tableau de bord → Commencer l'inscription pour lier le profil à votre compte.",
+    certificate: "Ajoutez votre numéro de certificat de pilote et le PDF dans Mon tableau de bord → Profil → Certificat de pilote (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.",
     verify: "La vérification est en cours de notre côté — nous vérifierons vos qualifications; aucune action requise de votre part, sauf si nous vous demandons des documents.",
     suspended: "Votre profil est actuellement suspendu — répondez à ce courriel pour que nous puissions régler la situation avec vous.",
-    services: "Ajoutez vos services et fixez vos propres prix dans Studio → Services — aucun service n'est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l'examen ROC-A à votre prix.",
-    services_active: "Activez vos services dans Studio → Services — ils sont encore en pause, les candidats ne peuvent donc pas encore réserver avec vous.",
-    stripe: "Liez votre compte bancaire pour les versements dans Studio → Aperçu → Configuration des versements (Stripe, sous Drone Map Canada — vous n'avez pas besoin de votre propre compte Stripe).",
-    tax: "Complétez vos renseignements fiscaux dans Studio → Profil → Taxes : le nom légal/de l'entreprise et le numéro de taxe sont requis pour facturer la TPS, la TVH ou la TVP.",
+    services: "Ajoutez vos services et fixez vos propres prix dans Mon tableau de bord → Services — aucun service n'est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l'examen ROC-A à votre prix.",
+    services_active: "Activez vos services dans Mon tableau de bord → Services — ils sont encore en pause, les candidats ne peuvent donc pas encore réserver avec vous.",
+    stripe: "Liez votre compte bancaire pour les versements dans Mon tableau de bord → Aperçu → Configuration des versements (Stripe, sous Drone Map Canada — vous n'avez pas besoin de votre propre compte Stripe).",
+    tax: "Complétez vos renseignements fiscaux dans Mon tableau de bord → Profil → Taxes : le nom légal/de l'entreprise et le numéro de taxe sont requis pour facturer la TPS, la TVH ou la TVP.",
   };
   const list = (map) => (missing || []).map((m) => map[m]).filter(Boolean);
   const en = list(stepsEn), fr = list(stepsFr);
@@ -614,12 +614,12 @@ export function onboardingReminderEmail({ name, missing, path: nextPath }) {
   const html = layout("You're almost bookable" + (first ? `, ${first}` : ""), `
     <p>Thanks for joining Drone Map Canada. A few steps are still needed before candidates can book and pay you:</p>
     <ol style="line-height:1.7">${en.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
-    ${btn(needsProfile ? "Finish onboarding" : "Open your studio", path)}
+    ${btn(needsProfile ? "Finish onboarding" : "Open My Dashboard", path)}
     <p style="color:${MUTED}">Questions or stuck on a step? Just reply to this email and we will help.</p>`,
   "Vous êtes presque prêt à recevoir des réservations" + (first ? `, ${first}` : ""), `
     <p>Merci de vous être joint à Drone Map Canada. Il reste quelques étapes avant que les candidats puissent réserver et vous payer :</p>
     <ol style="line-height:1.7">${fr.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
-    ${btn(needsProfile ? "Terminer l'inscription" : "Ouvrir votre studio", path)}
+    ${btn(needsProfile ? "Terminer l'inscription" : "Ouvrir votre tableau de bord", path)}
     <p style="color:${MUTED}">Des questions ou un blocage? Répondez simplement à ce courriel et nous vous aiderons.</p>`);
   const text = `Hi${first ? ` ${first}` : ""}, a few steps are still needed before candidates can book you on Drone Map Canada:\n- ${en.join("\n- ")}\nContinue: ${siteUrl()}${path} — questions? Just reply.\n\n--- Français ---\nBonjour${first ? ` ${first}` : ""}, il reste quelques étapes avant que les candidats puissent réserver avec vous sur Drone Map Canada :\n- ${fr.join("\n- ")}\nContinuer : ${siteUrl()}${path} — des questions? Répondez simplement.`;
   return { subject, html, text, listUnsubscribe: true };
@@ -797,12 +797,12 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
     ? `<p>Your session has been reassigned from <strong>${esc(oldProviderName || "your previous reviewer")}</strong> to <strong>${esc(newProviderName)}</strong>. Your date, time, and payment stay the same — payment remains held in escrow until the session is completed, and the new reviewer will provide the exact meeting location.</p>`
     : audience === "new_provider"
     ? `<p>A paid booking has been assigned to you${oldProviderName ? ` (previously with ${esc(oldProviderName)})` : ""}. Payment is held in escrow and your 70% share is released after you mark the session completed. Please contact the candidate to confirm the exact meeting location.</p>`
-    : `<p>This booking has been reassigned to <strong>${esc(newProviderName)}</strong> and removed from your studio. Its payment follows the new reviewer, so no payout will be released to you for this booking.</p>`;
+    : `<p>This booking has been reassigned to <strong>${esc(newProviderName)}</strong> and removed from your dashboard. Its payment follows the new reviewer, so no payout will be released to you for this booking.</p>`;
   const introFr = audience === "candidate"
     ? `<p>Votre séance a été réassignée de <strong>${esc(oldProviderName || "votre examinateur précédent")}</strong> à <strong>${esc(newProviderName)}</strong>. Votre date, votre heure et votre paiement demeurent les mêmes — le paiement reste conservé en fiducie jusqu'à la fin de la séance, et le nouvel examinateur vous indiquera le lieu de rencontre exact.</p>`
     : audience === "new_provider"
     ? `<p>Une réservation payée vous a été assignée${oldProviderName ? ` (auparavant avec ${esc(oldProviderName)})` : ""}. Le paiement est conservé en fiducie et votre part de 70 % sera libérée une fois que vous aurez marqué la séance comme terminée. Veuillez communiquer avec le candidat pour confirmer le lieu de rencontre exact.</p>`
-    : `<p>Cette réservation a été réassignée à <strong>${esc(newProviderName)}</strong> et retirée de votre studio. Son paiement suit le nouvel examinateur, de sorte qu'aucun versement ne vous sera libéré pour cette réservation.</p>`;
+    : `<p>Cette réservation a été réassignée à <strong>${esc(newProviderName)}</strong> et retirée de votre tableau de bord. Son paiement suit le nouvel examinateur, de sorte qu'aucun versement ne vous sera libéré pour cette réservation.</p>`;
   const html = layout(subject.split(":")[0], `
     ${intro}
     ${rows([
@@ -820,7 +820,7 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
       ["Total paid (unchanged)", money(b.total_cents)],
       ...(reason ? [["Reason", reason]] : []),
     ])}
-    ${btn(audience === "candidate" ? "View my bookings" : "Open your studio",
+    ${btn(audience === "candidate" ? "View my bookings" : "Open My Dashboard",
           audience === "candidate" ? "/bookings" : "/provider")}
     <p style="color:${MUTED}">Questions? Just reply to this email.</p>`,
   titleFr, `
@@ -840,7 +840,7 @@ export function bookingReassignedEmail({ booking, oldProviderName, newProviderNa
       ["Total payé (inchangé)", money(b.total_cents)],
       ...(reason ? [["Raison", reason]] : []),
     ])}
-    ${btn(audience === "candidate" ? "Voir mes réservations" : "Ouvrir votre studio",
+    ${btn(audience === "candidate" ? "Voir mes réservations" : "Ouvrir votre tableau de bord",
           audience === "candidate" ? "/bookings" : "/provider")}
     <p style="color:${MUTED}">Des questions? Répondez simplement à ce courriel.</p>`);
   const text = `${subject}. ${b.service_title || "Session"} with ${newProviderName}, ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total paid unchanged: ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}\n\n--- Français ---\n${titleFr} : ${b.service_title || "Séance"} avec ${newProviderName}, le ${when}, ${[b.city, b.province].filter(Boolean).join(", ")}. Total payé inchangé : ${money(b.total_cents)}. ${siteUrl()}${audience === "candidate" ? "/bookings" : "/provider"}`;

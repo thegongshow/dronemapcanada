@@ -316,7 +316,7 @@ export default async function handler(req, res) {
     // provider_id (Providers tab "Link by email"), or by unique
     // display-name match when the admin supplied the name. If the
     // account already exists, link it now and backfill services +
-    // bookings so existing bookings appear in their Studio at once;
+    // bookings so existing bookings appear in their My Dashboard at once;
     // otherwise set invited_email so sign-up claims it.
     let linkedProvider = null;
     if (role === "provider" || role === "province_admin" || providerId) {

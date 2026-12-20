@@ -153,7 +153,7 @@ export default async function handler(req, res) {
       );
     } catch { /* tax migration not run yet: charge no tax */ }
     // Availability is a hard rule: only days the reviewer ticked in
-    // Studio are bookable, inside that day's own start/end times
+    // My Dashboard are bookable, inside that day's own start/end times
     // (legacy rows without valid hours fall back to 7:00-19:00).
     if (prov && (prov.suspended || prov.verified === false))
       return res.status(409).json({ error: "provider_unavailable",
