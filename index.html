@@ -319,6 +319,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .review-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}.review-card .stars{color:var(--amber);letter-spacing:2px}.review-card p{margin:8px 0;line-height:1.55}.review-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .btn-sm{padding:8px 16px;font-size:13px}.btn.btn-danger{background:#b91c1c;color:#fff}.btn.btn-ghost{background:var(--surface);color:var(--teal-text);border:1.5px solid var(--line)}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.save-status{font-size:13px;font-weight:600;color:var(--muted)}
+.save-status.dirty{color:#b45309}.save-status.saved{color:#15803d}.save-status.error{color:#b91c1c}
+.btn.save-dirty{box-shadow:0 0 0 3px rgba(245,158,11,.55)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
 .records-tools{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-top:18px}.records-tools .grow{flex:1;min-width:240px}.records-tools select{padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;background:var(--surface);color:var(--ink)}
 .booking-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:14px}
 .modal-backdrop{position:fixed;inset:0;background:rgba(4,20,36,.5);z-index:1600;display:grid;place-items:center;padding:18px}
@@ -2756,6 +2760,96 @@ function avatarHTML(p,cls="avatar",style=""){const name=(p&&p.name)||"Reviewer";
     :`<span class="${cls}"${style?` style="${style}"`:""} aria-hidden="true">${ini}</span>`;}
 let toastTimer;
 function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms||4200);}
+/* Explicit save states (Robin: never assume it saved). Every editable
+   form/section gets a specific Save/Update button, unsaved-changes
+   highlighting, Saving…, Saved ✓ with time, persistent error, and a
+   leave-without-saving warning. */
+const _dmcDirty=new Set();
+const _saveClock=()=>new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+function markSaved(key){_dmcDirty.delete(key);
+  try{sessionStorage.setItem("dmc-saved-"+key,_saveClock());}catch(e){}
+  document.querySelectorAll('[data-save-status="'+key+'"]').forEach(el=>{
+    el.textContent="Saved ✓ "+_saveClock();el.className="save-status saved";});
+  document.querySelectorAll('[data-save-btn="'+key+'"]').forEach(b=>{
+    b.classList.remove("save-dirty");if(b.dataset.saveLabel)b.textContent=b.dataset.saveLabel;});
+  if(typeof applyLanguage==="function")applyLanguage();}
+function markSaveError(key,msg){_dmcDirty.add(key);
+  document.querySelectorAll('[data-save-status="'+key+'"]').forEach(el=>{
+    el.textContent=msg||"Couldn't save — please try again.";el.className="save-status error";});
+  document.querySelectorAll('[data-save-btn="'+key+'"]').forEach(b=>{
+    b.disabled=false;b.classList.add("save-dirty");
+    if(b.dataset.saveLabel)b.textContent=b.dataset.saveLabel;});
+  if(typeof applyLanguage==="function")applyLanguage();}
+function _fieldSnapshot(root){return [...root.querySelectorAll("input,select,textarea")]
+  .filter(el=>el.type!=="file").map(el=>el.type==="checkbox"||el.type==="radio"
+    ?el.checked:el.value).join("\u0001");}
+function wireSaveSection(root,btn,key,label,opts){
+  if(!root||!btn||btn.dataset.saveWired)return;btn.dataset.saveWired="1";
+  btn.dataset.saveBtn=key;btn.dataset.saveLabel=label;
+  if(!btn.textContent.trim())btn.textContent=label;
+  let status=root.querySelector('[data-save-status="'+key+'"]');
+  if(!status){status=document.createElement("span");
+    status.dataset.saveStatus=key;status.className="save-status";
+    btn.insertAdjacentElement("afterend",status);}
+  let snap=_fieldSnapshot(root);
+  const savedAt=(()=>{try{return sessionStorage.getItem("dmc-saved-"+key);}catch(e){return null;}})();
+  const refresh=(forceSnap)=>{
+    if(forceSnap)snap=_fieldSnapshot(root);
+    const dirty=_fieldSnapshot(root)!==snap;
+    if(dirty){_dmcDirty.add(key);btn.disabled=false;btn.classList.add("save-dirty");
+      status.textContent="Unsaved changes — click Save to keep them.";
+      status.className="save-status dirty";}
+    else{_dmcDirty.delete(key);btn.classList.remove("save-dirty");
+      if(opts&&opts.disableUntilDirty)btn.disabled=true;
+      status.textContent=savedAt?("Saved ✓ "+savedAt):"No unsaved changes.";
+      status.className="save-status"+(savedAt?" saved":"");}
+    if(typeof applyLanguage==="function")applyLanguage();};
+  root.addEventListener("input",()=>refresh());
+  root.addEventListener("change",()=>refresh());
+  btn.addEventListener("click",()=>{
+    if(_fieldSnapshot(root)!==snap||!(opts&&opts.disableUntilDirty)){
+      btn.disabled=true;btn.textContent="Saving…";
+      status.textContent="Saving…";status.className="save-status";
+      if(typeof applyLanguage==="function")applyLanguage();
+      /* If handler errors without re-render, restore after grace period
+         only when still dirty and no markSaved/markSaveError fired. */
+      setTimeout(()=>{if(_dmcDirty.has(key)&&btn.isConnected&&btn.disabled
+        &&btn.textContent==="Saving…"){btn.disabled=false;
+        btn.textContent=label;refresh();}},12000);
+    }});
+  refresh();
+  return refresh;}
+const _saveRefreshers=[];
+function wireSaveStates(){
+  const cfg=[
+    ["profileForm","profile","Save profile & tax settings",1],
+    ["availForm","availability","Save availability",1],
+    ["deskTaxForm","deskTax","Save desk tax profile",1],
+    ["onboardForm","onboard","Create reviewer profile",0],
+    ["schoolForm","school","Save school",0],
+    ["inviteForm","invite","Send invitation",0],
+    ["addProviderForm","addProvider","Add provider & get invite link",0]];
+  cfg.forEach(([id,key,label,dis])=>{const f=document.getElementById(id);
+    if(f){const btn=f.querySelector('button[type="submit"],button:not([type])');
+      const r=wireSaveSection(f,btn,key,label,{disableUntilDirty:!!dis});
+      if(r)_saveRefreshers.push(r);}});
+  const cert=document.getElementById("certPanel");
+  if(cert){const r=wireSaveSection(cert,document.getElementById("pfCertSave"),
+    "certificate","Save certificate",{disableUntilDirty:false});if(r)_saveRefreshers.push(r);}
+  const svcAdd=document.getElementById("svcAdd");
+  if(svcAdd){const panel=svcAdd.closest(".panel");
+    const r=wireSaveSection(panel,svcAdd,"addService","Add service",{});
+    if(r)_saveRefreshers.push(r);}
+  const roca=document.getElementById("svcRocaSave");
+  if(roca){const r=wireSaveSection(roca.closest(".panel"),roca,"roca",
+    "Save ROC-A setting",{disableUntilDirty:true});if(r)_saveRefreshers.push(r);}
+  const acct=document.getElementById("acceptMsgsSave");
+  if(acct){const r=wireSaveSection(acct.closest(".panel"),acct,"account",
+    "Update account",{disableUntilDirty:true});if(r)_saveRefreshers.push(r);}
+}
+window._dmcRefreshSaveStates=()=>_saveRefreshers.forEach(r=>r(true));
+window.addEventListener("beforeunload",e=>{
+  if(_dmcDirty.size){e.preventDefault();e.returnValue="";}});
 function stars(s){const n=Number(s&&s.reviews)||0;return n?`<span class="star" aria-hidden="true">★</span> ${(Number(s.rating)||0).toFixed(1)} (${n} review${n===1?"":"s"})`:"No reviews yet";}
 
 /* ---------- Language (EN default / FR, every page incl. Admin) ---------- */
@@ -2775,6 +2869,7 @@ const FR={
 "Find verified Transport Canada flight reviewers and RPAS training providers across Canada. Book online — guest booking available, payment held in escrow until completion.":"Trouvez des évaluateurs de vol de Transports Canada vérifiés et des fournisseurs de formation SATP partout au Canada. Réservez en ligne — réservation comme invité possible, paiement conservé jusqu’à la fin de la séance.","Add to calendar": "Ajouter au calendrier", "Main": "Principal", "Mobile": "Mobile", "Loading…": "Chargement…", "Restoring your session.": "Restauration de votre session.", "Signing you in…": "Connexion en cours…", "One moment while we finish your Google sign-in.": "Un instant, nous terminons votre connexion Google.", "Logged out.": "Session fermée.", "Cancel": "Annuler", "Close": "Fermer", "Yes, make this change": "Oui, apporter ce changement", "Nothing will change unless you confirm.": "Rien ne changera à moins que vous confirmiez.", "Cancel — keep as is": "Annuler — tout garder tel quel", "404 — Page not found": "404 — Page introuvable", "Go home": "Retour à l’accueil", "British Columbia": "Colombie-Britannique", "Quebec": "Québec", "New Brunswick": "Nouveau-Brunswick", "Prince Edward Island": "Île-du-Prince-Édouard", "Newfoundland and Labrador": "Terre-Neuve-et-Labrador", "Northwest Territories": "Territoires du Nord-Ouest", "Satellite": "Satellite", "Street": "Rues", "Loading map…": "Chargement de la carte…", "Find my location": "Trouver ma position", "Filter reviewers": "Filtrer les évaluateurs", "Clear all": "Tout effacer", "Show reviewers": "Afficher les évaluateurs", "Available this month": "Disponible ce mois-ci", "Has open days set": "A des journées libres définies", "Provider rating": "Note du fournisseur", "Any": "Peu importe", "All": "Toutes", "Welcome back": "Bon retour", "Create your account": "Créez votre compte", "Reset password": "Réinitialiser le mot de passe", "Set a new password": "Définir un nouveau mot de passe", "New password": "Nouveau mot de passe", "Set new password": "Définir le nouveau mot de passe", "Choose a new password for your account": "Choisissez un nouveau mot de passe pour votre compte", "Password updated — you are signed in.": "Mot de passe mis à jour — vous êtes connecté.", "Choose a password of at least 6 characters.": "Choisissez un mot de passe d’au moins 6 caractères.", "Sign up to get started": "Inscrivez-vous pour commencer", "Enter your email to receive a reset link": "Entrez votre courriel pour recevoir un lien de réinitialisation", "Log in to your account": "Connectez-vous à votre compte", "Continue with Google": "Continuer avec Google", "Full name": "Nom complet", "Password": "Mot de passe", "Show password": "Afficher le mot de passe", "Hide password": "Masquer le mot de passe", "Send reset link": "Envoyer le lien de réinitialisation", "Log in": "Se connecter", "Already have an account?": "Vous avez déjà un compte?", "Don't have an account?": "Vous n’avez pas de compte?", "Create one": "Créez-en un", "Forgot password?": "Mot de passe oublié?", "Remembered it?": "Vous vous en souvenez?", "Your name": "Votre nom", "Become a reviewer on Drone Map Canada": "Devenez évaluateur sur Drone Map Canada", "Create your reviewer profile, set your own prices, and get paid securely after each completed review.": "Créez votre profil d’évaluateur, fixez vos propres prix et soyez payé en toute sécurité après chaque évaluation terminée.", "Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection.": "Trouvez un évaluateur vérifié près de votre zone d’opération, réservez un moment et payez en toute sécurité avec protection en fiducie.", "Your account": "Votre compte", "Name": "Nom", "Account type": "Type de compte", "Pilot / candidate": "Pilote / candidat", "Reviewer / provider": "Évaluateur / fournisseur", "Provincial admin": "Administrateur provincial", "Delete account": "Supprimer le compte","Delete your account?":"Supprimer votre compte?","This permanently deletes your Drone Map Canada sign-in and profile. Completed records are detached and anonymized. This cannot be undone.":"Cela supprime définitivement votre connexion et votre profil Drone Map Canada. Les dossiers terminés sont détachés et anonymisés. Cette action est irréversible.","Yes, delete my account":"Oui, supprimer mon compte","Are you absolutely sure?":"Êtes-vous absolument certain?","Final check: your account will be deleted right away and cannot be restored. Choose Cancel to keep your account.":"Dernière vérification : votre compte sera supprimé immédiatement et ne pourra pas être restauré. Choisissez Annuler pour conserver votre compte.","Yes, permanently delete":"Oui, supprimer définitivement", "Delete my account": "Supprimer mon compte", "Type your account email to confirm": "Tapez le courriel de votre compte pour confirmer", "Reviewer bookings": "Réservations de l’évaluateur", "Candidate workspace": "Espace du candidat", "Bookings assigned to you as a reviewer.": "Réservations qui vous sont assignées comme évaluateur.", "Sessions you booked as a pilot.": "Séances que vous avez réservées comme pilote.", "Assigned upcoming": "À venir assignées", "Held in escrow": "Conservé en fiducie", "Total bookings": "Total des réservations", "Upcoming": "À venir", "Completed": "Terminées", "Guest booking": "Réservation comme invité", "Booking received": "Réservation reçue", "Create an account (optional)": "Créer un compte (facultatif)", "Browse training": "Explorer les formations", "Reviewer onboarding": "Inscription de l’évaluateur", "Display name": "Nom affiché", "Pilot certificate": "Certificat de pilote", "Flight reviewer rating": "Qualification d’évaluateur de vol", "Flight reviewer rating:": "Qualification d’évaluateur de vol :", "Relink account": "Relier à un autre compte", "Advanced Operations": "Opérations avancées", "Level 1 Complex": "Niveau 1 complexe", "City / aerodrome": "Ville / aérodrome", "Years reviewing": "Années d’évaluation", "Service area": "Zone de service", "Bio": "Présentation", "Create reviewer profile": "Créer le profil d’évaluateur", "Overview": "Aperçu", "Services": "Services", "Availability": "Disponibilités", "Profile": "Profil", "Payouts": "Versements", "Records": "Dossiers", "Bookings": "Réservations", "Weekly availability": "Disponibilités hebdomadaires", "Sunday": "Dimanche", "Monday": "Lundi", "Tuesday": "Mardi", "Wednesday": "Mercredi", "Thursday": "Jeudi", "Friday": "Vendredi", "Saturday": "Samedi", "Save availability": "Enregistrer les disponibilités", "Profile photo": "Photo de profil", "Change photo": "Changer la photo", "Choose photo": "Choisir une photo", "Taxes": "Taxes", "Charge taxes on my services": "Facturer des taxes sur mes services", "Save profile & tax settings": "Enregistrer le profil et les paramètres de taxes", "View public profile": "Voir le profil public", "Verification pending": "Vérification en attente", "Payout setup": "Configuration des versements", "Set up payouts": "Configurer les versements", "Email me the setup link": "M’envoyer le lien de configuration par courriel", "Continue payout setup": "Poursuivre la configuration des versements", "Unlink Stripe account": "Dissocier le compte Stripe", "Receipt": "Reçu", "Raise dispute": "Signaler un différend", "Submit completion details": "Soumettre les détails d’achèvement", "Date": "Date", "Reviewer": "Évaluateur", "Status": "Statut", "Total": "Total", "Subtotal": "Sous-total", "Platform booking fee": "Frais de réservation de la plateforme", "Total paid": "Total payé", "Amount split 70/30": "Montant partagé 70/30", "No taxes charged by this reviewer.": "Aucune taxe facturée par cet évaluateur.", "Your review": "Votre avis", "How was your session?": "Comment s’est déroulée votre séance?", "Add a photo (optional)": "Ajouter une photo (facultatif)", "Remove photo": "Retirer la photo", "Submit for screening": "Soumettre pour vérification", "Submitting…": "Soumission…", "Review submitted — it will appear after screening. Thank you!": "Avis soumis — il apparaîtra après vérification. Merci!", "Flight review completion": "Achèvement de l’évaluation de vol", "Service completion": "Achèvement du service", "Date conducted": "Date de la séance", "End time": "Heure de fin", "Result": "Résultat", "Pass": "Réussite", "Fail": "Échec", "Notes": "Notes", "Submit & release payout": "Soumettre et libérer le versement", "Service not found": "Service introuvable", "Service not available": "Service non disponible", "Reviewer not found": "Évaluateur introuvable", "Candidate": "Candidat", "No written comment.": "Aucun commentaire écrit.", "Verified candidate": "Candidat vérifié", "scheduled": "prévue", "completed": "terminée", "paid": "payé", "pending payment": "paiement en attente", "pending": "en attente", "approved": "approuvé", "rejected": "rejeté", "disputed": "contesté", "cancelled": "annulé", "failed": "échoué", "Add service": "Ajouter le service", "Active": "Actif", "Paused": "En pause", "Pause": "Mettre en pause", "Activate": "Activer", "Delete": "Supprimer", "Edit price": "Modifier le prix", "Save price": "Enregistrer le prix", "Service added.": "Service ajouté.", "Price updated.": "Prix mis à jour.", "Provincial bookings": "Réservations provinciales", "Search bookings": "Rechercher des réservations", "When": "Date et heure"
 };
 Object.assign(FR,{"Your contact details":"Vos coordonnées","Phone number":"Numéro de téléphone","Your account email and this phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Le courriel de votre compte et ce numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Your email and phone number are shared privately with your reviewer and the platform admin so they can reach you about this booking. They are never shown publicly.":"Votre courriel et votre numéro de téléphone sont partagés en privé avec votre examinateur et l’administrateur de la plateforme afin qu’ils puissent vous joindre au sujet de cette réservation. Ils ne sont jamais affichés publiquement.","Notes for your reviewer (optional, private)":"Notes pour votre examinateur (facultatif, privé)","Candidate notes (private):":"Notes du candidat (privé) :","Candidate phone":"Téléphone du candidat","Enter a valid phone number so your reviewer can reach you.":"Entrez un numéro de téléphone valide afin que votre examinateur puisse vous joindre."});
+Object.assign(FR,{"Save profile":"Enregistrer le profil","Save profile & tax settings":"Enregistrer le profil et les taxes","Save availability":"Enregistrer les disponibilités","Save certificate":"Enregistrer le certificat","Save services":"Enregistrer les services","Save order":"Enregistrer l'ordre","Update account":"Mettre à jour le compte","Save message settings":"Enregistrer les réglages de messages","Save ROC-A setting":"Enregistrer le réglage ROC-A","Save desk tax profile":"Enregistrer le profil fiscal du bureau","Unsaved changes — click Save to keep them.":"Modifications non enregistrées — cliquez sur Enregistrer pour les conserver.","No unsaved changes.":"Aucune modification non enregistrée.","Saving…":"Enregistrement…","Saved ✓":"Enregistré ✓","Couldn't save — please try again.":"Enregistrement impossible — veuillez réessayer.","You have unsaved changes. Leave without saving?":"Vous avez des modifications non enregistrées. Quitter sans enregistrer?","Service order changed — click Save order to keep it.":"Ordre des services modifié — cliquez sur Enregistrer l'ordre pour le conserver.","Add service":"Ajouter le service","Create reviewer profile":"Créer le profil d'évaluateur"});
 Object.assign(FR,{"Stripe linked": "Stripe lié", "Stripe setup incomplete": "Configuration Stripe incomplète", "Stripe not linked": "Stripe non lié", "Not claimed yet": "Pas encore réclamé", "Stripe linked status & activity": "État de liaison Stripe et activité", "Checking Stripe linked status…": "Vérification de l’état de liaison Stripe…", "providers linked": "fournisseurs liés", "provincial admins linked": "administrateurs provinciaux liés", "disputed booking(s)": "réservation(s) en différend", "Pending": "En attente", "Paid": "Payé", "bookings": "réservations", "completed": "terminées", "Dispute activity": "Activité des différends", "No disputed bookings.": "Aucune réservation en différend.", "Review in Transactions": "Examiner dans Transactions", "Please complete the verification check and try again.": "Veuillez compléter la vérification et réessayer.", "Too many booking attempts. Please wait a few minutes and try again.": "Trop de tentatives de réservation. Veuillez attendre quelques minutes et réessayer.", "We couldn't verify this booking request. Please try again.": "Nous n’avons pas pu vérifier cette demande de réservation. Veuillez réessayer.", "Last payout": "Dernier versement", "Account": "Compte", "Who has successfully linked Stripe, and their payout and dispute activity. Account numbers are masked; bank details stay with Stripe.": "Qui a lié Stripe avec succès, ainsi que leur activité de versements et de différends. Les numéros de compte sont masqués; les coordonnées bancaires restent chez Stripe."});
 Object.assign(FR,{"Same Stripe account as provider":"Même compte Stripe que le fournisseur","Provider email to reuse Stripe":"Courriel du fournisseur dont réutiliser Stripe","Use provider Stripe for desk":"Utiliser le Stripe du fournisseur pour le bureau","Desk 25% + provider 70% to the same bank. One Stripe setup.":"25 % du bureau + 70 % du fournisseur à la même banque. Une seule configuration Stripe."});
 Object.assign(FR,{"Company notification emails (private)":"Courriels de notification de l’entreprise (privés)","Comma-separated — get completion notice + TC reference":"Séparés par des virgules — reçoivent l’avis de fin de séance + la référence TC","Notify:":"Notifier :"});Object.assign(FR,{"Flight schools (private, assign one or more):":"Écoles de pilotage (privées, en assigner une ou plus) :","Save schools":"Enregistrer les écoles","Flight school assignment saved (private).":"Assignation de l’école enregistrée (privée).","Flight school assignments saved (private).":"Assignations des écoles enregistrées (privées).","Flight school assignments couldn't be saved.":"Les assignations des écoles n’ont pas pu être enregistrées.","— Choose the flight school —":"— Choisissez l’école de pilotage —","Choose among the flight schools assigned to this reviewer. Private tracking only — not shown to the candidate.":"Choisissez parmi les écoles assignées à cet évaluateur. Suivi privé seulement — non montré au candidat.","No flight school is assigned to this reviewer yet — please contact Drone Map Canada support before completing.":"Aucune école de pilotage n’est encore assignée à cet évaluateur — contactez le soutien de Drone Map Canada avant de terminer.","Submitted under (flight school)":"Soumise sous (école de pilotage)","No active flight schools yet — add them in Flight schools.":"Aucune école active pour le moment — ajoutez-les dans Écoles de pilotage.","Flight school (private)":"École de pilotage (privée)","Assign school":"Assigner l’école","Flight school assignment saved (private).":"Assignation de l’école enregistrée (privée).","Submitted under (flight school — private, admin only)":"Soumise sous (école de pilotage — privée, admin seulement)","Private platform-admin tracking only. A school in another province may be selected.":"Suivi privé de l’administrateur de la plateforme seulement. Une école d’une autre province peut être choisie.","Private notes — location / people (admin only)":"Notes privées — lieu / personnes (admin seulement)"});
@@ -3118,6 +3213,8 @@ document.addEventListener("click",e=>{
   if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
   const href=a.getAttribute("href");
   if(!/^\/(?:$|\?|services\/|providers\/|login(?:\?|$)|register(?:\?|$)|forgot-password$|reset-password$|booking-confirmed(?:\?|$)|review(?:\?|$)|bookings(?:\?|$)|account$|messages(?:\?|$)|onboarding(?:\?|$)|provider(?:\?|$)|admin(?:\?|$)|platform(?:\?|$))/.test(href))return;
+  if(_dmcDirty.size&&href!==location.pathname+location.search
+    &&!confirm("You have unsaved changes. Leave without saving?"))return;
   e.preventDefault();navigateTo(href);
 });
 window.addEventListener("popstate",()=>{
@@ -3183,6 +3280,7 @@ function render(){
       window.scrollTo(0,0);
     }
   }
+  wireSaveStates();
   return r;
 }
 function renderRoute(){
@@ -3755,7 +3853,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20m"});
+      customAttribution:"Build 2026-12-20n"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4295,7 +4393,7 @@ function viewAuth(mode,params){
       const hashedNonce=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");
       google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,nonce:hashedNonce,use_fedcm_for_prompt:true,callback:async r=>{
         const {data,error}=await sb.auth.signInWithIdToken({provider:"google",token:r.credential,nonce:rawNonce});
-        if(error)return toast(error.message);sbUser=data.user;await sbSyncProfile();await sbLoadUserData();
+        if(error){markSaveError("profile",error.message);return toast(error.message);}sbUser=data.user;await sbSyncProfile();await sbLoadUserData();
         toast("Welcome to Drone Map Canada.");const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
         navigateTo("/"+(ret||homeRouteForRole()));render();}});
       google.accounts.id.renderButton($("#gisBtn"),{theme:"outline",size:"large",width:320,text:"continue_with",locale:(localStorage.getItem("dmc_lang")==="fr"?"fr":"en")});
@@ -4789,6 +4887,7 @@ function viewAccount(){
       <p class="body">Need help getting set up? Message the admin — replies land here and the bell icon shows when you have a new message.</p>
       <div class="row-actions"><a class="btn" href="/messages?compose=admin">Message admin</a><a class="btn btn-ghost" href="/messages">Your messages</a></div>
       <label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer"><input type="checkbox" id="acceptProviderMsgs" style="width:auto;margin-top:3px"><span><b>Accept messages from other providers</b><br><span class="fine">Coming soon: when provider-to-provider messaging opens, only providers who turn this on will appear in the directory and receive messages from other providers. The admin can always message you.</span></span></label>
+      <div class="row-actions"><button type="button" class="btn" id="acceptMsgsSave">Update account</button></div>
     </div>
     <div class="panel" style="border-color:#fecaca">
       <h3 style="color:#b91c1c">Delete account</h3>
@@ -4799,8 +4898,9 @@ function viewAccount(){
       <div class="row-actions"><button class="btn btn-danger" id="deleteAccountBtn">Delete my account</button></div>
     </div>
   </div>`;
-  if(SB_LIVE){sbApi("/api/claim-provider",{action:"msg_settings_get"}).then(r=>{const c=$("#acceptProviderMsgs");if(c)c.checked=!!r.accept_provider_messages;}).catch(()=>{});
-    const c=$("#acceptProviderMsgs");if(c)c.addEventListener("change",async()=>{try{await sbApi("/api/claim-provider",{action:"msg_settings_set",accept:c.checked});toast(c.checked?"You will accept messages from other providers.":"Provider messages off.");}catch(err){c.checked=!c.checked;toast(err.message||"Couldn't save that setting.");}});}
+  if(SB_LIVE){sbApi("/api/claim-provider",{action:"msg_settings_get"}).then(r=>{const c=$("#acceptProviderMsgs");if(c)c.checked=!!r.accept_provider_messages;if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();}).catch(()=>{});
+    const c=$("#acceptProviderMsgs"),saveBtn=$("#acceptMsgsSave");
+    if(saveBtn)saveBtn.addEventListener("click",async()=>{try{await sbApi("/api/claim-provider",{action:"msg_settings_set",accept:c.checked});markSaved("account");toast(c.checked?"Saved ✓ You will accept messages from other providers.":"Saved ✓ Provider messages off.");}catch(err){markSaveError("account",err.message||"Couldn't save — please try again.");toast(err.message||"Couldn't save message settings.");}});}
   $("#deleteAccountBtn").addEventListener("click",async()=>{
     const typed=($("#deleteEmail").value||"").trim().toLowerCase();
     if(typed!==u.email.toLowerCase()){toast("Type your account email exactly to confirm deletion.");return;}
@@ -5213,7 +5313,7 @@ function wireServiceAreasPanel(p){
     try{
       p.serviceAreas=await saveServiceAreas(p,areas);
       if(MY_PROVIDER&&MY_PROVIDER.id===p.id)MY_PROVIDER.serviceAreas=p.serviceAreas;
-      saveDB();toast("Service area pins saved. ✓");render();
+      saveDB();markSaved("pins");toast("Saved ✓ Service area pins saved.");render();
     }catch(err){toast(err.message||"Service area pins couldn't be saved.");}
   };
   const add=$("#saAdd");
@@ -5361,11 +5461,12 @@ function viewStudio(params){
     <h2 style="margin-top:28px">Payouts</h2>${payoutTable(myPayouts)}`;
   if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords",privateContact:true});
   if(tab==="bookings")body=myBookings.length?[...myBookings].sort((a,b)=>((a.status==="scheduled"?0:1)-(b.status==="scheduled"?0:1))||String(a.date||"").localeCompare(String(b.date||""))).map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
-  if(tab==="services")body=`<p class="sub">You choose your own prices — add only the services you offer and set the price for each. Nothing is added for you. Use ↑ and ↓ to reorder your services — this is the order pilots see on your public profile.</p>
+  if(tab==="services")body=`<p class="sub">You choose your own prices — add only the services you offer and set the price for each. Nothing is added for you. Drag services by the grip handle to reorder them, then click Save order — this is the order pilots see on your public profile.</p>
     <div class="panel"><h3 style="margin-bottom:8px">ROC-A Examiner</h3>
       <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="svcRoca" style="width:auto;margin-top:3px" ${(p.rocAExaminer||(p.credentials||[]).includes("ROC-A Examiner"))?"checked":""}>
       <span><b>ROC-A Examiner</b> — enable the ROC-A Exam service on my profile and service card<br>
-      <span class="fine">Tick this if you are an authorized ROC-A examiner: “ROC-A Examiner” shows on your profile and service card. If you already added the ROC-A Exam service below, ticking activates it; if not, add it below and set your own price. Unticking removes the credential and pauses the ROC-A Exam service.</span></span></label></div>
+      <span class="fine">Tick this if you are an authorized ROC-A examiner: “ROC-A Examiner” shows on your profile and service card. If you already added the ROC-A Exam service below, ticking activates it; if not, add it below and set your own price. Unticking removes the credential and pauses the ROC-A Exam service.</span></span></label>
+      <div class="row-actions"><button type="button" class="btn" id="svcRocaSave">Save ROC-A setting</button></div></div>
     <div class="panel"><h3 style="margin-bottom:8px">Add a service</h3>
       <p class="fine" style="margin-bottom:12px">Choose an offering, then set your own price and duration — no price is filled in or suggested for you.</p>
       <div class="form-grid"><div class="field"><label for="svcPreset">Offering</label><select id="svcPreset">${OFFERINGS.map(o=>`<option value="${o.key}">${o.title} (${o.duration})</option>`).join("")}</select></div>
@@ -5377,7 +5478,8 @@ function viewStudio(params){
     <div id="svcList">${myServices.map((s,i)=>`<div class="svc-row" data-svc-row="${s.id}"><button type="button" class="svc-grip" data-svc-grip="${s.id}" aria-label="Drag to reorder ${esc(s.title)}" title="Drag to reorder"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></button><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(s.category)} · ${esc(s.duration)} · ${s.available?"Active":"Paused"}</span></span><b>${priceLabel(s)}</b>
       <button class="btn btn-ghost btn-sm" data-svc="price" data-id="${s.id}">Edit price</button>
       <button class="btn btn-ghost btn-sm" data-svc="toggle" data-id="${s.id}">${s.available?"Pause":"Activate"}</button>
-      <button class="btn btn-danger btn-sm" data-svc="delete" data-id="${s.id}">Delete</button></div>`).join("")}</div>`;
+      <button class="btn btn-danger btn-sm" data-svc="delete" data-id="${s.id}">Delete</button></div>`).join("")}</div>
+    <div class="row-actions"><button type="button" class="btn" id="svcOrderSave" disabled>Save order</button><span class="save-status" data-save-status="svcOrder">No unsaved changes.</span></div>`;
   if(tab==="availability"){
     const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const avail=p.availability==null?[1,2,3,4,5].map(d=>({day:d,start:"07:00",end:"19:00"})):normalizeAvailability(p.availability);
@@ -5451,9 +5553,9 @@ function viewStudio(params){
     .then(r=>{if(!r)return;p.legalName=r.legal_name||"";p.taxNumber=r.tax_number||"";p.chargeTaxes=!!r.charge_taxes;
       if(r.tax_rates&&r.tax_rates.length)p.taxRates=r.tax_rates;
       const tn=$("#pfTaxNumber"),ct=$("#pfChargeTax"),ln=$("#pfLegalName");
-      if(ln)ln.value=p.legalName;if(tn)tn.value=p.taxNumber;if(ct)ct.checked=p.chargeTaxes;})
+      if(ln)ln.value=p.legalName;if(tn)tn.value=p.taxNumber;if(ct)ct.checked=p.chargeTaxes;if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();})
     .catch(()=>{});
-  const rocaCb=$("#svcRoca");if(rocaCb)rocaCb.addEventListener("change",async()=>{
+  const rocaCb=$("#svcRoca");const rocaSave=$("#svcRocaSave");if(rocaCb&&rocaSave)rocaSave.addEventListener("click",async()=>{
     const on=rocaCb.checked;
     const rocSvc=SERVICES.find(x=>x.providerId===p.id&&(x.offeringKey==="roc-a"||x.title==="ROC-A Exam"));
     p.rocAExaminer=on;
@@ -5470,8 +5572,9 @@ function viewStudio(params){
         if(SB_LIVE){const {error}=await sb.from("services")
           .update({is_active:false}).eq("id",rocSvc.id);if(error)throw error;}
         rocSvc.available=false;}
-    }catch(err){rocaCb.checked=!on;p.rocAExaminer=!on;
+    }catch(err){markSaveError("roca",err.message||"Couldn't save — please try again.");
       return toast(err.message||"ROC-A Examiner setting couldn't be saved.");}
+    markSaved("roca");
     saveDB();
     if(on&&!rocSvc){const sel=$("#svcPreset");if(sel)sel.value="roc-a";
       toast("ROC-A Examiner is on your profile and service card. Now add the ROC-A Exam service below and set your own price.",8000);
@@ -5521,7 +5624,7 @@ function viewStudio(params){
       if(!(p.credentials||[]).includes("ROC-A Examiner"))p.credentials=[...(p.credentials||[]),"ROC-A Examiner"];
       if(SB_LIVE)await sb.from("provider_profiles")
         .update({roc_a_examiner:true,credentials:p.credentials}).eq("id",p.id);}
-    saveDB();toast(p.verified?"Service added at your price.":"Service added at your price — it stays paused until your profile is verified.");render();});
+    saveDB();markSaved("addService");toast(p.verified?"Saved ✓ Service added at your price.":"Service added at your price — it stays paused until your profile is verified.");render();});
 
   /* Drag-to-reorder services by the grip handle (mouse + touch via
      pointer events; keyboard: focus grip, ArrowUp/ArrowDown).
@@ -5537,10 +5640,24 @@ function viewStudio(params){
     if(SB_LIVE){let ok=true;
       for(const x of ordered){const {error}=await sb.from("services")
         .update({sort_order:x.sortOrder}).eq("id",x.id);if(error){ok=false;break;}}
-      toast(ok?"Service order saved.":"Order saved on this device — it will apply everywhere once the sort_order update is run.");}
+      toast(ok?"Saved ✓ Service order saved.":"Order saved on this device — it will apply everywhere once the sort_order update is run.");}
     else toast("Service order saved.");
   };
   const svcList=$("#svcList");
+  let _pendingOrder=null;
+  const stageServiceOrder=()=>{if(!svcList)return;
+    _pendingOrder=[...svcList.querySelectorAll("[data-svc-row]")].map(r=>r.dataset.svcRow);
+    _dmcDirty.add("svcOrder");
+    const b=$("#svcOrderSave"),st=document.querySelector('[data-save-status="svcOrder"]');
+    if(b){b.disabled=false;b.classList.add("save-dirty");}
+    if(st){st.textContent="Service order changed — click Save order to keep it.";
+      st.className="save-status dirty";}
+    if(typeof applyLanguage==="function")applyLanguage();};
+  const orderBtn=$("#svcOrderSave");
+  if(orderBtn)orderBtn.addEventListener("click",async()=>{
+    if(!_pendingOrder)return;orderBtn.disabled=true;orderBtn.textContent="Saving…";
+    await saveServiceOrder(_pendingOrder);_pendingOrder=null;
+    markSaved("svcOrder");render();});
   if(svcList){
     svcList.querySelectorAll("[data-svc-grip]").forEach(grip=>{
       grip.addEventListener("keydown",async e=>{
@@ -5551,9 +5668,7 @@ function viewStudio(params){
         if(!sib)return;
         if(e.key==="ArrowUp")svcList.insertBefore(row,sib);
         else svcList.insertBefore(sib,row);
-        grip.focus();
-        await saveServiceOrder([...svcList.querySelectorAll("[data-svc-row]")]
-          .map(r=>r.dataset.svcRow));
+        grip.focus();stageServiceOrder();
       });
       grip.addEventListener("pointerdown",e=>{
         const row=grip.closest("[data-svc-row]");if(!row)return;
@@ -5590,9 +5705,7 @@ function viewStudio(params){
           svcList.insertBefore(row,placeholder);placeholder.remove();
           row.classList.remove("dragging");
           row.style.cssText="";document.body.style.userSelect="";
-          await saveServiceOrder([...svcList.querySelectorAll("[data-svc-row]")]
-            .map(r=>r.dataset.svcRow));
-          render();
+          stageServiceOrder();
         };
         document.addEventListener("pointermove",move);
         document.addEventListener("pointerup",up);
@@ -5618,7 +5731,7 @@ function viewStudio(params){
           .update({price_cents:Math.round(v*100),duration_min:dur}).eq("id",s.id);
           if(error)return toast("Price couldn't be saved: "+error.message);}
         s.price=v;s.priceCents=Math.round(v*100);s.durationMin=dur;s.duration=fmtDuration(dur);saveDB();closeModal();
-        toast("Price updated.");render();});
+        markSaved("svcPrice");toast("Saved ✓ Price updated.");render();});
       return;}
     if(btn.dataset.svc==="toggle"){
       const next=!s.available;
@@ -5639,15 +5752,15 @@ function viewStudio(params){
     const chosen=[0,1,2,3,4,5,6].filter(i=>$("#avOn"+i).checked)
       .map(i=>({day:i,start:$("#avStart"+i).value,end:$("#avEnd"+i).value}));
     const bad=chosen.find(x=>!x.start||!x.end||x.end<=x.start);
-    if(bad)return toast("End time must be after start time on every ticked day.");
+    if(bad){markSaveError("availability","End time must be after start time on every ticked day.");return toast("End time must be after start time on every ticked day.");}
     if(SB_LIVE){
       const {error}=await sb.from("provider_profiles").update({availability:chosen}).eq("id",p.id);
-      if(error)return toast("Availability couldn't be saved: "+error.message);
+      if(error){markSaveError("availability","Availability couldn't be saved: "+error.message);return toast("Availability couldn't be saved: "+error.message);}
     }
     p.availability=chosen;saveDB();
     if(SB_LIVE&&chosen.length){MY_ONBOARDING=null;
       sbApi("/api/claim-provider",{action:"confirm_availability"}).catch(()=>{});}
-    toast(chosen.length?"Availability saved — pilots can book only on your ticked days, inside the hours you set."
+    markSaved("availability");toast(chosen.length?"Saved ✓ Availability saved — pilots can book only on your ticked days, inside the hours you set."
       :"Availability saved — no days ticked, so you are not bookable.");render();});
   const photoInput=$("#pfPhoto");
   if(photoInput)photoInput.addEventListener("change",async()=>{
@@ -5655,7 +5768,7 @@ function viewStudio(params){
     const status=$("#pfPhotoStatus");const setStatus=t=>{if(status)status.textContent=t;};
     if(!/^image\/(jpeg|png|webp)$/.test(file.type))return toast("Please choose a JPG, PNG or WebP photo.");
     if(file.size>10*1024*1024)return toast("That photo is too large — please choose one under 10 MB.");
-    setStatus("Preparing photo…");
+    setStatus("Saving photo…");
     try{
       const dataUrl=await new Promise((resolve,reject)=>{
         const img=new Image(),url=URL.createObjectURL(file);
@@ -5668,7 +5781,7 @@ function viewStudio(params){
       if(!SB_LIVE){p.avatarUrl=dataUrl;saveDB();toast("Profile photo updated.");render();return;}
       setStatus("Uploading…");
       const res=await sbApi("/api/provider-photo",{action:"upload",provider_id:p.id,data_url:dataUrl});
-      p.avatarUrl=res.avatar_url;saveDB();toast("Profile photo updated — it's live on your cards, profile and the map.");render();
+      p.avatarUrl=res.avatar_url;saveDB();markSaved("photo");toast("Saved ✓ Profile photo updated — it's live on your cards, profile and the map.");render();
     }catch(err){setStatus("");toast(err.message&&err.message!=="unreadable"?err.message:"That photo couldn't be read. Please try another.");}
   });
   const photoRemove=$("#pfPhotoRemove");
@@ -5688,7 +5801,7 @@ function viewStudio(params){
       const v=$("#pfCertView"),r=$("#pfCertRemove");
       if(v)v.style.display=c?.has_certificate?"":"none";
       if(r)r.style.display=c?.has_certificate?"":"none";
-      certStatus(c?.has_certificate
+      if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();certStatus(c?.has_certificate
         ?"✓ Certificate PDF on file"+(c.file_name?" ("+c.file_name+")":"")+(c.uploaded_at?" · uploaded "+String(c.uploaded_at).slice(0,10):"")+". Choose a new PDF to replace it."
         :"No certificate PDF uploaded yet.");};
     if(SB_LIVE)sbApi("/api/provider-photo",{action:"cert_get",provider_id:p.id})
@@ -5711,8 +5824,8 @@ function viewStudio(params){
         const res=await sbApi("/api/provider-photo",{action:"cert_save",provider_id:p.id,
           certificate_number:number,file_name:file?file.name:undefined,data_url:dataUrl||undefined});
         $("#pfCertFile").value="";showCert(res.certificate);
-        toast("Pilot certificate saved privately.");
-      }catch(err){toast(err.message||"Certificate couldn't be saved.");}
+        markSaved("certificate");toast("Saved ✓ Pilot certificate saved privately.");
+      }catch(err){markSaveError("certificate",err.message||"Certificate couldn't be saved.");toast(err.message||"Certificate couldn't be saved.");}
       certSave.disabled=false;certSave.textContent="Save certificate";});
     const certView=$("#pfCertView");
     if(certView)certView.addEventListener("click",async()=>{
@@ -5737,8 +5850,8 @@ function viewStudio(params){
     else if(normCityName(p.city)!==normCityName(oldCity)||isProvinceCentre(p.lat,p.lng,p.province)){p.lat=null;p.lng=null;}p.industrySince=+$("#pfIndustrySince").value||null;p.reviewerSince=+$("#pfReviewerSince").value||null;p.years=yearsSince(p.reviewerSince)||0;p.serviceArea=$("#pfArea").value.trim();p.bio=$("#pfBio").value.trim();p.pilotCertificate=$("#pfCert").value.includes("Level 1")?"level_1_complex":"advanced_ops";p.rocAExaminer=$("#pfRoca")?$("#pfRoca").checked:p.rocAExaminer;p.credentials=["Transport Canada Flight Reviewer",$("#pfCert").value,...(p.rocAExaminer?["ROC-A Examiner"]:[])];
     p.chargeTaxes=$("#pfChargeTax").checked;p.legalName=$("#pfLegalName").value.trim();p.taxNumber=$("#pfTaxNumber").value.trim();
     p.taxRates=[...document.querySelectorAll(".pfTaxRate")].map(i=>({label:i.dataset.label,rate:+i.value||0}));
-    if(p.chargeTaxes&&!p.legalName)return toast("Enter the legal / company name that must appear on customer invoices to charge taxes.");
-    if(p.chargeTaxes&&!p.taxNumber)return toast("Enter your tax number to charge taxes.");
+    if(p.chargeTaxes&&!p.legalName){markSaveError("profile","Enter the legal / company name that must appear on customer invoices to charge taxes.");return toast("Enter the legal / company name that must appear on customer invoices to charge taxes.");}
+    if(p.chargeTaxes&&!p.taxNumber){markSaveError("profile","Enter your tax number to charge taxes.");return toast("Enter your tax number to charge taxes.");}
     SERVICES.filter(s=>s.providerId===p.id).forEach(s=>{s.city=p.city;s.lat=p.lat;s.lng=p.lng;});
     if(SB_LIVE){
       let {error}=await sb.from("provider_profiles").update({display_name:p.name,city:p.city,lat:p.lat,lng:p.lng,
@@ -5751,9 +5864,9 @@ function viewStudio(params){
       await sb.from("services").update({city:p.city,lat:p.lat,lng:p.lng}).eq("provider_id",p.id);
       try{await sbApi("/api/claim-provider",{action:"provider_tax_update",provider_id:p.id,
         legal_name:p.legalName,tax_number:p.taxNumber,charge_taxes:p.chargeTaxes,tax_rates:p.taxRates});}
-      catch(e){return toast(e.message||"Tax settings couldn't be saved. Please try again.");}
+      catch(e){markSaveError("profile",e.message||"Tax settings couldn't be saved. Please try again.");return toast(e.message||"Tax settings couldn't be saved. Please try again.");}
     }
-    saveDB();toast("Profile & tax settings saved.");render();});
+    saveDB();markSaved("profile");toast("Saved ✓ Profile & tax settings saved.");render();});
 }
 /* Invite form shared by Admin panel -> Invite and the Province
    desk. scopeProv=null is the platform admin (every option incl.
@@ -5901,14 +6014,14 @@ function viewProvinceDesk(params){
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
   if(SB_LIVE&&$("#deskTaxForm"))sbApi("/api/claim-provider",{action:"desk_tax_get",province:prov})
     .then(r=>{const ln=$("#deskLegalName"),tn=$("#deskTaxNumber");
-      if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";}).catch(()=>{});
+      if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";if(window._dmcRefreshSaveStates)window._dmcRefreshSaveStates();}).catch(()=>{});
   sbLoadAuditLog();wireBackendSearch("#auditSearch","audit");
   const dtf=$("#deskTaxForm");if(dtf)dtf.addEventListener("submit",async e=>{e.preventDefault();
     const legal_name=$("#deskLegalName").value.trim(),tax_number=$("#deskTaxNumber").value.trim();
-    if(tax_number&&!legal_name)return toast("Enter the legal / company name for this desk's tax profile.");
+    if(tax_number&&!legal_name){markSaveError("deskTax","Enter the legal / company name for this desk's tax profile.");return toast("Enter the legal / company name for this desk's tax profile.");}
     try{if(SB_LIVE)await sbApi("/api/claim-provider",{action:"desk_tax_update",province:prov,legal_name,tax_number});
-      toast("Desk tax profile saved.");}
-    catch(err){toast(err.message||"Desk tax profile couldn't be saved.");}});
+      markSaved("deskTax");toast("Saved ✓ Desk tax profile saved.");}
+    catch(err){markSaveError("deskTax",err.message||"Desk tax profile couldn't be saved.");toast(err.message||"Desk tax profile couldn't be saved.");}});
   if(SB_LIVE&&sbProfile&&sbProfile.role==="province_admin")wireInviteForm(prov);
   wireBackendSearch("#deskSearch","desk");
 }
@@ -6151,8 +6264,8 @@ function viewPlatform(params){
         province:$("#scProv").value,manager_email:$("#scManager").value.trim(),notify_email:($("#scNotify")?$("#scNotify").value.trim():""),
         active:$("#scActive").checked,notes:$("#scNotes").value.trim()});
       schoolsFetchedAt=0;await sbLoadSchools(true);
-      toast("Flight school saved.");navigateTo("/platform?tab=schools");render();
-    }catch(err){btn.disabled=false;toast(err.message||"Flight school couldn't be saved.");}
+      markSaved("school");toast("Saved ✓ Flight school saved.");navigateTo("/platform?tab=schools");render();
+    }catch(err){btn.disabled=false;markSaveError("school",err.message||"Flight school couldn't be saved.");toast(err.message||"Flight school couldn't be saved.");}
   });
   document.querySelectorAll("[data-school-toggle]").forEach(btn=>
     btn.addEventListener("click",async()=>{
