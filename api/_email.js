@@ -554,27 +554,27 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
     : `New provider started onboarding: ${name || email} / Nouveau fournisseur a commencé son inscription : ${name || email}`;
   const html = layout(created ? "A new provider needs verification" : "A new provider started onboarding", `
     <p>${created
-      ? "A reviewer just created their provider profile. They are <strong>not bookable yet</strong> — please check their credentials, then verify them in Admin → Providers."
-      : "Someone just started reviewer onboarding but has <strong>not created their profile yet</strong>. They now appear in Admin → Providers under incomplete onboarding so you can follow up."}</p>
+      ? "A reviewer just created their provider profile. They are <strong>not bookable yet</strong> — please check their credentials, then verify them in Admin → People & onboarding → Onboarding."
+      : "Someone just started reviewer onboarding but has <strong>not created their profile yet</strong>. They now appear in Admin → People & onboarding → Onboarding so you can follow up."}</p>
     ${rows([
       ["Name", name || "—"], ["Email", email || "—"],
       ["Location", where],
       ["Still needed", list(missEn).join("; ") || "—"],
     ])}
-    ${btn("Open Admin → Providers", "/platform?tab=providers")}
+    ${btn("Open Admin → Onboarding", "/platform?tab=onboarding")}
     <p style="color:${MUTED}">Provincial admins receive this for their own province; the platform admin receives every new provider.</p>`,
   created ? "Un nouveau fournisseur doit être vérifié" : "Un nouveau fournisseur a commencé son inscription", `
     <p>${created
-      ? "Un examinateur vient de créer son profil de fournisseur. Il ne peut <strong>pas encore recevoir de réservations</strong> — vérifiez ses qualifications, puis approuvez-le dans Administration → Fournisseurs."
-      : "Quelqu'un vient de commencer son inscription comme examinateur, mais n'a <strong>pas encore créé son profil</strong>. Il apparaît maintenant dans Administration → Fournisseurs, sous les inscriptions incomplètes, pour que vous puissiez faire un suivi."}</p>
+      ? "Un examinateur vient de créer son profil de fournisseur. Il ne peut <strong>pas encore recevoir de réservations</strong> — vérifiez ses qualifications, puis approuvez-le dans Administration → Personnes et inscription → Inscription."
+      : "Quelqu'un vient de commencer son inscription comme examinateur, mais n'a <strong>pas encore créé son profil</strong>. Il apparaît maintenant dans Administration → Personnes et inscription → Inscription, pour que vous puissiez faire un suivi."}</p>
     ${rows([
       ["Nom", name || "—"], ["Courriel", email || "—"],
       ["Lieu", where],
       ["Reste à faire", list(missFr).join("; ") || "—"],
     ])}
-    ${btn("Ouvrir Administration → Fournisseurs", "/platform?tab=providers")}
+    ${btn("Ouvrir Administration → Inscription", "/platform?tab=onboarding")}
     <p style="color:${MUTED}">Les administrateurs provinciaux reçoivent cet avis pour leur province; l'administrateur de la plateforme reçoit chaque nouveau fournisseur.</p>`);
-  const text = `${created ? "New provider profile" : "New provider started onboarding"}: ${name || ""} <${email || ""}> (${where}). Still needed: ${list(missEn).join("; ")}. Admin: ${siteUrl()}/platform?tab=providers\n\n--- Français ---\n${created ? "Nouveau profil de fournisseur" : "Nouveau fournisseur a commencé son inscription"} : ${name || ""} <${email || ""}> (${where}). Reste à faire : ${list(missFr).join("; ")}. Administration : ${siteUrl()}/platform?tab=providers`;
+  const text = `${created ? "New provider profile" : "New provider started onboarding"}: ${name || ""} <${email || ""}> (${where}). Still needed: ${list(missEn).join("; ")}. Admin: ${siteUrl()}/platform?tab=onboarding\n\n--- Français ---\n${created ? "Nouveau profil de fournisseur" : "Nouveau fournisseur a commencé son inscription"} : ${name || ""} <${email || ""}> (${where}). Reste à faire : ${list(missFr).join("; ")}. Administration : ${siteUrl()}/platform?tab=onboarding`;
   return { subject, html, text };
 }
 

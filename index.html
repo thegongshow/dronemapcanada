@@ -1108,6 +1108,77 @@ td .btn,td .btn-sm{vertical-align:middle}
  .platform-page .stat-card{padding:10px}
 }
 </style>
+<style>
+/* ===== Batch 3 Admin/back-end tidy (2026-12-20c) — layout only.
+   Root fixes: .page shorthand zeroed .wrap side padding (left-edge
+   clipping); stat/pill grids used minmax(auto,1fr)/auto-fit so long
+   labels could overflow or wrap asymmetrically. Nothing removed. */
+.wrap.page{padding-inline:24px}
+@media(max-width:640px){.wrap.page{padding-inline:16px}}
+.stat-cards{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+.stat-card{min-width:0}
+.stat-card b,.stat-card span{overflow-wrap:anywhere}
+/* Admin money stats: exact 5 across, then 3+2, then 2+2+1 */
+.stat-cards--5{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1023px){.stat-cards--5{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .stat-cards--5>*{grid-column:span 2}
+ .stat-cards--5>*:nth-child(4),.stat-cards--5>*:nth-child(5){grid-column:span 3}}
+@media(max-width:640px){.stat-cards--5{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat-cards--5>*{grid-column:auto}
+ .stat-cards--5>*:last-child{grid-column:1/-1}}
+/* Records 7 cards: 4+3 desktop/tablet, 2+2+2+1 phone */
+.records .stat-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.records .stat-cards>*:nth-child(n+5){grid-column:span 1}
+@media(max-width:640px){.records .stat-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .records .stat-cards>*:last-child{grid-column:1/-1}}
+/* 4-card rows (Studio overview, desk overview): 4 / 2+2 */
+.stat-cards--4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:860px){.stat-cards--4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Admin groups: 5 groups = 5 across desktop, 2+2+1 phone.
+   Desk groups: 4 across, 2+2 phone. Subtabs equal tracks. */
+.admin-groups{grid-template-columns:repeat(5,minmax(0,1fr))}
+.admin-groups--4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.admin-subtabs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.admin-groups a,.admin-subtabs a,.tabs a{min-width:0;overflow-wrap:anywhere}
+@media(max-width:860px){
+ .admin-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-groups>a:last-child{grid-column:1/-1}
+ .admin-groups--4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-groups--4>a:last-child{grid-column:auto}
+ .admin-subtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-subtabs--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .admin-subtabs--4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Studio tabs: 6 across desktop, 3+3 phone */
+.tabs--6{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:860px){.tabs--6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:380px){
+ .tabs--6{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .admin-groups,.admin-groups--4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-subtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-subtabs--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .stat-cards--5,.stat-cards--4,.records .stat-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Needs-attention strip (Admin Overview): fixed-height cards so the
+   map below never jumps when counts arrive */
+.attention-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.attention-strip a{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:64px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:#10233a;text-align:left}
+.attention-strip a b{font-size:20px;line-height:1.05}
+.attention-strip a span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#526a80;overflow-wrap:anywhere}
+.attention-strip a.attn-on{border-color:#f59e0b;background:#fff7ed}
+@media(max-width:640px){.attention-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Payout province select + filter row */
+.pay-filters{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-top:6px}
+.pay-filters .field{min-width:200px;flex:0 1 280px}
+.pay-filters select{width:100%;min-height:48px;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;background:var(--surface);color:#10233a}
+.pay-filters .tabs{margin-top:0;flex:1 1 280px;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Studio Profile jump links + section anchors */
+.profile-jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.profile-jump a{padding:9px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:#10233a;font-weight:700;font-size:14px;min-height:42px;display:inline-flex;align-items:center}
+#pfPhotoPanel,#certPanel,#pfPinsPanel,#profileForm,#pfTaxes{scroll-margin-top:90px}
+/* Overflow safety: wide tables scroll inside their wrap, never the page */
+.table-wrap{overflow-x:auto;max-width:100%}
+.panel.table-wrap table{min-width:560px}
+@media(max-width:640px){.panel.table-wrap{padding-inline:10px}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -1804,7 +1875,7 @@ function auditLogHTML(){
   const rows=data.entries||[];
   const head=`<h3 style="margin-bottom:6px">Activity log (${rows.length})</h3>
     <p class="fine" style="margin-bottom:12px">Who did what — every platform and provincial admin change, newest first.${data.migration_pending?" <b>Activity logging is being installed</b> — run the admin-audit-log migration to start recording.":""}</p>
-    <div class="field" style="max-width:420px;margin-bottom:10px"><label for="auditSearch">Search activity</label><input id="auditSearch" type="search" placeholder="Admin, action, target, province…"></div>`;
+    <div class="field" style="max-width:420px;margin-bottom:10px"><label for="auditSearch">Search activity</label><input id="auditSearch" type="search" placeholder="Admin, action, target, province…" value="${esc(backendSearch.audit)}"></div>`;
   if(!rows.length)return `<div class="panel">${head}<p class="fine">No admin activity recorded yet.</p></div>`;
   return `<div class="panel">${head}<div id="auditList">`+rows.map(r=>{
     const when=r.created_at?new Date(r.created_at).toLocaleString():"";
@@ -1813,12 +1884,7 @@ function auditLogHTML(){
       <span class="grow"><b>${esc(auditActionLabel(r.action))}</b>${r.target?" — "+esc(r.target):""}<br>
       <span class="meta">${esc(r.actor_email||"Unknown admin")} (${esc(r.actor_role||"admin")}${r.province?", "+esc(r.province):""}) · ${esc(when)}${r.details?"<br>"+esc(r.details):""}</span></span></div>`;}).join("")+"</div></div>";
 }
-function wireAuditSearch(){
-  const inp=document.querySelector("#auditSearch");if(!inp)return;
-  inp.addEventListener("input",()=>{const q=inp.value.toLowerCase();
-    document.querySelectorAll("[data-audit-row]").forEach(r=>
-      r.style.display=r.dataset.search.includes(q)?"":"none");});
-}
+function wireAuditSearch(){wireBackendSearch("#auditSearch","audit");}
 
 /* Combined account type: stored role is the source of truth;
    provider profile + desk code are extra hats shown alongside,
@@ -1905,6 +1971,21 @@ async function wireOnboardingChecklist(forceShow){
    desk): stored type per account, mismatch badges, reassign on the
    same record with confirmation. Scroll/search survive re-render. */
 let ADMIN_ACCOUNTS=null,accountsFetchedAt=0,accountTypeSearch="";
+/* Back-end searches persist across re-renders (async panel loads, tab
+   switches) like account search already did; each filters only its
+   own rows — Providers search must not hide onboarding/account rows. */
+let backendSearch={prov:"",pay:"",rev:"",audit:"",desk:""};
+function wireBackendSearch(sel,key){
+  const inp=document.querySelector(sel);if(!inp)return;
+  const rowSel={prov:"#provList .prov-row",pay:"[data-payout-row]",rev:".rev-row",
+    audit:"[data-audit-row]",desk:"[data-desk-row]"}[key];
+  const apply=()=>{backendSearch[key]=inp.value;const q=inp.value.toLowerCase();
+    document.querySelectorAll(rowSel).forEach(r=>{
+      const hay=(r.dataset&&r.dataset.search)||r.textContent.toLowerCase();
+      r.style.display=hay.includes(q)?"":"none";});};
+  inp.addEventListener("input",apply);
+  if(inp.value)apply();
+}
 async function sbLoadAccounts(force){
   if(!SB_LIVE||!sbUser||!sbProfile)return;
   if(sbProfile.role!=="platform_admin"&&!sbProfile.province_admin_code)return;
@@ -2192,7 +2273,7 @@ function adminStripePanel(){
   ${(ADMIN_STRIPE.provinces||[]).filter(r=>r.assigned).map(r=>`<tr><td><b>${esc(r.code)}</b> ${esc(provName(r.code))}</td><td>${esc(r.admin_email||"—")}</td><td>${stripeBadge(r.stripe,true)}${r.stripe&&r.stripe.account_tail?`<br><span class="meta">${esc(r.stripe.account_tail)}</span>`:""}</td><td>${stripeActivityLine(r)}</td></tr>`).join("")||'<tr><td colspan="4">No provincial admins assigned yet.</td></tr>'}
   </tbody></table></div>
   <h3 style="margin:16px 0 6px">Dispute activity</h3>
-  ${disputes.length?`<ul class="fine" style="margin:0;padding-left:18px;line-height:1.7">${disputes.map(d=>`<li><b>${esc(d.service_title||"Booking")}</b> · ${esc(d.candidate_name||"—")} with ${esc(d.provider_name||"—")} · ${esc(d.city||"")}, ${esc(d.province||"")} · ${esc(d.scheduled_date||"")} · ${money(d.total_cents||0)} · Payout: ${esc(d.payout_status||"pending")}${d.dispute_reason?" · "+esc(d.dispute_reason):""} <a href="/platform?tab=transactions" style="font-weight:700;text-decoration:underline">Review in Transactions</a></li>`).join("")}</ul>`:'<p class="fine">No disputed bookings.</p>'}
+  ${disputes.length?`<ul class="fine" style="margin:0;padding-left:18px;line-height:1.7">${disputes.map(d=>`<li><b>${esc(d.service_title||"Booking")}</b> · ${esc(d.candidate_name||"—")} with ${esc(d.provider_name||"—")} · ${esc(d.city||"")}, ${esc(d.province||"")} · ${esc(d.scheduled_date||"")} · ${money(d.total_cents||0)} · Payout: ${esc(d.payout_status||"pending")}${d.dispute_reason?" · "+esc(d.dispute_reason):""} <a href="/platform?tab=transactions" style="font-weight:700;text-decoration:underline">Review in Bookings</a></li>`).join("")}</ul>`:'<p class="fine">No disputed bookings.</p>'}
   </div>`;
 }
 async function sbLoadUserData(){
@@ -2731,6 +2812,34 @@ FR_PATTERNS.push(
 );
 
 let _applyingLang=false;
+Object.assign(FR,{
+"People & onboarding":"Personnes et inscription",
+"Onboarding":"Inscription",
+"Settings":"Paramètres",
+"Provinces & desks":"Provinces et bureaux",
+"Invite by email":"Inviter par courriel",
+"Needs attention":"À traiter",
+"Add provider — copy link, no email sent":"Ajouter un fournisseur — copier le lien, aucun courriel envoyé",
+"Onboarding incomplete":"Inscriptions incomplètes",
+"Reviews pending":"Avis en attente",
+"Disputed bookings":"Réservations contestées",
+"Stripe not linked":"Stripe non lié",
+"All provinces":"Toutes les provinces",
+"Province":"Province",
+"Photo":"Photo",
+"Certificate":"Certificat",
+"Service pins":"Épingles de zones de service",
+"Details":"Détails",
+"Taxes":"Taxes",
+"Review in Bookings":"Examiner dans Réservations",
+"No bookings yet":"Aucune réservation pour le moment",
+"Admin → People & onboarding → Account types":"Administration → Personnes et inscription → Types de compte",
+"resend any time from Admin → People & onboarding → Onboarding":"renvoyez-la en tout temps depuis Administration → Personnes et inscription → Inscription",
+"Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.":"Invitez des gens, suivez les inscriptions incomplètes et gérez les profils d’évaluateurs et les types de compte.",
+"Configuration you touch rarely: provincial desks and flight schools.":"Configuration rarement modifiée : bureaux provinciaux et écoles de pilotage.",
+"Where your reviewers and trainers are — and what needs you first.":"Où se trouvent vos évaluateurs et formateurs — et ce qui demande votre attention d’abord.",
+"Screen reviews and see who did what.":"Examinez les avis et voyez qui a fait quoi."
+});
 function applyLanguage(){
   if(_applyingLang)return;_applyingLang=true;
   try{
@@ -2881,7 +2990,7 @@ function renderRoute(){
     if(parts[0]==="account")return viewAccount();
     if(parts[0]==="onboarding")return viewOnboarding();
     if(parts[0]==="provider")return viewStudio(params);
-    if(parts[0]==="admin")return viewProvinceDesk();
+    if(parts[0]==="admin")return viewProvinceDesk(params);
     if(parts[0]==="platform")return viewPlatform(params);
   }
   $("#app").innerHTML=`<div class="wrap"><div class="empty" style="margin:60px 0"><h3>404 — Page not found</h3><p>The page you are looking for doesn't exist or has been moved.</p><a class="btn" href="/">Go home</a></div></div>`;
@@ -3248,7 +3357,7 @@ function initMap(results,province,opts={}){
     minZoom:2,maxZoom:19,zoomSnap:0,zoomDelta:.5,wheelPxPerZoomLevel:80,
     bounceAtZoomLimits:false,zoomAnimation:false,
     markerZoomAnimation:false,fadeAnimation:false});
-  map.attributionControl.addAttribution('Build 2026-12-20a');
+  map.attributionControl.addAttribution('Build 2026-12-20c');
   let _mapZooming=false,_mapUserMoved=false,_pendingBaseMode=false;
   map.on("zoomstart",()=>{_mapZooming=true;_mapUserMoved=true;});
   map.on("dragstart",()=>{_mapUserMoved=true;});
@@ -4747,7 +4856,7 @@ function wireDeskServiceAreas(prov){
 }
 function viewStudio(params){
   let tab=params.get("tab")||"overview";const p=myProvider();
-  if(!["overview","records","services","availability","profile"].includes(tab))tab="overview";
+  if(!["overview","bookings","services","availability","records","profile"].includes(tab))tab="overview";
   if(!p){
     if(SB_LIVE)sbApi("/api/claim-provider",{action:"provider_onboarding_start",source:"studio"}).catch(()=>{});
     $("#app").innerHTML=`<div class="wrap page"><div class="empty"><h3>No reviewer profile yet</h3><p>Create your reviewer profile to open your studio. If a profile was already created for your email, starting onboarding will link it to this account automatically.</p><a class="btn" href="/onboarding">Start onboarding</a></div></div>`;return;}
@@ -4757,7 +4866,7 @@ function viewStudio(params){
   const paid=myPayouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.providerCents,0);
   const myServices=orderedServices(SERVICES.filter(s=>s.providerId===p.id));
   let body="";
-  if(tab==="overview")body=`${onboardingChecklistHTML()}<div class="stat-cards">
+  if(tab==="overview")body=`${onboardingChecklistHTML()}<div class="stat-cards stat-cards--4">
       <div class="stat-card"><b>${money(pending)}</b><span>Payouts pending</span></div>
       <div class="stat-card"><b>${money(paid)}</b><span>Payouts paid</span></div>
       <div class="stat-card"><b>${myBookings.filter(b=>b.status==="scheduled").length}</b><span>Upcoming sessions</span></div>
@@ -4767,7 +4876,7 @@ function viewStudio(params){
     <div id="payoutSetupAnchor">${payoutSetupPanel("provider")}</div>
     <h2 style="margin-top:28px">Payouts</h2>${payoutTable(myPayouts)}`;
   if(tab==="records")body=recordsPanel(myBookings,{id:"studioRecords",privateContact:true});
-  if(tab==="bookings")body=myBookings.length?myBookings.map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
+  if(tab==="bookings")body=myBookings.length?[...myBookings].sort((a,b)=>((a.status==="scheduled"?0:1)-(b.status==="scheduled"?0:1))||String(a.date||"").localeCompare(String(b.date||""))).map(b=>bookingCard(b,{providerView:true})).join(""):`<div class="empty"><h3>No bookings yet</h3><p>Sessions pilots book with you will appear here.</p></div>`;
   if(tab==="services")body=`<p class="sub">Services are never added to your profile automatically — add only the services you offer, at your own prices. Use ↑ and ↓ to reorder your services — this is the order pilots see on your public profile.</p>
     <div class="panel"><h3 style="margin-bottom:8px">ROC-A Examiner</h3>
       <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="svcRoca" style="width:auto;margin-top:3px" ${(p.rocAExaminer||(p.credentials||[]).includes("ROC-A Examiner"))?"checked":""}>
@@ -4794,7 +4903,7 @@ function viewStudio(params){
     <div class="row-actions"><button class="btn" type="submit">Save availability</button>
     <button class="btn btn-ghost" type="button" id="availConfirmBtn">These days look good</button></div></form>`;
   }
-  if(tab==="profile")body=`<div class="panel photo-panel">${avatarHTML(p)}
+  if(tab==="profile")body=`<nav class="profile-jump" aria-label="Profile sections"><a href="#pfPhotoPanel" data-profile-jump="pfPhotoPanel">Photo</a><a href="#certPanel" data-profile-jump="certPanel">Certificate</a><a href="#pfPinsPanel" data-profile-jump="pfPinsPanel">Service pins</a><a href="#profileForm" data-profile-jump="profileForm">Details</a><a href="#pfTaxes" data-profile-jump="pfTaxes">Taxes</a></nav><div class="panel photo-panel" id="pfPhotoPanel">${avatarHTML(p)}
       <div><h3>Profile photo</h3><p>This photo shows on your service cards, your public profile and the map, so pilots can put a face to your name. A clear, square headshot works best — we crop and resize it for you.</p>
       <div class="photo-actions"><label class="btn btn-sm photo-choose">${p.avatarUrl?"Change photo":"Choose photo"}<input type="file" id="pfPhoto" accept="image/jpeg,image/png,image/webp"></label>
       ${p.avatarUrl?'<button type="button" class="btn btn-ghost btn-sm" id="pfPhotoRemove">Remove photo</button>':""}
@@ -4809,7 +4918,7 @@ function viewStudio(params){
       <div class="row-actions"><button type="button" class="btn" id="pfCertSave">Save certificate</button>
       <button type="button" class="btn btn-ghost" id="pfCertView" style="display:none">View my certificate</button>
       <button type="button" class="btn btn-ghost" id="pfCertRemove" style="display:none">Remove PDF</button></div></div>
-    ${serviceAreasPanelHTML(p)}
+    <div id="pfPinsPanel">${serviceAreasPanelHTML(p)}</div>
     <form class="panel" id="profileForm"><div class="form-grid">
       <div class="field"><label for="pfName">Display name</label><input id="pfName" type="text" value="${esc(p.name)}"></div>
       <div class="field"><label for="pfCity">City</label><input id="pfCity" type="text" value="${esc(p.city)}"></div>
@@ -4821,7 +4930,7 @@ function viewStudio(params){
       <div class="field full"><label><input type="checkbox" id="pfRoca" style="width:auto" ${(p.rocAExaminer||(p.credentials||[]).includes("ROC-A Examiner"))?"checked":""}> ROC-A Examiner — I am an authorized ROC-A examiner</label><p class="fine" style="margin-top:4px">Shows “ROC-A Examiner” on your profile and service card. Add the ROC-A Exam service and set your own price in Studio → Services to make it bookable.</p></div>
       <div class="field full"><label for="pfBio">Bio</label><textarea id="pfBio">${esc(p.bio)}</textarea></div>
     </div>
-    <h3 style="margin:22px 0 6px">Taxes</h3>
+    <h3 id="pfTaxes" style="margin:22px 0 6px">Taxes</h3>
     <p class="fine" style="margin-bottom:12px">If you have a GST/HST (or PST/QST) number and must collect tax, turn this on. Rates default for ${esc(provName(p.province))} — edit them if yours differ. Your legal/company name and tax number below are the supplier shown on the candidate's receipt/invoice — Drone Map Canada is the booking marketplace, not the seller. Tax shows in checkout and receipts. The 70/25/5 split applies to your price plus tax, with no platform booking fee charged to the candidate: your 70% share includes 70% of the tax collected, the provincial admin's 25% share includes 25% of the tax, and the platform retains 5% (covering Stripe processing fees, with any remainder accruing to the platform); you and the provincial admin are each responsible for remitting the tax in your share.</p>
     <div class="form-grid">
       <div class="field"><label><input type="checkbox" id="pfChargeTax" style="width:auto" ${p.chargeTaxes?"checked":""}> Charge taxes on my services</label></div>
@@ -4835,9 +4944,12 @@ function viewStudio(params){
   $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Provider studio</p><h1>${esc(p.name)}</h1>
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
     <p class="sub">Your bookings, payouts, services, availability, and profile — everything in the tabs below.</p>
-    <div class="tabs">${[["overview","Overview"],["records","Records"],["services","Services"],["availability","Availability"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    <div class="tabs tabs--6">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["records","Records"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();
+  document.querySelectorAll("[data-profile-jump]").forEach(a=>a.addEventListener("click",e=>{
+    e.preventDefault();const el=document.getElementById(a.dataset.profileJump);
+    if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}));
   const focusEl=params.get("focus")==="cert"?document.querySelector("#certPanel")
     :params.get("focus")==="payout"?document.querySelector("#payoutSetupAnchor"):null;
   if(focusEl)setTimeout(()=>focusEl.scrollIntoView({behavior:"smooth",block:"start"}),80);
@@ -5159,10 +5271,10 @@ function wireInviteForm(scopeProv){
       if(role==="province_admin"){DB.provinceAdmins[province]=email;saveDB();}
       const what=role==="province_admin"?("provincial admin for "+province):role==="platform_admin"?"platform admin (full access)":role==="provider"?"reviewer":"pilot";
       const outcome=res.conflict
-        ?`<br><span class="meta"><b>Not changed:</b> they already have a higher account type (${esc(res.conflict.replace("existing_","").replace(/_/g," "))}) — invites never demote anyone. Use Admin → Providers → Account types to change it deliberately.</span>`
+        ?`<br><span class="meta"><b>Not changed:</b> they already have a higher account type (${esc(res.conflict.replace("existing_","").replace(/_/g," "))}) — invites never demote anyone. Use Admin → People & onboarding → Account types to change it deliberately.</span>`
         :res.existing_account
         ?`<br><span class="meta">They already have an account${res.assigned?" — <b>account type assigned now</b>, effective on their next refresh":res.already_higher?" — they keep their higher admin type":""}; the link takes them to sign in.</span>`
-        :`<br><span class="meta">Invite recorded — when they sign up with this email (link, Google, or plain sign-up), their account type is applied automatically. Link expires in 30 days; resend any time from Admin → Providers.</span>`;
+        :`<br><span class="meta">Invite recorded — when they sign up with this email (link, Google, or plain sign-up), their account type is applied automatically. Link expires in 30 days; resend any time from Admin → People & onboarding → Onboarding.</span>`;
       $("#invResult").innerHTML=`<div class="auth-note" style="margin-top:14px">${res.sent?`✓ Invitation emailed to <b>${esc(email)}</b> as ${esc(what)}.`:`Invite created for <b>${esc(email)}</b> as ${esc(what)}, but email sending isn't switched on yet — copy this link and send it to them:`}<br><input readonly value="${esc(res.invite_url)}" style="width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:11px;font:inherit" onclick="this.select()">${outcome}${res.migration_pending?`<br><span class="meta"><b>Database update pending:</b> run 2026-12-20-account-type-invites.sql in Supabase so invites are recorded server-side; until then this legacy link still works if they sign up with this email.</span>`:""}</div>`;
       onboardingFetchedAt=0;accountsFetchedAt=0;
       toast(res.sent?"Invitation sent to "+email:"Invite link ready to copy.");
@@ -5170,52 +5282,60 @@ function wireInviteForm(scopeProv){
     btn.disabled=false;btn.textContent="Send invitation";
   });
 }
-function viewProvinceDesk(){
+function viewProvinceDesk(params){
   const prov=effectiveProvince();
+  let tab=(params&&params.get("tab"))||"overview";
+  if(!["overview","people","bookings","quality"].includes(tab))tab="overview";
   sbLoadProviderOnboarding();sbLoadAccounts();
   const bookings=DB.bookings.filter(b=>b.province===prov);
   const payouts=DB.payouts.filter(x=>x.province===prov);
-  document.title="Province desk — Drone Map Canada";
-  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Province desk</p><h1>${esc(provName(prov))}</h1>
-    <p class="sub">Your province at a glance: bookings, completed-session records, reviews, and your 25% payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
-    <div class="stat-cards">
+  const pendingReviews=DB.reviews.filter(r=>r.province===prov&&r.status==="pending").length;
+  const deskTabs=[["overview","Overview"],["people","People & onboarding"],["bookings","Bookings & money"],["quality","Quality"]];
+  let body="";
+  if(tab==="overview")body=`    <div class="stat-cards stat-cards--4">
       <div class="stat-card"><b>${bookings.length}</b><span>Bookings</span></div>
       <div class="stat-card"><b>${bookings.filter(b=>b.status==="completed").length}</b><span>Completed</span></div>
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="pending").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share pending</span></div>
       <div class="stat-card"><b>${money(payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.adminCents,0))}</b><span>25% share paid</span></div></div>
     <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
+    ${pendingReviews?`<p class="fine" style="margin-top:14px"><a href="/admin?tab=quality" style="font-weight:700;text-decoration:underline">Reviews pending: ${pendingReviews}</a> — screening decisions are made by the platform admin.</p>`:""}`;
+  if(tab==="people")body=`    <div style="margin-top:28px">${incompleteOnboardingHTML(prov)}</div>
     ${accountTypesHTML()}
-    ${deskServiceAreasHTML(prov)}
-    <h2 style="margin-top:28px">Provincial bookings</h2>
-    <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…"></div>
+    ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
+    ${deskServiceAreasHTML(prov)}`;
+  if(tab==="bookings")body=`    <h2 style="margin-top:28px">Provincial bookings</h2>
+    <div class="field" style="max-width:360px;margin:10px 0"><label for="deskSearch">Search bookings</label><input id="deskSearch" type="search" placeholder="Candidate, reviewer, service…" value="${esc(backendSearch.desk)}"></div>
     ${bookings.length?`<div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th></tr></thead><tbody>
       ${bookings.map(b=>`<tr data-desk-row><td>${esc(b.serviceTitle)}</td><td>${esc(b.candidateName)}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}</td></tr>`).join("")}</tbody></table></div>`
       :`<div class="empty"><h3>No bookings in ${esc(provName(prov))} yet</h3><p>Bookings in this province will appear here.</p></div>`}
-    ${SB_LIVE&&sbProfile&&sbProfile.role==="province_admin"?`<h2 style="margin-top:28px">Invite to ${esc(provName(prov))}</h2>${inviteFormHTML(prov)}`:""}
     <h2 style="margin-top:28px">Records in ${esc(provName(prov))}</h2>${recordsPanel(bookings,{id:"provinceRecords",showProvider:true})}
-    <h2 style="margin-top:28px">Activity log</h2>${auditLogHTML()}
+    <h2 style="margin-top:28px">Payouts</h2>${payoutTable(payouts)}
+    ${payoutSetupPanel("province_admin")}
     <form class="panel" id="deskTaxForm" style="margin-top:28px;max-width:680px"><h3 style="margin-bottom:6px">Desk tax profile</h3>
     <p class="fine" style="margin-bottom:12px">Legal/company name and tax number for the school/company behind this desk. Your 25% share includes 25% of any tax collected on ${esc(provName(prov))} bookings, and you are responsible for remitting that tax. Customer receipts show the provider/school as supplier; this profile is your desk's tax record.</p>
     <div class="form-grid">
       <div class="field"><label for="deskLegalName">Legal / company name</label><input id="deskLegalName" type="text" maxlength="160" placeholder="e.g. Precision RPAS Thermal Ltd."></div>
       <div class="field"><label for="deskTaxNumber">Tax number (GST/HST)</label><input id="deskTaxNumber" type="text" placeholder="e.g. 123456789RT0001"></div>
     </div>
-    <div class="row-actions"><button class="btn" type="submit">Save desk tax profile</button></div></form>
-    ${payoutSetupPanel("province_admin")}
-    <h2 style="margin-top:28px">Payouts</h2>${payoutTable(payouts)}
-    <h2 style="margin-top:28px">Reviews in ${esc(provName(prov))}</h2>
+    <div class="row-actions"><button class="btn" type="submit">Save desk tax profile</button></div></form>`;
+  if(tab==="quality")body=`    <h2 style="margin-top:28px">Reviews in ${esc(provName(prov))}</h2>
     <p class="sub">All reviews for this province, including those awaiting screening. Screening decisions are made by the platform admin.</p>
     ${(()=>{const list=DB.reviews.filter(r=>r.province===prov);
       return list.length?list.map(r=>moderationReviewCard(r)).join(""):`<div class="empty"><h3>No reviews in ${esc(provName(prov))} yet</h3><p>Customer reviews will appear here.</p></div>`;})()}
-    </div>`;
+    <h2 style="margin-top:28px">Activity log</h2>${auditLogHTML()}`;
+  document.title="Province desk — Drone Map Canada";
+  $("#app").innerHTML=`<div class="wrap page"><p class="eyebrow">Province desk</p><h1>${esc(provName(prov))}</h1>
+    <p class="sub">Your province at a glance: bookings, completed-session records, reviews, and your 25% payout setup.${SB_LIVE?" You only see "+esc(provName(prov))+" bookings and payouts.":""}</p>
+    <nav class="admin-groups admin-groups--4" aria-label="Province desk sections">${deskTabs.map(t=>`<a href="/admin?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>
+    ${body}</div>`;
   wirePayoutSetup();wireIncompleteOnboarding();wireAccountTypes();wireDeskServiceAreas(prov);wireRecords(bookings,{id:"provinceRecords",showProvider:true});
   document.querySelectorAll("[data-copy-text]").forEach(btn=>btn.addEventListener("click",async()=>{
     const ok=await copyTextToClipboard(btn.dataset.copyText);
     toast(ok?"Invite link copied — paste it into an email or message to them.":"Copy failed — tap the link box and copy it manually.");}));
-  if(SB_LIVE)sbApi("/api/claim-provider",{action:"desk_tax_get",province:prov})
+  if(SB_LIVE&&$("#deskTaxForm"))sbApi("/api/claim-provider",{action:"desk_tax_get",province:prov})
     .then(r=>{const ln=$("#deskLegalName"),tn=$("#deskTaxNumber");
       if(ln)ln.value=r.legal_name||"";if(tn)tn.value=r.tax_number||"";}).catch(()=>{});
-  sbLoadAuditLog();wireAuditSearch();
+  sbLoadAuditLog();wireBackendSearch("#auditSearch","audit");
   const dtf=$("#deskTaxForm");if(dtf)dtf.addEventListener("submit",async e=>{e.preventDefault();
     const legal_name=$("#deskLegalName").value.trim(),tax_number=$("#deskTaxNumber").value.trim();
     if(tax_number&&!legal_name)return toast("Enter the legal / company name for this desk's tax profile.");
@@ -5223,10 +5343,7 @@ function viewProvinceDesk(){
       toast("Desk tax profile saved.");}
     catch(err){toast(err.message||"Desk tax profile couldn't be saved.");}});
   if(SB_LIVE&&sbProfile&&sbProfile.role==="province_admin")wireInviteForm(prov);
-  const ds=$("#deskSearch");if(ds)ds.addEventListener("input",()=>{
-    const q=ds.value.toLowerCase();
-    document.querySelectorAll("[data-desk-row]").forEach(tr=>{
-      tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
+  wireBackendSearch("#deskSearch","desk");
 }
 /* Manual provider invite: no email is sent. The admin copies this
    sign-up link and sends it themselves; signing up with the invited
@@ -5277,10 +5394,11 @@ function sbRefreshAdminMapCatalog(){
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
-  if(!["map","invite","provinces","providers","schools","transactions","records","payouts","reviews","activity"].includes(tab))tab="map";
-  if(tab==="provinces"||tab==="providers"||tab==="payouts"){sbLoadProvinceAdmins();sbLoadAdminStripe();}
+  if(!["map","onboarding","providers","invite","accounts","transactions","records","payouts","reviews","activity","provinces","schools"].includes(tab))tab="map";
+  if(tab==="provinces"||tab==="providers"||tab==="payouts"||tab==="map"){sbLoadProvinceAdmins();sbLoadAdminStripe();}
   sbLoadProviderOnboarding();
   if(tab==="schools"||tab==="providers"){sbLoadSchools();sbLoadProvinceAdmins();}
+  if(tab==="onboarding"||tab==="accounts"||tab==="providers")sbLoadAccounts();
   const escrow=DB.bookings.filter(b=>["pending_payment","scheduled"].includes(b.status)).reduce((a,b)=>a+b.totalCents,0);
   const pend=DB.payouts.filter(x=>x.status==="pending");
   let body="";
@@ -5345,7 +5463,7 @@ function viewPlatform(params){
     +(DB.bookings.length?`<p class="sub">For a scheduled booking, you can submit the completion details on the reviewer's behalf — same required fields, record, and payout trigger as the provider studio. Use Reassign to move a booking to a different reviewer if the original provider can't do it — the payment follows the booking to the new reviewer.</p><div class="panel table-wrap"><table><thead><tr><th>Service</th><th>Candidate</th><th>Reviewer</th><th>When</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     ${DB.bookings.map(b=>`<tr><td>${esc(b.serviceTitle)}<br><span class="meta">${esc(b.city)}, ${b.province}</span></td><td>${esc(b.candidateName)}${b.candidateEmail?`<br><span class="meta">${esc(b.candidateEmail)}</span>`:""}${b.candidatePhone?`<br><span class="meta">${esc(b.candidatePhone)}</span>`:""}${b.notes?`<br><span class="meta">Notes: ${esc(b.notes)}</span>`:""}</td><td>${esc(b.providerName)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${money(b.totalCents)}</td><td>${statusBadge(b.status)}${b.completionResult?`<br><span class="meta">${b.completionResult==="pass"?"✓ Pass":"✗ Fail"} ${b.completionSchoolName?` · ${esc(b.completionSchoolName)}`:""}${b.tcRef?` · TC ref ${esc(b.tcRef)}`:""}</span>`:""}</td>
     <td><div class="row-actions" style="margin:0">${b.status==="scheduled"?`<button class="btn btn-sm" data-act="complete" data-on-behalf="1" data-id="${b.id}">Submit completion</button><button class="btn btn-ghost btn-sm" data-reassign-booking="${b.id}">Reassign</button>`:""}<button class="btn btn-danger btn-sm" data-del-booking="${b.id}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>`
-    :`<div class="empty"><h3>No transactions yet</h3><p>All bookings across Canada will appear here.</p></div>`);}
+    :`<div class="empty"><h3>No bookings yet</h3><p>All bookings across Canada will appear here.</p></div>`);}
   if(tab==="records")body=recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true});
   if(tab==="payouts"){
     const payProvRaw=(params.get("payProv")||"ALL").toUpperCase();const payProv=(payProvRaw==="ALL"||PROVINCES.some(pr=>pr[0]===payProvRaw))?payProvRaw:"ALL";
@@ -5359,18 +5477,20 @@ function viewPlatform(params){
         pendProv:pendRows.reduce((a,x)=>a+x.providerCents,0),pendAdmin:pendRows.reduce((a,x)=>a+x.adminCents,0),
         paidProv:paidRows.reduce((a,x)=>a+x.providerCents,0),paidAdmin:paidRows.reduce((a,x)=>a+x.adminCents,0)};
     }).filter(r=>r.count||r.admin);
-    body=adminStripePanel()+`<p class="sub">Every payout in every province and territory. Filter by province or status, or search by candidate, reviewer, service, or transfer reference.</p>
-    <div class="tabs" style="margin-top:6px;flex-wrap:wrap">${[["ALL","All provinces"],...PROVINCES.map(pr=>[pr[0],pr[0]])].map(t=>`<a href="/platform?tab=payouts&payProv=${t[0]}&payStatus=${payStatus}" class="${payProv===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
-    <div class="tabs" style="margin-top:8px">${[["all","All statuses"],["pending","Pending"],["paid","Paid"]].map(t=>`<a href="/platform?tab=payouts&payProv=${payProv}&payStatus=${t[0]}" class="${payStatus===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
-    <div class="field" style="max-width:420px;margin:14px 0"><label for="paySearch">Search payouts</label><input id="paySearch" type="search" placeholder="Candidate, reviewer, service, province, transfer…"></div>
+    body=`<p class="sub">Every payout in every province and territory. Filter by province or status, or search by candidate, reviewer, service, or transfer reference.</p>
+    <div class="pay-filters"><div class="field"><label for="payProvSelect">Province</label><select id="payProvSelect">${[["ALL","All provinces"],...PROVINCES.map(pr=>[pr[0],pr[0]+" — "+pr[1]])].map(t=>`<option value="${t[0]}" ${payProv===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div>
+    <div class="tabs">${[["all","All statuses"],["pending","Pending"],["paid","Paid"]].map(t=>`<a href="/platform?tab=payouts&payProv=${payProv}&payStatus=${t[0]}" class="${payStatus===t[0]?"active":""}">${t[1]}</a>`).join("")}</div></div>
+    <div class="field" style="max-width:420px;margin:14px 0"><label for="paySearch">Search payouts</label><input id="paySearch" type="search" placeholder="Candidate, reviewer, service, province, transfer…" value="${esc(backendSearch.pay)}"></div>
     ${byProv.length?`<h2 style="margin:18px 0 10px">Payouts by province</h2><div class="panel table-wrap"><table><thead><tr><th>Province</th><th>Provincial admin</th><th>Payouts</th><th>Gross</th><th>Pending (reviewer / province)</th><th>Paid (reviewer / province)</th></tr></thead><tbody>
       ${byProv.map(r=>`<tr><td><a href="/platform?tab=payouts&payProv=${r.code}"><b>${r.code}</b> ${esc(r.name)}</a></td><td>${r.admin?esc(r.admin):'<span class="prov-unassigned">Unassigned</span>'}</td><td>${r.count}</td><td>${money(r.gross)}</td><td>${money(r.pendProv)} / ${money(r.pendAdmin)}</td><td>${money(r.paidProv)} / ${money(r.paidAdmin)}</td></tr>`).join("")}
       </tbody></table></div>`:""}
     <h2 style="margin:22px 0 10px">${payProv==="ALL"?"All payouts":esc(provName(payProv))+" payouts"} (${filtered.length})</h2>
-    <div id="payList">${payoutTable(filtered,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"",true)}</div>`;
+    <div id="payList">${payoutTable(filtered,po=>po.status==="pending"?`<button type="button" class="btn btn-sm" data-release="${po.id}">Release payout</button>`:"",true)}</div>`+adminStripePanel();
   }
-  if(tab==="providers"){sbLoadAccounts();body=incompleteOnboardingHTML()+accountTypesHTML()+`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
-      <h3 style="margin-bottom:6px">Add a provider manually</h3>
+  if(tab==="onboarding"){body=incompleteOnboardingHTML();}
+  if(tab==="accounts"){body=accountTypesHTML();}
+  if(tab==="providers"){body=`<form class="panel" id="addProviderForm" style="margin-bottom:18px">
+      <h3 style="margin-bottom:6px">Add provider — copy link, no email sent</h3>
       <p class="fine" style="margin-bottom:14px">Creates an invited reviewer profile with no services — the provider adds their own services and prices in Studio after claiming it. <b>No email is sent</b> — you'll get a sign-up link to copy and send to them yourself. When they sign up with this email, the profile is claimed and linked to their account automatically.</p>
       <div class="form-grid">
         <div class="field"><label for="apName">Full name</label><input id="apName" type="text" required placeholder="e.g. Jane Pilot"></div>
@@ -5388,7 +5508,7 @@ function viewPlatform(params){
       </div>
       <div class="row-actions"><button class="btn" type="submit">Add provider &amp; get invite link</button></div>
       <div id="apResult">${lastProviderInvite?inviteLinkBoxHTML(lastProviderInvite.email,lastProviderInvite.name):""}</div>
-    </form><div class="field" style="max-width:360px;margin-bottom:12px"><label for="provSearch">Search providers</label><input id="provSearch" type="search" placeholder="Name, city, province, email…"></div>
+    </form><div class="field" style="max-width:360px;margin-bottom:12px"><label for="provSearch">Search providers</label><input id="provSearch" type="search" placeholder="Name, city, province, email…" value="${esc(backendSearch.prov)}"></div>
     <div id="provList">`+PROVIDERS.map(p=>`<div class="svc-row prov-row">${avatarHTML(p,"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="badge good">Verified</span>':'<span class="badge warn">Unverified</span>'}
       ${(()=>{const a=ADMIN_ACCOUNTS&&(ADMIN_ACCOUNTS.accounts||[]).find(x=>x.provider_id===p.id);
@@ -5410,29 +5530,39 @@ function viewPlatform(params){
     const list=DB.reviews.filter(r=>rf==="all"||r.status===rf);
     body=`<p class="sub">Screen customer reviews before they appear publicly. Only approved reviews show on listings and count toward ratings.</p>
     <div class="tabs" style="margin-top:6px">${[["pending","Pending"],["approved","Approved"],["rejected","Rejected / hidden"],["all","All"]].map(t=>`<a href="/platform?tab=reviews&revStatus=${t[0]}" class="${rf===t[0]?"active":""}">${t[1]} (${counts[t[0]]})</a>`).join("")}</div>
-    <div class="field" style="max-width:420px;margin:14px 0 4px"><label for="revSearch">Search reviews</label><input id="revSearch" type="search" placeholder="Candidate, reviewer, service, province, text…"></div>
+    <div class="field" style="max-width:420px;margin:14px 0 4px"><label for="revSearch">Search reviews</label><input id="revSearch" type="search" placeholder="Candidate, reviewer, service, province, text…" value="${esc(backendSearch.rev)}"></div>
     <div id="revList">${list.length?list.map(r=>moderationReviewCard(r,{actions:true})).join("")
       :`<div class="empty"><h3>No ${esc(rf)} reviews</h3><p>Reviews awaiting screening will appear here.</p></div>`}</div>`;
   }
   document.title="Admin panel — Drone Map Canada";
   const pendingReviews=DB.reviews.filter(r=>r.status==="pending").length;
+  const incompleteCount=(ADMIN_ONBOARDING&&ADMIN_ONBOARDING.counts?ADMIN_ONBOARDING.counts.incomplete:0);
+  const disputedCount=DB.bookings.filter(b=>b.status==="disputed").length;
+  const stripeSummary=(ADMIN_STRIPE&&ADMIN_STRIPE.summary)||null;
+  const stripeUnlinked=stripeSummary?Math.max(0,(stripeSummary.providers_total||0)-(stripeSummary.providers_linked||0))+Math.max(0,(stripeSummary.provinces_assigned||0)-(stripeSummary.provinces_linked||0)):null;
   const adminGroups=[
-    {label:"Overview",note:"Where your reviewers and trainers are.",tabs:[["map","Map"]]},
-    {label:"People",note:"Invite people, assign provincial admins, and manage reviewer profiles.",badge:(ADMIN_ONBOARDING&&ADMIN_ONBOARDING.counts?ADMIN_ONBOARDING.counts.incomplete:0),tabs:[["invite","Invite"],["provinces","Provinces"],["providers","Providers"+(ADMIN_ONBOARDING&&ADMIN_ONBOARDING.counts&&ADMIN_ONBOARDING.counts.incomplete?" ("+ADMIN_ONBOARDING.counts.incomplete+" incomplete)":"")],["schools","Flight schools"]]},
-    {label:"Bookings & money",note:"Bookings, completion records, and the 70/25/5 payouts.",badge:DB.bookings.filter(b=>b.status==="disputed").length,tabs:[["transactions","Transactions"+(DB.bookings.some(b=>b.status==="disputed")?" ("+DB.bookings.filter(b=>b.status==="disputed").length+" disputed)":"")],["records","Records"],["payouts","Payouts"]]},
-    {label:"Quality",note:"Screen reviews and see who did what.",badge:pendingReviews,tabs:[["reviews","Reviews"+(pendingReviews?" ("+pendingReviews+" pending)":"")],["activity","Activity log"]]}];
+    {label:"Overview",note:"Where your reviewers and trainers are — and what needs you first.",tabs:[["map","Map"]]},
+    {label:"People & onboarding",note:"Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.",badge:incompleteCount,tabs:[["onboarding","Onboarding"],["providers","Providers"],["invite","Invite by email"],["accounts","Account types"]]},
+    {label:"Bookings & money",note:"Bookings, completion records, and the 70/25/5 payouts.",badge:disputedCount,tabs:[["transactions","Bookings"],["records","Records"],["payouts","Payouts"]]},
+    {label:"Quality",note:"Screen reviews and see who did what.",badge:pendingReviews,tabs:[["reviews","Reviews"],["activity","Activity log"]]},
+    {label:"Settings",note:"Configuration you touch rarely: provincial desks and flight schools.",tabs:[["provinces","Provinces & desks"],["schools","Flight schools"]]}];
   const activeGroup=adminGroups.find(g=>g.tabs.some(t=>t[0]===tab))||adminGroups[0];
   $("#app").innerHTML=`<div class="wrap page platform-page"><p class="eyebrow">Admin control</p><h1>Admin panel</h1><p class="sub">Pick a group, then a tab. Everything is still here — just sorted.</p>
-    <div class="stat-cards">
+    <div class="stat-cards stat-cards--5">
       <div class="stat-card"><b>${money(escrow)}</b><span>In escrow</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.providerCents,0))}</b><span>Reviewer 70% pending</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+x.adminCents,0))}</b><span>Provincial 25% pending</span></div>
       <div class="stat-card"><b>${money(pend.reduce((a,x)=>a+(x.platformCents||0),0))}</b><span>Platform 5% pending</span></div>
       <div class="stat-card"><b>${money(DB.payouts.filter(x=>x.status==="paid").reduce((a,x)=>a+x.grossCents,0))}</b><span>Released to date</span></div></div>
     <nav class="admin-groups" aria-label="Admin groups">${adminGroups.map(g=>`<a href="/platform?tab=${g.tabs[0][0]}" class="${g===activeGroup?"active":""}" ${g===activeGroup?'aria-current="true"':""}>${g.label}${g.badge?`<span class="grp-badge">${g.badge}</span>`:""}</a>`).join("")}</nav>
-    ${activeGroup.tabs.length>1?`<nav class="admin-subtabs" aria-label="${activeGroup.label} tabs">${activeGroup.tabs.map(t=>`<a href="/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>`:""}
+    ${activeGroup.tabs.length>1?`<nav class="admin-subtabs admin-subtabs--${activeGroup.tabs.length}" aria-label="${activeGroup.label} tabs">${activeGroup.tabs.map(t=>`<a href="/platform?tab=${t[0]}" class="${tab===t[0]?"active":""}" ${tab===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</nav>`:""}
     <p class="fine admin-group-note">${activeGroup.note}</p>
-    ${DB.bookings.some(b=>b.status==="disputed")?`<div class="auth-note" style="margin:0 0 16px;border-color:#fca5a5;background:#fef2f2;color:#7f1d1d"><b>${DB.bookings.filter(b=>b.status==="disputed").length} disputed booking(s) need your attention.</b> Payout release is held while disputed. <a href="/platform?tab=transactions" style="font-weight:700;text-decoration:underline">Review in Transactions</a></div>`:""}
+    ${DB.bookings.some(b=>b.status==="disputed")?`<div class="auth-note" style="margin:0 0 16px;border-color:#fca5a5;background:#fef2f2;color:#7f1d1d"><b>${DB.bookings.filter(b=>b.status==="disputed").length} disputed booking(s) need your attention.</b> Payout release is held while disputed. <a href="/platform?tab=transactions" style="font-weight:700;text-decoration:underline">Review in Bookings</a></div>`:""}
+    ${tab==="map"?`<p class="fine" style="margin:0 0 6px"><b>Needs attention</b></p><div class="attention-strip">
+      <a href="/platform?tab=onboarding" class="${incompleteCount?"attn-on":""}"><b>${incompleteCount}</b><span>Onboarding incomplete</span></a>
+      <a href="/platform?tab=reviews&revStatus=pending" class="${pendingReviews?"attn-on":""}"><b>${pendingReviews}</b><span>Reviews pending</span></a>
+      <a href="/platform?tab=transactions" class="${disputedCount?"attn-on":""}"><b>${disputedCount}</b><span>Disputed bookings</span></a>
+      <a href="/platform?tab=payouts" class="${stripeUnlinked?"attn-on":""}"><b>${stripeUnlinked==null?"…":stripeUnlinked}</b><span>Stripe not linked</span></a></div>`:""}
     ${body}</div>`;
   if(tab==="records")wireRecords(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true});
   if(tab==="activity")wireAuditSearch();
@@ -5488,10 +5618,12 @@ function viewPlatform(params){
   if(tab==="map"){initMap(adminMapPins(),"",{admin:true});wireFindMe();}
   wireInviteForm(null);
   if(tab==="transactions")wireBookingActions();
-  const paySearch=$("#paySearch");if(paySearch)paySearch.addEventListener("input",()=>{
-    const q=paySearch.value.toLowerCase();
-    document.querySelectorAll("[data-payout-row]").forEach(tr=>{
-      tr.style.display=tr.textContent.toLowerCase().includes(q)?"":"none";});});
+  wireBackendSearch("#paySearch","pay");
+  const payProvSelect=$("#payProvSelect");
+  if(payProvSelect)payProvSelect.addEventListener("change",()=>{
+    const cur=new URLSearchParams(location.search);
+    navigateTo("/platform?tab=payouts&payProv="+encodeURIComponent(payProvSelect.value)+
+      "&payStatus="+encodeURIComponent(cur.get("payStatus")||"all"));});
   document.querySelectorAll("[data-pa]").forEach(btn=>btn.addEventListener("click",async()=>{
     const code=btn.dataset.pa,email=$("#pa-"+code).value.trim().toLowerCase();
     if(!email)return toast("Enter an email to assign.");
@@ -5575,9 +5707,7 @@ function viewPlatform(params){
     }catch(err){btn.disabled=false;btn.textContent=label;
       toast(err.message||"Could not give desk view.");}}));
   wireIncompleteOnboarding();wireAccountTypes();
-  const ps2=$("#provSearch");if(ps2)ps2.addEventListener("input",()=>{
-    const q=ps2.value.toLowerCase();
-    document.querySelectorAll(".prov-row").forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?"":"none");});
+  wireBackendSearch("#provSearch","prov");
   if(tab==="providers"&&SB_LIVE){
     sbApi("/api/provider-photo",{action:"cert_admin_list"}).then(r=>{
       const byId={};(r.certificates||[]).forEach(c=>byId[c.provider_id]=c);
@@ -5817,9 +5947,7 @@ function viewPlatform(params){
     if(btn.dataset.provAct==="suspend"){p.suspended=!p.suspended;SERVICES.filter(s=>s.providerId===p.id).forEach(s=>s.available=!p.suspended);}
     if(btn.dataset.provAct==="delete"){PROVIDERS=PROVIDERS.filter(x=>x.id!==p.id);SERVICES=SERVICES.filter(s=>s.providerId!==p.id);}
     saveDB();render();}));
-  const rvs=$("#revSearch");if(rvs)rvs.addEventListener("input",()=>{
-    const q=rvs.value.toLowerCase();
-    document.querySelectorAll(".rev-row").forEach(r=>r.style.display=r.dataset.search.includes(q)?"":"none");});
+  wireBackendSearch("#revSearch","rev");
   async function moderateReview(r,patch){
     const now=new Date().toISOString();
     const full={...patch,moderatedBy:currentUser()?currentUser().email:"",moderatedAt:now};
