@@ -1470,6 +1470,21 @@ header{box-shadow:none;background:#071423}
 #mainNav a{border-radius:8px}
 @media(max-width:640px){.panel,.booking,.booking-card{padding:16px}.stat-card{padding:14px 16px}.empty{padding:30px 18px}}
 </style>
+<style>/* Professional buttons + no header clipping 2026-12-20ai */
+header{overflow:visible}
+.hbar{height:auto;min-height:72px;padding:10px 0;align-items:center}
+#mainNav{overflow:hidden;padding:6px 2px;margin:-6px 0;align-items:center}
+#mainNav a,#mainNav button{box-sizing:border-box}
+.btn{font-weight:600;letter-spacing:.01em;line-height:1.2}
+.btn:focus-visible,.btn-outline:focus-visible,.btn-ghost:focus-visible,#mainNav a:focus-visible,.lang-toggle:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+#mainNav .btn.auth-link,#mainNav #logoutBtn{height:40px;min-height:40px;padding:0 16px!important;font-size:14px;border-radius:8px;white-space:nowrap}
+#mainNav .btn-ghost.auth-link{background:transparent;border:1px solid #31597c;color:#dbeafe}
+#mainNav .btn-ghost.auth-link:hover{background:#102a44;color:#fff;border-color:#38658c}
+#mainNav .btn.auth-link:not(.btn-ghost),#mainNav #logoutBtn{background:#0277b6;border:1px solid #1b8ac4;color:#fff}
+#mainNav .btn.auth-link:not(.btn-ghost):hover,#mainNav #logoutBtn:hover{background:#0284c7}
+.tabs,.admin-groups,.admin-subtabs{overflow:visible}
+@media(max-width:860px){.hbar{min-height:60px;padding:8px 0}#mainNav{padding:4px 2px;margin:-4px 0}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -4433,7 +4448,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ah"});
+      customAttribution:"Build 2026-12-20ai"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
