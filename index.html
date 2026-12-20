@@ -1171,6 +1171,19 @@ td .btn,td .btn-sm{vertical-align:middle}
 .pay-filters .field{min-width:200px;flex:0 1 280px}
 .pay-filters select{width:100%;min-height:48px;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font:inherit;background:var(--surface);color:#10233a}
 .pay-filters .tabs{margin-top:0;flex:1 1 280px;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Compact onboarding progress strip: every My Dashboard tab, so a
+   new provider always sees what's done and the one next step.
+   Reserved height keeps async status from shoving content/scroll. */
+.onboard-progress{margin-top:16px;min-height:104px;border:1.5px solid var(--sky,#0284c7);border-radius:16px;background:var(--surface);padding:14px 16px}
+.onboard-progress .op-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.onboard-progress .op-head .grow{flex:1 1 220px;min-width:0}
+.onboard-progress .op-bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+.onboard-progress .op-bar i{display:block;height:100%;background:var(--sky,#0284c7);border-radius:999px}
+.onboard-progress details{margin-top:6px}
+.onboard-progress summary{cursor:pointer;font-weight:700;font-size:14px;padding:6px 0}
+.onboard-progress .op-steps{margin:4px 0 2px;padding:0;list-style:none}
+.onboard-progress .op-steps li{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}
+.onboard-progress .op-steps .op-next{font-weight:800}
 /* My Dashboard Profile jump links + section anchors */
 .profile-jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .profile-jump a{padding:9px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:#10233a;font-weight:700;font-size:14px;min-height:42px;display:inline-flex;align-items:center}
@@ -1967,11 +1980,59 @@ function renderChecklistInto(el,st,forceShow){
     }catch(err){confirmBtn.disabled=false;confirmBtn.textContent="These days look good";
       toast(err.message||"Could not confirm availability.");}});
 }
+function onboardingProgressHTML(){
+  return `<section class="onboard-progress" id="onboardProgress" aria-label="Getting set up as a reviewer">
+    <div class="op-head"><span class="grow"><b>Getting set up as a reviewer</b><br>
+    <span class="meta">Loading your checklist…</span></span></div></section>`;
+}
+function renderProgressInto(el,st){
+  if(!el)return;
+  if(!st||!st.is_provider_path||st.bookable){el.remove();return;}
+  const next=st.next_step;
+  const doneCount=st.steps.filter(x=>x.done).length;
+  const stepNo=next?st.current_step:st.total_steps;
+  const meta=next?(CHECKLIST_STEPS[next.key]||{}):{};
+  const nextPath=next?(next.key==="profile"?"/onboarding?focus=profile":next.path):"";
+  el.innerHTML=`<div class="op-head"><span class="grow">
+    <b>Getting set up as a reviewer</b> <span class="badge">${LANG==="fr"?`Étape ${stepNo} sur ${st.total_steps}`:`Step ${stepNo} of ${st.total_steps}`}</span><br>
+    <span class="meta">${next
+      ?`<b>Next step:</b> ${esc(meta.title||next.key)} — ${esc(meta.desc||"")}`
+      :"All setup steps are done — verification is the last thing before you are bookable."}</span></span>
+    ${next&&next.key==="availability"
+      ?`<button type="button" class="btn btn-sm" id="progressAvailConfirm">These days look good</button>
+        <a class="btn btn-ghost btn-sm" href="/provider?tab=availability">Change days</a>`
+      :next?`<a class="btn btn-sm" href="${esc(nextPath)}">${esc(meta.cta||"Continue")}</a>`:""}
+    </div>
+    <div class="op-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${st.total_steps}" aria-valuenow="${doneCount}"><i style="width:${Math.round(doneCount/st.total_steps*100)}%"></i></div>
+    <details><summary>${LANG==="fr"?`Voir les ${st.total_steps} étapes`:`See all ${st.total_steps} steps`}</summary>
+    <ul class="op-steps">${st.steps.map(step=>{const m=CHECKLIST_STEPS[step.key]||{};
+      const isNext=next&&next.key===step.key;
+      return `<li class="${isNext?"op-next":""}"><span aria-hidden="true">${step.done?"✓":"○"}</span>
+      <span class="grow">${esc(m.title||step.key)}${step.done?' <span class="badge good">Done</span>':isNext?' <span class="badge">Next</span>':""}</span>
+      ${!step.done&&!isNext?`<a href="${esc(step.key==="profile"?"/onboarding?focus=profile":step.path)}">${esc(m.cta||"Continue")}</a>`:""}</li>`;}).join("")}</ul>
+    <p class="fine">Your progress is saved, so you can leave and finish later on any device.</p></details>
+    ${st.suspended?`<p class="fine" style="margin-top:8px;color:#b91c1c"><b>Your profile is suspended</b> — please reply to any Drone Map Canada email so we can resolve it with you.</p>`:""}`;
+  const confirmBtn=el.querySelector("#progressAvailConfirm");
+  if(confirmBtn)confirmBtn.addEventListener("click",async()=>{
+    confirmBtn.disabled=true;confirmBtn.textContent="Saving…";
+    try{const r=await sbApi("/api/claim-provider",{action:"confirm_availability"});
+      if(r&&r.ok){toast("Availability confirmed — Monday–Friday, 7 a.m.–7 p.m. ✓");
+        MY_ONBOARDING=null;const fresh=await loadMyOnboarding(true);
+        renderProgressInto(el,fresh);applyLanguage();}
+      else{toast((r&&r.message)||"Please review your days and save.",8000);
+        navigateTo("/provider?tab=availability");}
+    }catch(err){confirmBtn.disabled=false;confirmBtn.textContent="These days look good";
+      toast(err.message||"Could not confirm availability.");}});
+}
 async function wireOnboardingChecklist(forceShow){
-  const el=document.querySelector("#onboardChecklist");if(!el)return;
-  if(MY_ONBOARDING)renderChecklistInto(el,MY_ONBOARDING,forceShow);
+  const el=document.querySelector("#onboardChecklist");
+  const strip=document.querySelector("#onboardProgress");
+  if(!el&&!strip)return;
+  if(MY_ONBOARDING){renderChecklistInto(el,MY_ONBOARDING,forceShow);
+    renderProgressInto(strip,MY_ONBOARDING);applyLanguage();}
   const st=await loadMyOnboarding(true);
-  renderChecklistInto(el,st,forceShow);applyLanguage();
+  renderChecklistInto(el,st,forceShow);
+  renderProgressInto(strip,st);applyLanguage();
 }
 
 /* Account types (Admin -> Providers, and scoped on the province
@@ -2808,6 +2869,11 @@ Object.assign(FR,{
 "Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.":"Stripe demande vos renseignements d’identité et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel. Vous pouvez faire une pause et reprendre ici.",
 "Set up payouts":"Configurer les versements",
 "Done":"Terminé",
+"Next step:":"Prochaine étape :",
+"Next":"Suivante",
+"Continue":"Continuer",
+"All setup steps are done — verification is the last thing before you are bookable.":"Toutes les étapes de configuration sont terminées — la vérification est la dernière chose avant de pouvoir recevoir des réservations.",
+"Your progress is saved, so you can leave and finish later on any device.":"Votre progression est enregistrée; vous pouvez partir et terminer plus tard sur n’importe quel appareil.",
 "Verification:":"Vérification :",
 "once your certificate is in, the platform team verifies your credentials — your listings go live after that. No action needed while you wait, unless we reply asking for documents.":"une fois votre certificat reçu, l’équipe de la plateforme vérifie vos titres — vos annonces sont mises en ligne ensuite. Aucune action requise pendant l’attente, sauf si nous vous demandons des documents.",
 "Your profile is suspended":"Votre profil est suspendu",
@@ -3636,7 +3702,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20i"});
+      customAttribution:"Build 2026-12-20j"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -5202,6 +5268,7 @@ function viewStudio(params){
     <div class="meta">${esc(p.city)}, ${esc(provName(p.province))} ${p.verified?'· <span class="verified">Verified reviewer</span>':'· <span class="badge warn">Verification pending</span>'}</div>
     <p class="sub">Your bookings, payouts, services, availability, and profile — everything in the tabs below.</p>
     <div class="tabs tabs--6">${[["overview","Overview"],["bookings","Bookings"],["services","Services"],["availability","Availability"],["records","Records"],["profile","Profile"]].map(t=>`<a href="/provider?tab=${t[0]}" class="${tab===t[0]?"active":""}">${t[1]}</a>`).join("")}</div>
+    ${tab==="overview"?"":onboardingProgressHTML()}
     ${body}</div>`;
   wireBookingActions();wirePayoutSetup();wireServiceAreasPanel(p);wireOnboardingChecklist();
   document.querySelectorAll("[data-profile-jump]").forEach(a=>a.addEventListener("click",e=>{
