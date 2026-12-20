@@ -2776,9 +2776,10 @@ function invitesTrackingHTML(){
       return `<div class="svc-row prov-row" data-invite-row data-status="${esc(r.status)}" data-referral="${r.is_referral?"1":""}" data-search="${search}">
       <span class="grow"><b>${esc(r.name||r.email)}</b> ${inviteStatusBadge(r.status)}
       ${r.is_referral?'<span class="badge good">Referral</span>':""}
-      ${r.joined_without_record?'<span class="badge">Joined — no invite record</span>':""}
+      ${r.joined_without_record?'<span class="badge" title="This account was created before invite tracking began, so there is no invite record to show — no invite is missing.">Joined before invite tracking</span>':""}
       <span class="badge">${esc(inviteRoleLabel(r.role))}${r.province?" · "+esc(r.province):""}</span><br>
       <span class="meta">${esc(r.email)} · Sent by <b>${esc(r.sent_by_name||"Drone Map Canada")}</b>${r.sent_by_email&&r.sent_by_name!==r.sent_by_email?" ("+esc(r.sent_by_email)+")":""}${when?" · "+esc(when):""}${r.resent_count?" · resent "+r.resent_count+"×":""}${r.claimed_at?" · accepted "+esc(new Date(r.claimed_at).toLocaleDateString(LANG==="fr"?"fr-CA":"en-CA")):""}</span>
+      ${r.joined_without_record?`<br><span class="meta">Account created before invite tracking began — no invite is missing.</span>`:""}
       ${(r.history&&r.history.length>1)?`<br><span class="meta">History: ${r.history.map(h=>esc(h.status)+(h.at?" "+esc(String(h.at).slice(0,10)):"")).join(" → ")}</span>`:""}</span>
       ${r.resendable&&(r.status==="pending"||r.status==="expired")?`<button class="btn btn-ghost btn-sm" data-invite-resend="${esc(r.email)}" data-onboard-name="${esc(r.name||r.email)}">Resend invite</button>
       <button class="btn btn-ghost btn-sm" data-invite-copy="${esc(r.email)}">Copy link</button>
@@ -3940,7 +3941,7 @@ Object.assign(FR,{
 "Invite people, follow up incomplete onboarding, and manage reviewer profiles and account types.":"Invitez des gens, suivez les inscriptions incomplètes et gérez les profils d’évaluateurs et les types de compte.",
 "Invites & referrals":"Invitations et recommandations",
 "Sent (historical)":"Envoyée (historique)",
-"Joined — no invite record":"Inscrit — aucune invitation consignée",
+"Joined before invite tracking":"Inscrit avant le suivi des invitations","This account was created before invite tracking began, so there is no invite record to show — no invite is missing.":"Ce compte a été créé avant le début du suivi des invitations, donc il n’y a aucune invitation à afficher — aucune invitation n’est manquante.","Account created before invite tracking began — no invite is missing.":"Compte créé avant le début du suivi des invitations — aucune invitation n’est manquante.",
 "History:":"Historique :",
 "Everyone ever invited since the platform began — by admins, province desks, and reviewers referring a friend — plus everyone who joined, deduplicated by email and account type with their full invite history. Duplicate invites to the same email are blocked; resend the existing invite instead.":"Toutes les personnes invitées depuis le début de la plateforme — par les administrateurs, les bureaux provinciaux et les évaluateurs recommandant un ami — ainsi que toutes celles qui se sont inscrites, dédupliquées par courriel et type de compte, avec leur historique complet. Les invitations en double au même courriel sont bloquées; renvoyez plutôt l'invitation existante.",
 "Help":"Aide",
@@ -5603,7 +5604,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20bg"});
+      customAttribution:"Build 2026-12-20bh"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7522,7 +7523,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20bg"});
+      customAttribution:"Build 2026-12-20bh"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
