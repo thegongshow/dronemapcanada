@@ -854,12 +854,12 @@ export function newMessageEmail({ name, fromLabel, conversationId }) {
   const subject = "New message on Drone Map Canada / Nouveau message sur Drone Map Canada";
   const html = layout("You have a new message", `
     <p>Hi${name ? ` ${esc(name)}` : ""},</p>
-    <p><strong>${esc(fromLabel || "Drone Map Canada")}</strong> sent you a message in your Drone Map Canada account. Sign in and tap the bell icon to read and reply.</p>
+    <p><strong>${esc(fromLabel || "Drone Map Canada")}</strong> sent you a message in your Drone Map Canada account. Sign in and open My Messages to read and reply — the bell icon shows notifications.</p>
     ${btn("Read your message", path)}
     <p style="color:${MUTED}">For your privacy, the message itself stays in your account — it isn't included in this email.</p>`,
   "Vous avez un nouveau message", `
     <p>Bonjour${name ? ` ${esc(name)}` : ""},</p>
-    <p><strong>${esc(fromLabel || "Drone Map Canada")}</strong> vous a envoyé un message dans votre compte Drone Map Canada. Connectez-vous et touchez l'icône de cloche pour le lire et répondre.</p>
+    <p><strong>${esc(fromLabel || "Drone Map Canada")}</strong> vous a envoyé un message dans votre compte Drone Map Canada. Connectez-vous et ouvrez Mes messages pour le lire et répondre — l'icône de cloche affiche les notifications.</p>
     ${btn("Lire votre message", path)}
     <p style="color:${MUTED}">Pour votre confidentialité, le message reste dans votre compte — il n'est pas inclus dans ce courriel.</p>`);
   const text = `You have a new message from ${fromLabel || "Drone Map Canada"} in your Drone Map Canada account: ${siteUrl()}${path}\n\n--- Français ---\nVous avez un nouveau message de ${fromLabel || "Drone Map Canada"} dans votre compte Drone Map Canada : ${siteUrl()}${path}`;

@@ -1226,7 +1226,21 @@ td .btn,td .btn-sm{vertical-align:middle}
 .msg-bubble{max-width:82%;padding:10px 14px;border-radius:16px;background:var(--secondary);color:var(--ink);white-space:pre-wrap;word-break:break-word}
 .msg-bubble.mine{justify-self:end;background:#0284c7;color:#fff}
 .msg-bubble .meta{display:block;margin-top:4px;font-size:11px;opacity:.75}
-@media(max-width:640px){.msg-bubble{max-width:92%}.hbar nav a.msg-bell{display:inline-flex!important}}
+@media(max-width:640px){.msg-bubble{max-width:92%}.hbar nav a.msg-bell,.hbar nav button.msg-bell{display:inline-flex!important}}
+.msg-bell-wrap{position:relative;display:inline-flex}
+button.msg-bell{background:none;border:0;color:inherit;cursor:pointer;font:inherit}
+.msg-bell:hover{background:var(--secondary)}
+.notif-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(370px,92vw);max-height:min(70vh,560px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(2,32,54,.28);z-index:1450;text-align:left}
+.notif-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px 9px}
+.notif-head b{font-size:15px}
+.notif-item{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 16px;cursor:pointer;font:inherit;color:var(--ink)}
+.notif-item:hover{background:var(--secondary)}
+.notif-item .grow{flex:1;min-width:0}
+.notif-item b{font-size:14px}
+.notif-item .meta{display:block;font-size:12.5px;margin-top:2px}
+.notif-foot{padding:11px 16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.dir-row{display:flex;gap:12px;align-items:center}
+.dir-row .grow{flex:1;min-width:0}
 </style>
 <style>
 .svc-grip{flex:none;width:36px;height:44px;display:grid;place-items:center;background:none;border:0;border-radius:10px;color:var(--muted);cursor:grab;touch-action:none;padding:0}
@@ -1309,6 +1323,7 @@ td .btn,td .btn-sm{vertical-align:middle}
         <li><a href="/faq">FAQ</a></li>
         <li><span class="foot-soon" aria-disabled="true">Hire a Pilot <span class="soon-badge">Coming soon</span></span></li>
         <li id="footBookings" hidden><a href="/bookings">My bookings</a></li>
+        <li id="footMessages" hidden><a href="/messages">My Messages</a></li>
         <li id="footAccount" hidden><a href="/account">Account</a></li>
         <li id="footBecome" hidden><a href="/onboarding">Become a reviewer</a></li>
       </ul></div>
@@ -1328,6 +1343,7 @@ td .btn,td .btn-sm{vertical-align:middle}
 <nav class="bottom-nav" id="bottomNav" aria-label="Mobile">
   <a href="/" data-nav="browse" data-find-training><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span>Browse</a>
   <a href="/bookings" data-nav="bookings" id="bottomBookings" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>My bookings</a>
+  <a href="/messages" data-nav="messages" id="bottomMessages" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>My Messages</a>
   <a href="/provider" data-nav="studio" id="bottomStudio" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16l-1.5 4h-13z"/><path d="M5 11v9h14v-9M9.5 20v-5h5v5"/></svg></span>My Dashboard</a>
   <a href="/admin" data-nav="province" id="bottomProvince" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 4 4-2-1.5 4.5L21 11l-4 2 1 4-4-2v6h-4v-6l-4 2 1-4-4-2 4.5-1.5L6 5l4 2z"/></svg></span>Province</a>
   <a href="/platform" data-nav="platform" id="bottomPlatform" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3z"/></svg></span>Admin panel</a>
@@ -2788,20 +2804,21 @@ function updateChrome(){
     (u?(hasStudio?'<a href="/provider">My Dashboard</a>':"")+
        (isProvinceAdmin?'<a href="/admin">Province desk</a>':"")+
        (isPlatformAdmin?'<a href="/platform">Admin panel</a>':"")+
-       '<a href="/messages" class="msg-bell" id="msgBell" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="msg-badge" id="msgBadge" hidden></span></a>'+
+       '<a href="/messages">My Messages</a>'+
+       '<span class="msg-bell-wrap"><button type="button" class="msg-bell" id="msgBell" aria-label="Notifications" title="Notifications" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="msg-badge" id="msgBadge" hidden></span></button><span id="notifPanelHost"></span></span>'+
        '<a href="/account">Account</a>'+
        `<button class="btn" id="logoutBtn" style="padding:9px 20px">${esc(u.name.split(" ")[0])} · Log out</button>`
       :`<a class="btn btn-ghost auth-link" href="/login" style="padding:9px 18px">Sign in</a><a class="btn auth-link" href="/register" style="color:#fff;padding:9px 20px">Create account</a>`);
   const lo=$("#logoutBtn");if(lo)lo.addEventListener("click",async()=>{try{localStorage.removeItem("dmc_user_panel");}catch(e){}clearInviteHint();MY_ONBOARDING=null;if(SB_LIVE)await sb.auth.signOut();sbUser=null;sbProfile=null;MY_PROVIDER=null;MY_SERVICES=null;DB.sessionEmail=null;DB.roleOverride=null;saveDB();toast("Logged out.");navigateTo("/");render();});
   const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on;};
-  show("#footBookings",!!u);show("#footAccount",!!u);show("#footBecome",canBecomeReviewer);
+  show("#footBookings",!!u);show("#footMessages",!!u);show("#footAccount",!!u);show("#footBecome",canBecomeReviewer);
   show("#footStudio",hasStudio);show("#footProvince",isProvinceAdmin);show("#footPlatform",isPlatformAdmin);
   show("#footPartners",hasStudio||isProvinceAdmin||isPlatformAdmin);
-  show("#bottomBookings",!!u);show("#bottomStudio",hasStudio);
+  show("#bottomBookings",!!u);show("#bottomMessages",!!u);show("#bottomStudio",hasStudio);
   show("#bottomProvince",isProvinceAdmin);show("#bottomPlatform",isPlatformAdmin);
   show("#bottomAccount",!u&&!restoring);show("#bottomAccountSettings",!!u);
   if(bar)bar.innerHTML="";
-  if(u&&SB_LIVE)refreshMsgBadge();
+  wireNotifBell();if(u&&SB_LIVE)refreshMsgBadge();
 }
 function requireAuth(route){if(currentUser())return true;sessionStorage.setItem("dmc_return",route);navigateTo("/login");return false;}
 let _modalOnClose=null,_modalReturnFocus=null;
@@ -3269,7 +3286,28 @@ Object.assign(FR,{
 "Need help getting set up? Message the admin — replies land here and the bell icon shows when you have a new message.":"Besoin d’aide pour la configuration? Écrivez à l’administrateur — les réponses arrivent ici et l’icône de cloche indique un nouveau message.",
 "Message sent.":"Message envoyé.",
 "Messaging is being installed — please try again shortly.":"La messagerie est en cours d’installation — réessayez sous peu.",
-"Report":"Signaler","Reported. Thank you.":"Signalé. Merci."
+"Report":"Signaler","Reported. Thank you.":"Signalé. Merci.",
+"My Messages":"Mes messages","Notifications":"Notifications",
+"Mark all read":"Tout marquer comme lu",
+"No notifications yet. New messages, booking updates, and setup reminders will show here.":"Aucune notification pour le moment. Les nouveaux messages, les mises à jour de réservation et les rappels de configuration apparaîtront ici.",
+"Messages, bookings & updates":"Messages, réservations et mises à jour",
+"New message from":"Nouveau message de",
+"Booking scheduled":"Réservation planifiée","Booking completed":"Réservation terminée",
+"Booking disputed":"Réservation contestée","Booking cancelled":"Réservation annulée",
+"Finish setting up your profile":"Terminez la configuration de votre profil",
+"Message reports to review":"Signalements de messages à examiner",
+"Providers still onboarding":"Fournisseurs en cours d’inscription",
+"Who you can message":"Qui vous pouvez contacter",
+"Verified providers who turned on “Accept messages from other providers” in their Account. Pick one, write, and send — it lands in their My Messages inbox.":"Fournisseurs vérifiés qui ont activé « Accepter les messages des autres fournisseurs » dans leur compte. Choisissez-en un, écrivez et envoyez — le message arrive dans sa boîte Mes messages.",
+"Search name, city, province, service…":"Rechercher un nom, une ville, une province, un service…",
+"No providers have turned on provider messages yet. Turn on “Accept messages from other providers” in your Account so others can reach you.":"Aucun fournisseur n’a encore activé les messages entre fournisseurs. Activez « Accepter les messages des autres fournisseurs » dans votre compte pour qu’on puisse vous joindre.",
+"Message the admin below, or choose a provider from “Who you can message”. Replies land here, and the bell shows notifications.":"Écrivez à l’administrateur ci-dessous, ou choisissez un fournisseur dans « Qui vous pouvez contacter ». Les réponses arrivent ici, et la cloche affiche les notifications.",
+"Only providers who turn this on appear in the “Who you can message” directory and receive messages from other providers. Turn it off any time — the admin can always message you.":"Seuls les fournisseurs qui activent cette option apparaissent dans le répertoire « Qui vous pouvez contacter » et reçoivent des messages des autres fournisseurs. Désactivez-la en tout temps — l’administrateur peut toujours vous écrire.",
+"Need help getting set up? Message the admin, or message other providers from My Messages. The bell icon shows notifications.":"Besoin d’aide pour la configuration? Écrivez à l’administrateur, ou à d’autres fournisseurs depuis Mes messages. L’icône de cloche affiche les notifications.",
+"Block":"Bloquer","Unblock":"Débloquer","Blocked.":"Bloqué.","Unblocked.":"Débloqué.",
+"Message reports":"Signalements de messages","No reports":"Aucun signalement",
+"Provider message reports will appear here for moderation.":"Les signalements de messages entre fournisseurs apparaîtront ici pour modération.",
+"Provider":"Fournisseur","Admin":"Administrateur"
 });
 Object.assign(FR,{
 "Drag the grip handle to reorder your services — this is the order pilots see on your public profile.":"Faites glisser la poignée pour réordonner vos services — c’est l’ordre que les pilotes voient sur votre profil public.",
@@ -4020,7 +4058,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20v"});
+      customAttribution:"Build 2026-12-20w"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -4937,12 +4975,59 @@ async function refreshMsgBadge(force){
   if(!force&&Date.now()-_msgBadgeAt<30000)return;
   _msgBadgeAt=Date.now();
   try{const r=await sbApi("/api/claim-provider",{action:"msg_unread"});
-    const n=r.unread||0;badge.textContent=n>99?"99+":n;badge.hidden=!n;
+    const n=(r.notifications_unread!=null?r.notifications_unread:r.unread)||0;
+    badge.textContent=n>99?"99+":n;badge.hidden=!n;
     const bell=$("#msgBell");if(bell)bell.setAttribute("aria-label",
-      n?`Messages (${n} unread)`:"Messages");
+      n?`Notifications (${n} unread)`:"Notifications");
   }catch(e){badge.hidden=true;}
 }
 setInterval(()=>{if(document.visibilityState==="visible")refreshMsgBadge();},60000);
+/* Bell = notifications centre; My Messages menu item = inbox. */
+function closeNotifPanel(){const h=$("#notifPanelHost");if(h)h.innerHTML="";
+  const b=$("#msgBell");if(b)b.setAttribute("aria-expanded","false");}
+function wireNotifBell(){
+  const bell=$("#msgBell");if(!bell||bell._wired)return;bell._wired=true;
+  bell.addEventListener("click",async e=>{
+    e.stopPropagation();
+    const host=$("#notifPanelHost");if(!host)return;
+    if(host.innerHTML){closeNotifPanel();return;}
+    bell.setAttribute("aria-expanded","true");
+    host.innerHTML=`<div class="notif-panel" role="menu" aria-label="Notifications">
+      <div class="notif-head"><b>Notifications</b>
+      <button type="button" class="btn btn-ghost btn-sm" id="notifReadAll">Mark all read</button></div>
+      <div id="notifList"><p class="fine" style="padding:4px 16px 14px">Loading…</p></div>
+      <div class="notif-foot"><a href="/messages">My Messages</a><span class="fine">Messages, bookings &amp; updates</span></div></div>`;
+    applyLanguage();
+    const readAll=$("#notifReadAll");
+    if(readAll)readAll.addEventListener("click",async ev=>{
+      ev.stopPropagation();
+      try{await sbApi("/api/claim-provider",{action:"msg_notifications_read_all"});
+        refreshMsgBadge(true);closeNotifPanel();}catch(err){toast(err.message||"Couldn't mark read.");}});
+    try{
+      const r=await sbApi("/api/claim-provider",{action:"msg_notifications"});
+      const list=r.notifications||[];const el=$("#notifList");if(!el)return;
+      el.innerHTML=list.length?list.map(n=>
+        `<button type="button" class="notif-item" data-notif-id="${esc(n.id||"")}" data-notif-link="${esc(n.link||"/messages")}">
+          ${n.read?"":'<span class="msg-unread-dot"></span>'}
+          <span class="grow"><b>${esc(n.title)}</b>
+          ${n.body?`<span class="meta">${esc(n.body)}</span>`:""}
+          <span class="meta">${esc(msgTime(n.created_at))}</span></span></button>`).join("")
+        :'<p class="fine" style="padding:4px 16px 14px">No notifications yet. New messages, booking updates, and setup reminders will show here.</p>';
+      el.querySelectorAll("[data-notif-link]").forEach(item=>{
+        item.addEventListener("click",async()=>{
+          const id=item.dataset.notifId,link=item.dataset.notifLink;
+          if(id)sbApi("/api/claim-provider",{action:"msg_notification_read",notification_id:id}).catch(()=>{});
+          closeNotifPanel();navigateTo(link);refreshMsgBadge(true);});});
+      applyLanguage();
+    }catch(err){const el=$("#notifList");
+      if(el)el.innerHTML=`<p class="fine" style="padding:4px 16px 14px">${esc(err.message||"Notifications are being installed — please try again shortly.")}</p>`;
+      applyLanguage();}
+  });
+}
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".msg-bell-wrap"))closeNotifPanel();});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape")closeNotifPanel();});
 function msgTime(iso){try{return new Date(iso).toLocaleString(
   LANG==="fr"?"fr-CA":"en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
   catch(e){return String(iso||"").slice(0,16).replace("T"," ");}}
@@ -4983,8 +5068,19 @@ function viewMessages(params){
         :'<p class="fine">No messages yet — say hello below.</p>'}</div>
       <div class="field"><textarea id="msgBody" rows="3" maxlength="4000" placeholder="Write a message…"></textarea></div>
       <div class="row-actions"><button class="btn" id="msgSend">Reply</button>
+      ${r.conversation.kind==="provider"&&r.conversation.other_user_id
+        ?`<button class="btn btn-ghost btn-sm" id="msgBlock">${r.conversation.blocked_by_me?"Unblock":"Block"}</button>`:""}
       <button class="btn btn-ghost btn-sm" id="msgReport">Report</button></div></div>`;
       wireSend(body=>({action:"msg_send",conversation_id:convId,body}));
+      const blk=$("#msgBlock");if(blk)blk.addEventListener("click",async()=>{
+        const unblock=r.conversation.blocked_by_me;
+        if(!unblock&&!await confirmAction({title:"Block this provider?",
+          body:"They won't be able to message you, and you won't be able to message them, until you unblock.",
+          confirmLabel:"Yes, block",danger:true}))return;
+        try{await sbApi("/api/claim-provider",
+          {action:unblock?"msg_unblock":"msg_block",conversation_id:convId});
+          toast(unblock?"Unblocked.":"Blocked.");render();}
+        catch(err){toast(err.message||"Couldn't update block.");}});
       const rep=$("#msgReport");if(rep)rep.addEventListener("click",async()=>{
         try{await sbApi("/api/claim-provider",{action:"msg_report",conversation_id:convId});
           toast("Reported. Thank you.");}catch(err){toast(err.message||"Couldn't report.");}});
@@ -4997,15 +5093,62 @@ function viewMessages(params){
     const list=(r.conversations||[]);
     main.innerHTML=`
       ${list.length?`<div class="msg-list" style="margin-bottom:16px">${list.map(c=>
-        `<a class="panel msg-row" href="/messages?c=${c.id}">${c.unread?'<span class="msg-unread-dot"></span>':""}<span class="grow"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></span><span class="meta">${esc(msgTime(c.last_message_at))}${c.unread?` · ${c.unread} new`:""}</span></a>`).join("")}</div>`
-      :'<div class="empty" style="margin-bottom:16px"><h3>No messages yet</h3><p>Need help getting set up? Message the admin — replies land here and the bell icon shows when you have a new message.</p></div>'}
+        `<a class="panel msg-row" href="/messages?c=${c.id}">${c.unread?'<span class="msg-unread-dot"></span>':""}<span class="grow"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span> <span class="badge">${c.kind==="provider"?"Provider":"Admin"}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></span><span class="meta">${esc(msgTime(c.last_message_at))}${c.unread?` · ${c.unread} new`:""}</span></a>`).join("")}</div>`
+      :'<div class="empty" style="margin-bottom:16px"><h3>No messages yet</h3><p>Message the admin below, or choose a provider from “Who you can message”. Replies land here, and the bell shows notifications.</p></div>'}
+      <div class="panel" style="margin-bottom:16px"><h3 style="margin-top:0">Who you can message</h3>
+        <p class="fine">Verified providers who turned on “Accept messages from other providers” in their Account. Pick one, write, and send — it lands in their My Messages inbox.</p>
+        <div class="field" style="max-width:420px"><input id="dirSearch" type="search" placeholder="Search name, city, province, service…"></div>
+        <div id="dirList"><p class="fine">Loading…</p></div>
+        <div id="dirCompose"></div></div>
       ${isPlatformAdmin||isProvinceAdmin
-        ?'<p class="fine">To message a provider, use “Message” on their row in Admin → People & onboarding → Providers, or open a conversation above.</p>'
+        ?'<p class="fine">To message any provider as admin, use “Message” on their row in Admin → People & onboarding → Providers, or open a conversation above.</p>'
         :composeBox("Message the admin","Write to the Drone Map Canada admin…")}`;
     if(!(isPlatformAdmin||isProvinceAdmin))
       wireSend(body=>({action:"msg_message_admin",body}),
         r=>navigateTo("/messages?c="+r.conversation_id));
     if(compose==="admin"){const t=$("#msgBody");if(t)t.focus();}
+    /* Provider directory */
+    sbApi("/api/claim-provider",{action:"msg_directory"}).then(dr=>{
+      const el=$("#dirList");if(!el)return;
+      const people=dr.providers||[];
+      const draw=q=>{
+        const rows=people.filter(x=>!q||
+          (x.name+" "+x.city+" "+x.province+" "+(x.services||[]).join(" "))
+            .toLowerCase().includes(q));
+        el.innerHTML=rows.length?`<div class="msg-list">${rows.map(x=>
+          `<div class="panel dir-row"><span class="grow"><b>${esc(x.name)}</b>
+            <span class="meta">${esc(x.city)}, ${esc(x.province)}</span>
+            ${(x.services||[]).length?`<br><span class="meta">${esc(x.services.join(" · "))}</span>`:""}</span>
+            <button type="button" class="btn btn-sm" data-dir-message="${esc(x.provider_id)}" data-dir-name="${esc(x.name)}">Message</button></div>`).join("")}</div>`
+          :'<p class="fine">No providers have turned on provider messages yet. Turn on “Accept messages from other providers” in your Account so others can reach you.</p>';
+        el.querySelectorAll("[data-dir-message]").forEach(btn=>{
+          btn.addEventListener("click",()=>{
+            const host=$("#dirCompose");if(!host)return;
+            host.innerHTML=`<div style="margin-top:14px"><h4 style="margin:0 0 8px">Message ${esc(btn.dataset.dirName)}</h4>
+              <div class="field"><textarea id="dirBody" rows="4" maxlength="4000" placeholder="Write a message…"></textarea></div>
+              <div class="row-actions"><button type="button" class="btn" id="dirSend">Send</button></div></div>`;
+            applyLanguage();
+            const t=$("#dirBody");if(t)t.focus();
+            $("#dirSend").addEventListener("click",async()=>{
+              const body=($("#dirBody").value||"").trim();
+              if(!body){toast("Write a message first.");return;}
+              const b=$("#dirSend");b.disabled=true;b.textContent="Sending…";
+              try{const rr=await sbApi("/api/claim-provider",
+                  {action:"msg_message_provider",provider_id:btn.dataset.dirMessage,body});
+                toast("Message sent.");refreshMsgBadge(true);
+                navigateTo("/messages?c="+rr.conversation_id);}
+              catch(err){b.disabled=false;b.textContent="Send";
+                toast(err.message||"Message couldn't be sent.",9000);}});});});
+        applyLanguage();};
+      draw("");
+      const search=$("#dirSearch");
+      if(search)search.addEventListener("input",()=>draw(search.value.trim().toLowerCase()));
+      const want=params.get("provider_id");
+      if(want){const btn=el.querySelector(`[data-dir-message="${CSS.escape(want)}"]`);
+        if(btn)btn.click();}
+    }).catch(err=>{const el=$("#dirList");
+      if(el)el.innerHTML=`<p class="fine">${esc(err.message||"Provider messaging is being installed — please try again shortly.")}</p>`;
+      applyLanguage();});
     applyLanguage();
   }).catch(fail);
 }
@@ -5051,9 +5194,9 @@ function viewAccount(){
     </div>
     <div class="panel">
       <h3>Messages</h3>
-      <p class="body">Need help getting set up? Message the admin — replies land here and the bell icon shows when you have a new message.</p>
-      <div class="row-actions"><a class="btn" href="/messages?compose=admin">Message admin</a><a class="btn btn-ghost" href="/messages">Your messages</a></div>
-      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer"><input type="checkbox" id="acceptProviderMsgs" style="width:auto;margin-top:3px"><span><b>Accept messages from other providers</b><br><span class="fine">Coming soon: when provider-to-provider messaging opens, only providers who turn this on will appear in the directory and receive messages from other providers. The admin can always message you.</span></span></label>
+      <p class="body">Need help getting set up? Message the admin, or message other providers from My Messages. The bell icon shows notifications.</p>
+      <div class="row-actions"><a class="btn" href="/messages?compose=admin">Message admin</a><a class="btn btn-ghost" href="/messages">My Messages</a></div>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer"><input type="checkbox" id="acceptProviderMsgs" style="width:auto;margin-top:3px"><span><b>Accept messages from other providers</b><br><span class="fine">Only providers who turn this on appear in the “Who you can message” directory and receive messages from other providers. Turn it off any time — the admin can always message you.</span></span></label>
       <div class="row-actions"><button type="button" class="btn" id="acceptMsgsSave">Update account</button></div>
     </div>
     <div class="panel" style="border-color:#fecaca">
@@ -6375,7 +6518,14 @@ function viewPlatform(params){
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-message="${p.id}">Message</button>`:""}
       ${p.userId?`<button class="btn btn-ghost btn-sm" data-prov-unlink="${p.id}">Unlink Stripe</button>`:""}
       <button class="btn btn-danger btn-sm" data-prov-act="delete" data-id="${p.id}">Delete</button></div>`).join("")+"</div>";}
-  if(tab==="messages"){body=`<p class="sub">Message providers in their account instead of email — they see a bell badge and get an email notification with a link to their inbox.</p><div id="adminMsgList"><p class="fine">Loading…</p></div>`;
+  if(tab==="messages"){body=`<p class="sub">Message providers in their account instead of email — they see a notification on the bell and the message in My Messages, plus an email notification with a link.</p><div id="adminMsgList"><p class="fine">Loading…</p></div>
+    <h3 style="margin-top:22px">Message reports</h3><div id="adminMsgReports"><p class="fine">Loading…</p></div>`;
+    sbApi("/api/claim-provider",{action:"msg_reports"}).then(r=>{const el=$("#adminMsgReports");if(!el)return;
+      const reps=r.reports||[];
+      el.innerHTML=reps.length?`<div class="msg-list">${reps.map(x=>
+        `<a class="panel msg-row" href="/messages?c=${x.conversation_id}"><span class="grow"><b>Report by ${esc(x.reporter_name||"Provider")}</b> <span class="meta">${esc(x.kind||"")} thread${x.province?" · "+esc(x.province):""}</span>${x.reason?`<br><span class="meta">${esc(x.reason)}</span>`:""}</span><span class="meta">${esc(String(x.created_at||"").slice(0,10))}</span></a>`).join("")}</div>`
+      :'<div class="empty"><h3>No reports</h3><p>Provider message reports will appear here for moderation.</p></div>';
+      applyLanguage();}).catch(err=>{const el=$("#adminMsgReports");if(el)el.innerHTML=`<p class="fine">${esc(err.message||"Reports are being installed.")}</p>`;});
     sbApi("/api/claim-provider",{action:"msg_list"}).then(r=>{const el=$("#adminMsgList");if(!el)return;
       el.innerHTML=(r.conversations&&r.conversations.length)?`<div class="msg-list">${r.conversations.map(c=>`<a class="panel msg-row" href="/messages?c=${c.id}">${c.unread?'<span class="msg-unread-dot"></span>':""}<span class="grow"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></span><span class="meta">${esc(String(c.last_message_at||"").slice(0,10))}${c.unread?` · ${c.unread} new`:""}</span></a>`).join("")}</div>`
       :'<div class="empty"><h3>No messages yet</h3><p>Use “Message” on a provider row to start a conversation.</p></div>';
