@@ -27,7 +27,7 @@ check("compact head, buttons pinned aligned at card foot", () => {
   assert.match(html, /\.pilot-list-card \.provider-list-head\{min-height:0/);
   assert.match(html, /\.pilot-list-card \.card-foot\{margin-top:auto/);
   assert.match(card, /pilot-card-actions/);
-  assert.match(html, /Build 2026-12-20co/);
+  assert.match(html, /Build 2026-12-20cp/);
 });
 check("compact pilot map popup, no horizontal scrollbar", () => {
   const popup = html.slice(html.indexOf("function pilotPopupHTML"), html.indexOf("function viewHirePilot"));
@@ -48,5 +48,12 @@ check("map popup shows compact service rows", () => {
   assert.match(html, /\.pilot-popup-card \.pilot-card-service\{grid-template-columns:44px minmax\(0,1fr\)/);
   assert.match(card, /pilot-service-thumb/);
   assert.match(card, /pilotPriceLabel\(s\)/);
+});
+check("archive/delete own views everywhere", () => {
+  assert.match(html, /data-msg-view/);
+  assert.match(html, /box=archived/);
+  assert.match(html, /data-inq-view/);
+  assert.match(html, /Delete this conversation\?/);
+  assert.match(html, /"Archive":"Archiver"/);
 });
 console.log(`${passed} pilot-card checks passed`);

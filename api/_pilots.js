@@ -261,6 +261,19 @@ async function myPilotRow(userId) {
   return row || null;
 }
 
+// Per-user archive/delete view state for pilot inquiries: the
+// pilot, platform admin and province desk each manage only
+// their own view; nobody deletes anyone else's copy.
+async function applyInquiryViews(rows, userId) {
+  const list = rows || [];
+  if (!list.length) return list;
+  const views = await db(
+    `pilot_inquiry_views?user_id=eq.${userId}&inquiry_id=in.(${list.map((q) => q.id).join(",")})&select=inquiry_id,archived_at,deleted_at`)
+    .catch(() => []);
+  const byId = new Map((views || []).map((v) => [v.inquiry_id, v]));
+  return list.filter((q) => !byId.get(q.id)?.deleted_at)
+    .map((q) => ({ ...q, archived: Boolean(byId.get(q.id)?.archived_at) }));
+}
 async function pilotMine(req, res, user) {
   try {
     const row = await myPilotRow(user.id);
@@ -273,7 +286,8 @@ async function pilotMine(req, res, user) {
     pilot.isMine = true;
     const inquiries = await db(
       `pilot_inquiries?pilot_id=eq.${row.id}&select=*&order=created_at.desc&limit=100`);
-    return res.status(200).json({ pilot, inquiries: inquiries || [] });
+    return res.status(200).json({ pilot,
+      inquiries: await applyInquiryViews(inquiries, user.id) });
   } catch (e) {
     if (isMissingTable(e)) return installing(res);
     console.error("pilot mine failed", e);
@@ -633,6 +647,38 @@ async function pilotInquiryStatus(req, res, user) {
   }
 }
 
+async function pilotInquiryView(req, res, user) {
+  const id = clean(req.body?.inquiry_id, 40);
+  const view = clean(req.body?.view, 20);
+  if (!/^[0-9a-f-]{36}$/i.test(id) ||
+      !["archive", "unarchive", "delete"].includes(view))
+    return res.status(400).json({ error: "invalid_view" });
+  try {
+    const mine = await myPilotRow(user.id);
+    const { isAdmin, codes } = await scopeOf(user);
+    const [inq] = await db(`pilot_inquiries?id=eq.${id}&select=*`);
+    if (!inq) return res.status(404).json({ error: "not_found" });
+    let allowed = isAdmin || (mine && inq.pilot_id === mine.id);
+    if (!allowed && codes.length) {
+      const [pilot] = await db(
+        `pilot_profiles?id=eq.${inq.pilot_id}&select=province`);
+      allowed = Boolean(pilot && codes.includes(pilot.province));
+    }
+    if (!allowed) return res.status(403).json({ error: "pilot_only" });
+    const now = new Date().toISOString();
+    const patch = view === "archive" ? { archived_at: now }
+      : view === "unarchive" ? { archived_at: null }
+      : { deleted_at: now, archived_at: null };
+    await db("pilot_inquiry_views?on_conflict=user_id,inquiry_id",
+      { method: "POST", prefer: "resolution=merge-duplicates",
+        body: { user_id: user.id, inquiry_id: id, ...patch } });
+    return res.status(200).json({ ok: true, view });
+  } catch (e) {
+    if (isMissingTable(e)) return installing(res);
+    console.error("pilot inquiry view failed", e);
+    return res.status(500).json({ error: "inquiry_failed" });
+  }
+}
 async function pilotAdminList(req, res, user) {
   try {
     const { isAdmin, desk, codes } = await scopeOf(user);
@@ -661,8 +707,9 @@ async function pilotAdminList(req, res, user) {
       p.accountEmail = byId.get(scoped[i].user_id)?.email || "";
       p.accountRole = byId.get(scoped[i].user_id)?.role || "";
     });
-    return res.status(200).json({
-      pilots, inquiries: inquiries || [], scope: isAdmin ? "all" : desk });
+    return res.status(200).json({ pilots,
+      inquiries: await applyInquiryViews(inquiries, user.id),
+      scope: isAdmin ? "all" : desk });
   } catch (e) {
     if (isMissingTable(e))
       return res.status(200).json({ pilots: [], inquiries: [], installing: true });
@@ -709,6 +756,8 @@ export async function handlePilots(req, res, user) {
   if (action === "pilot_save") return pilotSave(req, res, user);
   if (action === "pilot_inquiry_status")
     return pilotInquiryStatus(req, res, user);
+  if (action === "pilot_inquiry_view")
+    return pilotInquiryView(req, res, user);
   if (action === "pilot_admin_list") return pilotAdminList(req, res, user);
   if (action === "pilot_admin_moderate")
     return pilotAdminModerate(req, res, user);

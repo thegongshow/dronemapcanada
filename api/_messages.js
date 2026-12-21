@@ -18,7 +18,7 @@ const cleanBody = (v) => String(v ?? "")
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
   .trim().slice(0, 4000);
 const migrationPending = (e) =>
-  /message_conversations|message_participants|public\.messages|message_blocks|message_reports|notifications|accept_provider_messages|schema cache|does not exist|permission denied|duplicate key/i
+  /message_conversations|message_participants|public\.messages|message_blocks|message_reports|notifications|accept_provider_messages|archived_at|deleted_at|schema cache|does not exist|permission denied|duplicate key/i
     .test(e?.message || "");
 const httpErr = (status, message) => {
   const e = new Error(message); e.status = status; return e;
@@ -49,8 +49,14 @@ async function profileOf(userId) {
 }
 async function participantsOf(convId) {
   return (await db(
-    `message_participants?conversation_id=eq.${convId}&select=user_id,role_label,last_read_at`)
-    .catch(() => [])) || [];
+    `message_participants?conversation_id=eq.${convId}&select=user_id,role_label,last_read_at,archived_at,deleted_at`)
+    .catch(() => db(
+      `message_participants?conversation_id=eq.${convId}&select=user_id,role_label,last_read_at`)
+      .catch(() => []))) || [];
+}
+async function ownViewState(convId, userId) {
+  const parts = await participantsOf(convId);
+  return parts.find((x) => x.user_id === userId) || {};
 }
 
 // Who may see/reply in a thread. Provider threads: participants
@@ -154,6 +160,11 @@ async function postMessage(conv, p, body) {
   await ensureParticipant(conv.id, p.id, role);
   await db(`message_participants?conversation_id=eq.${conv.id}&user_id=eq.${p.id}`,
     { method: "PATCH", body: { last_read_at: msg.created_at } }).catch(() => {});
+  // A new message resurfaces the thread for everyone who had
+  // archived or deleted their own view of it.
+  await db(`message_participants?conversation_id=eq.${conv.id}`,
+    { method: "PATCH", body: { archived_at: null, deleted_at: null } })
+    .catch(() => {});
   // Email notification (no body content, link to inbox only).
   if (conv.kind === "provider") {
     const parts = await participantsOf(conv.id);
@@ -188,7 +199,7 @@ async function postMessage(conv, p, body) {
   return msg;
 }
 
-async function threadSummaries(p) {
+async function threadSummaries(p, box = "inbox") {
   // Admin threads by scope + provider threads I participate in
   // (platform admin sees provider threads too, for moderation).
   let adminConvs = [];
@@ -219,12 +230,23 @@ async function threadSummaries(p) {
   const ids = convs.map((c) => c.id).join(",");
   const [msgs, parts, providers, profiles] = await Promise.all([
     db(`messages?conversation_id=in.(${ids})&select=id,conversation_id,sender_id,sender_role,body,created_at&order=created_at.desc&limit=1000`).catch(() => []),
-    db(`message_participants?conversation_id=in.(${ids})&select=conversation_id,user_id,last_read_at`).catch(() => []),
+    db(`message_participants?conversation_id=in.(${ids})&select=conversation_id,user_id,last_read_at,archived_at,deleted_at`)
+      .catch(() => db(`message_participants?conversation_id=in.(${ids})&select=conversation_id,user_id,last_read_at`).catch(() => [])),
     db("provider_profiles?select=user_id,display_name,city,province,verified").catch(() => []),
     db("profiles?select=id,email,display_name,role").catch(() => []),
   ]);
   const readAt = new Map((parts || []).filter((x) => x.user_id === p.id)
     .map((x) => [x.conversation_id, x.last_read_at]));
+  const ownState = new Map((parts || []).filter((x) => x.user_id === p.id)
+    .map((x) => [x.conversation_id, x]));
+  // Own-view archive/delete: deleted never lists; archived only
+  // in the Archived box. The other person keeps their copy.
+  convs = convs.filter((c) => {
+    const st = ownState.get(c.id) || {};
+    if (st.deleted_at) return false;
+    return box === "archived" ? Boolean(st.archived_at) : !st.archived_at;
+  });
+  if (!convs.length) return { conversations: [], unread: 0 };
   const provByUser = new Map((providers || []).filter((x) => x.user_id)
     .map((x) => [x.user_id, x]));
   const profById = new Map((profiles || []).map((x) => [x.id, x]));
@@ -241,7 +263,7 @@ async function threadSummaries(p) {
     const seen = readAt.get(c.id);
     const unread = mine.filter((m) => m.sender_id !== p.id &&
       (!seen || m.created_at > seen)).length;
-    unreadTotal += unread;
+    if (box !== "archived") unreadTotal += unread;
     let title, subtitle, otherUserId = null;
     if (c.kind === "provider") {
       const partIds = (parts || []).filter((x) => x.conversation_id === c.id)
@@ -269,7 +291,8 @@ async function threadSummaries(p) {
       last_message_at: c.last_message_at,
       last_preview: last ? last.body.slice(0, 140) : "",
       last_sender_role: last?.sender_role || null,
-      unread,
+      archived: Boolean(ownState.get(c.id)?.archived_at),
+      unread: box === "archived" ? 0 : unread,
     };
   });
   return { conversations, unread: unreadTotal };
@@ -510,7 +533,8 @@ export async function handleMessages(req, res, user) {
     }
     if (action === "msg_list") {
       try {
-        return res.status(200).json(await threadSummaries(p));
+        return res.status(200).json(await threadSummaries(p,
+          req.body.box === "archived" ? "archived" : "inbox"));
       } catch (e) {
         console.warn("msg_list fallback:", e.message);
         return res.status(200).json({ conversations: [], unread: 0,
@@ -551,6 +575,9 @@ export async function handleMessages(req, res, user) {
       const [conv] = await db(`message_conversations?id=eq.${id}&select=*`);
       if (!conv || !(await canAccess(conv, p)))
         return res.status(404).json({ error: "not_found" });
+      const ownState = await ownViewState(id, p.id);
+      if (ownState.deleted_at)
+        return res.status(404).json({ error: "not_found" });
       const msgs = await db(
         `messages?conversation_id=eq.${id}&select=id,sender_id,sender_role,body,created_at&order=created_at.asc&limit=500`);
       await ensureParticipant(id, p.id, senderRole(conv, p));
@@ -586,9 +613,28 @@ export async function handleMessages(req, res, user) {
       return res.status(200).json({
         conversation: { id: conv.id, kind: conv.kind, province: conv.province,
           provider_user_id: conv.provider_user_id, other_user_id: otherUserId,
-          title, subtitle, blocked_by_me: blocked },
+          title, subtitle, blocked_by_me: blocked,
+          archived: Boolean(ownState.archived_at) },
         messages: (msgs || []).map((m) => ({ ...m, mine: m.sender_id === p.id })),
       });
+    }
+    if (action === "msg_archive" || action === "msg_unarchive" ||
+        action === "msg_delete") {
+      const id = String(req.body.conversation_id || "");
+      if (!UUID.test(id)) return res.status(400).json({ error: "bad_conversation" });
+      const [conv] = await db(`message_conversations?id=eq.${id}&select=*`);
+      if (!conv || !(await canAccess(conv, p)))
+        return res.status(404).json({ error: "not_found" });
+      await ensureParticipant(id, p.id, senderRole(conv, p));
+      const now = new Date().toISOString();
+      const patch = action === "msg_archive" ? { archived_at: now }
+        : action === "msg_unarchive" ? { archived_at: null }
+        : { deleted_at: now, archived_at: null };
+      await db(`message_participants?conversation_id=eq.${id}&user_id=eq.${p.id}`,
+        { method: "PATCH", body: patch });
+      return res.status(200).json({ ok: true,
+        archived: action === "msg_archive",
+        deleted: action === "msg_delete" });
     }
     if (action === "msg_block" || action === "msg_unblock") {
       let targetId = UUID.test(req.body.user_id || "") ? req.body.user_id : null;
