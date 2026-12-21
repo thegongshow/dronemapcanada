@@ -4989,11 +4989,11 @@ function pilotPopupHTML(p,list,admin,area){
       <div><div class="provider-card-name${nameSizeClass(p.name)}">${esc(p.name)}</div>
       <div class="provider-card-loc">${esc(p.city)}, ${esc(provName(p.province))}</div></div>
     </div>
-    <div class="provider-card-badges">${p.verified?'<span class="provider-card-verified"><i></i>Verified pilot</span>':""}</div>
+    <div class="provider-card-badges">${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="provider-card-verified"><i></i>Verified pilot</span>':admin?'<span class="badge warn">Awaiting verification</span>':""}</div>
     <div class="provider-card-meta"><span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span></div>
     <div class="provider-card-actions">
-      <a class="pc-secondary" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
-      <a class="pc-primary" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>
+      ${admin&&!p.verified?'<a class="pc-primary" href="/platform?tab=pilots">Manage pilot</a>':`<a class="pc-secondary" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
+      <a class="pc-primary" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>`}
     </div></div>`;
 }
 function viewHirePilot(params){trackEvent("page_view","hire-pilot","","");
@@ -5458,13 +5458,27 @@ function viewPilotEditor(){
     .catch(err=>{body.innerHTML=`<div class="empty"><h3>Hire a Pilot is being installed</h3><p>${esc(err.message||"Pilot profiles open shortly.")}</p><a class="btn" href="/hire-a-pilot">Browse pilots</a></div>`;applyLanguage();});
 }
 function pilotAdminHTML(){
-  return `<div id="pilotAdminBody"><p class="fine">Loading pilot profiles…</p></div>`;
+  return `<div class="hero-map" style="margin:6px 0 18px">
+      <div class="hero-map-head"><div><h2>Drone pilots across Canada</h2>
+      <p class="count-line" id="adminPilotCount">Loading pilots…</p></div></div>
+      <div class="map-shell"><div id="map" role="application" aria-label="Map of drone pilots across Canada"></div>
+      <button type="button" class="find-me" id="findMe" title="Find my location" aria-label="Find my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button></div>
+    </div>
+    <div id="pilotAdminBody"><p class="fine">Loading pilot profiles…</p></div>`;
 }
 function wirePilotAdmin(){
   const host=$("#pilotAdminBody");if(!host||!SB_LIVE)return;
   sbApi("/api/claim-provider",{action:"pilot_admin_list"}).then(r=>{
     if(r.installing){host.innerHTML=`<div class="auth-note">Hire a Pilot tables aren't installed yet — run <b>2026-12-20-hire-a-pilot.sql</b> in Supabase (expect 6 rows, ok=true), then refresh.</div>`;applyLanguage();return;}
     const pilots=r.pilots||[],inquiries=r.inquiries||[];
+    const pilotCount=$("#adminPilotCount");
+    if(pilotCount){const pinN=pilots.reduce((n,p)=>n+pilotAreas(p).length,0);
+      pilotCount.textContent=pilots.length+" pilot"+(pilots.length===1?"":"s")+" · "+pinN+" pin"+(pinN===1?"":"s")+" on the map";}
+    initMap(pilots.map(p=>({providerId:p.id,
+      title:((p.services||[]).find(s=>s.active)||{}).title||"Pilot"})),
+      null,{admin:true,lookup:id=>pilots.find(x=>x.id===id),
+        areas:p=>pilotAreas(p),popupHTML:pilotPopupHTML});
+    wireFindMe();
     host.innerHTML=`<p class="sub">${r.scope==="all"?"All pilot profiles across Canada. Verify a pilot to list them in the directory; suspend to hide them.":"Pilot profiles in your province. Verification and suspension are done by the platform admin."}</p>
     ${pilots.length?pilots.map(p=>`<div class="svc-row prov-row">${avatarHTML({...p,avatarUrl:p.photoUrl},"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
       <span class="grow"><b>${esc(p.name)}</b> ${p.suspended?'<span class="badge bad">Suspended</span>':p.trustedReviewer?'<span class="badge good">Verified reviewer — pilot profile live</span>':p.verified?'<span class="badge good">Verified pilot</span>':'<span class="badge warn">Awaiting verification</span>'}
@@ -5945,7 +5959,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ci"});
+      customAttribution:"Build 2026-12-20cj"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8138,7 +8152,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20ci"});
+      customAttribution:"Build 2026-12-20cj"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -9063,7 +9077,7 @@ function sbRefreshAdminMapCatalog(){
 }
 function viewPlatform(params){
   let tab=params.get("tab")||"map";
-  if(!["map","onboarding","providers","messages","invite","invites","accounts","transactions","records","payouts","reviews","activity","analytics","provinces","schools"].includes(tab))tab="map";
+  if(!["map","onboarding","providers","pilots","messages","invite","invites","accounts","transactions","records","payouts","reviews","activity","analytics","provinces","schools"].includes(tab))tab="map";
   if(tab==="provinces"||tab==="providers"||tab==="payouts"||tab==="map"){sbLoadProvinceAdmins();sbLoadAdminStripe();}
   sbLoadProviderOnboarding();
   if(tab==="schools"||tab==="providers"){sbLoadSchools();sbLoadProvinceAdmins();}

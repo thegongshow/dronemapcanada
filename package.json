@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/pre-advertising.test.mjs && node tests/pilot-save.test.mjs && node tests/pilot-contact.test.mjs && node tests/pilot-service-photo.test.mjs"
+    "test": "node tests/pre-advertising.test.mjs && node tests/pilot-save.test.mjs && node tests/pilot-contact.test.mjs && node tests/pilot-service-photo.test.mjs && node tests/admin-pilot-map.test.mjs"
   }
 }
