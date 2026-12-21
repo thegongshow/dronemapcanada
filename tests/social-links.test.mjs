@@ -31,7 +31,15 @@ check("no invented social accounts", () => {
     assert.equal(html.includes(bad), false, bad);
   }
 });
-check("build marker ct in both map attributions", () => {
-  assert.equal((html.match(/Build 2026-12-20ct/g) || []).length, 2);
+check("language switch in header only, never footer", () => {
+  for (const f of ["index.html", "privacy.html", "terms.html"]) {
+    const s = read(f);
+    assert.equal((s.match(/id="langToggle"/g) || []).length, 1, f);
+    const foot = s.slice(s.indexOf("<footer>"), s.indexOf("</footer>"));
+    assert.equal(foot.includes("langToggle"), false, f);
+  }
+});
+check("build marker cu in both map attributions", () => {
+  assert.equal((html.match(/Build 2026-12-20cu/g) || []).length, 2);
 });
 console.log(`social-links: ${passed} checks passed`);
