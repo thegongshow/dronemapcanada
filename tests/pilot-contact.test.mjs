@@ -124,6 +124,11 @@ check("direct contact UI everywhere, symmetrical and bilingual", () => {
   assert.match(html, /Messages &amp; quote requests/);
   assert.match(html, /Reply directly by email or phone/);
   assert.match(html, /Contacter le pilote/);
-  assert.match(html, /Build 2026-12-20ck/);
+  assert.match(html, /Manage my profile/);
+  assert.match(html, /Gérer mon profil/);
+  assert.match(html, /data-pilot-manage-slot/);
+  assert.match(html, /isMyPilot\(p\)/);
+  assert.doesNotMatch(html, /Reviews for pilot work are coming later/);
+  assert.match(html, /Build 2026-12-20cl/);
 });
 console.log(`${passed} pilot contact checks passed`);

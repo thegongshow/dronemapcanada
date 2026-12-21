@@ -143,6 +143,7 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .pilot-card-actions .pilot-contact-btn{background:var(--teal);color:#f6f9f7}
 .pilot-card-actions .pilot-contact-btn:hover{background:var(--teal2,#0b6e8c)}
 .pilot-card-actions .pilot-profile-btn{background:transparent;color:var(--teal-text);border:1.5px solid var(--teal)}
+.pilot-card-actions .pilot-manage-btn{background:var(--accent,#c9a227);color:#101820;border:1.5px solid var(--accent,#c9a227)}
 .pilot-profile-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
 .pilot-profile-actions .btn{flex:1 1 220px;text-align:center}
 .provider-card-actions .pc-primary{background:var(--teal);color:#f6f9f7}
@@ -2834,12 +2835,13 @@ function wireInvitesTracking(){
 function referPanelHTML(){
   return `<div class="panel"><h3 style="margin-bottom:6px">Hire a Pilot</h3>
     <p class="body">Offer drone work services too — real estate, thermal, mapping, inspections. Your free pilot profile is separate from your reviewer profile; you can hold both.</p>
-    <div class="row-actions"><a class="btn" href="/hire-a-pilot/profile">Create Hire a Pilot profile</a><a class="btn btn-ghost" href="/hire-a-pilot">Browse pilots</a></div></div>`
+    <div class="row-actions"><a class="btn" href="/hire-a-pilot/profile" data-pilot-manage-slot>Create Hire a Pilot profile</a><a class="btn btn-ghost" href="/hire-a-pilot">Browse pilots</a></div></div>`
   + `<div class="panel" id="referPanel"><h3 style="margin-bottom:6px">Refer a friend</h3>
     <p class="fine" style="margin-bottom:12px">Know another flight reviewer or trainer? Send them your personal referral link, or email them an invite from Drone Map Canada — it will say you referred them, and the admins can see they joined through you. They create their account, set their own prices, and get paid after each completed session.</p>
     <div id="referBody"><p class="fine">Loading your referral link…</p></div></div>`;
 }
 async function wireReferPanel(){
+  hydratePilotManageButtons();
   const body=$("#referBody");if(!body)return;
   if(!SB_LIVE){body.innerHTML=`<p class="fine">Referrals are available on the live site once you are signed in.</p>`;return;}
   let data;
@@ -3733,7 +3735,7 @@ Object.assign(FR,{"Your contact details":"Vos coordonnées","Phone number":"Num�
 Object.assign(FR,{"Drone rental add-on": "Location de drone en option", "Offer your drone during training or a flight review": "Offrez votre drone pendant une formation ou une évaluation de vol", "Rentals are in person only, with you — the registered owner — present for the whole session. This is never a standalone or take-home rental.": "Les locations se font en personne seulement, avec vous — le propriétaire enregistré — présent pendant toute la séance. Ce n’est jamais une location autonome ni à emporter.", "Offer drone rental": "Offrir la location de drone", "Drone make and model": "Marque et modèle du drone", "e.g. DJI Mini 4 Pro": "p. ex. DJI Mini 4 Pro", "Rental price (CAD)": "Prix de location (CAD)", "Enter your rental price": "Entrez votre prix de location", "Flat per booking": "Forfait par réservation", "Notes / conditions for the pilot": "Notes / conditions pour le pilote", "e.g. Batteries and controller included. You are responsible for any damage.": "p. ex. Batteries et télécommande incluses. Vous êtes responsable de tout dommage.", "Save drone rental settings": "Enregistrer les réglages de location de drone", "Saved ✓ Drone rental settings saved.": "Enregistré ✓ Réglages de location de drone enregistrés.", "Drone rental settings couldn't be saved.": "Les réglages de location de drone n’ont pas pu être enregistrés.", "Drone rentals are being installed": "Les locations de drone sont en cours d’installation", "Loading drone rental settings…": "Chargement des réglages de location de drone…", "Enter the drone make and model pilots would rent.": "Entrez la marque et le modèle du drone que les pilotes loueraient.", "Enter your own drone rental price.": "Entrez votre propre prix de location de drone.", "Add drone rental": "Ajouter la location de drone", "In-person drone rental": "Location de drone en personne", "During this session only, in person with the registered owner present. Not a standalone or take-home rental.": "Pendant cette séance seulement, en personne avec le propriétaire enregistré présent. Pas de location autonome ni à emporter.", "I understand this drone is for use during this training or flight review only, in person with the registered owner present, and I am responsible for any damage to it.": "Je comprends que ce drone sert uniquement pendant cette formation ou évaluation de vol, en personne avec le propriétaire enregistré présent, et que je suis responsable de tout dommage.", "Please acknowledge the in-person drone rental terms, including responsibility for damage.": "Veuillez accepter les conditions de location de drone en personne, y compris la responsabilité en cas de dommage.", "Drone rental": "Location de drone", "per booking": "par réservation", "Drone rentals offered": "Locations de drone offertes", "In-person only with the registered owner present during training or a flight review — never standalone or take-home.": "En personne seulement avec le propriétaire enregistré présent pendant une formation ou une évaluation de vol — jamais autonome ni à emporter.", "No drone rentals offered yet": "Aucune location de drone offerte pour le moment", "Providers offer drone rental in My Dashboard → Services.": "Les fournisseurs offrent la location de drone dans Mon tableau de bord → Services.", "Loading drone rentals…": "Chargement des locations de drone…", "Meeting location:": "Lieu de rencontre :", "Drone rental:": "Location de drone :", "in person with the registered owner present": "en personne avec le propriétaire enregistré présent"});
 Object.assign(FR,{"Your pilot profile is saved and awaiting verification — it will not appear on the public map or directory until Drone Map Canada verifies it. No action is needed unless we contact you.": "Votre profil de pilote est enregistré et en attente de vérification — il n’apparaîtra pas sur la carte ni dans l’annuaire public tant que Drone Map Canada ne l’aura pas vérifié. Aucune action n’est requise, sauf si nous communiquons avec vous.", "New pilot profiles appear here after verification. If you just created a profile, it is awaiting verification and is not on the public map yet.": "Les nouveaux profils de pilote apparaissent ici après vérification. Si vous venez de créer un profil, il est en attente de vérification et n’est pas encore sur la carte publique."});
 Object.assign(FR,{"Pilot profile photo":"Photo de profil du pilote","This photo shows on your pilot cards, your public pilot profile and the Hire a Pilot map. A clear, square headshot works best — we crop and resize it for you. Upload only.":"Cette photo apparaît sur vos cartes de pilote, votre profil public et la carte Embaucher un pilote. Un portrait carré et clair fonctionne le mieux — nous la recadrons et la redimensionnons pour vous. Téléversement seulement.","Choose photo":"Choisir une photo","Change photo":"Changer la photo","Remove photo":"Retirer la photo","Photo ready — click Save pilot profile to keep it.":"Photo prête — cliquez sur Enregistrer le profil de pilote pour la conserver.","Photo ready — click Create pilot profile to keep it.":"Photo prête — cliquez sur Créer le profil de pilote pour la conserver.","Photo will be removed when you save.":"La photo sera retirée lorsque vous enregistrerez.","Please choose a JPG, PNG or WebP photo.":"Veuillez choisir une photo JPG, PNG ou WebP.","That photo is too large — please choose one under 10 MB.":"Cette photo est trop grande — veuillez en choisir une de moins de 10 Mo.","That photo couldn't be read. Please try another.":"Cette photo n’a pas pu être lue. Veuillez en essayer une autre.","Enter your display name.":"Entrez votre nom d’affichage.","Enter your home city.":"Entrez votre ville de résidence.","Add at least one service with a title.":"Ajoutez au moins un service avec un titre.","Enter a price for flat-rate or hourly services, or choose Request quote.":"Entrez un prix pour les services à forfait ou à l’heure, ou choisissez Demander un devis.","Save pilot profile":"Enregistrer le profil de pilote","Create pilot profile":"Créer le profil de pilote"});
-Object.assign(FR,{"Contact pilot":"Contacter le pilote","View profile":"Voir le profil","Contact":"Contacter","Message pilot directly":"Écrire directement au pilote","Send message":"Envoyer le message","Sending…":"Envoi…","Message details":"Détails du message","Phone (optional)":"Téléphone (facultatif)","Service needed":"Service demandé","Job location":"Lieu du travail","Preferred date":"Date préférée","Budget (optional)":"Budget (facultatif)","City, province":"Ville, province","e.g. $500":"p. ex. 500 $","What do you need flown, where, and by when? Add any details that help the pilot reply with a quote.":"Que faut-il photographier ou inspecter, où et pour quand? Ajoutez tout détail qui aidera le pilote à répondre avec un devis.","Accept direct messages":"Accepter les messages directs","Customers can contact you directly from your card, map pin and profile. Turn off any time.":"Les clients peuvent vous contacter directement depuis votre carte, votre épingle et votre profil. Désactivez en tout temps.","Messages & quote requests":"Messages et demandes de devis","Reply directly by email or phone, then mark the message contacted or close it.":"Répondez directement par courriel ou par téléphone, puis marquez le message comme contacté ou fermez-le.","No messages yet":"Aucun message pour le moment","Direct customer messages will appear here and arrive by email. Reply to the email to answer the customer directly.":"Les messages directs des clients apparaîtront ici et arriveront par courriel. Répondez au courriel pour répondre directement au client.","Recent direct messages":"Messages directs récents","No direct messages yet.":"Aucun message direct pour le moment.","Message sent ✓":"Message envoyé ✓","will reply by email.":"répondra par courriel.","Your message couldn't be sent.":"Votre message n’a pas pu être envoyé.","Couldn't send — please try again.":"Envoi impossible — veuillez réessayer.","Please complete the verification check and try again.":"Veuillez terminer la vérification et réessayer.","Contact the pilot directly":"Contactez directement le pilote","Send a message with the job details — service, location, date, budget, and what you need. Your contact details go only to that pilot and the platform admin, never public.":"Envoyez un message avec les détails du travail — service, lieu, date, budget et vos besoins. Vos coordonnées ne sont transmises qu’à ce pilote et à l’administrateur de la plateforme, jamais publiquement.","View services":"Voir les services"});
+Object.assign(FR,{"Contact pilot":"Contacter le pilote","Manage my profile":"Gérer mon profil","View profile":"Voir le profil","Contact":"Contacter","Message pilot directly":"Écrire directement au pilote","Send message":"Envoyer le message","Sending…":"Envoi…","Message details":"Détails du message","Phone (optional)":"Téléphone (facultatif)","Service needed":"Service demandé","Job location":"Lieu du travail","Preferred date":"Date préférée","Budget (optional)":"Budget (facultatif)","City, province":"Ville, province","e.g. $500":"p. ex. 500 $","What do you need flown, where, and by when? Add any details that help the pilot reply with a quote.":"Que faut-il photographier ou inspecter, où et pour quand? Ajoutez tout détail qui aidera le pilote à répondre avec un devis.","Accept direct messages":"Accepter les messages directs","Customers can contact you directly from your card, map pin and profile. Turn off any time.":"Les clients peuvent vous contacter directement depuis votre carte, votre épingle et votre profil. Désactivez en tout temps.","Messages & quote requests":"Messages et demandes de devis","Reply directly by email or phone, then mark the message contacted or close it.":"Répondez directement par courriel ou par téléphone, puis marquez le message comme contacté ou fermez-le.","No messages yet":"Aucun message pour le moment","Direct customer messages will appear here and arrive by email. Reply to the email to answer the customer directly.":"Les messages directs des clients apparaîtront ici et arriveront par courriel. Répondez au courriel pour répondre directement au client.","Recent direct messages":"Messages directs récents","No direct messages yet.":"Aucun message direct pour le moment.","Message sent ✓":"Message envoyé ✓","will reply by email.":"répondra par courriel.","Your message couldn't be sent.":"Votre message n’a pas pu être envoyé.","Couldn't send — please try again.":"Envoi impossible — veuillez réessayer.","Please complete the verification check and try again.":"Veuillez terminer la vérification et réessayer.","Contact the pilot directly":"Contactez directement le pilote","Send a message with the job details — service, location, date, budget, and what you need. Your contact details go only to that pilot and the platform admin, never public.":"Envoyez un message avec les détails du travail — service, lieu, date, budget et vos besoins. Vos coordonnées ne sont transmises qu’à ce pilote et à l’administrateur de la plateforme, jamais publiquement.","View services":"Voir les services"});
 Object.assign(FR,{"pilots": "pilotes", "pins": "épingles", "Verified reviewer — pilot profile live": "Évaluateur vérifié — profil de pilote en ligne"});
 Object.assign(FR,{
 "Hire a Pilot":"Embaucher un pilote","Hire a pilot for ":"Embauchez un pilote pour ",
@@ -4951,6 +4953,17 @@ const pilotPriceLabel=s=>s.priceUnit==="quote"||s.priceCents==null
    provides the service. No home pin, no extra service-area pins. */
 const pilotAreas=p=>providerAreas({...p,serviceAreas:[]});
 const pilotAlsoServes=p=>"";
+const isMyPilot=p=>!!p&&(p.isMine||(MY_PILOT&&(MY_PILOT.id===p.id||MY_PILOT.slug===p.slug)));
+const pilotManageBtnHTML=cls=>`<a class="${cls||"btn"}" href="/hire-a-pilot/profile">Manage my profile</a>`;
+async function hydratePilotManageButtons(){
+  const slots=document.querySelectorAll("[data-pilot-manage-slot]");
+  if(!slots.length||!currentUser()||!SB_LIVE)return;
+  try{
+    if(MY_PILOT===undefined){const r=await sbApi("/api/claim-provider",{action:"pilot_mine"});MY_PILOT=r.pilot||null;}
+    if(MY_PILOT)slots.forEach(a=>{a.textContent="Manage my profile";});
+    applyLanguage();
+  }catch(e){}
+}
 async function loadPilots(slug){
   try{
     const r=await sbApi("/api/claim-provider",
@@ -4977,7 +4990,7 @@ function pilotCardHTML(p){
       <div class="provider-list-summary"><span class="from">${cheapest?`From <b>${esc(pilotPriceLabel(cheapest))}</b>`:"<b>Request quote</b>"}</span><span>${services.length} service${services.length===1?"":"s"}</span></div>
       <div class="card-foot"><div class="pilot-card-actions">
         <a class="pilot-profile-btn" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
-        <a class="pilot-contact-btn" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>
+        ${isMyPilot(p)?pilotManageBtnHTML("pilot-manage-btn"):`<a class="pilot-contact-btn" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>`}
       </div></div>
     </div></article>`;
 }
@@ -4992,7 +5005,7 @@ function pilotPopupHTML(p,list,admin,area){
     <div class="provider-card-meta"><span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span></div>
     <div class="provider-card-actions">
       ${admin&&!p.verified?'<a class="pc-primary" href="/platform?tab=pilots">Manage pilot</a>':`<a class="pc-secondary" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
-      <a class="pc-primary" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>`}
+      ${isMyPilot(p)?pilotManageBtnHTML("pc-primary"):`<a class="pc-primary" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>`}`}
     </div></div>`;
 }
 function viewHirePilot(params){trackEvent("page_view","hire-pilot","","");
@@ -5100,7 +5113,8 @@ function viewPilotProfile(slug){
         ${(p.languages||[]).length?`<div><b style="font-size:22px">${esc(p.languages.join(" / "))}</b><br><span class="meta">Languages</span></div>`:""}
       </div>
       <div class="pilot-profile-actions">
-        <a class="btn" href="#contact" data-pilot-contact>Contact pilot</a>
+        ${isMyPilot(p)?pilotManageBtnHTML("btn"):""}
+        <a class="btn${isMyPilot(p)?" btn-ghost":""}" href="#contact" data-pilot-contact>Contact pilot</a>
         <a class="btn btn-ghost" href="#services">View services</a>
       </div>
       ${p.bio?`<h2>About</h2><p class="body">${esc(p.bio)}</p>`:""}
@@ -5957,7 +5971,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ck"});
+      customAttribution:"Build 2026-12-20cl"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7302,7 +7316,7 @@ function viewAccount(){
     <div class="panel">
       <h3>Hire a Pilot</h3>
       <p class="body">Offer drone work services — real estate photography, thermal operations, mapping, inspections and more. Creating a pilot profile is free, and it is separate from a flight-reviewer profile; you can hold both.</p>
-      <div class="row-actions"><a class="btn" href="/hire-a-pilot/profile">Create Hire a Pilot profile</a><a class="btn btn-ghost" href="/hire-a-pilot">Browse pilots</a></div>
+      <div class="row-actions"><a class="btn" href="/hire-a-pilot/profile" data-pilot-manage-slot>Create Hire a Pilot profile</a><a class="btn btn-ghost" href="/hire-a-pilot">Browse pilots</a></div>
       <p class="fine">Already have a pilot profile? The button above opens it for editing, with your quote requests.</p>
     </div>
     <div class="panel">
@@ -7321,6 +7335,7 @@ function viewAccount(){
       <div class="row-actions"><button class="btn btn-danger" id="deleteAccountBtn">Delete my account</button></div>
     </div>
   </div>`;
+  hydratePilotManageButtons();
   if(SB_LIVE){sbApi("/api/claim-provider",{action:"msg_settings_get"}).then(r=>{const c=$("#acceptProviderMsgs");if(c&&!_dmcDirty.has("account")){c.checked=!!r.accept_provider_messages;window._dmcResetSaveBaseline("account");}}).catch(()=>{});
     const c=$("#acceptProviderMsgs"),saveBtn=$("#acceptMsgsSave");
     if(saveBtn)saveBtn.addEventListener("click",async()=>{try{await sbApi("/api/claim-provider",{action:"msg_settings_set",accept:c.checked});markSaved("account");toast(c.checked?"Saved ✓ You will accept messages from other providers.":"Saved ✓ Provider messages off.");}catch(err){markSaveError("account",err.message||"Couldn't save — please try again.");toast(err.message||"Couldn't save message settings.");}});}
@@ -8150,7 +8165,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20ck"});
+      customAttribution:"Build 2026-12-20cl"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

@@ -214,7 +214,7 @@ function withReviewerPins(p, matches) {
     lng: p.lng ?? (sameCity ? prov.lng ?? null : null) };
 }
 
-export async function pilotPublic(req, res) {
+export async function pilotPublic(req, res, user) {
   try {
     const slug = clean(req.body?.slug, 100);
     const rows = slug
@@ -229,7 +229,8 @@ export async function pilotPublic(req, res) {
       .map((p) => ({ ...withReviewerPins(p, trusted), verified: true,
         trusted_reviewer: !p.verified && !!trustedFor(p, trusted) }));
     const pilots = await loadPilots(visible);
-    pilots.forEach((p, i) => { p.trustedReviewer = !!visible[i].trusted_reviewer; });
+    pilots.forEach((p, i) => { p.trustedReviewer = !!visible[i].trusted_reviewer;
+      p.isMine = !!user?.id && visible[i].user_id === user.id; });
     return res.status(200).json({ pilots });
   } catch (e) {
     if (isMissingTable(e))
@@ -269,6 +270,7 @@ async function pilotMine(req, res, user) {
     const [pilot] = await loadPilots(
       [{ ...withReviewerPins(row, trusted), verified: effective }]);
     pilot.trustedReviewer = effective && !row.verified;
+    pilot.isMine = true;
     const inquiries = await db(
       `pilot_inquiries?pilot_id=eq.${row.id}&select=*&order=created_at.desc&limit=100`);
     return res.status(200).json({ pilot, inquiries: inquiries || [] });
@@ -699,7 +701,7 @@ async function pilotAdminModerate(req, res, user) {
 
 export async function handlePilots(req, res, user) {
   const action = String(req.body?.action || "");
-  if (action === "pilot_public") return pilotPublic(req, res);
+  if (action === "pilot_public") return pilotPublic(req, res, user);
   if (action === "pilot_inquiry") return pilotInquiry(req, res, user);
   if (!user?.email)
     return res.status(401).json({ error: "sign_in_required" });
