@@ -5549,7 +5549,7 @@ function wirePilotAdmin(){
       return `<div class="panel" style="margin-bottom:10px"><b>${esc(q.service_title||"General inquiry")}</b> ${statusBadge(q.status)}
       <p class="meta">To ${esc(p?p.name:"pilot")} · From ${esc(q.requester_name)} (${esc(q.requester_email)})${q.location?" · "+esc(q.location):""}</p>
       <p class="body">${esc(q.message)}</p>
-      <div class="row-actions">${inquiryViewBtns(q)}</div></div>`;}).join("")}
+      <div class="row-actions">${inquiryViewBtns(q)}</div></div>`;}).join("")
      :`<p class="fine">No direct messages yet.</p>`}
     ${inquiries.some(q=>q.archived)?`<h3 style="margin-top:24px">Archived messages</h3>${inquiries.filter(q=>q.archived).slice(0,30).map(q=>{const p=pilots.find(x=>x.id===q.pilot_id);
       return `<div class="panel" style="margin-bottom:10px"><b>${esc(q.service_title||"General inquiry")}</b> ${statusBadge(q.status)}
