@@ -15,6 +15,21 @@ export const PILOT_CATEGORIES = [
   "environmental", "other",
 ];
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
+// Hire a Pilot is for drone work only. Flight reviews, exams and
+// training belong to the separate flight-reviewer network, so those
+// categories/titles are never listed here (existing rows are hidden
+// on read and deactivated by the service-photo migration).
+const FORBIDDEN_PILOT_SERVICE =
+  /(flight[ -]?review|reviewer rating|roc[ -]?a|pilot (?:training|exam|certification)|flight training|drone training|training (?:course|program|programme)|prep(?:aration)? training|advanced (?:prep|flight)|level ?1 (?:complex )?(?:prep|flight)|examen en vol|formation (?:de|des|au|en)|cours de formation)/i;
+export const isForbiddenPilotService = (s) =>
+  FORBIDDEN_PILOT_SERVICE.test(
+    `${s?.category_key || s?.categoryKey || ""} ${s?.title || ""}`);
+const SERVICE_PHOTO_MARKER = /\n?\[\[dmc-service-photo:([^\]]+)\]\]/;
+const servicePhotoUrl = (s) =>
+  s?.photo_url || s?.photoUrl ||
+  (String(s?.description || "").match(SERVICE_PHOTO_MARKER)?.[1] || "");
+const cleanServiceDescription = (s) =>
+  String(s?.description || "").replace(SERVICE_PHOTO_MARKER, "").trim();
 const clean = (v, n) => String(v ?? "").trim().slice(0, n);
 const isMissingTable = (e) =>
   /relation .* does not exist|42P01|PGRST205|Could not find the table/i
@@ -87,12 +102,16 @@ function publicPilot(p, services) {
     aircraft: p.aircraft || "",
     languages: Array.isArray(p.languages) ? p.languages : ["English"],
     availabilityNote: p.availability_note || "",
-    serviceAreas: Array.isArray(p.service_areas) ? p.service_areas : [],
+    // One pin only: the city where the pilot provides the service.
+    // No home pin and no extra service-area pins on Hire a Pilot.
+    serviceAreas: [],
     verified: !!p.verified, suspended: !!p.suspended,
     acceptInquiries: p.accept_inquiries !== false,
-    services: (services || []).map((s) => ({
+    services: (services || []).filter((s) => !isForbiddenPilotService(s))
+      .map((s) => ({
       id: s.id, categoryKey: s.category_key, title: s.title,
-      description: s.description || "",
+      description: cleanServiceDescription(s),
+      photoUrl: servicePhotoUrl(s),
       priceCents: s.price_cents, priceUnit: s.price_unit,
       active: s.is_active !== false, sortOrder: s.sort_order || 0,
     })),
@@ -183,25 +202,16 @@ const trustedFor = (p, matches) =>
   !!p && (matches.get(p.id) || matches.get(p.user_id));
 const effectivelyVerified = (p, matches) =>
   !!p && !p.suspended && (!!p.verified || !!trustedFor(p, matches));
-// A trusted reviewer's pilot pin must render even when the pilot
-// editor saved no coordinates/areas: fall back to the reviewer
-// profile's home coords and union its service-area pins.
+// A trusted reviewer's coordinates may fill a missing pilot pin
+// only when they are for the same service city/province. Reviewer
+// home/service-area pins never carry into Hire a Pilot.
 function withReviewerPins(p, matches) {
   const prov = trustedFor(p, matches);
-  if (!prov) return p;
-  const areas = [];
-  const seen = new Set();
-  for (const a of [...(Array.isArray(p.service_areas) ? p.service_areas : []),
-                   ...(Array.isArray(prov.service_areas)
-                     ? prov.service_areas : [])]) {
-    const key = `${normName(a?.city)}|${a?.province || ""}`;
-    if (!a?.city || seen.has(key)) continue;
-    seen.add(key); areas.push(a);
-  }
-  return { ...p,
-    lat: p.lat ?? prov.lat ?? null,
-    lng: p.lng ?? prov.lng ?? null,
-    service_areas: areas.slice(0, 30) };
+  const sameCity = prov && normName(prov.city) === normName(p.city) &&
+    prov.province === p.province;
+  return { ...p, service_areas: [],
+    lat: p.lat ?? (sameCity ? prov.lat ?? null : null),
+    lng: p.lng ?? (sameCity ? prov.lng ?? null : null) };
 }
 
 export async function pilotPublic(req, res) {
@@ -289,8 +299,13 @@ async function pilotSave(req, res, user) {
       price_unit: ["flat", "hour", "quote"].includes(s.price_unit)
         ? s.price_unit : "quote",
       is_active: s.active !== false, sort_order: i,
+      _id: clean(s.id, 40), _photo_data_url: s.photo_data_url || "",
+      _photo_remove: !!s.photo_remove,
     }))
     .filter((s) => s.title);
+  if (services.some(isForbiddenPilotService))
+    return res.status(400).json({ error: "reviewer_service_not_allowed",
+      message: "Flight reviews and training are listed in the flight-reviewer network, not Hire a Pilot. Remove that service and list drone work only." });
   if (!services.length)
     return res.status(400).json({ error: "service_required",
       message: "Add at least one service you offer." });
@@ -300,14 +315,21 @@ async function pilotSave(req, res, user) {
   const photo = parsePilotPhoto(b.photo_data_url);
   if (photo?.error)
     return res.status(400).json({ error: "invalid_photo", message: photo.error });
-  const areas = (Array.isArray(b.service_areas) ? b.service_areas : [])
-    .slice(0, 12).map((a) => ({
-      city: clean(a.city, 80),
-      province: clean(a.province, 2).toUpperCase(),
-    })).filter((a) => a.city && PROVINCES.includes(a.province));
+  const servicePhotos = services.map((s) => parsePilotPhoto(s._photo_data_url));
+  const badServicePhoto = servicePhotos.find((x) => x?.error);
+  if (badServicePhoto)
+    return res.status(400).json({ error: "invalid_service_photo",
+      message: badServicePhoto.error });
+  // Extra service-area pins are retired: ignore any submitted areas.
+  const areas = [];
   let stage = "load_existing";
   try {
     const existing = await myPilotRow(user.id);
+    const priorServices = existing ? await db(
+      `pilot_services?pilot_id=eq.${existing.id}&select=*`).catch(() => []) : [];
+    const priorById = new Map((priorServices || []).map((x) => [x.id, x]));
+    const priorByTitle = new Map((priorServices || []).map((x) =>
+      [`${x.category_key}|${normName(x.title)}`, x]));
     let slug = existing?.slug;
     if (!slug) {
       const base = slugify(name) + "-" + slugify(city);
@@ -339,6 +361,36 @@ async function pilotSave(req, res, user) {
       }
       uploadedPhotoUrl =
         `${env("SUPABASE_URL")}/storage/v1/object/public/${PILOT_PHOTO_BUCKET}/${path}`;
+    }
+    const uploadedServicePhotoUrls = [];
+    try {
+      for (let i = 0; i < services.length; i++) {
+        const prior = priorById.get(services[i]._id) ||
+          priorByTitle.get(`${services[i].category_key}|${normName(services[i].title)}`);
+        let url = services[i]._photo_remove ? null : servicePhotoUrl(prior) || null;
+        if (servicePhotos[i]) {
+          stage = "upload_service_photo";
+          await ensurePilotPhotoBucket();
+          const path = `${user.id}/service-${Date.now()}-${i}.${servicePhotos[i].ext}`;
+          const up = await fetch(
+            `${env("SUPABASE_URL")}/storage/v1/object/${PILOT_PHOTO_BUCKET}/${path}`,
+            { method: "POST", headers: pilotStorageHeaders({
+                "Content-Type": servicePhotos[i].mime, "x-upsert": "true",
+                "cache-control": "31536000" }), body: servicePhotos[i].bytes });
+          if (!up.ok) {
+            const text = await up.text().catch(() => "");
+            throw new Error(`service photo upload: ${up.status} ${text.slice(0, 200)}`);
+          }
+          url = `${env("SUPABASE_URL")}/storage/v1/object/public/${PILOT_PHOTO_BUCKET}/${path}`;
+          uploadedServicePhotoUrls.push(url);
+        }
+        services[i].photo_url = url;
+      }
+    } catch (e) {
+      for (const url of uploadedServicePhotoUrls)
+        await deletePilotPhoto(url, user.id);
+      if (uploadedPhotoUrl) await deletePilotPhoto(uploadedPhotoUrl, user.id);
+      throw e;
     }
     const lat = Number.isFinite(+b.lat) && b.lat !== "" ? +b.lat : null;
     const lng = Number.isFinite(+b.lng) && b.lng !== "" ? +b.lng : null;
@@ -383,16 +435,33 @@ async function pilotSave(req, res, user) {
       if (!row?.id) throw new Error("pilot profile write returned no row");
     } catch (e) {
       if (uploadedPhotoUrl) await deletePilotPhoto(uploadedPhotoUrl, user.id);
+      for (const url of uploadedServicePhotoUrls)
+        await deletePilotPhoto(url, user.id);
       throw e;
     }
     // Replace services insert-first: if the insert fails the old
     // services stay intact instead of being deleted first.
-    stage = "load_services";
-    const oldServices = await db(
-      `pilot_services?pilot_id=eq.${row.id}&select=id`).catch(() => []);
+    const oldServices = priorServices;
     stage = "insert_services";
-    await db("pilot_services", { method: "POST",
-      body: services.map((s) => ({ ...s, pilot_id: row.id })) });
+    const serviceRows = services.map(({ _id, _photo_data_url, _photo_remove, ...s }) =>
+      ({ ...s, pilot_id: row.id }));
+    try {
+      await db("pilot_services", { method: "POST", body: serviceRows });
+    } catch (e) {
+      // Until the photo_url migration runs, persist the uploaded
+      // photo in a stripped-on-read description marker so saving a
+      // service photo still works end to end.
+      if (!/photo_url|PGRST204|column/i.test(e?.message || "")) {
+        for (const url of uploadedServicePhotoUrls)
+          await deletePilotPhoto(url, user.id);
+        throw e;
+      }
+      await db("pilot_services", { method: "POST", body: serviceRows.map(
+        ({ photo_url, ...s }) => ({ ...s,
+          description: [s.description,
+            photo_url ? `[[dmc-service-photo:${photo_url}]]` : ""]
+            .filter(Boolean).join("\n") || null })) });
+    }
     const oldIds = (oldServices || []).map((x) => x.id).filter(Boolean);
     let cleanupWarning = null;
     if (oldIds.length) {
@@ -429,6 +498,13 @@ async function pilotSave(req, res, user) {
     if ((uploadedPhotoUrl || b.photo_remove) && existing?.photo_url &&
         existing.photo_url !== uploadedPhotoUrl)
       await deletePilotPhoto(existing.photo_url, user.id);
+    const retainedServicePhotos = new Set(
+      services.map((x) => x.photo_url).filter(Boolean));
+    for (const old of priorServices || []) {
+      const url = servicePhotoUrl(old);
+      if (url && !retainedServicePhotos.has(url))
+        await deletePilotPhoto(url, user.id);
+    }
     return res.status(200).json({ ok: true, pilot,
       ...(cleanupWarning ? { warning: cleanupWarning } : {}),
       account_type: me?.role === "candidate" ? "pilot" : me?.role });
@@ -479,8 +555,8 @@ async function pilotInquiry(req, res, user) {
         requester_name: name, requester_email: email,
         requester_phone: clean(b.requester_phone, 40) || null,
         service_title: clean(b.service_title, 160) || null,
-        category_key: PILOT_CATEGORIES.includes(b.category_key)
-          ? b.category_key : null,
+        category_key: PILOT_CATEGORIES.includes(b.category_key) &&
+          !isForbiddenPilotService(b) ? b.category_key : null,
         location: clean(b.location, 160) || null,
         preferred_date: /^\d{4}-\d{2}-\d{2}$/.test(b.preferred_date || "")
           ? b.preferred_date : null,
@@ -562,9 +638,7 @@ async function pilotAdminList(req, res, user) {
       return res.status(403).json({ error: "admin_only" });
     const rows = await db("pilot_profiles?select=*&order=created_at.desc");
     const scoped = isAdmin ? rows : (rows || []).filter((p) =>
-      codes.includes(p.province) ||
-      (Array.isArray(p.service_areas) &&
-        p.service_areas.some((a) => codes.includes(a.province))));
+      codes.includes(p.province));
     const pilots = await loadPilots(scoped || []);
     const ids = (scoped || []).map((p) => p.id);
     let inquiries = [];

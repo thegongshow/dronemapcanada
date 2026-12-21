@@ -219,6 +219,11 @@ input[type=range]{width:100%;accent-color:var(--teal-text)}
 .card-avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .photo-panel{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
 .photo-panel .avatar{width:96px;height:96px;font-size:32px;border-radius:24px}
+.pilot-service-photo{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.pilot-service-photo img{width:132px;height:84px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.pilot-service-thumb{width:44px;height:32px;object-fit:cover;border-radius:8px;flex:0 0 auto}
+.pilot-service-name{display:flex;align-items:center;gap:9px;min-width:0}
+.svc-photo{width:132px;height:84px;object-fit:cover;border-radius:12px;flex:0 0 auto}
 .photo-panel h3{margin:0 0 6px}.photo-panel p{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 14px;max-width:460px}
 .photo-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .photo-choose{cursor:pointer}.photo-choose input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
@@ -3752,7 +3757,7 @@ Object.assign(FR,{
 "Create a pilot profile":"Créer un profil de pilote","For companies & homeowners":"Pour les entreprises et les propriétaires",
 "How hiring a pilot works":"Comment fonctionne l'embauche d'un pilote",
 "Find a pilot":"Trouvez un pilote","Agree the job":"Convenez du travail",
-"Search the map by province, city, and service. Verified pilots show their credentials, insurance, aircraft, and service areas.":"Cherchez sur la carte par province, ville et service. Les pilotes vérifiés affichent leurs titres, leur assurance, leurs aéronefs et leurs zones de service.",
+"Search the map by province, city, and service. Verified pilots show their credentials, insurance, aircraft, and service city.":"Cherchez sur la carte par province, ville et service. Les pilotes vérifiés affichent leurs titres, leur assurance, leurs aéronefs et leurs zones de service.",
 "Tell the pilot about the job — location, date, and what you need. Your contact details go only to that pilot and the platform admin, never public.":"Décrivez le travail au pilote — lieu, date et besoins. Vos coordonnées ne vont qu'à ce pilote et à l'administrateur, jamais en public.",
 "The pilot replies and you agree scope and price together. Online payment for pilot work is coming in a later phase.":"Le pilote répond et vous convenez ensemble de la portée et du prix. Le paiement en ligne pour les travaux de pilote viendra plus tard.",
 "Back to pilots":"Retour aux pilotes","Pilot not found":"Pilote introuvable","Browse pilots":"Parcourir les pilotes",
@@ -4261,7 +4266,7 @@ Object.assign(FR,{
 "Sends a fresh invite link from hello@dronemapcanada.ca (replies go to admin@dronemapcanada.ca), valid 30 days. The previous link stops working.":"Envoie un nouveau lien d’invitation depuis hello@dronemapcanada.ca (les réponses vont à admin@dronemapcanada.ca), valide 30 jours. L’ancien lien cessera de fonctionner.",
 "Yes, send email":"Oui, envoyer le courriel","Welcome — referred by":"Bienvenue — recommandé par",
 "Add provider & get invite link":"Ajouter le fournisseur et obtenir le lien d’invitation",
-"View this Canadian drone pilot's services, credentials and service areas, then request a quote.":"Voyez les services, titres et zones de service de ce pilote de drone canadien, puis demandez une soumission.",
+"View this Canadian drone pilot's services and credentials in their service city, then contact the pilot directly.":"Voyez les services, titres et zones de service de ce pilote de drone canadien, puis demandez une soumission.",
 "Experienced Canadian drone pilot offering":"Pilote de drone canadien expérimenté offrant",
 "Quote request sent ✓":"Demande de soumission envoyée ✓",
 "Your inquiry couldn't be sent.":"Votre demande n’a pas pu être envoyée.",
@@ -4391,7 +4396,7 @@ Object.assign(FR,{
 "Choose how you want to use Drone Map Canada: book flight training as a customer, become a flight reviewer, or offer drone work services as a pilot.":"Choisissez comment vous voulez utiliser Drone Map Canada : réserver une formation de vol comme client, devenir évaluateur de vol ou offrir des services de drone comme pilote.",
 "Reviewer not available this day":"Évaluateur non disponible ce jour-là",
 "Create your pilot account — then build your free pilot profile with your services and prices.":"Créez votre compte de pilote — puis construisez votre profil de pilote gratuit avec vos services et vos prix.",
-"You are joining as a pilot offering services. Your pilot profile is free — after creating your account you will add your services, service areas and prices.":"Vous vous joignez comme pilote offrant des services. Votre profil de pilote est gratuit — après la création de votre compte, vous ajouterez vos services, vos zones de service et vos prix.",
+"You are joining as a pilot offering services. Your pilot profile is free — after creating your account you will add your services, service city and prices.":"Vous vous joignez comme pilote offrant des services. Votre profil de pilote est gratuit — après la création de votre compte, vous ajouterez vos services, votre ville de service et vos prix.",
 "Customer account — for booking flight reviews and training. Reviewers and pilots offering services join separately.":"Compte client — pour réserver des évaluations de vol et de la formation. Les évaluateurs et les pilotes offrant des services se joignent séparément.",
 "Calendar file unavailable for this booking.":"Fichier de calendrier non disponible pour cette réservation.",
 "Exact meeting location is provided by the reviewer after booking.":"Le lieu de rencontre exact est fourni par l’évaluateur après la réservation.",
@@ -4884,7 +4889,7 @@ function viewHelp(){
       <div class="prep-grid">
         <div class="prep-card"><h3>Candidate checklist</h3><ul><li>Choose a verified reviewer and service</li><li>Pick date, start time and location</li><li>Check the tax-inclusive total</li><li>Book as guest or with an account</li><li>Add the calendar file and bring your documents</li></ul><details><summary>60-second video script</summary><p>Choose a reviewer on the map, pick a date and time, check the total including tax, book as a guest or with an account, then add the session to your calendar and bring the documents listed for your service.</p></details></div>
         <div class="prep-card"><h3>Provider checklist</h3><ul><li>Complete profile and certificate details</li><li>Add your own services and prices</li><li>Set availability, locations and pins</li><li>Link Stripe successfully</li><li>Submit completion details after the session</li></ul><details><summary>90-second video script</summary><p>Complete your profile, add only the services you offer at your prices, set availability and locations, link Stripe, then submit completion details so payout can be released.</p></details></div>
-        <div class="prep-card"><h3>Hire a Pilot checklist</h3><ul><li>Create a pilot profile and services</li><li>Add service areas and credentials</li><li>Agree scope, date and deliverables in writing</li><li>Request a quote before work begins</li><li>Online payment is not taken yet</li></ul><details><summary>60-second video script</summary><p>Create a pilot profile, add services and service areas, and respond to quote requests with scope, date and deliverables in writing. Online payment for pilot work is not taken yet.</p></details></div>
+        <div class="prep-card"><h3>Hire a Pilot checklist</h3><ul><li>Create a pilot profile and services</li><li>Add your service city and credentials</li><li>Agree scope, date and deliverables in writing</li><li>Request a quote before work begins</li><li>Online payment is not taken yet</li></ul><details><summary>60-second video script</summary><p>Create a pilot profile, add services and your service city, and respond to quote requests with scope, date and deliverables in writing. Online payment for pilot work is not taken yet.</p></details></div>
       </div></section>
       <p class="prep-note"><strong>Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada. Independent reviewers provide services in alignment with Transport Canada requirements and the Canadian Aviation Regulations.</strong> Requirements and fees can change — confirm the current steps on Transport Canada’s <a href="https://tc.canada.ca/en/aviation/drone-safety/learn-rules-you-fly-your-drone/drone-operation-categories-pilot-certificates/advanced-operations" target="_blank" rel="noopener">Advanced Operations</a>, <a href="https://tc.canada.ca/en/aviation/drone-safety/learn-rules-you-fly-your-drone/drone-operation-categories-pilot-certificates/level-1-complex-operations" target="_blank" rel="noopener">Level 1 Complex Operations</a>, and <a href="https://tc.canada.ca/en/aviation/drone-safety/complete-flight-review-drones" target="_blank" rel="noopener">flight review</a> pages before you book.</p>
     </section>
@@ -4943,8 +4948,10 @@ const pilotCatLabel=k=>(PILOT_CATEGORIES.find(c=>c[0]===k)||[])[1]||"Other Drone
 let PILOTS=[],PILOTS_LOADED=false,PILOTS_INSTALLING=false,MY_PILOT=undefined;
 const pilotPriceLabel=s=>s.priceUnit==="quote"||s.priceCents==null
   ?"Request quote":money(s.priceCents)+(s.priceUnit==="hour"?"/hr":"");
-const pilotAreas=p=>providerAreas({...p,serviceAreas:p.serviceAreas||[]});
-const pilotAlsoServes=p=>(p.serviceAreas||[]).map(a=>a.city+", "+a.province).join(" · ");
+/* Hire a Pilot has exactly one pin: the city where the pilot
+   provides the service. No home pin, no extra service-area pins. */
+const pilotAreas=p=>providerAreas({...p,serviceAreas:[]});
+const pilotAlsoServes=p=>"";
 async function loadPilots(slug){
   try{
     const r=await sbApi("/api/claim-provider",
@@ -4967,7 +4974,7 @@ function pilotCardHTML(p){
         ${p.businessName?`<div class="provider-list-areas"><b>${esc(p.businessName)}</b></div>`:""}
         ${pilotAlsoServes(p)?`<div class="provider-list-areas"><b>Also serves</b> ${esc(pilotAlsoServes(p))}</div>`:""}</div>
       </div>
-      <ul class="provider-list-services">${services.slice(0,4).map(s=>`<li><span>${esc(s.title)}</span><b>${esc(pilotPriceLabel(s))}</b></li>`).join("")}${services.length>4?`<li class="more-services"><span>+${services.length-4} more services</span></li>`:""}</ul>
+      <ul class="provider-list-services">${services.slice(0,4).map(s=>`<li><span class="pilot-service-name">${s.photoUrl?`<img class="pilot-service-thumb" src="${esc(s.photoUrl)}" alt="">`:""}<span>${esc(s.title)}</span></span><b>${esc(pilotPriceLabel(s))}</b></li>`).join("")}${services.length>4?`<li class="more-services"><span>+${services.length-4} more services</span></li>`:""}</ul>
       <div class="provider-list-summary"><span class="from">${cheapest?`From <b>${esc(pilotPriceLabel(cheapest))}</b>`:"<b>Request quote</b>"}</span><span>${services.length} service${services.length===1?"":"s"}</span></div>
       <div class="card-foot"><div class="pilot-card-actions">
         <a class="pilot-profile-btn" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
@@ -4980,7 +4987,7 @@ function pilotPopupHTML(p,list,admin,area){
   return `<div class="provider-card">
     <div class="provider-card-head">${avatarHTML({...p,avatarUrl:p.photoUrl},"provider-card-avatar")}
       <div><div class="provider-card-name${nameSizeClass(p.name)}">${esc(p.name)}</div>
-      <div class="provider-card-loc">${area&&!area.primary?esc(area.city)+", "+esc(provName(area.province))+" service area · based in ":""}${esc(p.city)}, ${esc(provName(p.province))}${pilotAlsoServes(p)?`<br>Also serves ${esc(pilotAlsoServes(p))}`:""}</div></div>
+      <div class="provider-card-loc">${esc(p.city)}, ${esc(provName(p.province))}</div></div>
     </div>
     <div class="provider-card-badges">${p.verified?'<span class="provider-card-verified"><i></i>Verified pilot</span>':""}</div>
     <div class="provider-card-meta"><span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span></div>
@@ -4998,9 +5005,8 @@ function viewHirePilot(params){trackEvent("page_view","hire-pilot","","");
     "/hire-a-pilot");
   const renderList=()=>{
     const list=PILOTS.filter(p=>{
-      const areas=pilotAreas(p);
-      return (!province||p.province===province||areas.some(a=>a.province===province))
-        &&(!city||p.city.toLowerCase().includes(city)||areas.some(a=>a.city.toLowerCase().includes(city)))
+      return (!province||p.province===province)
+        &&(!city||p.city.toLowerCase().includes(city))
         &&(!category||(p.services||[]).some(s=>s.active&&s.categoryKey===category));});
     const host=$("#pilotResults");if(!host)return;
     host.innerHTML=list.length?`<div class="grid">${list.map(pilotCardHTML).join("")}</div>`
@@ -5044,7 +5050,7 @@ function viewHirePilot(params){trackEvent("page_view","hire-pilot","","");
       <p class="eyebrow">For companies &amp; homeowners</p>
       <h2>How hiring a pilot works</h2>
       <div class="prep-grid">
-        <div class="prep-card"><span class="age">Step 1</span><h3>Find a pilot</h3><p>Search the map by province, city, and service. Verified pilots show their credentials, insurance, aircraft, and service areas.</p></div>
+        <div class="prep-card"><span class="age">Step 1</span><h3>Find a pilot</h3><p>Search the map by province, city, and service. Verified pilots show their credentials, insurance, aircraft, and service city.</p></div>
         <div class="prep-card"><span class="age">Step 2</span><h3>Contact the pilot directly</h3><p>Send a message with the job details — service, location, date, budget, and what you need. Your contact details go only to that pilot and the platform admin, never public.</p></div>
         <div class="prep-card"><span class="age">Step 3</span><h3>Agree the job</h3><p>The pilot replies and you agree scope and price together. Online payment for pilot work is coming in a later phase.</p></div>
       </div>
@@ -5066,7 +5072,7 @@ function viewHirePilot(params){trackEvent("page_view","hire-pilot","","");
 }
 function viewPilotProfile(slug){
   setSEO("Pilot profile | Drone Map Canada",
-    "View this Canadian drone pilot's services, credentials and service areas, then request a quote.","/hire-a-pilot/"+slug);
+    "View this Canadian drone pilot's services and credentials in their service city, then contact the pilot directly.","/hire-a-pilot/"+slug);
   $("#app").innerHTML=`<div class="wrap detail"><div class="empty" style="margin:40px 0"><h3>Loading pilot…</h3></div></div>`;
   const show=p=>{
     if(location.pathname!=="/hire-a-pilot/"+slug)return;
@@ -5102,7 +5108,7 @@ function viewPilotProfile(slug){
       <div class="chips">${[p.credentials,p.insuranceStatus,p.aircraft].filter(Boolean).map(c=>`<span>${esc(c)}</span>`).join("")}</div>
       ${p.availabilityNote?`<p class="body"><b>Availability:</b> ${esc(p.availabilityNote)}</p>`:""}
       <h2 id="services">Services offered</h2>
-      ${services.map(s=>`<div class="svc-row"><span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(pilotCatLabel(s.categoryKey))}${s.description?" · "+esc(s.description):""}</span></span><b>${esc(pilotPriceLabel(s))}</b></div>`).join("")}
+      ${services.map(s=>`<div class="svc-row">${s.photoUrl?`<img class="svc-photo" src="${esc(s.photoUrl)}" alt="${esc(s.title)}">`:""}<span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(pilotCatLabel(s.categoryKey))}${s.description?" · "+esc(s.description):""}</span></span><b>${esc(pilotPriceLabel(s))}</b></div>`).join("")}
       <h2 id="contact"><span id="quote"></span>Message pilot directly</h2>
       <form class="panel" id="pilotQuoteForm" style="max-width:680px">
         <p class="fine" style="margin-bottom:14px">Send ${esc(p.name.split(" ")[0])} a direct message with your job details. Your contact details go only to this pilot and the platform admin — never public. No payment is taken here; you agree the job and price with the pilot.</p>
@@ -5178,7 +5184,7 @@ function viewPilotProfile(slug){
   loadPilots(slug).then(list=>show(list[0]||cached||null));
 }
 function pilotServiceRowHTML(s={}){
-  return `<div class="pilot-svc-row panel" style="margin-bottom:12px">
+  return `<div class="pilot-svc-row panel" style="margin-bottom:12px" data-service-id="${esc(s.id||"")}" data-photo-state="keep">
     <div class="form-grid">
       <div class="field"><label>Category</label><select class="ps-cat">${PILOT_CATEGORIES.map(c=>`<option value="${c[0]}" ${s.categoryKey===c[0]?"selected":""}>${c[1]}</option>`).join("")}</select></div>
       <div class="field"><label>Service title</label><input class="ps-title" value="${esc(s.title||"")}" placeholder="e.g. Real Estate Photography"></div>
@@ -5188,6 +5194,13 @@ function pilotServiceRowHTML(s={}){
         <option value="flat" ${s.priceUnit==="flat"?"selected":""}>Flat rate</option>
         <option value="hour" ${s.priceUnit==="hour"?"selected":""}>Per hour</option></select></div>
       <div class="field full"><label>Description (optional)</label><input class="ps-desc" value="${esc(s.description||"")}" placeholder="What is included?"></div>
+    </div>
+    <div class="pilot-service-photo">
+      <span class="ps-photo-preview">${s.photoUrl?`<img src="${esc(s.photoUrl)}" alt="">`:""}</span>
+      <div><b>Service photo</b><p class="fine">Show this service with a photo. Upload only — we resize it for you.</p>
+      <div class="photo-actions"><label class="btn btn-ghost btn-sm photo-choose"><span class="ps-photo-label">${s.photoUrl?"Change service photo":"Choose service photo"}</span><input type="file" class="ps-photo-file" accept="image/jpeg,image/png,image/webp"></label>
+      <button type="button" class="btn btn-ghost btn-sm ps-photo-remove" ${s.photoUrl?"":"hidden"}>Remove service photo</button>
+      <span class="photo-status ps-photo-status"></span></div></div>
     </div>
     <div class="row-actions"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="ps-active" style="width:auto" ${s.active===false?"":"checked"}> Active</label>
     <button type="button" class="btn btn-ghost btn-sm ps-remove">Remove service</button></div>
@@ -5212,9 +5225,8 @@ function viewPilotEditor(){
       :`<p class="sub">Create a pilot profile to offer drone work services — real estate, thermal, mapping, inspections and more. This is separate from a flight-reviewer profile; you can hold both. It starts unverified; the platform team verifies before it goes live. Creating a pilot profile is free. You choose your own services and prices — nothing is added for you.</p>`}
 
     ${(()=>{const steps=[
-      {done:!!(pilot&&pilot.name&&pilot.city),label:"Add your name and home city",focus:"#ppName"},
+      {done:!!(pilot&&pilot.name&&pilot.city),label:"Add your name and service city",focus:"#ppName"},
       {done:!!(pilot&&pilot.services&&pilot.services.length),label:"Add at least one service and your price",focus:".ps-title"},
-      {done:!!(pilot&&pilot.serviceAreas&&pilot.serviceAreas.length),label:"Add the cities you serve",focus:"#ppAreas"},
       {done:!!(pilot&&pilot.credentials&&pilot.insuranceStatus),label:"Add your credentials and insurance",focus:"#ppCred"},
       {done:!!(pilot&&pilot.verified),label:"Get verified by Drone Map Canada",focus:null}];
       const doneN=steps.filter(x=>x.done).length,next=steps.find(x=>!x.done);
@@ -5237,10 +5249,8 @@ function viewPilotEditor(){
         <div class="field"><label for="ppName">Display name</label><input id="ppName" required value="${esc(p.name||"")}"></div>
         <div class="field"><label for="ppBusiness">Business name (optional)</label><input id="ppBusiness" value="${esc(p.businessName||"")}"></div>
         <div class="field"><label for="ppProv">Province</label><select id="ppProv">${PROVINCES.map(pr=>`<option value="${pr[0]}" ${pr[0]===p.province?"selected":""}>${pr[1]}</option>`).join("")}</select></div>
-        <div class="field"><label for="ppCity">Home city</label><input id="ppCity" required value="${esc(p.city||"")}" placeholder="e.g. Kelowna"></div>
-        <div class="field full"><label for="ppAreas">Service areas — one per line, City, Province</label>
-          <textarea id="ppAreas" placeholder="Kelowna, BC&#10;Vernon, BC">${esc((p.serviceAreas||[]).map(a=>a.city+", "+a.province).join("\n"))}</textarea>
-          <p class="fine">Where you live does not mean you already have a pin there — add every city you serve, including your home city.</p></div>
+        <div class="field"><label for="ppCity">City you provide services in</label><input id="ppCity" required value="${esc(p.city||"")}" placeholder="e.g. Kelowna"></div>
+        <p class="fine field full">Your one Hire a Pilot map pin goes in this city. Flight reviews and training are not listed here — they stay in the flight-reviewer network.</p>
         <div class="field full"><label for="ppBio">Bio</label><textarea id="ppBio" placeholder="Tell companies about your experience…">${esc(p.bio||"")}</textarea></div>
         <div class="field"><label for="ppCred">Credentials</label><input id="ppCred" value="${esc(p.credentials||"")}" placeholder="e.g. Advanced Operations, Level 1 Complex"></div>
         <div class="field"><label for="ppInsurance">Insurance</label><input id="ppInsurance" value="${esc(p.insuranceStatus||"")}" placeholder="e.g. $2M liability insured"></div>
@@ -5273,17 +5283,57 @@ function viewPilotEditor(){
     if(nextBtn)nextBtn.addEventListener("click",()=>{
       const steps=[["#ppName",!!(pilot&&pilot.name&&pilot.city)],
         [".ps-title",!!(pilot&&pilot.services&&pilot.services.length)],
-        ["#ppAreas",!!(pilot&&pilot.serviceAreas&&pilot.serviceAreas.length)],
         ["#ppCred",!!(pilot&&pilot.credentials&&pilot.insuranceStatus)]];
       const target=(steps.find(x=>!x[1])||[])[0];
       const el=target&&document.querySelector(target);
       if(el){el.scrollIntoView({behavior:"smooth",block:"center"});
         setTimeout(()=>el.focus({preventScroll:true}),350);}});
-    const wireRows=()=>document.querySelectorAll(".ps-remove").forEach(b=>{
-      b.onclick=()=>{const rows=document.querySelectorAll(".pilot-svc-row");
-        if(rows.length<=1)return toast("Keep at least one service.");
-        b.closest(".pilot-svc-row").remove();
-      $("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));};});
+    const wireRows=()=>{
+      document.querySelectorAll(".ps-remove").forEach(b=>{
+        b.onclick=()=>{const rows=document.querySelectorAll(".pilot-svc-row");
+          if(rows.length<=1)return toast("Keep at least one service.");
+          b.closest(".pilot-svc-row").remove();
+        $("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));};});
+      document.querySelectorAll(".pilot-svc-row").forEach(row=>{
+        if(row.dataset.photoWired)return;row.dataset.photoWired="1";
+        const file=row.querySelector(".ps-photo-file"),
+          remove=row.querySelector(".ps-photo-remove"),
+          preview=row.querySelector(".ps-photo-preview"),
+          label=row.querySelector(".ps-photo-label"),
+          status=row.querySelector(".ps-photo-status");
+        const setPreview=(url,text)=>{preview.innerHTML=url
+            ?`<img src="${url}" alt="">`:"";
+          label.textContent=url?"Change service photo":"Choose service photo";
+          remove.hidden=!url;status.textContent=text||"";
+          $("#pilotForm").dispatchEvent(new Event("input",{bubbles:true}));
+          applyLanguage();};
+        file.addEventListener("change",async()=>{
+          const f=file.files&&file.files[0];file.value="";if(!f)return;
+          if(!/^image\/(jpeg|png|webp)$/.test(f.type))
+            return toast("Please choose a JPG, PNG or WebP photo.");
+          if(f.size>10*1024*1024)
+            return toast("That photo is too large — please choose one under 10 MB.");
+          try{row._photoData=await new Promise((resolve,reject)=>{
+              const img=new Image(),url=URL.createObjectURL(f);
+              img.onload=()=>{try{const scale=Math.min(1,1200/img.naturalWidth,
+                  800/img.naturalHeight);
+                const c=document.createElement("canvas");
+                c.width=Math.max(1,Math.round(img.naturalWidth*scale));
+                c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+                URL.revokeObjectURL(url);
+                resolve(c.toDataURL("image/jpeg",0.88));
+              }catch(err){reject(err);}};
+              img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("unreadable"));};
+              img.src=url;});
+            row.dataset.photoState="pending";
+            setPreview(row._photoData,"Service photo ready — save your pilot profile to keep it.");
+          }catch(err){toast("That photo couldn't be read. Please try another.");}
+        });
+        remove.addEventListener("click",()=>{row._photoData=null;
+          row.dataset.photoState="remove";
+          setPreview("","Service photo will be removed when you save.");});
+      });};
     wireRows();
     $("#ppAddService").addEventListener("click",()=>{
       $("#pilotServices").insertAdjacentHTML("beforeend",pilotServiceRowHTML({}));
@@ -5347,14 +5397,10 @@ function viewPilotEditor(){
           setTimeout(()=>el.focus({preventScroll:true}),250);}throw new Error(msg);};
         if(!$("#ppName").value.trim())fail($("#ppName"),"Enter your display name.");
         const prov=$("#ppProv").value,city=$("#ppCity").value.trim();
-        if(!city)fail($("#ppCity"),"Enter your home city.");
+        if(!city)fail($("#ppCity"),"Enter the city you provide services in.");
         const coords=await Promise.race([
           geocodeCity(city,prov).catch(()=>null),
           new Promise(r=>setTimeout(()=>r(null),2500))]);
-        const areas=$("#ppAreas").value.split(/\n+/).map(line=>{
-          const parsed=resolveCityProvinceInput(line.trim(),prov);
-          return {city:parsed.city,province:parsed.province};})
-          .filter(a=>a.city);
         const services=[...document.querySelectorAll(".pilot-svc-row")].map(r=>({
           category_key:r.querySelector(".ps-cat").value,
           title:r.querySelector(".ps-title").value.trim(),
@@ -5362,10 +5408,16 @@ function viewPilotEditor(){
           price_unit:r.querySelector(".ps-unit").value,
           price_cents:r.querySelector(".ps-price").value===""?null
             :Math.round(+r.querySelector(".ps-price").value*100),
-          active:r.querySelector(".ps-active").checked}))
+          active:r.querySelector(".ps-active").checked,
+          id:r.dataset.serviceId||undefined,
+          photo_data_url:r._photoData||undefined,
+          photo_remove:r.dataset.photoState==="remove"}))
           .filter(s=>s.title);
         if(!services.length)fail(document.querySelector(".ps-title"),
           "Add at least one service with a title.");
+        if(services.some(x=>/(flight[ -]?review|reviewer rating|roc[ -]?a|pilot (training|exam|certification)|flight training|drone training|training (course|program|programme)|prep(aration)? training|advanced (prep|flight)|level ?1 (complex )?(prep|flight)|examen en vol|formation (de|des|au|en)|cours de formation)/i.test(x.title)))
+          fail(document.querySelector(".ps-title"),
+            "Flight reviews and training are listed in the flight-reviewer network, not Hire a Pilot. Remove that service and list drone work only.");
         const badPrice=services.find(s=>s.price_unit!=="quote"&&
           !(s.price_cents>0));
         if(badPrice)fail(document.querySelector(".ps-price"),
@@ -5382,7 +5434,7 @@ function viewPilotEditor(){
           photo_data_url:pendingPilotPhoto||undefined,
           photo_remove:removePilotPhoto,
           availability_note:$("#ppAvail").value.trim(),
-          service_areas:areas,accept_inquiries:$("#ppAccept").checked,services});
+          service_areas:[],accept_inquiries:$("#ppAccept").checked,services});
         if(!r.pilot||!(r.pilot.services||[]).length)
           throw new Error("Your pilot profile couldn't be saved.");
         markSaved("pilotProfile");
@@ -5893,7 +5945,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20ch"});
+      customAttribution:"Build 2026-12-20ci"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6530,7 +6582,7 @@ function viewAuth(mode,params){
    <form class="auth-card" id="authForm">
     <h2>${mode==="register"?(reviewerIntent?"Join as a reviewer":pilotIntent?"Join as a pilot offering services":"Create customer account"):mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?(reviewerIntent?"Create your reviewer account — then set up your profile, services and your own prices.":pilotIntent?"Create your pilot account — then build your free pilot profile with your services and prices.":"Create your customer account to book flight reviews and training."):mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
-    ${mode==="register"&&!inviteRole&&!inviteToken?`<div class="auth-note" style="margin:0 0 16px">${reviewerIntent?"You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":pilotIntent?"You are joining as a pilot offering services. Your pilot profile is free — after creating your account you will add your services, service areas and prices.":"Customer account — for booking flight reviews and training. Reviewers and pilots offering services join separately."}</div>`:""}
+    ${mode==="register"&&!inviteRole&&!inviteToken?`<div class="auth-note" style="margin:0 0 16px">${reviewerIntent?"You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":pilotIntent?"You are joining as a pilot offering services. Your pilot profile is free — after creating your account you will add your services, service city and prices.":"Customer account — for booking flight reviews and training. Reviewers and pilots offering services join separately."}</div>`:""}
     ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>.${refCode?" A reviewer referred you — create your account and your reviewer onboarding will be set up automatically.":" Use the email address this invite was issued for so it's applied automatically."}</div>`:""}
     ${inviteToken&&mode!=="forgot"?`<div class="auth-note" id="inviteTokenNote" style="margin:0 0 16px">Checking your invite link…</div>`:""}
     ${mode!=="forgot"&&mode!=="reset"?`<div id="gisBtn" style="display:flex;justify-content:center"></div><button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
@@ -8086,7 +8138,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20ch"});
+      customAttribution:"Build 2026-12-20ci"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -8814,7 +8866,7 @@ Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entr
 Object.assign(FR,{"Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.":"Les épingles sont placées sur la ville de chaque profil; un profil dont la ville ne peut pas encore être localisée n’a pas d’épingle plutôt qu’une mauvaise."});
 Object.assign(FR,{"also your home city":"aussi votre ville de résidence","home + service area":"résidence + zone de service","Service area pins":"Épingles de zones de service","Add service area pin":"Ajouter une épingle de zone de service","Remove pin":"Retirer l’épingle","No additional service areas yet.":"Aucune zone de service supplémentaire pour le moment.","Add a city you serve":"Ajouter une ville que vous desservez","Also serves":"Dessert aussi","Search providers":"Rechercher des évaluateurs","Add pin":"Ajouter une épingle","Service area pins saved. ✓":"Épingles de zones de service enregistrées. ✓"});
 Object.assign(FR,{"View profile & book":"Voir le profil et réserver","more services":"services de plus","Flight Reviewer":"Évaluateur de vol","Level 1 Complex":"Niveau 1 complexe","Advanced Operations":"Opérations avancées"});
-Object.assign(FR,{"Hire a Pilot":"Embaucher un pilote","Coming soon":"Bientôt disponible","We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.":"Nous préparons un marché où les pilotes de drone canadiens pourront entrer en contact avec des personnes qui ont besoin de services de drone. Ce n’est pas encore ouvert — les évaluations en vol et la réservation de formation continuent comme d’habitude."});
+Object.assign(FR,{"Service photo":"Photo du service","Choose service photo":"Choisir une photo du service","Change service photo":"Changer la photo du service","Remove service photo":"Retirer la photo du service","Show this service with a photo. Upload only — we resize it for you.":"Présentez ce service avec une photo. Téléversement seulement — nous la redimensionnons pour vous.","Service photo ready — save your pilot profile to keep it.":"Photo du service prête — enregistrez votre profil de pilote pour la conserver.","Service photo will be removed when you save.":"La photo du service sera retirée à l’enregistrement.","City you provide services in":"Ville où vous offrez vos services","Add your name and service city":"Ajoutez votre nom et votre ville de service","Your one Hire a Pilot map pin goes in this city. Flight reviews and training are not listed here — they stay in the flight-reviewer network.":"Votre seule épingle Embaucher un pilote se trouve dans cette ville. Les évaluations en vol et la formation ne sont pas inscrites ici — elles restent dans le réseau des évaluateurs en vol.","Flight reviews and training are listed in the flight-reviewer network, not Hire a Pilot. Remove that service and list drone work only.":"Les évaluations en vol et la formation sont inscrites dans le réseau des évaluateurs en vol, pas Embaucher un pilote. Retirez ce service et inscrivez seulement du travail par drone.","Enter the city you provide services in.":"Entrez la ville où vous offrez vos services.","Hire a Pilot":"Embaucher un pilote","Coming soon":"Bientôt disponible","We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.":"Nous préparons un marché où les pilotes de drone canadiens pourront entrer en contact avec des personnes qui ont besoin de services de drone. Ce n’est pas encore ouvert — les évaluations en vol et la réservation de formation continuent comme d’habitude."});
 Object.assign(FR,{
 "ROC-A Examiner":"Examinateur ROC-A",
 "ROC-A Examiner — I am an authorized ROC-A examiner":"Examinateur ROC-A — je suis un examinateur ROC-A autorisé",
