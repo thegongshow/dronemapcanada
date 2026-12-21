@@ -244,7 +244,10 @@ check("landing partnerships share and request-only copy present", () => {
   assert.match(index, /viewPartnerships/);
   assert.match(index, /Request reschedule/);
   assert.match(index, /no refund is promised/i);
-  assert.match(index, /og-share\.svg/);
+  assert.match(index, /og:image" content="https:\/\/www\.dronemapcanada\.ca\/og-share\.png\?v=20261220cs"/);
+  assert.match(index, /twitter:image" content="https:\/\/www\.dronemapcanada\.ca\/og-share\.png\?v=20261220cs"/);
+  assert.match(index, /og:image:type" content="image\/png"/);
+  assert.doesNotMatch(index, /og-share\.svg/);
   assert.match(share, /width="1200" height="630"/);
 });
 
