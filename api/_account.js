@@ -22,6 +22,32 @@ function blocked(res, message) {
   return res.status(409).json({ error: "delete_blocked", message });
 }
 
+// Private reviewer data must not survive deletion/anonymization:
+// exact location pins/notes and certificate number/path are removed
+// even when the provider row itself is kept (anonymized) for
+// booking history. Best-effort per table (pre-migration safe).
+async function cleanupProviderPrivate(providerId) {
+  if (!providerId) return;
+  await db(`provider_locations?provider_id=eq.${providerId}`,
+    { method: "DELETE" }).catch(() => {});
+  await db(`provider_profiles?id=eq.${providerId}`, { method: "PATCH",
+    body: { pilot_certificate_number: null, pilot_certificate_path: null,
+      pilot_certificate_name: null, pilot_certificate_uploaded_at: null } })
+    .catch(() => {});
+}
+// A Hire a Pilot listing must not stay live for a deleted/anonymized
+// account (auth-user deletion cascades it; anonymize does not).
+async function suspendPilotProfile(userId) {
+  await db(`pilot_profiles?user_id=eq.${userId}`, { method: "PATCH",
+    body: { suspended: true, accept_inquiries: false,
+      display_name: "Deleted pilot", business_name: null, bio: null,
+      photo_url: null, lat: null, lng: null, service_areas: [] } })
+    .catch(async () => {
+      await db(`pilot_profiles?user_id=eq.${userId}`, { method: "PATCH",
+        body: { suspended: true, accept_inquiries: false } }).catch(() => {});
+    });
+}
+
 export async function deleteAccount(req, res, user) {
   const confirmEmail = String(req.body?.confirm_email || "")
     .trim().toLowerCase();
@@ -120,6 +146,7 @@ export async function deleteAccount(req, res, user) {
     await db(`services?provider_id=eq.${provider.id}`, {
       method: "PATCH", body: { is_active: false, provider_user_id: null },
     }).catch(() => {});
+    await cleanupProviderPrivate(provider.id);
     let deleted = false;
     try {
       await db(`provider_profiles?id=eq.${provider.id}`, { method: "DELETE" });
@@ -347,6 +374,7 @@ export async function adminRemoveAccount(req, res, user) {
       body: { is_active: false, provider_user_id: null } }).catch(() => {});
     await db(`provider_schools?provider_id=eq.${providerRow.id}`,
       { method: "DELETE" }).catch(() => {});
+    await cleanupProviderPrivate(providerRow.id);
     let deleted = false;
     if (mode === "remove") {
       try {
@@ -370,6 +398,7 @@ export async function adminRemoveAccount(req, res, user) {
   }
 
   if (mode === "anonymize") {
+    await suspendPilotProfile(targetId);
     // Keep records, kill identity + sign-in, free the email.
     const tomb = `deleted-${targetId}@removed.dronemapcanada.ca`;
     await db(`profiles?id=eq.${targetId}`, { method: "PATCH",

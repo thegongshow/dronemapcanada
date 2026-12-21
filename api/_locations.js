@@ -93,6 +93,14 @@ export async function handleLocations(req, res, user) {
       const pid = clean(req.body?.provider_id, 40);
       if (!UUID.test(pid)) return res.status(400).json({ error: "provider_required" });
       try {
+        // Public pins only for a verified, non-suspended reviewer:
+        // an unverified/suspended/deleted-anonymized profile must not
+        // leak an exact address/pin to anyone who knows its id.
+        const [prov] = await db(
+          `provider_profiles?id=eq.${pid}&select=id,verified,suspended`)
+          .catch(() => []);
+        if (!prov || !prov.verified || prov.suspended)
+          return res.status(200).json({ locations: [] });
         const rows = await db(
           `provider_locations?provider_id=eq.${pid}&select=*&order=is_default.desc,sort_order,created_at`);
         return res.status(200).json({ locations: (rows || []).map(publicLocation) });

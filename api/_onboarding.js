@@ -510,7 +510,9 @@ export async function myOnboardingStatus(user) {
       done: (services || []).length >= 1,
       path: "/provider?tab=services" },
     { key: "availability",
-      done: Boolean(intent?.availability_confirmed_at) || avail.length > 0,
+      // No days set is never done, even if an old confirmation stamp
+      // survives from before the days were cleared.
+      done: avail.length > 0,
       preset: avail.length > 0,
       path: "/provider?tab=availability" },
     { key: "payouts", done: Boolean(acct?.stripe_onboarding_complete),
@@ -540,6 +542,13 @@ export async function myOnboardingStatus(user) {
 // (availability_confirmed_at missing): reports migration_pending
 // and the UI sends them to the Availability tab to review/save.
 export async function confirmAvailability(user) {
+  // Confirming with no days set must not complete the step.
+  const [prov] = await db(
+    `provider_profiles?user_id=eq.${user.id}&select=availability`)
+    .catch(() => []);
+  if (!Array.isArray(prov?.availability) || !prov.availability.length)
+    return { ok: false,
+      message: "Choose at least one available day first — open Availability, tick your days, and save." };
   const now = new Date().toISOString();
   const [intent] = await db(
     `provider_onboarding?user_id=eq.${user.id}&select=user_id`)
@@ -584,13 +593,22 @@ export async function saveAvailability(user,input){
     {method:"PATCH",body:{availability:chosen},prefer:"return=representation"});
   if(!updated?.length)throw new Error("availability update matched no provider row");
   const now=new Date().toISOString();
-  if(chosen.length){
+  // The hours above are already saved. The onboarding-confirmation
+  // stamp is secondary: its failure (e.g. migration not run) must
+  // not turn a saved availability into a 500, and clearing every
+  // day must clear the confirmation so the step reopens.
+  let confirmWarning=null;
+  try{
     const [intent]=await db(`provider_onboarding?user_id=eq.${user.id}&select=user_id`).catch(()=>[]);
     if(intent)await db(`provider_onboarding?user_id=eq.${user.id}`,
-      {method:"PATCH",body:{availability_confirmed_at:now}});
-    else await db("provider_onboarding",{method:"POST",body:{user_id:user.id,
+      {method:"PATCH",body:{availability_confirmed_at:chosen.length?now:null}});
+    else if(chosen.length)await db("provider_onboarding",{method:"POST",body:{user_id:user.id,
       province:provider.province||null,source:"availability_save",availability_confirmed_at:now}});
+  }catch(e){
+    console.warn("availability confirm stamp skipped",e.message);
+    confirmWarning="Your hours are saved. The setup checklist may take a moment to catch up.";
   }
   return {ok:true,availability:chosen,confirmed_at:chosen.length?now:null,
+    ...(confirmWarning?{warning:confirmWarning}:{}),
     onboarding:await myOnboardingStatus(user)};
 }

@@ -260,11 +260,31 @@ export async function applyInviteToAccount(row, user, profile) {
 }
 
 // Self-heal: owning a provider profile is proof of reviewer type.
-export async function selfHealProviderRole(userId, currentRole) {
+// So is a claimed provider invite for this account/email or a
+// reviewer-onboarding intent: an invite claimed before the profile
+// trigger landed (or otherwise marked claimed without the role
+// patch sticking) must not strand the account as Pilot/candidate
+// forever. Admin roles are never touched; a plain candidate with
+// no reviewer evidence is left alone.
+export async function selfHealProviderRole(userId, currentRole, email) {
   if (currentRole !== "candidate") return false;
   const [own] = await db(
     `provider_profiles?user_id=eq.${userId}&select=id`).catch(() => []);
-  if (!own) return false;
+  let evidence = Boolean(own);
+  if (!evidence) {
+    const [intent] = await db(
+      `provider_onboarding?user_id=eq.${userId}&select=user_id`)
+      .catch(() => []);
+    evidence = Boolean(intent);
+  }
+  if (!evidence && email) {
+    const rows = await db(
+      `role_invites?email=eq.${encodeURIComponent(String(email).toLowerCase())}` +
+      `&role=eq.provider&claimed_at=not.is.null&select=id,claimed_by&limit=5`)
+      .catch(() => []);
+    evidence = (rows || []).some((r) => !r.claimed_by || r.claimed_by === userId);
+  }
+  if (!evidence) return false;
   await promoteToProvider(userId, currentRole).catch(() => {});
   return true;
 }

@@ -673,8 +673,13 @@ export async function handleMessages(req, res, user) {
       const patch = action === "msg_archive" ? { archived_at: now }
         : action === "msg_unarchive" ? { archived_at: null }
         : { deleted_at: now, archived_at: null };
-      await db(`message_participants?conversation_id=eq.${id}&user_id=eq.${p.id}`,
-        { method: "PATCH", body: patch });
+      const updated = await db(
+        `message_participants?conversation_id=eq.${id}&user_id=eq.${p.id}`,
+        { method: "PATCH", prefer: "return=representation", body: patch });
+      // Never report Saved for a 0-row patch (participant row missing
+      // or archive/delete columns not installed yet).
+      if (!updated?.length)
+        throw httpErr(503, "That change couldn't be saved — please try again shortly.");
       return res.status(200).json({ ok: true,
         archived: action === "msg_archive",
         deleted: action === "msg_delete" });

@@ -36,7 +36,7 @@ async function claimPendingAndHeal(user, email) {
       kept_existing: applied.kept_existing,
       next: nextFor(applied.role) };
   }
-  if (await selfHealProviderRole(user.id, profile.role))
+  if (await selfHealProviderRole(user.id, profile.role, email))
     return { claimed: true, self_healed: true, role: "provider",
       next: "provider" };
   return null;

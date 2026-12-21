@@ -1047,7 +1047,7 @@ export default async function handler(req, res) {
     return handlePilots(req, res, user);
   if (String(req.body?.action || "").startsWith("msg_"))
     return handleMessages(req, res, user);
-  if (["my_referrals", "referral_send", "referral_claim",
+  if (["my_referrals", "referral_send", "referral_remove", "referral_claim",
        "admin_invites_list"].includes(req.body?.action))
     return handleReferrals(req, res, user);
   if (["admin_audit_list","admin_audit_log"].includes(req.body?.action)) {
