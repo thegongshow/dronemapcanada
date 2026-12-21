@@ -27,6 +27,13 @@ check("compact head, buttons pinned aligned at card foot", () => {
   assert.match(html, /\.pilot-list-card \.provider-list-head\{min-height:0/);
   assert.match(html, /\.pilot-list-card \.card-foot\{margin-top:auto/);
   assert.match(card, /pilot-card-actions/);
-  assert.match(html, /Build 2026-12-20cm/);
+  assert.match(html, /Build 2026-12-20cn/);
+});
+check("compact pilot map popup, no horizontal scrollbar", () => {
+  const popup = html.slice(html.indexOf("function pilotPopupHTML"), html.indexOf("function viewHirePilot"));
+  assert.match(popup, /provider-card pilot-popup-card/);
+  assert.match(html, /\.provider-card\.pilot-popup-card\{width:min\(272px,calc\(100vw - 44px\)\);max-width:272px;max-height:none;overflow:hidden/);
+  assert.match(html, /\.pilot-popup-card \.provider-card-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(html, /\.pilot-popup-card \.provider-card-actions a\{min-width:0;[^}]*white-space:normal/);
 });
 console.log(`${passed} pilot-card checks passed`);

@@ -155,6 +155,20 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .pilot-card-service-price{font-size:12.5px;font-weight:700;line-height:1.3;color:var(--teal-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pilot-card-services li.more-services{padding-left:67px;color:var(--muted);font-size:12px;font-weight:600;line-height:1.3}
 .pilot-list-card .card-foot{margin-top:auto;padding-top:12px}
+/* Compact Hire a Pilot map popup: fits map/mobile, never scrolls sideways */
+.mapboxgl-popup.provider-popup-wrap{max-width:min(292px,calc(100vw - 24px))!important}
+.mapboxgl-popup.provider-popup-wrap .mapboxgl-popup-content{overflow:hidden}
+.provider-card.pilot-popup-card{width:min(272px,calc(100vw - 44px));max-width:272px;max-height:none;overflow:hidden;padding:14px;border-radius:14px}
+.pilot-popup-card .provider-card-head{gap:10px;padding-right:26px;min-width:0}
+.pilot-popup-card .provider-card-avatar{width:46px;height:46px;font-size:16px}
+.pilot-popup-card .provider-card-name{font-size:16.5px;overflow-wrap:anywhere}
+.pilot-popup-card .provider-card-loc{font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.pilot-popup-card .provider-card-badges{margin-top:10px}
+.pilot-popup-card .provider-card-meta{margin-top:10px;padding-top:10px;font-size:12.5px}
+.pilot-popup-card .provider-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
+.pilot-popup-card .provider-card-actions a{min-width:0;min-height:38px;padding:8px 6px;font-size:12.5px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center}
+.pilot-popup-card .provider-card-actions a:only-child{grid-column:1/-1}
+@media(max-width:420px){.provider-card.pilot-popup-card{width:min(258px,calc(100vw - 40px));padding:13px}.pilot-popup-card .provider-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pilot-profile-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
 .pilot-profile-actions .btn{flex:1 1 220px;text-align:center}
 .provider-card-actions .pc-primary{background:var(--teal);color:#f6f9f7}
@@ -5004,7 +5018,7 @@ function pilotCardHTML(p){
 }
 function pilotPopupHTML(p,list,admin,area){
   const services=(p.services||[]).filter(s=>s.active);
-  return `<div class="provider-card">
+  return `<div class="provider-card pilot-popup-card">
     <div class="provider-card-head">${avatarHTML({...p,avatarUrl:p.photoUrl},"provider-card-avatar")}
       <div><div class="provider-card-name${nameSizeClass(p.name)}">${esc(p.name)}</div>
       <div class="provider-card-loc">${esc(p.city)}, ${esc(provName(p.province))}</div></div>
@@ -5979,7 +5993,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20cm"});
+      customAttribution:"Build 2026-12-20cn"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8173,7 +8187,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20cm"});
+      customAttribution:"Build 2026-12-20cn"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
