@@ -36,7 +36,7 @@ const isAdminish = (p) => isPlatform(p) || Boolean(deskCode(p));
 async function providerOf(userId) {
   if (!userId) return null;
   const [prov] = await db(
-    `provider_profiles?user_id=eq.${userId}&select=id,display_name,city,province,verified,suspended`)
+    `provider_profiles?user_id=eq.${userId}&select=id,display_name,city,province,verified,suspended,avatar_url`)
     .catch(() => []);
   return prov || null;
 }
@@ -228,11 +228,12 @@ async function threadSummaries(p, box = "inbox") {
     String(b.last_message_at).localeCompare(String(a.last_message_at)));
   if (!convs.length) return { conversations: [], unread: 0 };
   const ids = convs.map((c) => c.id).join(",");
-  const [msgs, parts, providers, profiles] = await Promise.all([
+  const [msgs, parts, providers, pilots, profiles] = await Promise.all([
     db(`messages?conversation_id=in.(${ids})&select=id,conversation_id,sender_id,sender_role,body,created_at&order=created_at.desc&limit=1000`).catch(() => []),
     db(`message_participants?conversation_id=in.(${ids})&select=conversation_id,user_id,last_read_at,archived_at,deleted_at`)
       .catch(() => db(`message_participants?conversation_id=in.(${ids})&select=conversation_id,user_id,last_read_at`).catch(() => [])),
-    db("provider_profiles?select=user_id,display_name,city,province,verified").catch(() => []),
+    db("provider_profiles?select=user_id,display_name,city,province,verified,avatar_url").catch(() => []),
+    db("pilot_profiles?select=user_id,display_name,photo_url").catch(() => []),
     db("profiles?select=id,email,display_name,role").catch(() => []),
   ]);
   const readAt = new Map((parts || []).filter((x) => x.user_id === p.id)
@@ -250,8 +251,13 @@ async function threadSummaries(p, box = "inbox") {
   const provByUser = new Map((providers || []).filter((x) => x.user_id)
     .map((x) => [x.user_id, x]));
   const profById = new Map((profiles || []).map((x) => [x.id, x]));
+  const pilotByUser = new Map((pilots || []).filter((x) => x.user_id)
+    .map((x) => [x.user_id, x]));
   const nameOf = (uid) => provByUser.get(uid)?.display_name ||
+    pilotByUser.get(uid)?.display_name ||
     profById.get(uid)?.display_name || "Provider";
+  const avatarOf = (uid) => provByUser.get(uid)?.avatar_url ||
+    pilotByUser.get(uid)?.photo_url || "";
   const placeOf = (uid) => {
     const prov = provByUser.get(uid);
     return prov ? [prov.city, prov.province].filter(Boolean).join(", ") : "";
@@ -286,6 +292,8 @@ async function threadSummaries(p, box = "inbox") {
       provider_user_id: c.provider_user_id, other_user_id: otherUserId,
       title, subtitle,
       provider_name: c.kind === "admin" ? nameOf(c.provider_user_id) : title,
+      avatar_url: otherUserId ? avatarOf(otherUserId) : "/logo.png",
+      own_name: nameOf(p.id), own_avatar_url: avatarOf(p.id),
       provider_email: (isAdminish(p) && c.kind === "admin")
         ? (profById.get(c.provider_user_id)?.email || null) : null,
       last_message_at: c.last_message_at,
@@ -610,12 +618,47 @@ export async function handleMessages(req, res, user) {
           : (conv.province || "");
         otherUserId = conv.provider_user_id;
       }
+      const senderIds = [...new Set((msgs || []).map((m) => m.sender_id).filter(Boolean))];
+      const [senderProvs, senderPilots, senderProfs, myProv, myPilot] =
+        await Promise.all([
+          senderIds.length ? db(`provider_profiles?user_id=in.(${senderIds.join(",")})&select=user_id,display_name,avatar_url`).catch(() => []) : [],
+          senderIds.length ? db(`pilot_profiles?user_id=in.(${senderIds.join(",")})&select=user_id,display_name,photo_url`).catch(() => []) : [],
+          senderIds.length ? db(`profiles?id=in.(${senderIds.join(",")})&select=id,display_name`).catch(() => []) : [],
+          providerOf(p.id),
+          db(`pilot_profiles?user_id=eq.${p.id}&select=display_name,photo_url`).catch(() => []),
+        ]);
+      const senderName = new Map(), senderAvatar = new Map();
+      for (const x of senderProfs || []) senderName.set(x.id, x.display_name);
+      for (const x of senderPilots || []) {
+        senderName.set(x.user_id, x.display_name);
+        if (x.photo_url) senderAvatar.set(x.user_id, x.photo_url);
+      }
+      for (const x of senderProvs || []) {
+        senderName.set(x.user_id, x.display_name);
+        if (x.avatar_url) senderAvatar.set(x.user_id, x.avatar_url);
+      }
+      const otherProv = otherUserId ? await providerOf(otherUserId) : null;
+      const [otherPilot] = otherUserId ? await db(
+        `pilot_profiles?user_id=eq.${otherUserId}&select=photo_url`).catch(() => []) : [];
       return res.status(200).json({
         conversation: { id: conv.id, kind: conv.kind, province: conv.province,
           provider_user_id: conv.provider_user_id, other_user_id: otherUserId,
           title, subtitle, blocked_by_me: blocked,
-          archived: Boolean(ownState.archived_at) },
-        messages: (msgs || []).map((m) => ({ ...m, mine: m.sender_id === p.id })),
+          archived: Boolean(ownState.archived_at),
+          avatar_url: otherUserId
+            ? (otherProv?.avatar_url || otherPilot?.photo_url || "")
+            : "/logo.png",
+          own_name: myProv?.display_name || myPilot?.[0]?.display_name ||
+            p.display_name || "You",
+          own_avatar_url: myProv?.avatar_url || myPilot?.[0]?.photo_url || "" },
+        messages: (msgs || []).map((m) => ({ ...m, mine: m.sender_id === p.id,
+          sender_name: m.sender_role === "platform_admin" ||
+              m.sender_role === "province_admin"
+            ? "Drone Map Canada admin"
+            : (senderName.get(m.sender_id) || "Provider"),
+          sender_avatar_url: m.sender_role === "platform_admin" ||
+              m.sender_role === "province_admin"
+            ? "/logo.png" : (senderAvatar.get(m.sender_id) || "") })),
       });
     }
     if (action === "msg_archive" || action === "msg_unarchive" ||

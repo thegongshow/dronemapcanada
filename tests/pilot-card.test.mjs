@@ -27,7 +27,7 @@ check("compact head, buttons pinned aligned at card foot", () => {
   assert.match(html, /\.pilot-list-card \.provider-list-head\{min-height:0/);
   assert.match(html, /\.pilot-list-card \.card-foot\{margin-top:auto/);
   assert.match(card, /pilot-card-actions/);
-  assert.match(html, /Build 2026-12-20cp/);
+  assert.match(html, /Build 2026-12-20cq/);
 });
 check("compact pilot map popup, no horizontal scrollbar", () => {
   const popup = html.slice(html.indexOf("function pilotPopupHTML"), html.indexOf("function viewHirePilot"));
@@ -55,5 +55,11 @@ check("archive/delete own views everywhere", () => {
   assert.match(html, /data-inq-view/);
   assert.match(html, /Delete this conversation\?/);
   assert.match(html, /"Archive":"Archiver"/);
+});
+check("message avatars sender recipient fallback", () => {
+  assert.match(html, /msg-line/);
+  assert.match(html, /sender_avatar_url/);
+  assert.match(html, /profile photo/);
+  assert.match(html, /photo de profil/);
 });
 console.log(`${passed} pilot-card checks passed`);

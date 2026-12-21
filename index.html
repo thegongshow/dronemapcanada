@@ -1288,6 +1288,10 @@ td .btn,td .btn-sm{vertical-align:middle}
 .msg-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msg-unread-dot{width:10px;height:10px;border-radius:999px;background:#dc2626;flex:none;margin-top:6px}
 .msg-thread{display:grid;gap:10px;margin:16px 0}
+.msg-avatar{width:42px;height:42px;font-size:14px;flex:0 0 auto}
+.msg-line{display:flex;gap:9px;align-items:flex-end;max-width:88%}
+.msg-line.mine{justify-self:end;flex-direction:row-reverse}
+.msg-line .msg-bubble{max-width:100%}
 .msg-bubble{max-width:82%;padding:10px 14px;border-radius:16px;background:var(--secondary);color:var(--ink);white-space:pre-wrap;word-break:break-word}
 .msg-bubble.mine{justify-self:end;background:#0284c7;color:#fff}
 .msg-bubble .meta{display:block;margin-top:4px;font-size:11px;opacity:.75}
@@ -3592,8 +3596,9 @@ const initials=n=>String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toU
 /* Provider photo with initials fallback (cards, profile, service, map, studio). */
 function avatarHTML(p,cls="avatar",style=""){const name=(p&&p.name)||"Reviewer";const ini=esc(initials(name));
   const url=p&&/^(https:\/\/|data:image\/)/.test(p.avatarUrl||"")?p.avatarUrl:"";
-  return url?`<span class="${cls}"${style?` style="${style}"`:""} data-ini="${ini}"><img src="${esc(url)}" alt="${esc(name)}" loading="lazy" onerror="this.parentNode.textContent=this.parentNode.dataset.ini"></span>`
-    :`<span class="${cls}"${style?` style="${style}"`:""} aria-hidden="true">${ini}</span>`;}
+  const alt=esc(name)+(LANG==="fr"?" — photo de profil":" profile photo");
+  return url?`<span class="${cls}"${style?` style="${style}"`:""} data-ini="${ini}"><img src="${esc(url)}" alt="${alt}" loading="lazy" onerror="this.parentNode.textContent=this.parentNode.dataset.ini"></span>`
+    :`<span class="${cls}"${style?` style="${style}"`:""} role="img" aria-label="${alt}">${ini}</span>`;}
 let toastTimer;
 function toast(msg,ms){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms||4200);}
 /* Explicit save states (Robin: never assume it saved). Every editable
@@ -5313,7 +5318,7 @@ function viewPilotEditor(){
     ${pilot?`<h2 style="margin-top:30px">Messages &amp; quote requests</h2>
       <p class="fine">Reply directly by email or phone, then mark the message contacted or close it.</p>
       ${inquiries&&inquiries.filter(q=>!q.archived).length?inquiries.filter(q=>!q.archived).map(q=>`<div class="panel" style="margin-bottom:12px">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>${esc(q.service_title||"General inquiry")}</b>${statusBadge(q.status)}</div>
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><span style="display:flex;gap:10px;align-items:center">${avatarHTML({name:q.requester_name},"avatar msg-avatar")}<b>${esc(q.service_title||"General inquiry")}</b></span>${statusBadge(q.status)}</div>
         <p class="meta">${esc(q.requester_name)} · ${esc(q.requester_email)}${q.requester_phone?" · "+esc(q.requester_phone):""}${q.location?" · "+esc(q.location):""}${q.preferred_date?" · "+esc(q.preferred_date):""}${q.budget?" · Budget "+esc(q.budget):""}</p>
         <p class="body">${esc(q.message)}</p>
         <div class="row-actions">
@@ -5324,7 +5329,7 @@ function viewPilotEditor(){
         </div></div>`).join("")
       :`<div class="empty"><h3>No messages yet</h3><p>Direct customer messages will appear here and arrive by email. Reply to the email to answer the customer directly.</p></div>`}
       ${inquiries&&inquiries.some(q=>q.archived)?`<h3 style="margin-top:24px">Archived messages</h3>${inquiries.filter(q=>q.archived).map(q=>`<div class="panel" style="margin-bottom:12px">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>${esc(q.service_title||"General inquiry")}</b>${statusBadge(q.status)}</div>
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><span style="display:flex;gap:10px;align-items:center">${avatarHTML({name:q.requester_name},"avatar msg-avatar")}<b>${esc(q.service_title||"General inquiry")}</b></span>${statusBadge(q.status)}</div>
         <p class="meta">${esc(q.requester_name)} · ${esc(q.requester_email)}</p>
         <p class="body">${esc(q.message)}</p>
         <div class="row-actions">${inquiryViewBtns(q)}</div></div>`).join("")}`:""}`:""}`;
@@ -5546,13 +5551,13 @@ function wirePilotAdmin(){
     :`<div class="empty"><h3>No pilot profiles yet</h3><p>Pilots who create a Hire a Pilot profile will appear here for verification.</p></div>`}
     <h2 style="margin-top:28px">Recent direct messages</h2>
     ${inquiries.filter(q=>!q.archived).length?inquiries.filter(q=>!q.archived).slice(0,30).map(q=>{const p=pilots.find(x=>x.id===q.pilot_id);
-      return `<div class="panel" style="margin-bottom:10px"><b>${esc(q.service_title||"General inquiry")}</b> ${statusBadge(q.status)}
+      return `<div class="panel" style="margin-bottom:10px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${avatarHTML({name:q.requester_name},"avatar msg-avatar")}<span aria-hidden="true">→</span>${avatarHTML({name:p?p.name:"pilot",avatarUrl:p?p.photoUrl:""},"avatar msg-avatar")}<b>${esc(q.service_title||"General inquiry")}</b> ${statusBadge(q.status)}</div>
       <p class="meta">To ${esc(p?p.name:"pilot")} · From ${esc(q.requester_name)} (${esc(q.requester_email)})${q.location?" · "+esc(q.location):""}</p>
       <p class="body">${esc(q.message)}</p>
       <div class="row-actions">${inquiryViewBtns(q)}</div></div>`;}).join("")
      :`<p class="fine">No direct messages yet.</p>`}
     ${inquiries.some(q=>q.archived)?`<h3 style="margin-top:24px">Archived messages</h3>${inquiries.filter(q=>q.archived).slice(0,30).map(q=>{const p=pilots.find(x=>x.id===q.pilot_id);
-      return `<div class="panel" style="margin-bottom:10px"><b>${esc(q.service_title||"General inquiry")}</b> ${statusBadge(q.status)}
+      return `<div class="panel" style="margin-bottom:10px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${avatarHTML({name:q.requester_name},"avatar msg-avatar")}<span aria-hidden="true">→</span>${avatarHTML({name:p?p.name:"pilot",avatarUrl:p?p.photoUrl:""},"avatar msg-avatar")}<b>${esc(q.service_title||"General inquiry")}</b> ${statusBadge(q.status)}</div>
       <p class="meta">To ${esc(p?p.name:"pilot")} · From ${esc(q.requester_name)} (${esc(q.requester_email)})</p>
       <p class="body">${esc(q.message)}</p>
       <div class="row-actions">${inquiryViewBtns(q)}</div></div>`;}).join("")}`:""}`;
@@ -6024,7 +6029,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20cp"});
+      customAttribution:"Build 2026-12-20cq"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7252,10 +7257,10 @@ function viewMessages(params){
     .then(r=>{
       refreshMsgBadge(true);
       main.innerHTML=`<p><a href="/messages">← Back to messages</a></p>
-      <div class="panel"><h3 style="margin:0">${esc(r.conversation.title)}</h3>
-      <p class="fine" style="margin:4px 0 0">${esc(r.conversation.subtitle||"")}</p>
+      <div class="panel"><div style="display:flex;gap:12px;align-items:center">${avatarHTML({name:r.conversation.title,avatarUrl:r.conversation.avatar_url},"avatar msg-avatar")}<div><h3 style="margin:0">${esc(r.conversation.title)}</h3>
+      <p class="fine" style="margin:4px 0 0">${esc(r.conversation.subtitle||"")}</p></div></div>
       <div class="msg-thread">${r.messages.length?r.messages.map(m=>
-        `<div class="msg-bubble${m.mine?" mine":""}">${esc(m.body)}<span class="meta">${esc(msgTime(m.created_at))}</span></div>`).join("")
+        `<div class="msg-line${m.mine?" mine":""}">${avatarHTML({name:m.sender_name||(m.mine?r.conversation.own_name:r.conversation.title),avatarUrl:m.sender_avatar_url||(m.mine?r.conversation.own_avatar_url:r.conversation.avatar_url)},"avatar msg-avatar")}<div class="msg-bubble${m.mine?" mine":""}">${esc(m.body)}<span class="meta">${esc(m.sender_name||"")} · ${esc(msgTime(m.created_at))}</span></div></div>`).join("")
         :'<p class="fine">No messages yet — say hello below.</p>'}</div>
       <div class="field"><textarea id="msgBody" rows="3" maxlength="4000" placeholder="Write a message…"></textarea></div>
       <div class="row-actions"><button class="btn" id="msgSend">Reply</button>
@@ -7309,7 +7314,7 @@ function viewMessages(params){
         <a class="btn ${box==="inbox"?"":"btn-ghost"} btn-sm" href="/messages">Inbox</a>
         <a class="btn ${box==="archived"?"":"btn-ghost"} btn-sm" href="/messages?box=archived">Archived</a></div>
       ${list.length?`<div class="msg-list" style="margin-bottom:16px">${list.map(c=>
-        `<div class="panel msg-row">${c.unread?'<span class="msg-unread-dot"></span>':""}<a class="grow" href="/messages?c=${c.id}"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span> <span class="badge">${c.kind==="provider"?"Provider":"Admin"}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></a><span class="meta">${esc(msgTime(c.last_message_at))}${c.unread?` · ${c.unread} new`:""}</span><span class="row-actions" style="margin:0"><button type="button" class="btn btn-ghost btn-sm" data-msg-view="${c.archived?"unarchive":"archive"}" data-msg-id="${c.id}">${c.archived?"Unarchive":"Archive"}</button><button type="button" class="btn btn-ghost btn-sm" data-msg-view="delete" data-msg-id="${c.id}">Delete</button></span></div>`).join("")}</div>`
+        `<div class="panel msg-row">${c.unread?'<span class="msg-unread-dot"></span>':""}${avatarHTML({name:c.title,avatarUrl:c.avatar_url},"avatar msg-avatar")}<a class="grow" href="/messages?c=${c.id}"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span> <span class="badge">${c.kind==="provider"?"Provider":"Admin"}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></a><span class="meta">${esc(msgTime(c.last_message_at))}${c.unread?` · ${c.unread} new`:""}</span><span class="row-actions" style="margin:0"><button type="button" class="btn btn-ghost btn-sm" data-msg-view="${c.archived?"unarchive":"archive"}" data-msg-id="${c.id}">${c.archived?"Unarchive":"Archive"}</button><button type="button" class="btn btn-ghost btn-sm" data-msg-view="delete" data-msg-id="${c.id}">Delete</button></span></div>`).join("")}</div>`
       :box==="archived"?'<div class="empty" style="margin-bottom:16px"><h3>No archived messages</h3><p>Archived conversations will appear here.</p></div>'
       :'<div class="empty" style="margin-bottom:16px"><h3>No messages yet</h3><p>Send your first message above. Replies land here, and the bell shows notifications.</p></div>'}`;
     main.querySelectorAll("[data-msg-view]").forEach(b=>
@@ -8254,7 +8259,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20cp"});
+      customAttribution:"Build 2026-12-20cq"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -9320,7 +9325,7 @@ function viewPlatform(params){
       :'<div class="empty"><h3>No reports</h3><p>Provider message reports will appear here for moderation.</p></div>';
       applyLanguage();}).catch(err=>{const el=$("#adminMsgReports");if(el)el.innerHTML=`<p class="fine">${esc(err.message||"Reports are being installed.")}</p>`;});
     sbApi("/api/claim-provider",{action:"msg_list"}).then(r=>{const el=$("#adminMsgList");if(!el)return;
-      el.innerHTML=(r.conversations&&r.conversations.length)?`<div class="msg-list">${r.conversations.map(c=>`<a class="panel msg-row" href="/messages?c=${c.id}">${c.unread?'<span class="msg-unread-dot"></span>':""}<span class="grow"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></span><span class="meta">${esc(String(c.last_message_at||"").slice(0,10))}${c.unread?` · ${c.unread} new`:""}</span></a>`).join("")}</div>`
+      el.innerHTML=(r.conversations&&r.conversations.length)?`<div class="msg-list">${r.conversations.map(c=>`<a class="panel msg-row" href="/messages?c=${c.id}">${c.unread?'<span class="msg-unread-dot"></span>':""}${avatarHTML({name:c.title,avatarUrl:c.avatar_url},"avatar msg-avatar")}<span class="grow"><b>${esc(c.title)}</b> <span class="meta">${esc(c.subtitle||"")}</span><br><span class="meta msg-preview">${esc(c.last_preview||"")}</span></span><span class="meta">${esc(String(c.last_message_at||"").slice(0,10))}${c.unread?` · ${c.unread} new`:""}</span></a>`).join("")}</div>`
       :'<div class="empty"><h3>No messages yet</h3><p>Use “Message” on a provider row to start a conversation.</p></div>';
       applyLanguage();}).catch(err=>{const el=$("#adminMsgList");if(el)el.innerHTML=`<div class="empty"><h3>Messages</h3><p>${esc(err.message||"Messaging is being installed — please try again shortly.")}</p></div>`;});}
   if(tab==="activity"){sbLoadAuditLog();body=auditLogHTML();}
