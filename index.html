@@ -3766,7 +3766,6 @@ Object.assign(FR,{
 "Phone (optional)":"Téléphone (facultatif)","Job location":"Lieu du travail","Preferred date":"Date souhaitée",
 "Budget (optional)":"Budget (facultatif)","About the job":"À propos du travail",
 "General inquiry":"Demande générale","Send quote request":"Envoyer la demande de devis","Sending…":"Envoi…",
-"Reviews for pilot work are coming later and will be screened before they appear publicly.":"Les avis sur les travaux de pilote viendront plus tard et seront vérifiés avant d'apparaître en public.",
 "My pilot profile":"Mon profil de pilote","Loading your pilot profile…":"Chargement de votre profil de pilote…",
 "Display name":"Nom affiché","Business name (optional)":"Nom d'entreprise (facultatif)",
 "Home city":"Ville de résidence","Service areas — one per line, City, Province":"Zones de service — une par ligne, Ville, Province",
@@ -5127,7 +5126,6 @@ function viewPilotProfile(slug){
         <div class="row-actions"><button class="btn" type="submit" id="qSend">Send message</button>
         <span class="save-status" data-save-status="pilotQuote"></span></div>
       </form>
-      <p class="fine">Reviews for pilot work are coming later and will be screened before they appear publicly.</p>
     </div>`;
     const pilotFormStartedAt=Date.now();
     let pilotTurnstileToken="",pilotTurnstileWidgetId=null;
@@ -5959,7 +5957,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20cj"});
+      customAttribution:"Build 2026-12-20ck"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8152,7 +8150,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20cj"});
+      customAttribution:"Build 2026-12-20ck"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
