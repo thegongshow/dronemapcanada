@@ -138,8 +138,9 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .provider-card-from b{font-family:"Bricolage Grotesque",sans-serif;font-size:19px;color:var(--teal-text)}
 .provider-card-actions{display:flex;gap:9px;margin-top:15px}
 .provider-card-actions a{flex:1;text-align:center;border-radius:999px;padding:10px 8px;font-size:13.5px;font-weight:700;white-space:nowrap}
-.pilot-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%}
-.pilot-card-actions a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;padding:9px 10px;font-size:13.5px;font-weight:700;text-align:center;text-decoration:none;white-space:nowrap}
+.pilot-list-card,.pilot-list-card .card-body{min-width:0}
+.pilot-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%;min-width:0}
+.pilot-card-actions a{display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;min-height:44px;border-radius:8px;padding:9px 6px;font-size:13.5px;font-weight:700;line-height:1.15;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
 .pilot-card-actions .pilot-contact-btn{background:var(--teal);color:#f6f9f7}
 .pilot-card-actions .pilot-contact-btn:hover{background:var(--teal2,#0b6e8c)}
 .pilot-card-actions .pilot-profile-btn{background:transparent;color:var(--teal-text);border:1.5px solid var(--teal)}
@@ -156,19 +157,25 @@ h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.025em}
 .pilot-card-services li.more-services{padding-left:67px;color:var(--muted);font-size:12px;font-weight:600;line-height:1.3}
 .pilot-list-card .card-foot{margin-top:auto;padding-top:12px}
 /* Compact Hire a Pilot map popup: fits map/mobile, never scrolls sideways */
-.mapboxgl-popup.provider-popup-wrap{max-width:min(292px,calc(100vw - 24px))!important}
+.mapboxgl-popup.provider-popup-wrap{max-width:min(308px,calc(100vw - 24px))!important}
 .mapboxgl-popup.provider-popup-wrap .mapboxgl-popup-content{overflow:hidden}
-.provider-card.pilot-popup-card{width:min(272px,calc(100vw - 44px));max-width:272px;max-height:none;overflow:hidden;padding:14px;border-radius:14px}
+.provider-card.pilot-popup-card{width:min(288px,calc(100vw - 44px));max-width:288px;max-height:none;overflow:hidden;padding:14px;border-radius:14px}
 .pilot-popup-card .provider-card-head{gap:10px;padding-right:26px;min-width:0}
 .pilot-popup-card .provider-card-avatar{width:46px;height:46px;font-size:16px}
 .pilot-popup-card .provider-card-name{font-size:16.5px;overflow-wrap:anywhere}
 .pilot-popup-card .provider-card-loc{font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
 .pilot-popup-card .provider-card-badges{margin-top:10px}
 .pilot-popup-card .provider-card-meta{margin-top:10px;padding-top:10px;font-size:12.5px}
+.pilot-popup-card .pilot-card-services{margin-top:8px;padding-top:8px;gap:6px}
+.pilot-popup-card .pilot-card-service{grid-template-columns:44px minmax(0,1fr);gap:9px;min-height:34px}
+.pilot-popup-card .pilot-card-service .pilot-service-thumb,.pilot-popup-card .pilot-service-thumb-empty{width:44px;height:34px;border-radius:7px;font-size:11px}
+.pilot-popup-card .pilot-card-service-title{font-size:12.5px;line-height:1.25}
+.pilot-popup-card .pilot-card-service-price{font-size:12px}
+.pilot-popup-card .pilot-card-services li.more-services{padding-left:53px;font-size:11.5px}
 .pilot-popup-card .provider-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
 .pilot-popup-card .provider-card-actions a{min-width:0;min-height:38px;padding:8px 6px;font-size:12.5px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center}
 .pilot-popup-card .provider-card-actions a:only-child{grid-column:1/-1}
-@media(max-width:420px){.provider-card.pilot-popup-card{width:min(258px,calc(100vw - 40px));padding:13px}.pilot-popup-card .provider-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.provider-card.pilot-popup-card{width:min(272px,calc(100vw - 40px));padding:13px}.pilot-popup-card .provider-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pilot-profile-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
 .pilot-profile-actions .btn{flex:1 1 220px;text-align:center}
 .provider-card-actions .pc-primary{background:var(--teal);color:#f6f9f7}
@@ -4998,6 +5005,7 @@ async function loadPilots(slug){
     return r.pilots||[];
   }catch(e){PILOTS_INSTALLING=true;return [];}
 }
+const pilotServiceRowsHTML=(services,limit)=>services.length?`<ul class="pilot-card-services">${services.slice(0,limit).map(s=>`<li class="pilot-card-service">${s.photoUrl?`<img class="pilot-service-thumb" src="${esc(s.photoUrl)}" alt="">`:`<span class="pilot-service-thumb-empty" aria-hidden="true">${esc(s.title.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())}</span>`}<span class="pilot-card-service-text"><span class="pilot-card-service-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="pilot-card-service-price">${esc(pilotPriceLabel(s))}</span></span></li>`).join("")}${services.length>limit?`<li class="more-services">+${services.length-limit} more services</li>`:""}</ul>`:"";
 function pilotCardHTML(p){
   const services=(p.services||[]).filter(s=>s.active);
   return `<article class="card provider-list-card pilot-list-card"
@@ -5009,7 +5017,7 @@ function pilotCardHTML(p){
         ${p.businessName?`<div class="provider-list-areas"><b>${esc(p.businessName)}</b></div>`:""}
         ${pilotAlsoServes(p)?`<div class="provider-list-areas"><b>Also serves</b> ${esc(pilotAlsoServes(p))}</div>`:""}</div>
       </div>
-      <ul class="pilot-card-services">${services.slice(0,4).map(s=>`<li class="pilot-card-service">${s.photoUrl?`<img class="pilot-service-thumb" src="${esc(s.photoUrl)}" alt="">`:`<span class="pilot-service-thumb-empty" aria-hidden="true">${esc(s.title.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())}</span>`}<span class="pilot-card-service-text"><span class="pilot-card-service-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="pilot-card-service-price">${esc(pilotPriceLabel(s))}</span></span></li>`).join("")}${services.length>4?`<li class="more-services">+${services.length-4} more services</li>`:""}</ul>
+      ${pilotServiceRowsHTML(services,4)}
       <div class="card-foot"><div class="pilot-card-actions">
         <a class="pilot-profile-btn" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
         ${isMyPilot(p)?pilotManageBtnHTML("pilot-manage-btn"):`<a class="pilot-contact-btn" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>`}
@@ -5025,6 +5033,7 @@ function pilotPopupHTML(p,list,admin,area){
     </div>
     <div class="provider-card-badges">${p.suspended?'<span class="badge bad">Suspended</span>':p.verified?'<span class="provider-card-verified"><i></i>Verified pilot</span>':admin?'<span class="badge warn">Awaiting verification</span>':""}</div>
     <div class="provider-card-meta"><span><b>${services.length}</b> service${services.length===1?"":"s"} offered</span></div>
+    ${pilotServiceRowsHTML(services,3)}
     <div class="provider-card-actions">
       ${admin&&!p.verified?'<a class="pc-primary" href="/platform?tab=pilots">Manage pilot</a>':`<a class="pc-secondary" href="/hire-a-pilot/${esc(p.slug)}">View profile</a>
       ${isMyPilot(p)?pilotManageBtnHTML("pc-primary"):`<a class="pc-primary" href="/hire-a-pilot/${esc(p.slug)}#contact">Contact pilot</a>`}`}
@@ -5993,7 +6002,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-20cn"});
+      customAttribution:"Build 2026-12-20co"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8187,7 +8196,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-20cn"});
+      customAttribution:"Build 2026-12-20co"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

@@ -5,7 +5,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log(`ok - ${name}`); };
 
-const card = html.slice(html.indexOf("function pilotCardHTML"),
+const card = html.slice(html.indexOf("const pilotServiceRowsHTML"),
   html.indexOf("function pilotPopupHTML"));
 
 check("fixed thumbnail column, placeholder keeps alignment", () => {
@@ -27,13 +27,26 @@ check("compact head, buttons pinned aligned at card foot", () => {
   assert.match(html, /\.pilot-list-card \.provider-list-head\{min-height:0/);
   assert.match(html, /\.pilot-list-card \.card-foot\{margin-top:auto/);
   assert.match(card, /pilot-card-actions/);
-  assert.match(html, /Build 2026-12-20cn/);
+  assert.match(html, /Build 2026-12-20co/);
 });
 check("compact pilot map popup, no horizontal scrollbar", () => {
   const popup = html.slice(html.indexOf("function pilotPopupHTML"), html.indexOf("function viewHirePilot"));
   assert.match(popup, /provider-card pilot-popup-card/);
-  assert.match(html, /\.provider-card\.pilot-popup-card\{width:min\(272px,calc\(100vw - 44px\)\);max-width:272px;max-height:none;overflow:hidden/);
+  assert.match(html, /\.provider-card\.pilot-popup-card\{width:min\(288px,calc\(100vw - 44px\)\);max-width:288px;max-height:none;overflow:hidden/);
   assert.match(html, /\.pilot-popup-card \.provider-card-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(html, /\.pilot-popup-card \.provider-card-actions a\{min-width:0;[^}]*white-space:normal/);
+});
+
+
+check("directory actions shrink and wrap inside card", () => {
+  assert.match(html, /\.pilot-card-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(html, /\.pilot-card-actions a\{[^}]*min-width:0;max-width:100%[^}]*white-space:normal;overflow-wrap:anywhere/);
+});
+check("map popup shows compact service rows", () => {
+  const popup = html.slice(html.indexOf("function pilotPopupHTML"), html.indexOf("function viewHirePilot"));
+  assert.match(popup, /pilotServiceRowsHTML\(services,3\)/);
+  assert.match(html, /\.pilot-popup-card \.pilot-card-service\{grid-template-columns:44px minmax\(0,1fr\)/);
+  assert.match(card, /pilot-service-thumb/);
+  assert.match(card, /pilotPriceLabel\(s\)/);
 });
 console.log(`${passed} pilot-card checks passed`);
