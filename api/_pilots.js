@@ -7,6 +7,7 @@
 import { db, env, siteUrl } from "./_lib.js";
 import { sendEmail } from "./_email.js";
 import { logAudit } from "./_audit.js";
+import { pilotContactBotCheck } from "./_bot.js";
 
 export const PILOT_CATEGORIES = [
   "real-estate", "thermal", "mapping", "construction", "agriculture",
@@ -442,10 +443,11 @@ async function pilotSave(req, res, user) {
 
 async function pilotInquiry(req, res, user) {
   const b = req.body || {};
-  if (clean(b.website, 100)) // honeypot
-    return res.status(200).json({ ok: true });
-  const name = clean(b.requester_name, 120);
-  const email = clean(b.requester_email, 200).toLowerCase();
+  const bot = await pilotContactBotCheck(req, { signedIn: !!user?.email });
+  if (bot?.honeypot) return res.status(200).json({ ok: true }); // silent drop
+  if (bot) return res.status(bot.status).json(bot);
+  const name = clean(b.requester_name || user?.name, 120);
+  const email = clean(b.requester_email || user?.email, 200).toLowerCase();
   const message = clean(b.message, 4000);
   const slug = clean(b.slug, 100);
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !message || !slug)
@@ -458,7 +460,7 @@ async function pilotInquiry(req, res, user) {
     if (!pilot || !effectivelyVerified(pilot, trusted) ||
         pilot.accept_inquiries === false)
       return res.status(404).json({ error: "pilot_unavailable",
-        message: "This pilot isn't accepting inquiries right now." });
+        message: "This pilot isn't accepting messages right now." });
     if (user && pilot.user_id === user.id)
       return res.status(400).json({ error: "own_profile",
         message: "This is your own pilot profile." });
@@ -468,7 +470,7 @@ async function pilotInquiry(req, res, user) {
       `&created_at=gte.${since}&select=id`);
     if ((recent || []).length >= 5)
       return res.status(429).json({ error: "rate_limited",
-        message: "Too many inquiries — please wait an hour and try again." });
+        message: "Too many messages — please wait an hour and try again." });
     const [row] = await db("pilot_inquiries", {
       method: "POST", prefer: "return=representation",
       body: {
@@ -490,29 +492,29 @@ async function pilotInquiry(req, res, user) {
     const [owner] = await db(
       `profiles?id=eq.${pilot.user_id}&select=email,display_name`);
     const url = `${siteUrl()}/hire-a-pilot/profile`;
-    const subject = `New Hire a Pilot inquiry for ${pilot.display_name} / Nouvelle demande Embaucher un pilote pour ${pilot.display_name}`;
-    const text = `${name} sent you a Hire a Pilot inquiry on Drone Map Canada.\n\n` +
+    const subject = `New direct message for ${pilot.display_name} — Hire a Pilot / Nouveau message direct pour ${pilot.display_name} — Embaucher un pilote`;
+    const text = `${name} sent you a direct Hire a Pilot message on Drone Map Canada. Reply to this email to answer them directly.\n\n` +
       `Service: ${row.service_title || "General inquiry"}\n` +
       `Location: ${row.location || "Not specified"}\n` +
       `Preferred date: ${row.preferred_date || "Flexible"}\n` +
       `Budget: ${row.budget || "Not specified"}\n\n${message}\n\n` +
       `Reply to ${name} at ${email}${row.requester_phone ? " or " + row.requester_phone : ""}, ` +
       `or view it in your pilot profile: ${url}\n\n` +
-      `--- Français ---\n${name} vous a envoyé une demande Embaucher un pilote sur Drone Map Canada.\n\n` +
+      `--- Français ---\n${name} vous a envoyé un message direct Embaucher un pilote sur Drone Map Canada. Répondez à ce courriel pour lui répondre directement.\n\n` +
       `Service : ${row.service_title || "Demande générale"}\n` +
       `Lieu : ${row.location || "Non précisé"}\n` +
       `Date préférée : ${row.preferred_date || "Flexible"}\n` +
       `Budget : ${row.budget || "Non précisé"}\n\n${message}\n\n` +
       `Répondez à ${name} à ${email}${row.requester_phone ? " ou au " + row.requester_phone : ""}, ` +
       `ou consultez votre profil de pilote : ${url}`;
-    const html = `<p><b>${escH(name)}</b> sent you a Hire a Pilot inquiry on Drone Map Canada.</p>` +
+    const html = `<p><b>${escH(name)}</b> sent you a direct Hire a Pilot message on Drone Map Canada. <b>Reply to this email to answer them directly.</b></p>` +
       `<p>Service: ${escH(row.service_title || "General inquiry")}<br>` +
       `Location: ${escH(row.location || "Not specified")}<br>` +
       `Preferred date: ${row.preferred_date || "Flexible"}<br>` +
       `Budget: ${escH(row.budget || "Not specified")}</p><p>${escH(message)}</p>` +
       `<p>Reply to ${escH(name)} at ${escH(email)}, or view it in your pilot profile: ` +
       `<a href="${url}">${url}</a></p><hr><div lang="fr-CA">` +
-      `<p><b>${escH(name)}</b> vous a envoyé une demande Embaucher un pilote sur Drone Map Canada.</p>` +
+      `<p><b>${escH(name)}</b> vous a envoyé un message direct Embaucher un pilote sur Drone Map Canada. <b>Répondez à ce courriel pour lui répondre directement.</b></p>` +
       `<p>Service : ${escH(row.service_title || "Demande générale")}<br>` +
       `Lieu : ${escH(row.location || "Non précisé")}<br>` +
       `Date préférée : ${row.preferred_date || "Flexible"}<br>` +
@@ -520,7 +522,7 @@ async function pilotInquiry(req, res, user) {
       `<p>Répondez à ${escH(name)} à ${escH(email)}, ou consultez votre profil de pilote : ` +
       `<a href="${url}">${url}</a></p></div>`;
     if (owner?.email)
-      await sendEmail({ to: owner.email, subject, text, html }).catch(() => {});
+      await sendEmail({ to: owner.email, subject, text, html, replyToOverride: email }).catch(() => {});
     await sendEmail({ to: "admin@dronemapcanada.ca",
       subject: `[Hire a Pilot] ${subject}`, text, html }).catch(() => {});
     return res.status(200).json({ ok: true, inquiry_id: row.id });
@@ -528,7 +530,7 @@ async function pilotInquiry(req, res, user) {
     if (isMissingTable(e)) return installing(res);
     console.error("pilot inquiry failed", e);
     return res.status(500).json({ error: "inquiry_failed",
-      message: "Your inquiry couldn't be sent. Please try again." });
+      message: "Your message couldn't be sent. Please try again." });
   }
 }
 

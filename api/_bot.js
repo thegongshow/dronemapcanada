@@ -32,7 +32,7 @@ function ipRateLimited(req) {
   return recent.length > MAX_PER_IP;
 }
 
-async function verifyTurnstile(req, token) {
+async function verifyTurnstile(req, token, expectedAction = "guest_checkout") {
   const secret = env("TURNSTILE_SECRET_KEY");
   const siteKey = env("TURNSTILE_SITE_KEY");
   if (!secret && !siteKey) return true; // fallback: honeypot/rate limits
@@ -59,7 +59,7 @@ async function verifyTurnstile(req, token) {
     const host = String(j.hostname || "").toLowerCase();
     if (host && !["dronemapcanada.ca", "www.dronemapcanada.ca",
       "dronemapcanada.vercel.app"].includes(host)) return false;
-    if (j.action && j.action !== "guest_checkout") return false;
+    if (j.action && j.action !== expectedAction) return false;
     return true;
   } catch (e) {
     // Network/timeout only: do not strand paying customers during a
@@ -122,5 +122,29 @@ export async function guestBotCheck(req, { email } = {}) {
           message: "Too many booking attempts. Please wait a few minutes and try again." };
     } catch (e) { console.warn("guest rate-limit lookup skipped", e.message); }
   }
+  return null;
+}
+
+// Hire a Pilot direct-contact messages: guests get honeypot + timing +
+// Turnstile (action pilot_contact); signed-in customers skip CAPTCHA.
+// The pilot inquiry table also enforces a durable per-email hourly cap.
+export async function pilotContactBotCheck(req, { signedIn = false } = {}) {
+  const body = req.body || {};
+  if (String(body.website || body.company_website || "").trim())
+    return { status: 400, error: "bot_check_failed", honeypot: true,
+      message: "We couldn't verify this message. Please try again." };
+  if (!signedIn) {
+    const started = Number(body.form_started_at || 0);
+    if (!started || Date.now() - started < 1200 ||
+        started - Date.now() > 5 * 60 * 1000)
+      return { status: 400, error: "bot_check_failed",
+        message: "We couldn't verify this message. Please try again." };
+    if (!(await verifyTurnstile(req, body.turnstile_token, "pilot_contact")))
+      return { status: 400, error: "bot_check_failed",
+        message: "Please complete the verification check and try again." };
+  }
+  if (ipRateLimited(req))
+    return { status: 429, error: "rate_limited",
+      message: "Too many messages. Please wait a few minutes and try again." };
   return null;
 }

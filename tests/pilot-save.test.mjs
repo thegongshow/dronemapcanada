@@ -103,6 +103,6 @@ check("editor upload-only with preview/remove/FR", () => {
   assert.match(html, /id="ppPhotoFile" accept="image\/jpeg,image\/png,image\/webp"/);
   assert.match(html, /ppPhotoPreview/);
   assert.match(html, /Photo de profil du pilote/);
-  assert.match(html, /Build 2026-12-20cg/);
+  assert.match(html, /Build 2026-12-20ch/);
 });
 console.log(`${passed} pilot save checks passed`);

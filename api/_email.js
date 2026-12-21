@@ -81,7 +81,7 @@ const unsubscribeOneClickUrl = (email) =>
 // Low-level send. Returns {sent} / {skipped} — never throws.
 // listUnsubscribe marks invite/referral/reminder mail: suppressed
 // addresses are skipped and a visible signed unsubscribe link is added.
-export async function sendEmail({ to, subject, html, text, attachments, listUnsubscribe, idempotencyKey }) {
+export async function sendEmail({ to, subject, html, text, attachments, listUnsubscribe, idempotencyKey, replyToOverride }) {
   if (!emailConfigured() || !to) return { sent: false, skipped: "not_configured" };
   try {
     if (listUnsubscribe) {
@@ -111,7 +111,7 @@ export async function sendEmail({ to, subject, html, text, attachments, listUnsu
         ...(idempotencyKey ? { "Idempotency-Key": String(idempotencyKey).slice(0, 256) } : {}),
       },
       signal: AbortSignal.timeout(10000),
-      body: JSON.stringify({ from: from(), to: [to], reply_to: replyTo(), subject, html, text,
+      body: JSON.stringify({ from: from(), to: [to], reply_to: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(replyToOverride || "")) ? String(replyToOverride).trim().toLowerCase() : replyTo(), subject, html, text,
         ...(listUnsubscribe ? { headers: {
           "List-Unsubscribe": `<${unsubscribeOneClickUrl(to)}>, <mailto:admin@dronemapcanada.ca?subject=Unsubscribe>`,
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
