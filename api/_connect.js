@@ -39,8 +39,13 @@ export async function fetchConnectStatus(accountId) {
       ["configuration.recipient", "requirements"]);
     const cap = account?.configuration?.recipient?.capabilities
       ?.stripe_balance?.stripe_transfers;
-    return { account, complete: cap?.status === "active",
-             capabilityStatus: cap?.status || null };
+    // A missing capability object is unknown, not proof of incomplete
+    // onboarding. Returning complete:false here let a shape/include
+    // hiccup overwrite a previously verified linked status (Robin
+    // showed Stripe incomplete while Admin/payouts were linked).
+    if (!cap?.status) return null;
+    return { account, complete: cap.status === "active",
+             capabilityStatus: cap.status };
   } catch (e) {
     console.error("connect status lookup", accountId, e);
     return null;

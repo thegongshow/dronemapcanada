@@ -17,6 +17,7 @@ import { db } from "./_lib.js";
 import { promoteToProvider, pendingInviteFor, inviteExpired }
   from "./_invites.js";
 import { sendEmail, newProviderAlertEmail, adminEmail } from "./_email.js";
+import { refreshOnboardingStatus } from "./_connect.js";
 
 export const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 const safe = (q) => db(q).catch((e) => {
@@ -192,6 +193,28 @@ export async function listProviderOnboarding(scope) {
       : null;
     return inv?.invited_by ? senderName(inv.invited_by) : null;
   };
+  // Refresh Stripe capability before deriving missing steps. The
+  // cached flag can lag hosted onboarding/webhooks, which made a
+  // linked provider (Robin/admin) look Stripe-incomplete in Admin
+  // onboarding while payout/Admin Stripe views refreshed live.
+  // Dedupe shared Stripe accounts; skip Scott's accounts per Robin.
+  const scottUserIds = new Set((profiles || [])
+    .filter((x) => ["sstren@gmail.com", "on@dronemapcanada.ca",
+      "strenaviationservices@gmail.com"].includes(
+        String(x.email || "").toLowerCase()) ||
+      String(x.display_name || "").trim().toLowerCase() === "scott stren")
+    .map((x) => x.id));
+  const refreshedByStripeId = new Map();
+  await Promise.all((accounts || [])
+    .filter((x) => x.stripe_account_id && !scottUserIds.has(x.user_id))
+    .map(async (acct) => {
+      if (!refreshedByStripeId.has(acct.stripe_account_id))
+        refreshedByStripeId.set(acct.stripe_account_id,
+          refreshOnboardingStatus(acct).catch(() => acct));
+      const refreshed = await refreshedByStripeId.get(acct.stripe_account_id);
+      acct.stripe_onboarding_complete =
+        Boolean(refreshed?.stripe_onboarding_complete);
+    }));
   const acctByUser = new Map((accounts || []).map((x) => [x.user_id, x]));
   const svcByProvider = new Map();
   for (const s of services || []) {
@@ -552,9 +575,15 @@ export async function myOnboardingStatus(user) {
   const services = provider ? await db(
     `services?provider_id=eq.${provider.id}&select=id,is_active`)
     .catch(() => []) : [];
-  const [acct] = await db(
-    `provider_payout_accounts?user_id=eq.${user.id}&select=stripe_account_id,stripe_onboarding_complete`)
+  const [acctRow] = await db(
+    `provider_payout_accounts?user_id=eq.${user.id}&select=user_id,stripe_account_id,stripe_onboarding_complete`)
     .catch(() => []);
+  // Checklist must agree with payout panel/Admin: refresh the live
+  // Stripe capability instead of trusting a possibly stale cached
+  // flag. Unknown Stripe shape/outage preserves the cached value.
+  const acct = acctRow?.stripe_account_id
+    ? await refreshOnboardingStatus(acctRow).catch(() => acctRow)
+    : acctRow;
   const avail = Array.isArray(provider?.availability)
     ? provider.availability : [];
   const steps = [

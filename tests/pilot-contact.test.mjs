@@ -129,6 +129,6 @@ check("direct contact UI everywhere, symmetrical and bilingual", () => {
   assert.match(html, /data-pilot-manage-slot/);
   assert.match(html, /isMyPilot\(p\)/);
   assert.doesNotMatch(html, /Reviews for pilot work are coming later/);
-  assert.match(html, /Build 2026-12-21f/);
+  assert.match(html, /Build 2026-12-21g/);
 });
 console.log(`${passed} pilot contact checks passed`);
