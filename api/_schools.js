@@ -21,7 +21,7 @@
 //  { action:"provider_school_update", provider_id, tc_school_ids[] }
 //                                        platform admin only (multiple)
 //  { action:"my_schools" }  signed-in provider: own assigned schools
-//                                        only (id/name/province)
+//                                        only (id/name/province/active)
 // Everything degrades gracefully before the tc_schools migration runs:
 // list returns [] with migration_pending, writes explain the migration.
 import { db } from "./_lib.js";
@@ -488,9 +488,13 @@ export async function mySchools(req, res, user) {
     await ensureSeedSchools().catch(() => {});
     schools = await fetchSchools("order=province,name&");
   } catch (e) { return res.status(200).json({ schools: [] }); }
+  // Include assigned-but-inactive schools so the reviewer can see the
+  // affiliation and that it cannot currently be submitted under.
+  // Completion choices filter to active schools client- and server-side.
   return res.status(200).json({ schools: (schools || [])
-    .filter((s) => s.active !== false && ids.includes(s.id))
-    .map((s) => ({ id: s.id, name: s.name, province: s.province })) });
+    .filter((s) => ids.includes(s.id))
+    .map((s) => ({ id: s.id, name: s.name, province: s.province,
+      active: s.active !== false })) });
 }
 
 // Resolve the school a flight-review completion is submitted under.

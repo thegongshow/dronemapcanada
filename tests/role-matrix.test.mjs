@@ -590,18 +590,22 @@ check("candidate B: only own bookings, never candidate A's", () => {
   noSecrets(b, [candA.email]);
 });
 b = await bookingsFor(provBCu);
-check("provider BC: assigned bookings + candidate contact, no ON, payout base only", () => {
+check("provider BC: assigned bookings + contact + submitted-under school, no ON", () => {
   assert.deepEqual(b.bookings.map((x) => x.id).sort(), [B_BC, B_BC2].sort());
   assert.equal(b.bookings[0].candidate_phone, "250-555-0199");
-  noSecrets(b, ["tr_bc_secret", "Secret School", B_ON]);
+  assert.equal(b.bookings[0].completion_school_name, "Secret School");
+  assert.equal("completion_school_id" in b.bookings[0], false);
+  noSecrets(b, ["tr_bc_secret", B_ON]);
   assert.equal(b.payouts.length, 1);
 });
 b = await bookingsFor(bcDesk);
-check("BC desk: BC bookings stripped of contact/notes/cert/dispute/tax", () => {
+check("BC desk: BC bookings + submitted-under school, contact/notes/cert stripped", () => {
   assert.deepEqual(b.bookings.map((x) => x.id).sort(), [B_BC, B_BC2].sort());
+  assert.equal(b.bookings[0].completion_school_name, "Secret School");
+  assert.equal("completion_school_id" in b.bookings[0], false);
   noSecrets(b, [candA.email, "250-555-0199", "candidate notes secret",
     "CAND-CERT-SECRET", "dispute secret", "SUPPLIER-TAX-SECRET",
-    "Secret School", "cs_secret", "tr_bc_secret", B_ON]);
+    "cs_secret", "tr_bc_secret", B_ON]);
   assert.equal(b.payouts.length, 1);
 });
 b = await bookingsFor(onDesk);
@@ -854,8 +858,11 @@ r = await call(claimHandler, bcDesk, { action: "list_schools" });
 check("desk cannot list flight schools (platform only)", () =>
   assert.equal(r.statusCode, 403));
 r = await call(claimHandler, provBCu, { action: "my_schools" });
-check("provider my_schools: name only, no manager/notify/notes", () => {
+check("provider my_schools: own name/province/active only, no manager/notify/notes", () => {
+  assert.deepEqual(Object.keys(r.payload.schools[0]).sort(),
+    ["active", "id", "name", "province"]);
   assert.equal(r.payload.schools[0].name, "Secret School");
+  assert.equal(r.payload.schools[0].active, true);
   noSecrets(r.payload, ["manager@school.example.ca",
     "notify@school.example.ca", "school notes secret"]);
 });

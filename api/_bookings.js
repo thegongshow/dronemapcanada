@@ -82,8 +82,11 @@ export async function myBookings(req, res) {
     // Candidate contact details + notes are private: only the platform
     // admin, the assigned reviewer, and the candidate themselves may
     // see them. Province-desk-only viewers get bookings without them.
-    // Flight-school submission info is stricter still: platform admin
-    // only — stripped for candidates, reviewers and provincial admins.
+    // Flight-school submission name is private operational tracking:
+    // platform admin, the assigned reviewer, and the provincial desk
+    // for the booking's province may see it. Candidates never do, and
+    // other provinces' desks never receive the booking at all. The
+    // school id and all school contact/notes stay platform-admin only.
     const BOOKING_BASE = ["id","service_id","service_title","provider_id",
       "provider_user_id","provider_name","candidate_id","candidate_name",
       "province","city","scheduled_date","scheduled_time","duration_min",
@@ -111,8 +114,11 @@ export async function myBookings(req, res) {
       const fields = [...BOOKING_BASE];
       if (isPlatform || assignedReviewer || ownBooking)
         fields.push(...BOOKING_PRIVATE);
+      if (isPlatform || assignedReviewer ||
+          provinceCodes.includes(b.province))
+        fields.push("completion_school_name");
       if (isPlatform)
-        fields.push("completion_school_id","completion_school_name",
+        fields.push("completion_school_id",
           "stripe_checkout_session_id","stripe_payment_intent_id",
           "stripe_charge_id","dispute_resolution","dispute_refund_cents",
           "stripe_refund_id","completion_submitted_by");
