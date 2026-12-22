@@ -444,7 +444,8 @@ const KNOWN_AREA_COORDS = {
   "langley|BC": [49.1044, -122.6604], "surrey|BC": [49.1913, -122.849],
   "burnaby|BC": [49.2488, -122.9805], "delta|BC": [49.0847, -123.0587],
   "richmond|BC": [49.1666, -123.1336], "white rock|BC": [49.0253, -122.8026],
-  "abbotsford|BC": [49.0504, -122.3045], "mission|BC": [49.1337, -122.3103]};
+  "abbotsford|BC": [49.0504, -122.3045], "mission|BC": [49.1337, -122.3103],
+  "l ardoise|NS": [45.6134, -60.7614], "lardoise|NS": [45.6134, -60.7614]};
 function sanitizeServiceAreas(input, onlyProvince = null, cap = ADMIN_AREA_CAP) {
   const out = [], seen = new Set();
   for (const a of Array.isArray(input) ? input.slice(0, 40) : []) {

@@ -15,7 +15,7 @@ const onboarding = fs.readFileSync(
   new URL("../api/_onboarding.js", import.meta.url), "utf8");
 
 await check("hero counts published reviewers/provinces, not all verified", () => {
-  assert.match(html, /Build 2026-12-21h/);
+  assert.match(html, /Build 2026-12-21i/);
   assert.match(html,
     /publishedGroups=providerGroups\(applyFilters\(new URLSearchParams\(\)\)\)/);
   assert.match(html, /\$\{publishedReviewerCount\}<\/b><span>Verified reviewers/);
@@ -96,6 +96,27 @@ await check("verified provider certificate step complete (Raghav)", () => {
   assert.deepEqual(missingFor(base), []);
   assert.ok(missingFor({ ...base, verified: false }).includes("certificate"));
   assert.match(onboarding, /done: certificateComplete\(provider\)/);
+});
+
+
+await check("L'Ardoise NS pin renders, province count renderable-only", () => {
+  // Rodrick's L'Ardoise, NS service area had no known coords, so NS
+  // counted in hero/admin provinces with no pin rendered.
+  for (const k of ["l ardoise|NS", "lardoise|NS"])
+    assert.ok(html.includes(`"${k}":[45.6134,-60.7614]`), k);
+  assert.ok(claim.includes('"l ardoise|NS": [45.6134, -60.7614]'));
+  assert.ok(claim.includes('"lardoise|NS": [45.6134, -60.7614]'));
+  // normCityName("L'Ardoise") must hit the known-city key.
+  const norm = (v) => String(v || "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/\b(st|saint|ste)\b/g, "saint")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+  assert.equal(norm("L'Ardoise") + "|NS", "l ardoise|NS");
+  assert.equal(norm("LArdoise") + "|NS", "lardoise|NS");
+  // Hero province count uses renderable pins only, same rule as
+  // adminMapPins, so hero/admin province counts cannot disagree.
+  assert.match(html,
+    /publishedProvinceCount=new Set\(publishedGroups\.flatMap\(g=>[\s\S]*?\.filter\(a=>validCanadaCoords\(a\.lat,a\.lng\)\)[\s\S]*?\.map\(a=>a\.province\)/);
 });
 
 console.log(`\n${passed} inconsistency checks passed`);
