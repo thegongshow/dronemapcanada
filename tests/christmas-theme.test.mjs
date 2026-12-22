@@ -9,7 +9,7 @@ ok(html.includes('xmas-lights')&&html.includes('header")')&&html.includes('foote
 ok(html.includes('prefers-reduced-motion:reduce')&&html.includes('animation:none'),'reduced motion');
 ok(html.includes('aria-hidden","true"'),'lights decorative');
 ok(html.includes('Curtis dressed as Santa')&&html.includes('Curtis déguisé en père Noël'),'EN/FR alt');
-ok((html.match(/Build 2026-12-21n/g)||[]).length===2,'build marker');
+ok((html.match(/Build 2026-12-21o/g)||[]).length===2,'build marker');
 ok(html.includes('xmas-snow')&&html.includes('pointer-events:none'),'snow layer non-interactive');
 ok(html.includes('prefers-reduced-motion: reduce')&&html.includes('.xmas-snow,.xmas-sleigh{display:none}'),'snow reduced motion off');
 ok(html.includes('visibilitychange')&&html.includes('devicePixelRatio'),'snow pauses hidden + DPR capped');
@@ -19,4 +19,9 @@ ok(html.includes('xmas-sleigh-flight 52s')&&html.includes('xmas-sleigh-bob'),'pe
 ok(html.includes('.xmas-sleigh{position:fixed')&&html.includes('pointer-events:none;z-index:1150'),'sleigh fixed non-interactive');
 ok(html.includes('.xmas-snow,.xmas-sleigh{display:none}'),'sleigh reduced motion off');
 ok(html.includes('sleigh pulled by drones')&&html.includes('traîneau tiré par des drones'),'sleigh EN/FR alt');
+const sleigh=fs.readFileSync(new URL('../curtis-santa-sleigh.svg',import.meta.url),'utf8');
+ok(sleigh.includes('class="wave-hand"')&&sleigh.includes('@keyframes curtis-wave')&&sleigh.includes('rotate(-17deg)')&&sleigh.includes('rotate(19deg)'),'Curtis hand visibly waves');
+ok(sleigh.includes('transform-origin:436px 172px')&&sleigh.includes('wave-hand-clip')&&sleigh.includes('wave-hand-erase'),'wave pivots at wrist, base hand erased');
+ok(sleigh.includes('wave-arcs')&&sleigh.includes('prefers-reduced-motion:reduce')&&sleigh.includes('.wave-hand,.wave-arcs{animation:none}'),'wave motion arcs + reduced motion off');
+ok(html.includes('waving from a sleigh')&&html.includes('saluant de la main'),'waving EN/FR alt');
 console.log(`christmas-theme: ${n} checks passed`);
