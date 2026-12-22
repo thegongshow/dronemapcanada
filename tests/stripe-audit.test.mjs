@@ -1,4 +1,4 @@
-// Stripe thorough audit simulations (Build 2026-12-21c).
+// Stripe thorough audit simulations (Build 2026-12-21d).
 // NO real or test-mode Stripe/Supabase/Resend calls and no money moves:
 // global fetch is mocked and every identifier below is fabricated.
 // Covers checkout (tax / no-tax / rental), webhook confirm/expire/fail,
@@ -16,6 +16,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role";
 process.env.SUPABASE_ANON_KEY = "test-anon";
 process.env.STRIPE_SECRET_KEY = "sk_test_simulation_only";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_simulation_only";
+process.env.STRIPE_WEBHOOK_SECRET_CONNECT = "connect-simulation-secret";
 delete process.env.STRIPE_WEBHOOK_SECRET_V2;
 process.env.RESEND_API_KEY = "re_simulation_only";
 process.env.SITE_URL = "https://www.dronemapcanada.ca";
@@ -285,10 +286,10 @@ check("checkout Stripe create failure cancels pending booking", () => {
 });
 
 // ---------- Webhook ----------
-function signedEvent(event) {
+function signedEvent(event, secret = process.env.STRIPE_WEBHOOK_SECRET) {
   const payload = JSON.stringify(event);
   const t = Math.floor(Date.now() / 1000);
-  const sig = crypto.createHmac("sha256", process.env.STRIPE_WEBHOOK_SECRET)
+  const sig = crypto.createHmac("sha256", secret)
     .update(`${t}.${payload}`).digest("hex");
   return { method: "POST",
     headers: { "stripe-signature": `t=${t},v1=${sig}` },
@@ -297,11 +298,11 @@ function signedEvent(event) {
 const paidBooking = { ...receiptBooking, status: "scheduled",
   candidate_id: candidateUser, provider_user_id: providerUser,
   stripe_payment_intent_id: "pi_sim", paid_at: new Date().toISOString() };
-async function runWebhook(event, mock) {
+async function runWebhook(event, mock, secret) {
   calls = [];
   handler = mock;
   const out = res();
-  await webhook(signedEvent(event), out);
+  await webhook(signedEvent(event, secret), out);
   return out;
 }
 const completedEvent = { id: "evt_sim_1", type: "checkout.session.completed",
@@ -804,6 +805,54 @@ check("paid-but-unmatched checkout auto-refunds", () => {
   assert.ok(calls.some((c) => c.method === "POST" &&
     c.url.endsWith("/v1/refunds")));
 });
+// Connect destination: its own signing secret verifies, and
+// account.updated derives completion from the authoritative v2
+// stripe_transfers capability, not the v1 snapshot fields.
+{
+  const connectMock = (capStatus) => async (call) => {
+    if (call.url.endsWith("/rest/v1/payment_events"))
+      return { body: [{ id: jsonBody(call).id }] };
+    if (call.url.includes("api.stripe.com/v2/core/accounts/"))
+      return { body: { id: "acct_sim_connect",
+        configuration: { recipient: { capabilities: {
+          stripe_balance: { stripe_transfers: { status: capStatus } } } } } } };
+    if (call.method === "PATCH" &&
+        call.url.includes("/provider_payout_accounts?"))
+      return { body: [{ user_id: providerUser }] };
+    return { body: [] };
+  };
+  const accountEvent = (id, snapshot) => ({ id, type: "account.updated",
+    livemode: false, account: "acct_sim_connect",
+    data: { object: { id: "acct_sim_connect", ...snapshot } } });
+  r = await runWebhook(accountEvent("evt_acct_pending",
+    { payouts_enabled: true, details_submitted: true }),
+    connectMock("pending"),
+    process.env.STRIPE_WEBHOOK_SECRET_CONNECT);
+  check("connect-secret account.updated: capability pending stays incomplete", () => {
+    assert.equal(r.statusCode, 200);
+    const patch = calls.find((c) => c.method === "PATCH" &&
+      c.url.includes("/provider_payout_accounts?"));
+    assert.ok(patch.url.includes("stripe_account_id=eq.acct_sim_connect"));
+    assert.equal(jsonBody(patch).stripe_onboarding_complete, false);
+  });
+  r = await runWebhook(accountEvent("evt_acct_active",
+    { payouts_enabled: false, details_submitted: false }),
+    connectMock("active"),
+    process.env.STRIPE_WEBHOOK_SECRET_CONNECT);
+  check("connect-secret account.updated: capability active completes onboarding", () => {
+    assert.equal(r.statusCode, 200);
+    const patch = calls.find((c) => c.method === "PATCH" &&
+      c.url.includes("/provider_payout_accounts?"));
+    assert.equal(jsonBody(patch).stripe_onboarding_complete, true);
+  });
+  r = await runWebhook(accountEvent("evt_acct_bad_secret",
+    { payouts_enabled: true, details_submitted: true }),
+    connectMock("active"), "not-the-connect-secret");
+  check("account.updated signed with unknown secret rejected 400", () => {
+    assert.equal(r.statusCode, 400);
+    assert.equal(calls.some((c) => c.method === "PATCH"), false);
+  });
+}
 check("checkout metadata caps + slot conflict + migration objects", () => {
   const co = fs.readFileSync(new URL("../api/create-checkout.js",
     import.meta.url), "utf8");
@@ -819,6 +868,8 @@ check("checkout metadata caps + slot conflict + migration objects", () => {
   assert.match(wh, /refund\.updated/);
   assert.match(wh, /early_fraud_warning/);
   assert.match(wh, /payout\.failed/);
+  assert.match(wh, /STRIPE_WEBHOOK_SECRET_CONNECT/);
+  assert.match(wh, /event\.account \|\| obj\.id/);
 });
 
 console.log(`\n${passed} stripe-audit checks passed, ${gaps} known gaps documented`);

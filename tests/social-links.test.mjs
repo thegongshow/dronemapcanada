@@ -40,6 +40,6 @@ check("language switch in header only, never footer", () => {
   }
 });
 check("build marker cu in both map attributions", () => {
-  assert.equal((html.match(/Build 2026-12-21c/g) || []).length, 2);
+  assert.equal((html.match(/Build 2026-12-21d/g) || []).length, 2);
 });
 console.log(`social-links: ${passed} checks passed`);

@@ -1,16 +1,22 @@
 // POST /api/stripe-webhook
-// Stripe webhook receiver. Verifies signature with STRIPE_WEBHOOK_SECRET
-// (HMAC-SHA256 over "<timestamp>.<raw body>"), then applies idempotent
-// state transitions. Configure endpoint in Stripe dashboard for:
-// checkout.session.completed, checkout.session.async_payment_succeeded,
+// Stripe webhook receiver. Verifies signatures (HMAC-SHA256 over
+// "<timestamp>.<raw body>") against every configured destination
+// secret, then applies idempotent state transitions:
+//   STRIPE_WEBHOOK_SECRET         platform-account destination
+//   STRIPE_WEBHOOK_SECRET_CONNECT Connect destination (events for
+//                                 connected accounts, e.g.
+//                                 account.updated, payout.failed)
+//   STRIPE_WEBHOOK_SECRET_V2      Accounts v2 thin-event destination
+// Configure the platform endpoint for checkout.session.completed,
+// checkout.session.async_payment_succeeded,
 // checkout.session.async_payment_failed, checkout.session.expired,
-// account.updated, charge.dispute.created, charge.dispute.updated,
-// charge.dispute.closed, charge.refunded, refund.updated,
-// radar.early_fraud_warning.created, payout.failed (Connect).
-// Accounts v2 updates arrive as thin events
-// (v2.core.account.updated etc.) from a separate event destination with
-// its own signing secret — set STRIPE_WEBHOOK_SECRET_V2 for that one;
-// either secret verifies here.
+// charge.dispute.created, charge.dispute.updated,
+// charge.dispute.closed, charge.refunded, refund.updated and
+// radar.early_fraud_warning.created; the Connect endpoint for
+// account.updated and payout.failed. Accounts v2 updates arrive as
+// thin events (v2.core.account.updated etc.) from their own
+// destination. Any configured secret verifies here, so all three
+// destinations can share this URL.
 import crypto from "node:crypto";
 import { configured, env, db, stripe } from "./_lib.js";
 import { confirmPaidBookingDetailed } from "./_confirm.js";
@@ -49,6 +55,19 @@ function verifySignature(payload, header, secret) {
     const b = Buffer.from(s);
     return b.length === expected.length && crypto.timingSafeEqual(expected, b);
   });
+}
+
+// Signing secrets for every Stripe event destination pointed at this
+// endpoint. Platform, Connect and Accounts-v2 destinations each have
+// their own secret; an event verifies if any configured secret
+// matches. Deduped so a secret pasted into two variables is only
+// tried once. Values are never logged or returned.
+function webhookSecrets() {
+  return [...new Set([
+    env("STRIPE_WEBHOOK_SECRET"),
+    env("STRIPE_WEBHOOK_SECRET_CONNECT"),
+    env("STRIPE_WEBHOOK_SECRET_V2"),
+  ].filter(Boolean))];
 }
 
 
@@ -156,13 +175,12 @@ async function zeroPayout(payout) {
 }
 
 export default async function handler(req, res) {
-  if (!configured() || !(env("STRIPE_WEBHOOK_SECRET") || env("STRIPE_WEBHOOK_SECRET_V2")))
+  const secrets = webhookSecrets();
+  if (!configured() || !secrets.length)
     return res.status(501).json({ error: "not_configured" });
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
 
   const payload = await rawBody(req);
-  const secrets = [env("STRIPE_WEBHOOK_SECRET"), env("STRIPE_WEBHOOK_SECRET_V2")]
-    .filter(Boolean);
   if (!secrets.some((s) =>
     verifySignature(payload, req.headers["stripe-signature"], s)))
     return res.status(400).json({ error: "bad_signature" });
@@ -247,9 +265,23 @@ export default async function handler(req, res) {
         break;
       }
       case "account.updated": {
-        // Legacy v1 snapshot event (kept for any pre-v2 accounts).
-        const complete = Boolean(obj.payouts_enabled && obj.details_submitted);
-        await db(`provider_payout_accounts?stripe_account_id=eq.${encodeURIComponent(obj.id)}`, {
+        // Connect-destination event: event.account names the
+        // connected account (data.object is that account's v1
+        // snapshot). Our accounts are Accounts-v2 recipients, so
+        // the stripe_transfers capability fetched from Stripe is
+        // authoritative; the snapshot fields are only a fallback
+        // for legacy v1 accounts the v2 API rejects. Patching by
+        // stripe_account_id updates every user row sharing this
+        // account (provider + province-desk shares) at once.
+        const accountId = event.account || obj.id;
+        if (!accountId) break;
+        const status = await fetchConnectStatus(accountId);
+        const complete = status
+          ? status.complete
+          : Boolean(obj.payouts_enabled && obj.details_submitted &&
+              !obj.requirements?.disabled_reason &&
+              obj.capabilities?.transfers !== "inactive");
+        await db(`provider_payout_accounts?stripe_account_id=eq.${encodeURIComponent(accountId)}`, {
           method: "PATCH",
           body: { stripe_onboarding_complete: complete, updated_at: new Date().toISOString() },
         });

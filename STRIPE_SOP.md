@@ -35,13 +35,21 @@ Transfers → reverse each transfer for the booking transfer group
   Admin after checking the candidate's payment method with Stripe.
 
 ## Required Dashboard webhook events (live + test)
+Platform destination (secret in STRIPE_WEBHOOK_SECRET):
 checkout.session.completed, checkout.session.async_payment_succeeded,
 checkout.session.async_payment_failed, checkout.session.expired,
-account.updated, charge.dispute.created, charge.dispute.updated,
+charge.dispute.created, charge.dispute.updated,
 charge.dispute.closed, charge.refunded, refund.updated,
-radar.early_fraud_warning.created. Connect destination additionally:
-payout.failed. Accounts-v2 thin events keep their own destination +
-STRIPE_WEBHOOK_SECRET_V2.
+radar.early_fraud_warning.created.
+Connect destination — "Events on connected accounts", same URL
+(secret in STRIPE_WEBHOOK_SECRET_CONNECT): account.updated,
+payout.failed. account.updated refreshes stripe_onboarding_complete
+from the account's stripe_transfers capability for every user row
+sharing that Stripe account.
+Accounts-v2 thin events keep their own destination +
+STRIPE_WEBHOOK_SECRET_V2. The endpoint verifies against all three
+secrets, so destinations can share the URL; test and live secrets
+must never be mixed in one environment.
 
 ## First real booking
 Monitor payment → webhook 200 → receipt PDF/ICS → completion →
