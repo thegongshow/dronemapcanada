@@ -5,6 +5,8 @@ process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
 process.env.SUPABASE_URL = "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "dummy";
 const { fetchConnectStatus } = await import("../api/_connect.js");
+const { missingFor, certificateComplete } = await import("../api/_onboarding.js");
+const claim = fs.readFileSync(new URL("../api/claim-provider.js", import.meta.url), "utf8");
 
 let passed = 0;
 const check = async (name, fn) => { await fn(); passed++; console.log("ok -", name); };
@@ -13,7 +15,7 @@ const onboarding = fs.readFileSync(
   new URL("../api/_onboarding.js", import.meta.url), "utf8");
 
 await check("hero counts published reviewers/provinces, not all verified", () => {
-  assert.match(html, /Build 2026-12-21g/);
+  assert.match(html, /Build 2026-12-21h/);
   assert.match(html,
     /publishedGroups=providerGroups\(applyFilters\(new URLSearchParams\(\)\)\)/);
   assert.match(html, /\$\{publishedReviewerCount\}<\/b><span>Verified reviewers/);
@@ -56,6 +58,44 @@ await check("active capability completes, pending does not", async () => {
     { complete: true, capabilityStatus: "active" });
   stripeReply(body("pending"));
   assert.equal((await fetchConnectStatus("acct_test")).complete, false);
+});
+
+
+await check("no duplicate Stripe linked line in payout panel", () => {
+  const panel = html.slice(html.indexOf("async function loadPayoutStatus"),
+    html.indexOf("function wirePayoutSetup"));
+  assert.equal((panel.match(/Stripe linked successfully/g) || []).length, 2);
+  // status line + return toast only; no badge repeating the status
+  assert.doesNotMatch(panel, /badge good">\u2713 Stripe linked/);
+});
+
+await check("Overview counts verified providers Stripe not linked", () => {
+  assert.match(html, /Verified providers Stripe not linked/);
+  assert.match(html, /verified_providers_stripe_not_linked/);
+  assert.match(claim, /verified_providers_stripe_not_linked: providerRows\.filter/);
+  assert.doesNotMatch(html, /provinces_assigned\|\|0\)\-\(stripeSummary\.provinces_linked/);
+});
+
+await check("map pin count only renderable pins, small towns known", () => {
+  assert.match(html, /providerAreas\(p\)\s*\.filter\(a=>validCanadaCoords\(a\.lat,a\.lng\)\)/);
+  for (const k of ["baysville|ON","hanmer|ON","honey harbour|ON","ivy lea|ON",
+    "machar|ON","palgrave|ON","rockport|ON","scotland|ON","clarington|ON",
+    "antigonish|NS","bedford|NS","wolfville|NS","lunenburg|NS","pictou|NS"])
+    assert.ok(html.includes(`"${k}"`), k);
+});
+
+await check("verified provider certificate step complete (Raghav)", () => {
+  assert.equal(certificateComplete({ verified: true }), true);
+  assert.equal(certificateComplete({ verified: false,
+    pilot_certificate_number: "PC-1", pilot_certificate_path: "x.pdf" }), true);
+  assert.equal(certificateComplete({ verified: false,
+    pilot_certificate_number: "PC-1" }), false);
+  const base = { has_profile: true, claimed: true, verified: true,
+    suspended: false, services_total: 4, services_active: 4,
+    availability_set: true, stripe_complete: true, charge_taxes: false };
+  assert.deepEqual(missingFor(base), []);
+  assert.ok(missingFor({ ...base, verified: false }).includes("certificate"));
+  assert.match(onboarding, /done: certificateComplete\(provider\)/);
 });
 
 console.log(`\n${passed} inconsistency checks passed`);

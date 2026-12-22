@@ -47,11 +47,22 @@ export async function onboardingScope(user) {
   return { all: false, province: code };
 }
 
+// Certificate step is satisfied by number+PDF on file OR by admin
+// verification: a verified provider (e.g. Raghav, published/bookable)
+// was credential-checked by the platform admin, so listing them as
+// onboarding-incomplete for certificate while their services are
+// live/bookable is contradictory. Unverified providers still need
+// number+PDF before verification/listings.
+export function certificateComplete(row) {
+  return Boolean(row?.verified ||
+    (row?.pilot_certificate_number && row?.pilot_certificate_path) ||
+    row?.certificate_complete);
+}
 export function missingFor(row) {
   const missing = [];
   if (!row.has_profile) missing.push("profile");
   if (row.has_profile && !row.claimed) missing.push("claim");
-  if (row.has_profile && row.claimed && !row.certificate_complete)
+  if (row.has_profile && row.claimed && !certificateComplete(row))
     missing.push("certificate");
   if (row.has_profile && !row.verified) missing.push("verify");
   if (row.suspended) missing.push("suspended");
@@ -245,7 +256,8 @@ export async function listProviderOnboarding(scope) {
       legal_name: p.legal_name || null,
       tax_number: p.tax_number ? "on file" : null,
       pilot_certificate: p.pilot_certificate || null,
-      certificate_complete: Boolean(p.pilot_certificate_number &&
+      certificate_complete: certificateComplete(p),
+      certificate_on_file: Boolean(p.pilot_certificate_number &&
         p.pilot_certificate_path),
       type_mismatch: Boolean(prof && prof.role === "candidate"),
       avatar_url: p.avatar_url || null,
@@ -591,8 +603,7 @@ export async function myOnboardingStatus(user) {
     { key: "profile", done: Boolean(provider),
       path: "/onboarding?focus=profile" },
     { key: "certificate",
-      done: Boolean(provider?.pilot_certificate_number &&
-        provider?.pilot_certificate_path),
+      done: certificateComplete(provider),
       path: "/provider?tab=profile&focus=cert" },
     { key: "services",
       // At least ONE service completes this step. Services added

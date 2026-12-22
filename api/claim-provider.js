@@ -184,6 +184,9 @@ async function adminStripeStatus(req, res, user) {
     summary: {
       providers_total: providerRows.length,
       providers_linked: linkedCount(providerRows),
+      verified_providers_total: providerRows.filter((x) => x.verified && !x.suspended).length,
+      verified_providers_linked: linkedCount(providerRows.filter((x) => x.verified && !x.suspended)),
+      verified_providers_stripe_not_linked: providerRows.filter((x) => x.verified && !x.suspended && !x.stripe.complete).length,
       provinces_assigned: provinceRows.filter((x) => x.assigned).length,
       provinces_linked: linkedCount(provinceRows),
       disputed: disputes.length,
