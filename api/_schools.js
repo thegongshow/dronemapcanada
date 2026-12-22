@@ -499,11 +499,15 @@ export async function mySchools(req, res, user) {
 
 // Resolve the school a flight-review completion is submitted under.
 // The chosen school must be one of the provider's admin-assigned
-// schools (no moonlighting) — for the provider and for an admin
-// submitting on their behalf alike. With exactly one assigned school
-// it is used automatically; with several, an explicit choice is
-// required. Cross-province is allowed. A missing schools table
-// (migration pending) never blocks completion.
+// active schools (no moonlighting) — for the provider and for an
+// admin submitting on their behalf alike. Simple determination:
+// exactly one active affiliated school is used automatically; with
+// several and no explicit choice, the school matching the booking
+// province is used (BC -> Precision RPAS, ON -> Stren); an explicit
+// reviewer choice always wins, so cross-province submission stays
+// allowed. No active affiliated school blocks completion (support
+// message). A missing schools table (migration pending) never
+// blocks completion.
 export async function resolveCompletionSchool({ booking, schoolId }) {
   let schools = null;
   try {
@@ -530,8 +534,14 @@ export async function resolveCompletionSchool({ booking, schoolId }) {
     return { school, schools, assigned };
   }
   if (assigned.length === 1) return { school: assigned[0], schools, assigned };
-  if (assigned.length > 1) return { error: "school_choice_required",
-    schools, assigned,
-    message: "Pick the flight school this review was submitted under." };
-  return { school: null, schools, assigned };
+  if (assigned.length > 1) {
+    const provinceMatch = assigned.find((s) =>
+      String(s.province || "").toUpperCase() ===
+        String(booking.province || "").toUpperCase());
+    if (provinceMatch) return { school: provinceMatch, schools, assigned };
+    return { error: "school_choice_required", schools, assigned,
+      message: "Pick the flight school this review was submitted under." };
+  }
+  return { error: "school_required", schools, assigned,
+    message: "This reviewer has no active flight school assigned yet — please contact Drone Map Canada support before completing." };
 }

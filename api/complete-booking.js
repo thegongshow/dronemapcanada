@@ -232,14 +232,14 @@ async function complete(req, res, user, body) {
   // notice below. Cross-province submission is allowed. Never blocks
   // completion before the schools migration/list exists.
   const requiresTc = await bookingRequiresTc(booking);
-  const { school, schools, error: schoolError, message: schoolMessage } =
+  const { school, error: schoolError, message: schoolMessage } =
     requiresTc
       ? await resolveCompletionSchool({ booking, schoolId: value.schoolId })
-      : { school: null, schools: [] };
+      : { school: null };
+  // No active affiliated school (or an unassigned choice) blocks the
+  // completion with a support message; migration-pending returns no
+  // error and never blocks.
   if (schoolError) return bad(res, schoolError, { tc_school_id: schoolMessage });
-  if (requiresTc && !school && (schools || []).length)
-    return bad(res, "school_required", { tc_school_id:
-      "This reviewer has no flight school assigned yet — please contact Drone Map Canada support before completing." });
   value.schoolId = school ? school.id : "";
   value.schoolName = school ? school.name : "";
 
