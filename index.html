@@ -2540,10 +2540,10 @@ async function loadMyOnboarding(force){
 const CHECKLIST_STEPS={
   account:{title:"Account created",desc:"You're signed in — your account type is set.",cta:"View account"},
   profile:{title:"Create your reviewer profile",desc:"Name, province, city and your pilot certificate type. Takes about a minute.",cta:"Create profile"},
-  certificate:{title:"Add your pilot certificate",desc:"Certificate number + PDF, private — only you and the platform admin can see it. This is what we verify.",cta:"Add certificate"},
+  certificate:{title:"Add your pilot certificate",desc:"Why: this lets us verify your flight-reviewer rating before listings go live. Certificate number + PDF stay private — never public, only you and the platform admin can view them. On your phone, choose the PDF from Files or a scan; you can save the number first and return for the PDF.",cta:"Add certificate"},
   services:{title:"Add your services & prices",desc:"Add at least one service to continue — you choose your own prices, add only the services you offer, and set the price for each. Nothing is added for you.",cta:"Add services"},
   availability:{title:"Confirm your availability",desc:"Choose your own days and start/end times for each day — pilots can only book inside the hours you set.",cta:"Set my availability"},
-  payouts:{title:"Set up payouts (Stripe)",desc:"Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.",cta:"Set up payouts"},
+  payouts:{title:"Set up payouts (Stripe)",desc:"Why: Stripe verifies identity and pays your 70% share to your bank. You enter identity and bank transit/account numbers directly with Stripe — Drone Map Canada never sees or stores your full bank details. About 5 minutes, no Stripe account of your own, and you can pause and resume here.",cta:"Set up payouts"},
 };
 function onboardingChecklistHTML(){
   return `<div class="panel" id="onboardChecklist" style="margin-bottom:18px;min-height:min(520px,75vh)">
@@ -2560,6 +2560,8 @@ function renderChecklistInto(el,st,forceShow){
     <p class="fine" style="margin-bottom:12px">${st.bookable
       ?"You're bookable — pilots can find you, book, and pay. ✓"
       :`Step ${stepNo} of ${st.total_steps} — one step at a time. Your progress is saved, so you can leave and finish later on any device.`}</p>
+    <div class="op-bar" role="progressbar" aria-label="Onboarding progress" aria-valuemin="0" aria-valuemax="${st.total_steps}" aria-valuenow="${st.steps.filter(x=>x.done).length}"><i style="width:${Math.round(st.steps.filter(x=>x.done).length/st.total_steps*100)}%"></i></div>
+    <p class="fine" style="margin:10px 0 12px">Stuck or unsure? Email <a href="mailto:hello@dronemapcanada.ca">hello@dronemapcanada.ca</a> or use My Messages → Message admin. Response goal: within one business day.</p>
     ${st.steps.map(step=>{const meta=CHECKLIST_STEPS[step.key]||{};
       const isNext=next&&next.key===step.key;
       return `<div class="svc-row" style="${isNext?"border:1.5px solid var(--sky,#0284c7);border-radius:12px;padding:10px 12px":""}">
@@ -2615,7 +2617,7 @@ function renderProgressInto(el,st){
       return `<li class="${isNext?"op-next":""}"><span aria-hidden="true">${step.done?"✓":"○"}</span>
       <span class="grow">${esc(m.title||step.key)}${step.done?' <span class="badge good">Done</span>':isNext?' <span class="badge">Next</span>':""}</span>
       ${!step.done&&!isNext?`<a href="${esc(step.key==="profile"?"/onboarding?focus=profile":step.path)}">${esc(m.cta||"Continue")}</a>`:""}</li>`;}).join("")}</ul>
-    <p class="fine">Your progress is saved, so you can leave and finish later on any device.</p></details>
+    <p class="fine">Your progress is saved, so you can leave and finish later on any device. Stuck or unsure? Email hello@dronemapcanada.ca or use My Messages → Message admin. Response goal: within one business day.</p></details>
     ${st.suspended?`<p class="fine" style="margin-top:8px;color:#b91c1c"><b>Your profile is suspended</b> — please reply to any Drone Map Canada email so we can resolve it with you.</p>`:""}`;
   const confirmBtn=el.querySelector("#progressAvailConfirm");
   if(confirmBtn)confirmBtn.addEventListener("click",async()=>{
@@ -2959,7 +2961,8 @@ function incompleteOnboardingHTML(provFilter){
   const head=`<h3 class="section-title">New / incomplete provider onboarding (${rows.length})</h3>
     <p class="fine section-sub">Everyone who started becoming a reviewer but is not bookable yet — no profile yet, not verified, services paused, or Stripe not linked. New providers also trigger an email alert to the platform admin and their provincial admin.${data.intent_tracking?"":" <b>Onboarding intent tracking is being installed</b> — profile-based rows still show; run the provider-onboarding migration to also capture accounts with no profile yet."}${data.invite_tracking===false?" <b>Invite tracking is being installed</b> — run the 2026-12-20-account-type-invites migration in Supabase so invited-but-not-signed-up reviewers show here.":""}</p>`;
   if(!rows.length)return `<div class="panel">${head}<p class="fine">No incomplete providers right now. ✓</p></div>`;
-  return `<div class="panel">${head}<div id="onboardList">`+
+  const reminderCount=rows.filter(r=>r.owner==="user_action"&&r.email).length;
+  return `<div class="panel">${head}${reminderCount?`<div class="row-actions" style="margin:0 0 12px"><button class="btn btn-sm" data-onboard-remind-all>Send targeted reminders (${reminderCount})</button><span class="fine">One email per person, grouped by their next missing step. Invite-only and awaiting-admin rows are skipped.</span></div>`:""}<div id="onboardList">`+
     rows.map(r=>`<div class="svc-row prov-row onboard-row" data-onboard-row>
       ${avatarHTML({name:r.name,avatarUrl:r.avatar_url},"avatar","width:48px;height:48px;font-size:16px;align-self:flex-start;margin-top:2px")}
       <div class="grow onboard-main">
@@ -2986,6 +2989,18 @@ function incompleteOnboardingHTML(provFilter){
     </div>`).join("")+"</div></div>";
 }
 function wireIncompleteOnboarding(){
+  const remindAll=document.querySelector("[data-onboard-remind-all]");
+  if(remindAll)remindAll.addEventListener("click",async()=>{
+    if(!await confirmAction({title:"Send targeted onboarding reminders?",
+      body:"Sends one email from hello@dronemapcanada.ca to each person who still has a step to do, grouped by their next missing step. People who have not joined yet and people only awaiting admin verification are skipped. Unsubscribed addresses are skipped, and same-day duplicates are blocked.",
+      confirmLabel:"Yes, send reminders"}))return;
+    remindAll.disabled=true;const label=remindAll.textContent;remindAll.textContent="Sending…";
+    try{const r=await sbApi("/api/send-email",{type:"onboarding_reminders_bulk"});
+      toast(`Reminders sent: ${r.sent||0}; skipped: ${r.skipped||0}; failed: ${r.failed||0}.`,9000);
+      onboardingFetchedAt=0;await sbLoadProviderOnboarding(true);render();
+    }catch(err){remindAll.disabled=false;remindAll.textContent=label;
+      toast(err.message||"Reminders could not be sent.",9000);}
+  });
   document.querySelectorAll("[data-invite-resend]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       const email=btn.dataset.inviteResend;
@@ -3978,6 +3993,13 @@ Object.assign(FR,{
 "Set up payouts (Stripe)":"Configurez vos versements (Stripe)",
 "Stripe asks for identity details and your bank transit/account numbers — about 5 minutes, under Drone Map Canada, no Stripe account of your own. You can pause and resume here.":"Stripe demande vos renseignements d’identité et vos numéros de transit et de compte bancaire — environ 5 minutes, sous Drone Map Canada, sans compte Stripe personnel. Vous pouvez faire une pause et reprendre ici.",
 "Set up payouts":"Configurer les versements",
+"Why: this lets us verify your flight-reviewer rating before listings go live. Certificate number + PDF stay private — never public, only you and the platform admin can view them. On your phone, choose the PDF from Files or a scan; you can save the number first and return for the PDF.":"Pourquoi : cela nous permet de vérifier votre qualification d’évaluateur de vol avant la mise en ligne de vos annonces. Le numéro de certificat et le PDF restent privés — jamais publics; seuls vous et l’administrateur de la plateforme pouvez les voir. Sur votre téléphone, choisissez le PDF dans Fichiers ou une numérisation; vous pouvez enregistrer le numéro d’abord et revenir pour le PDF.",
+"Why: Stripe verifies identity and pays your 70% share to your bank. You enter identity and bank transit/account numbers directly with Stripe — Drone Map Canada never sees or stores your full bank details. About 5 minutes, no Stripe account of your own, and you can pause and resume here.":"Pourquoi : Stripe vérifie votre identité et verse votre part de 70 % dans votre compte bancaire. Vous saisissez vos renseignements d’identité et vos numéros de transit et de compte directement chez Stripe — Drone Map Canada ne voit ni ne conserve jamais vos coordonnées bancaires complètes. Environ 5 minutes, sans compte Stripe personnel; vous pouvez faire une pause et reprendre ici.",
+"Stuck or unsure? Email":"Bloqué ou incertain? Écrivez à",
+"or use My Messages → Message admin. Response goal: within one business day.":"ou utilisez Mes messages → Écrire à l’administrateur. Objectif de réponse : dans un jour ouvrable.",
+"Your progress is saved, so you can leave and finish later on any device. Stuck or unsure? Email hello@dronemapcanada.ca or use My Messages → Message admin. Response goal: within one business day.":"Votre progression est enregistrée; vous pouvez partir et terminer plus tard sur n’importe quel appareil. Bloqué ou incertain? Écrivez à hello@dronemapcanada.ca ou utilisez Mes messages → Écrire à l’administrateur. Objectif de réponse : dans un jour ouvrable.",
+"Send targeted reminders":"Envoyer des rappels ciblés",
+"One email per person, grouped by their next missing step. Invite-only and awaiting-admin rows are skipped.":"Un courriel par personne, regroupé selon la prochaine étape manquante. Les invitations sans inscription et les dossiers en attente de l’administrateur sont ignorés.",
 "Done":"Terminé",
 "Stripe linked successfully":"Stripe lié avec succès",
 "✓ Stripe linked successfully":"✓ Stripe lié avec succès",
@@ -4075,6 +4097,11 @@ Object.assign(FR,{
 FR_PATTERNS.push(
 [/^Send (.+) a direct message with your job details\. Your contact details go only to this pilot and the platform admin — never public\. No payment is taken here; you agree the job and price with the pilot\.$/,"Envoyez à $1 un message direct avec les détails de votre travail. Vos coordonnées ne sont transmises qu’à ce pilote et à l’administrateur de la plateforme — jamais publiquement. Aucun paiement n’est prélevé ici; vous convenez du travail et du prix avec le pilote."],
 [/^Message sent ✓ (.+) will reply by email\.$/,"Message envoyé ✓ $1 répondra par courriel."]);
+FR_PATTERNS.push(
+ [/^Send targeted reminders \((\d+)\)$/,"Envoyer des rappels ciblés ($1)"],
+ [/^Why we ask: this lets us verify your flight-reviewer rating before your listings go live\. Enter your pilot certificate number and upload a PDF copy\. This is private — it never shows on your public profile\. Only you and the platform admin can view it\. On your phone, choose the PDF from Files or a scan\. You can save the number first and return for the PDF; your progress is saved\. Questions\? Email hello@dronemapcanada\.ca\.$/,"Pourquoi nous le demandons : cela nous permet de vérifier votre qualification d’évaluateur de vol avant la mise en ligne de vos annonces. Entrez votre numéro de certificat de pilote et téléversez une copie PDF. C’est privé — cela n’apparaît jamais sur votre profil public. Seuls vous et l’administrateur de la plateforme pouvez le voir. Sur votre téléphone, choisissez le PDF dans Fichiers ou une numérisation. Vous pouvez enregistrer le numéro d’abord et revenir pour le PDF; votre progression est enregistrée. Des questions? Écrivez à hello@dronemapcanada.ca."],
+ [/^Stripe verifies your identity and pays your (.+) directly to your bank\. You enter identity and bank transit\/account numbers directly with Stripe — Drone Map Canada never sees or stores your full bank details\. About 5 minutes; you can pause and resume here\. Questions\? Email hello@dronemapcanada\.ca\.$/,"Stripe vérifie votre identité et verse votre $1 directement dans votre compte bancaire. Vous saisissez vos renseignements d’identité et vos numéros de transit et de compte directement chez Stripe — Drone Map Canada ne voit ni ne conserve jamais vos coordonnées bancaires complètes. Environ 5 minutes; vous pouvez faire une pause et reprendre ici. Des questions? Écrivez à hello@dronemapcanada.ca."],
+ [/^Certificate PDF from Files or scan \(under 3 MB\)$/,"PDF du certificat depuis Fichiers ou une numérisation (moins de 3 Mo)"]);
 FR_PATTERNS.push(
  [/^Step (\d+) of (\d+) — one step at a time\. Your progress is saved, so you can leave and finish later on any device\.$/,
   "Étape $1 de $2 — une étape à la fois. Votre progression est enregistrée; vous pouvez partir et terminer plus tard sur n’importe quel appareil."],
@@ -6030,7 +6057,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21b"});
+      customAttribution:"Build 2026-12-21c"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7732,6 +7759,7 @@ function payoutTable(list,actions,detailed){
 function payoutSetupPanel(role){
   const share=role==="province_admin"?"25% provincial share (including its share of any tax)":"70% reviewer share (including its share of any tax)";
   return `<div class="panel payout-setup" data-payout-panel><div><h3 style="margin-bottom:4px">Payout setup</h3>
+    <p class="fine" style="margin-bottom:8px">Stripe verifies your identity and pays your ${share} directly to your bank. You enter identity and bank transit/account numbers directly with Stripe — Drone Map Canada never sees or stores your full bank details. About 5 minutes; you can pause and resume here. Questions? Email hello@dronemapcanada.ca.</p>
     <p class="fine" data-payout-status>Checking Stripe status…</p></div>
     <div class="row-actions" style="margin:0" data-payout-actions><button class="btn" data-payout-setup>Set up payouts</button>
     <button class="btn btn-ghost" data-payout-email>Email me the setup link</button></div></div>`;
@@ -8260,7 +8288,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21b"});
+      customAttribution:"Build 2026-12-21c"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -8598,10 +8626,10 @@ function viewStudio(params){
       ${p.avatarUrl?'<button type="button" class="btn btn-ghost btn-sm" id="pfPhotoRemove">Remove photo</button>':""}
       <span class="photo-status" id="pfPhotoStatus"></span></div></div></div>
     <div class="panel" id="certPanel"><h3>Pilot certificate (private)</h3>
-      <p class="fine" style="margin:6px 0 12px">Enter your pilot certificate number and upload a PDF copy of your certificate. This is <b>private</b> — it never shows on your public profile. Only you and the platform admin can view it, and the admin uses it to verify your credentials.</p>
+      <p class="fine" style="margin:6px 0 12px">Why we ask: this lets us verify your flight-reviewer rating before your listings go live. Enter your pilot certificate number and upload a PDF copy. This is <b>private</b> — it never shows on your public profile. Only you and the platform admin can view it. On your phone, choose the PDF from Files or a scan. You can save the number first and return for the PDF; your progress is saved. Questions? Email hello@dronemapcanada.ca.</p>
       <div class="form-grid">
         <div class="field"><label for="pfCertNumber">Pilot certificate number</label><input id="pfCertNumber" type="text" placeholder="e.g. PC-123456" autocomplete="off"></div>
-        <div class="field"><label for="pfCertFile">Certificate PDF (under 3 MB)</label><input id="pfCertFile" type="file" accept="application/pdf,.pdf"></div>
+        <div class="field"><label for="pfCertFile">Certificate PDF from Files or scan (under 3 MB)</label><input id="pfCertFile" type="file" accept="application/pdf,.pdf"></div>
       </div>
       <p class="fine" id="pfCertStatus" style="margin-top:10px">Loading certificate details…</p>
       <div class="row-actions"><button type="button" class="btn" id="pfCertSave">Save certificate</button>

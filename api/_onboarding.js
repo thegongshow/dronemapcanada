@@ -101,6 +101,37 @@ export function onboardingOwner(row) {
   return "user_action";
 }
 
+// Targeted reminder recipients: only people with a step they can
+// act on now. Invite-not-joined and awaiting-admin rows are excluded,
+// duplicates collapse by email, suspended rows are left to support,
+// and Scott's accounts are excluded from bulk nudges per Robin.
+const REMINDER_ORDER = ["profile","claim","certificate","services",
+  "services_active","availability","stripe","tax"];
+export function reminderRecipients(rows) {
+  const byEmail = new Map();
+  for (const row of rows || []) {
+    const email = String(row?.email || "").trim().toLowerCase();
+    const name = String(row?.name || "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) continue;
+    if ((row.owner || onboardingOwner(row)) !== "user_action") continue;
+    if (row.suspended || row.missing?.includes("suspended")) continue;
+    if (["sstren@gmail.com","on@dronemapcanada.ca",
+      "strenaviationservices@gmail.com"].includes(email) ||
+      name === "scott stren") continue;
+    const missing = REMINDER_ORDER.filter((m) => row.missing?.includes(m));
+    if (!missing.length) continue;
+    const candidate = { ...row, email, missing,
+      primary_missing: missing[0], next_path: nextStepPath({ ...row, missing }) };
+    const existing = byEmail.get(email);
+    if (!existing || missing.length > existing.missing.length)
+      byEmail.set(email, candidate);
+  }
+  return [...byEmail.values()].sort((a,b) =>
+    REMINDER_ORDER.indexOf(a.primary_missing) -
+    REMINDER_ORDER.indexOf(b.primary_missing) ||
+    String(a.email).localeCompare(String(b.email)));
+}
+
 // Unified incomplete-provider list. Complete = claimed + verified +
 // not suspended + certificate + at least one active service +
 // availability set + Stripe complete (+ tax details if charging).
@@ -557,6 +588,9 @@ export async function myOnboardingStatus(user) {
     province: provider?.province || pending?.province ||
       intent?.province || profile?.province_admin_code || null,
     provider_id: provider?.id || null,
+    certificate_number_saved: Boolean(provider?.pilot_certificate_number),
+    certificate_pdf_saved: Boolean(provider?.pilot_certificate_path),
+    payouts_linked: Boolean(acct?.stripe_account_id),
     verified, suspended: Boolean(provider?.suspended),
     bookable: Boolean(provider && verified && !provider.suspended &&
       steps.every((x) => x.done)),

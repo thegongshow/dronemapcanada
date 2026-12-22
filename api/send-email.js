@@ -5,6 +5,8 @@
 //      email the Stripe bank-link setup to a provider / provincial admin.
 //  { type:"provider_invite", target_email, name?, company_name?, city?, province? }
 //      platform admin: invite a manually-added provider to claim + set up.
+//  { type:"onboarding_reminders_bulk" } platform/provincial admin:
+//      one targeted reminder per user-action provider in scope.
 //  { type:"onboarding_reminder", target_email }  platform/provincial
 //      admin (own province): hello@ reminder listing what that
 //      incomplete provider still needs, derived server-side.
@@ -12,7 +14,7 @@
 import { configured, notConfigured, db, requireUser } from "./_lib.js";
 import { sendEmail, welcomeProviderEmail, providerInviteEmail,
   onboardingReminderEmail } from "./_email.js";
-import { onboardingScope, listProviderOnboarding } from "./_onboarding.js";
+import { onboardingScope, listProviderOnboarding, reminderRecipients } from "./_onboarding.js";
 import { logAudit } from "./_audit.js";
 import { emailPayoutSetup } from "./_connect.js";
 import { recordInvite, legacyInviteUrl, rotateInviteToken } from "./_invites.js";
@@ -33,24 +35,46 @@ export default async function handler(req, res) {
       return res.status(200).json({ ...welcome });
     }
 
-    if (type === "onboarding_reminder") {
+    if (type === "onboarding_reminder" ||
+        type === "onboarding_reminders_bulk") {
       const scope = await onboardingScope(user);
       if (!scope) return res.status(403).json({ error: "admin_only" });
+      const { incomplete } = await listProviderOnboarding(scope);
+      const recipients = reminderRecipients(incomplete);
+      const day = new Date().toISOString().slice(0, 10);
+      const sendOne = async (row) => {
+        const result = await sendEmail({ to: row.email,
+          idempotencyKey: `onboarding-reminder:${day}:${row.email}:${row.missing.join("-")}`,
+          ...onboardingReminderEmail({ name: row.name,
+            missing: row.missing, path: row.next_path }) });
+        await logAudit({ user, province: row.province,
+          action: "onboarding_reminder_email", target: row.email,
+          details: `Group: ${row.primary_missing}; still needed: ${row.missing.join(", ")}; sent=${Boolean(result.sent)}; duplicate=${Boolean(result.duplicate)}; skipped=${result.skipped || ""}` });
+        return result;
+      };
+      if (type === "onboarding_reminders_bulk") {
+        let sent = 0, skipped = 0, failed = 0;
+        const groups = {};
+        for (const row of recipients) {
+          groups[row.primary_missing] =
+            (groups[row.primary_missing] || 0) + 1;
+          const result = await sendOne(row);
+          if (result.sent && !result.duplicate) sent++;
+          else if (result.duplicate || result.skipped) skipped++;
+          else failed++;
+        }
+        return res.status(200).json({ ok: true, eligible: recipients.length,
+          sent, skipped, failed, groups });
+      }
       const email = String(target_email || "").trim().toLowerCase();
       if (!email) return res.status(400).json({ error: "target_email_required" });
-      const { incomplete } = await listProviderOnboarding(scope);
-      const row = incomplete.find((r) =>
-        String(r.email || "").toLowerCase() === email);
+      const row = recipients.find((r) => r.email === email);
       if (!row) return res.status(404).json({
-        error: "not_incomplete_or_out_of_scope",
-        message: "That provider is already complete, or is outside your province." });
-      const result = await sendEmail({ to: row.email,
-        ...onboardingReminderEmail({ name: row.name,
-          missing: row.missing, path: row.next_path }) });
-      await logAudit({ user, province: row.province,
-        action: "onboarding_reminder_email", target: row.email,
-        details: `Still needed: ${(row.missing || []).join(", ")}; sent=${Boolean(result.sent)}` });
-      return res.status(200).json({ ...result, missing: row.missing });
+        error: "not_user_action_or_out_of_scope",
+        message: "That provider has no step to do right now, is complete, or is outside your province." });
+      const result = await sendOne(row);
+      return res.status(200).json({ ...result, missing: row.missing,
+        primary_missing: row.primary_missing });
     }
     if (type === "payout_setup" || type === "provider_invite") {
       const [me] = await db(`profiles?id=eq.${user.id}&select=role`);

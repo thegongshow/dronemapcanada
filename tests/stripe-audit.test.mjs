@@ -1,4 +1,4 @@
-// Stripe thorough audit simulations (Build 2026-12-21a).
+// Stripe thorough audit simulations (Build 2026-12-21c).
 // NO real or test-mode Stripe/Supabase/Resend calls and no money moves:
 // global fetch is mocked and every identifier below is fabricated.
 // Covers checkout (tax / no-tax / rental), webhook confirm/expire/fail,

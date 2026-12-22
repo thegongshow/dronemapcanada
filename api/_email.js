@@ -847,25 +847,25 @@ export function onboardingReminderEmail({ name, missing, path: nextPath }) {
   const stepsEn = {
     profile: "Create your reviewer profile: sign in and tap Become a reviewer / My Dashboard → Start onboarding.",
     claim: "Claim your reviewer profile: sign in with this email address and open My Dashboard → Start onboarding so the profile links to your account.",
-    certificate: "Add your pilot certificate number and PDF in My Dashboard → Profile → Pilot certificate (private — only you and the platform admin can see it) so we can verify you.",
+    certificate: "Add your pilot certificate number and PDF in My Dashboard → Profile → Pilot certificate. Why: this lets us verify your flight-reviewer rating before listings go live. It stays private — never public, only you and the platform admin can view it. On your phone, choose the PDF from Files or a scan; you can save the number first and return for the PDF.",
     verify: "Verification is pending on our side — we will verify your credentials; no action needed from you unless we reply asking for documents.",
     suspended: "Your profile is currently suspended — please reply to this email so we can resolve it with you.",
     services: "Add your services and set your own prices in My Dashboard → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.",
     services_active: "Switch your services on in My Dashboard → Services — they are still paused, so candidates cannot book you yet.",
     availability: "Set your available days and hours in My Dashboard → Availability, then save.",
-    stripe: "Link your bank for payouts in My Dashboard → Overview → Payout setup (Stripe, under Drone Map Canada — you do not need your own Stripe account).",
+    stripe: "Link your bank for payouts in My Dashboard → Overview → Payout setup. Why: Stripe verifies your identity and pays your 70% share directly to your bank. You enter identity and bank transit/account numbers directly with Stripe — Drone Map Canada never sees or stores your full bank details. About 5 minutes, no Stripe account of your own, and you can pause and resume from your checklist.",
     tax: "Complete your tax details in My Dashboard → Profile → Taxes: legal/company name and tax number are required to charge GST/HST/PST.",
   };
   const stepsFr = {
     profile: "Créez votre profil d'examinateur : connectez-vous et touchez Devenir examinateur / Mon tableau de bord → Commencer l'inscription.",
     claim: "Réclamez votre profil d'examinateur : connectez-vous avec cette adresse courriel et ouvrez Mon tableau de bord → Commencer l'inscription pour lier le profil à votre compte.",
-    certificate: "Ajoutez votre numéro de certificat de pilote et le PDF dans Mon tableau de bord → Profil → Certificat de pilote (privé — seuls vous et l'administrateur de la plateforme pouvez le voir) afin que nous puissions vous vérifier.",
+    certificate: "Ajoutez votre numéro de certificat de pilote et le PDF dans Mon tableau de bord → Profil → Certificat de pilote. Pourquoi : cela nous permet de vérifier votre qualification d'évaluateur de vol avant la mise en ligne de vos annonces. Cela reste privé — jamais public; seuls vous et l'administrateur de la plateforme pouvez le voir. Sur votre téléphone, choisissez le PDF dans Fichiers ou une numérisation; vous pouvez enregistrer le numéro d'abord et revenir pour le PDF.",
     verify: "La vérification est en cours de notre côté — nous vérifierons vos qualifications; aucune action requise de votre part, sauf si nous vous demandons des documents.",
     suspended: "Votre profil est actuellement suspendu — répondez à ce courriel pour que nous puissions régler la situation avec vous.",
     services: "Ajoutez vos services et fixez vos propres prix dans Mon tableau de bord → Services — aucun service n'est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l'examen ROC-A à votre prix.",
     services_active: "Activez vos services dans Mon tableau de bord → Services — ils sont encore en pause, les candidats ne peuvent donc pas encore réserver avec vous.",
     availability: "Définissez vos jours et heures de disponibilité dans Mon tableau de bord → Disponibilités, puis enregistrez.",
-    stripe: "Liez votre compte bancaire pour les versements dans Mon tableau de bord → Aperçu → Configuration des versements (Stripe, sous Drone Map Canada — vous n'avez pas besoin de votre propre compte Stripe).",
+    stripe: "Liez votre compte bancaire pour les versements dans Mon tableau de bord → Aperçu → Configuration des versements. Pourquoi : Stripe vérifie votre identité et verse votre part de 70 % directement dans votre compte bancaire. Vous saisissez vos renseignements d'identité et vos numéros de transit et de compte directement chez Stripe — Drone Map Canada ne voit ni ne conserve jamais vos coordonnées bancaires complètes. Environ 5 minutes, sans compte Stripe personnel; vous pouvez faire une pause et reprendre depuis votre liste.",
     tax: "Complétez vos renseignements fiscaux dans Mon tableau de bord → Profil → Taxes : le nom légal/de l'entreprise et le numéro de taxe sont requis pour facturer la TPS, la TVH ou la TVP.",
   };
   const list = (map) => (missing || []).map((m) => map[m]).filter(Boolean);
@@ -875,16 +875,16 @@ export function onboardingReminderEmail({ name, missing, path: nextPath }) {
   const first = String(name || "").trim().split(/\s+/)[0];
   const subject = "Finish setting up your Drone Map Canada reviewer profile / Terminez la configuration de votre profil d'examinateur Drone Map Canada";
   const html = layout("You're almost bookable" + (first ? `, ${first}` : ""), `
-    <p>Thanks for joining Drone Map Canada. A few steps are still needed before candidates can book and pay you:</p>
+    <p>Thanks for joining Drone Map Canada. Your progress is saved — pick up where you left off, one step at a time. These are the steps still needed before candidates can book and pay you:</p>
     <ol style="line-height:1.7">${en.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
     ${btn(needsProfile ? "Finish onboarding" : "Open My Dashboard", path)}
-    <p style="color:${MUTED}">Questions or stuck on a step? Just reply to this email and we will help.</p>`,
+    <p style="color:${MUTED}">Stuck or unsure? Reply to this email or write to hello@dronemapcanada.ca — response goal: within one business day.</p>`,
   "Vous êtes presque prêt à recevoir des réservations" + (first ? `, ${first}` : ""), `
-    <p>Merci de vous être joint à Drone Map Canada. Il reste quelques étapes avant que les candidats puissent réserver et vous payer :</p>
+    <p>Merci de vous être joint à Drone Map Canada. Votre progression est enregistrée — reprenez où vous vous étiez arrêté, une étape à la fois. Voici les étapes restantes avant que les candidats puissent réserver et vous payer :</p>
     <ol style="line-height:1.7">${fr.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
     ${btn(needsProfile ? "Terminer l'inscription" : "Ouvrir votre tableau de bord", path)}
-    <p style="color:${MUTED}">Des questions ou un blocage? Répondez simplement à ce courriel et nous vous aiderons.</p>`);
-  const text = `Hi${first ? ` ${first}` : ""}, a few steps are still needed before candidates can book you on Drone Map Canada:\n- ${en.join("\n- ")}\nContinue: ${siteUrl()}${path} — questions? Just reply.\n\n--- Français ---\nBonjour${first ? ` ${first}` : ""}, il reste quelques étapes avant que les candidats puissent réserver avec vous sur Drone Map Canada :\n- ${fr.join("\n- ")}\nContinuer : ${siteUrl()}${path} — des questions? Répondez simplement.`;
+    <p style="color:${MUTED}">Bloqué ou incertain? Répondez à ce courriel ou écrivez à hello@dronemapcanada.ca — objectif de réponse : dans un jour ouvrable.</p>`);
+  const text = `Hi${first ? ` ${first}` : ""}, a few steps are still needed before candidates can book you on Drone Map Canada:\n- ${en.join("\n- ")}\nContinue: ${siteUrl()}${path} — stuck or unsure? Reply or write to hello@dronemapcanada.ca (response goal: within one business day).\n\n--- Français ---\nBonjour${first ? ` ${first}` : ""}, il reste quelques étapes avant que les candidats puissent réserver avec vous sur Drone Map Canada :\n- ${fr.join("\n- ")}\nContinuer : ${siteUrl()}${path} — bloqué ou incertain? Répondez ou écrivez à hello@dronemapcanada.ca (objectif de réponse : dans un jour ouvrable).`;
   return { subject, html, text, listUnsubscribe: true };
 }
 
