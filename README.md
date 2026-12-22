@@ -96,11 +96,13 @@ Setup (after `dronemapcanada.ca` DNS is at Web Hosting Canada):
 1. Create a free account at resend.com → **Domains → Add domain** →
    `dronemapcanada.ca`.
 2. Resend shows DNS records to add at **Web Hosting Canada** (cPanel →
-   Zone Editor): typically a DKIM `TXT` record (`resend._domainkey`),
+   Zone Editor): DKIM (`resend._domainkey…`, TXT or newer CNAME form),
    an SPF `TXT` record on the `send` subdomain, and an `MX` record on
    `send` for bounce handling. Copy the exact values Resend displays —
    do not overwrite existing MX records for the root domain if email
-   mailboxes are in use there.
+   mailboxes are in use there, and do not add Resend to the root SPF
+   record (root SPF is for the WHC mailboxes; Resend SPF lives on
+   `send`). DMARC + header checks: AUTH_EMAIL_AUDIT_2026-12-21.md.
 3. Wait for Resend to show the domain **Verified** (minutes to a few
    hours), then create an API key (Resend → API Keys).
 4. In Vercel (Project → Settings → Environment Variables) add

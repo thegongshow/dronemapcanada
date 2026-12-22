@@ -128,8 +128,18 @@ export async function stripeGet(path) {
   return data;
 }
 
-export const siteUrl = () =>
-  env("SITE_URL") || "https://dronemapcanada.ca";
+// Canonical public origin for every emailed / return link. The apex
+// redirects to www, so an apex (or http, or trailing-slash) SITE_URL
+// must not leak into invite, receipt, Stripe-return or logo URLs —
+// canonicalize it here instead of relying on the env var being typed
+// perfectly. A non-production SITE_URL (Vercel preview) is preserved.
+export const siteUrl = () => {
+  const raw = String(env("SITE_URL") || "").trim().replace(/\/+$/, "");
+  if (!raw) return "https://www.dronemapcanada.ca";
+  if (/^https?:\/\/(www\.)?dronemapcanada\.ca$/i.test(raw))
+    return "https://www.dronemapcanada.ca";
+  return raw;
+};
 
 // Flight reviews require the TC numbers; ROC-A / prep training don't.
 // Prefer the service row's type; fall back to the booked title (seed

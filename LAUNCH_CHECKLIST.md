@@ -3,7 +3,13 @@
 Goal: live on `dronemapcanada.ca` with working hosted email, transactional
 email (Resend), and Stripe in **live** mode.
 
-## Where things stand (checked 2026-12-15 evening)
+## Where things stand (checked 2026-12-15 evening — historical)
+
+> Superseded: the domain, mailboxes, Resend, custom SMTP and live
+> Stripe all landed after this snapshot (see ACCOUNT_TRACKER.md and
+> AUTH_EMAIL_AUDIT_2026-12-21.md). Canonical origin is
+> `https://www.dronemapcanada.ca` everywhere below; where this file
+> still says the apex, www wins.
 
 - Site is live and working at https://dronemapcanada.vercel.app
   (Forest + sand scheme, full audit fixes deployed).
@@ -71,12 +77,13 @@ email (Resend), and Stripe in **live** mode.
 4. Verify in a browser: `https://dronemapcanada.ca` loads the site,
    map/cards work, sign-in works, and mail still arrives at `admin@`.
 5. Only **after** the domain verifies:
-   - Vercel env `SITE_URL` → `https://dronemapcanada.ca`, redeploy.
+   - Vercel env `SITE_URL` → `https://www.dronemapcanada.ca`, redeploy.
      (Until then it must stay `https://dronemapcanada.vercel.app`, or
      Stripe return links will break.)
    - Supabase → Authentication → URL Configuration: Site URL →
-     `https://dronemapcanada.ca`; keep redirect URLs for the domain,
-     `www`, and the vercel.app address.
+     `https://www.dronemapcanada.ca`; redirect URLs per
+     AUTH_EMAIL_AUDIT_2026-12-21.md (exact www paths; drop apex /
+     vercel.app / localhost unless deliberately testing).
    - Google Cloud OAuth consent screen: update homepage/privacy URLs
      to the custom domain (helps the "Drone Map Canada" branding).
    - Stripe → Settings → Public details / Checkout branding: business
@@ -90,8 +97,11 @@ email (Resend), and Stripe in **live** mode.
    `resend._domainkey`, SPF TXT + MX on the `send` subdomain).
    These sit alongside the WHC mailbox records — do not overwrite the
    root MX records from Step 1.
-3. Add a DMARC TXT record at `_dmarc` if none exists
-   (start with `v=DMARC1; p=none; rua=mailto:admin@dronemapcanada.ca`).
+3. Add a DMARC TXT record at `_dmarc` if none exists — create/test
+   the `dmarc@dronemapcanada.ca` mailbox/forwarder first, then
+   `v=DMARC1; p=none; rua=mailto:dmarc@dronemapcanada.ca`
+   (see AUTH_EMAIL_AUDIT_2026-12-21.md; do not add Resend to the
+   root SPF record).
 4. Wait for Resend to show **Verified**, then create an API key.
 5. Vercel env: `RESEND_API_KEY` (server only),
    `EMAIL_FROM=Drone Map Canada <hello@dronemapcanada.ca>`,
@@ -118,7 +128,7 @@ details or secret keys in chat or email.
    BC admin (30%) shares; Scott and each provincial admin do their own
    before their first paid booking can release.
 4. Create the **live webhook endpoint**:
-   `https://dronemapcanada.ca/api/stripe-webhook` with events
+   `https://www.dronemapcanada.ca/api/stripe-webhook` with events
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `checkout.session.expired`, `account.updated`,
    `charge.dispute.created`, `charge.refunded`.

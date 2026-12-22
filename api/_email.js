@@ -52,6 +52,13 @@ function layout(title, bodyHtml, titleFr, bodyHtmlFr) {
 }
 const btn = (label, path) =>
   `<p style="margin:24px 0"><a href="${siteUrl()}${path}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${esc(label)}</a></p>`;
+// French half of a bilingual email must land on the French site even
+// on a fresh device with no stored language preference.
+export const withLangFr = (url) => {
+  const u = String(url || "");
+  if (!u || /[?&]lang=/.test(u)) return u;
+  return u + (u.includes("?") ? "&" : "?") + "lang=fr";
+};
 const rows = (pairs) =>
   `<table style="width:100%;border-collapse:collapse;margin:16px 0">${pairs
     .map(([k, v]) => `<tr><td style="padding:8px 0;border-bottom:1px solid ${BORDER};color:${MUTED}">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid ${BORDER};text-align:right;font-weight:600">${esc(v)}</td></tr>`)
@@ -692,7 +699,7 @@ export function providerInviteEmail({ name, companyName, city, province, url }) 
   const greet = inviteGreeting(name, companyName);
   const subject = `${greet.subjectName ? `${greet.subjectName}, your` : "Your"} Drone Map Canada reviewer invite / Votre invitation d'examinateur Drone Map Canada`;
   const claimUrl = url || `${siteUrl()}/register`;
-  const claimBtn = (label) => `<p style="margin:24px 0"><a href="${esc(claimUrl)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${esc(label)}</a></p>`;
+  const claimBtn = (label, fr = false) => `<p style="margin:24px 0"><a href="${esc(fr ? withLangFr(claimUrl) : claimUrl)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${esc(label)}</a></p>`;
   const html = layout("Your reviewer profile is ready to claim", `
     <p>${esc(greet.en)} — a reviewer profile${city ? ` in ${esc(city)}, ${esc(province || "")}` : ""}
     has been created for you on Drone Map Canada. Pilots can find you on the
@@ -711,22 +718,27 @@ export function providerInviteEmail({ name, companyName, city, province, url }) 
     avec cette adresse courriel — votre profil et votre tableau de bord seront automatiquement liés à votre compte,
     et une courte liste vous guidera pour la suite (certificat, services,
     versements bancaires). Vous recevez 70 % du total de chaque réservation une fois la séance terminée.</p>
-    ${claimBtn("Réclamer mon profil et créer un compte")}
+    ${claimBtn("Réclamer mon profil et créer un compte", true)}
     <p style="color:${MUTED}">Ajoutez hello@dronemapcanada.ca à vos contacts pour que nos courriels n'aboutissent pas dans les indésirables. Ce lien d'invitation expire dans 30 jours. Besoin d'aide? Répondez simplement à ce courriel.</p>`);
-  const text = `${greet.en},\n\nClaim your Drone Map Canada reviewer profile: ${claimUrl} — create your account with this email address and your profile links automatically. Link expires in 30 days; add hello@dronemapcanada.ca to your contacts.\n\n--- Français ---\n${greet.fr},\n\nRéclamez votre profil d'examinateur Drone Map Canada : ${claimUrl} — créez votre compte avec cette adresse courriel et votre profil sera lié automatiquement. Le lien expire dans 30 jours; ajoutez hello@dronemapcanada.ca à vos contacts.`;
+  const text = `${greet.en},\n\nClaim your Drone Map Canada reviewer profile: ${claimUrl} — create your account with this email address and your profile links automatically. Link expires in 30 days; add hello@dronemapcanada.ca to your contacts.\n\n--- Français ---\n${greet.fr},\n\nRéclamez votre profil d'examinateur Drone Map Canada : ${withLangFr(claimUrl)} — créez votre compte avec cette adresse courriel et votre profil sera lié automatiquement. Le lien expire dans 30 jours; ajoutez hello@dronemapcanada.ca à vos contacts.`;
   return { subject, html, text, listUnsubscribe: true };
 }
 
 export function inviteEmail({ name, companyName, role, province, url, existing, referrerName }) {
   const greet = inviteGreeting(name, companyName);
+  // A "candidate" invite is a customer account (booking reviews) —
+  // never call it a pilot invite: Hire a Pilot is a separate network
+  // with its own pilot account type.
   const what = role === "province_admin"
     ? `provincial admin${province ? ` for ${province}` : ""}`
     : role === "platform_admin" ? "platform admin"
-    : role === "provider" ? "reviewer" : "pilot";
+    : role === "provider" ? "reviewer"
+    : role === "pilot" ? "pilot" : "customer";
   const whatFr = role === "province_admin"
     ? `administrateur provincial${province ? ` pour ${province}` : ""}`
     : role === "platform_admin" ? "administrateur de la plateforme"
-    : role === "provider" ? "examinateur" : "pilote";
+    : role === "provider" ? "examinateur"
+    : role === "pilot" ? "pilote" : "client";
   const subject = `${greet.subjectName ? `${greet.subjectName}, your` : "Your"} Drone Map Canada ${what} invite / Votre invitation Drone Map Canada`;
   const next = role === "platform_admin"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, you'll have full platform admin access to Drone Map Canada.</p>`
@@ -752,9 +764,9 @@ export function inviteEmail({ name, companyName, role, province, url, existing, 
     <p>${esc(greet.fr)},</p>
     <p>Vous avez été invité à vous joindre à <strong>Drone Map Canada</strong> — rôle : <strong>${esc(whatFr)}</strong>.${referrerName ? ` <strong>${esc(referrerName)}</strong>, examinateur sur Drone Map Canada, vous a recommandé.` : ""}</p>
     ${nextFr}
-    <p style="margin:24px 0"><a href="${esc(url)}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Se connecter à Drone Map Canada" : "Accepter l'invitation et créer un compte"}</a></p>
+    <p style="margin:24px 0"><a href="${esc(withLangFr(url))}" style="background:${TEAL};color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${existing ? "Se connecter à Drone Map Canada" : "Accepter l'invitation et créer un compte"}</a></p>
     <p style="color:${MUTED}">Utilisez cette adresse courriel lorsque vous vous inscrirez afin que votre invitation soit appliquée automatiquement.${existing ? "" : " Ce lien d'invitation expire dans 30 jours."} Ajoutez hello@dronemapcanada.ca à vos contacts pour que nos courriels n'aboutissent pas dans les indésirables. Besoin d'aide? Répondez simplement à ce courriel. Si vous ne vous attendiez pas à cette invitation, vous pouvez l'ignorer.</p>`);
-  const text = `${greet.en},\n\nYou're invited to join Drone Map Canada as a ${what}.${referrerName ? ` ${referrerName}, a reviewer on Drone Map Canada, referred you.` : ""} ${existing ? "Sign in" : "Create your account"} with this email address: ${url}${existing ? "" : " (link expires in 30 days)"} Add hello@dronemapcanada.ca to your contacts.\n\n--- Français ---\n${greet.fr},\n\nVous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}.${referrerName ? ` ${referrerName}, examinateur sur Drone Map Canada, vous a recommandé.` : ""} ${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel : ${url}${existing ? "" : " (le lien expire dans 30 jours)"} Ajoutez hello@dronemapcanada.ca à vos contacts.`;
+  const text = `${greet.en},\n\nYou're invited to join Drone Map Canada as a ${what}.${referrerName ? ` ${referrerName}, a reviewer on Drone Map Canada, referred you.` : ""} ${existing ? "Sign in" : "Create your account"} with this email address: ${url}${existing ? "" : " (link expires in 30 days)"} Add hello@dronemapcanada.ca to your contacts.\n\n--- Français ---\n${greet.fr},\n\nVous êtes invité à vous joindre à Drone Map Canada — rôle : ${whatFr}.${referrerName ? ` ${referrerName}, examinateur sur Drone Map Canada, vous a recommandé.` : ""} ${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel : ${withLangFr(url)}${existing ? "" : " (le lien expire dans 30 jours)"} Ajoutez hello@dronemapcanada.ca à vos contacts.`;
   return { subject, html, text, listUnsubscribe: true };
 }
 

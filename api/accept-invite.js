@@ -20,17 +20,20 @@ import { inviteByToken, inviteExpired, applyInviteToAccount,
   markInviteClaimed } from "./_invites.js";
 import { emailPayoutSetup } from "./_connect.js";
 
-const invalid = (res, status, error, message) =>
-  res.status(status).json({ error, message });
+const invalid = (res, status, error, message, message_fr) =>
+  res.status(status).json({ error, message,
+    ...(message_fr ? { message_fr } : {}) });
 
 async function loadInvite(res, token) {
   const row = await inviteByToken(token);
   if (!row || row.claimed_at)
     return { error: invalid(res, 410, "invite_used",
-      "This invite link has already been used or is no longer valid. Sign in with the invited email address, or ask for a new invite.") };
+      "This invite link has already been used or is no longer valid. Sign in with the invited email address, or ask for a new invite.",
+      "Ce lien d'invitation a déjà été utilisé ou n'est plus valide. Connectez-vous avec l'adresse courriel invitée, ou demandez une nouvelle invitation.") };
   if (inviteExpired(row))
     return { error: invalid(res, 410, "invite_expired",
-      "This invite link has expired. Ask Drone Map Canada to resend your invite.") };
+      "This invite link has expired. Ask Drone Map Canada to resend your invite.",
+      "Ce lien d'invitation a expiré. Demandez à Drone Map Canada de renvoyer votre invitation.") };
   return { row };
 }
 
@@ -42,7 +45,7 @@ const nextFor = (role, province) =>
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
-  const { action, token, password, name } = req.body || {};
+  const { action, token, password, name, lang } = req.body || {};
   try {
     const { row, error } = await loadInvite(res, token);
     if (error) return error;
@@ -60,13 +63,16 @@ export default async function handler(req, res) {
       const user = await requireUser(req);
       if (!user?.email)
         return invalid(res, 401, "sign_in_required",
-          "Sign in first, then open your invite link again.");
+          "Sign in first, then open your invite link again.",
+          "Connectez-vous d'abord, puis rouvrez votre lien d'invitation.");
       if (String(user.email).toLowerCase() !== row.email.toLowerCase())
         return invalid(res, 403, "invite_email_mismatch",
-          "This invite was issued for a different email address. Sign in with the invited email so it can be applied.");
+          "This invite was issued for a different email address. Sign in with the invited email so it can be applied.",
+          "Cette invitation a été émise pour une autre adresse courriel. Connectez-vous avec le courriel invité pour qu'elle s'applique.");
       if (!user.email_confirmed_at && !user.confirmed_at)
         return invalid(res, 403, "email_unconfirmed",
-          "Confirm your email address first, then open your invite link again.");
+          "Confirm your email address first, then open your invite link again.",
+          "Confirmez d'abord votre adresse courriel, puis rouvrez votre lien d'invitation.");
       const [profile] = await db(
         `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`);
       const applied = await applyInviteToAccount(row, user, profile);
@@ -83,10 +89,12 @@ export default async function handler(req, res) {
     if (existing)
       return res.status(409).json({ error: "existing_account",
         existing_account: true, email: row.email,
-        message: "You already have an account with this email — sign in and your invite will be applied automatically." });
+        message: "You already have an account with this email — sign in and your invite will be applied automatically.",
+        message_fr: "Vous avez déjà un compte avec ce courriel — connectez-vous et votre invitation s'appliquera automatiquement." });
     if (!password || String(password).length < 6)
       return invalid(res, 400, "password_too_short",
-        "Choose a password of at least 6 characters.");
+        "Choose a password of at least 6 characters.",
+        "Choisissez un mot de passe d'au moins 6 caractères.");
     const displayName = String(name || row.display_name || "")
       .trim().slice(0, 120);
     const r = await fetch(`${env("SUPABASE_URL")}/auth/v1/admin/users`, {
@@ -98,7 +106,8 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({ email: row.email, password: String(password),
         email_confirm: true,
-        user_metadata: { display_name: displayName } }),
+        user_metadata: { display_name: displayName,
+          language: lang === "fr" ? "fr" : "en" } }),
     });
     const created = await r.json().catch(() => ({}));
     if (!r.ok || !created.id) {
@@ -106,11 +115,13 @@ export default async function handler(req, res) {
           created.msg || created.message || ""))
         return res.status(409).json({ error: "existing_account",
           existing_account: true, email: row.email,
-          message: "You already have an account with this email — sign in and your invite will be applied automatically." });
+          message: "You already have an account with this email — sign in and your invite will be applied automatically.",
+        message_fr: "Vous avez déjà un compte avec ce courriel — connectez-vous et votre invitation s'appliquera automatiquement." });
       console.error("accept-invite create failed", r.status,
         JSON.stringify(created).slice(0, 300));
       return invalid(res, 500, "accept_failed",
-        "We couldn't create your account from this invite. Please try again, or reply to the invite email for help.");
+        "We couldn't create your account from this invite. Please try again, or reply to the invite email for help.",
+        "Nous n'avons pas pu créer votre compte à partir de cette invitation. Réessayez, ou répondez au courriel d'invitation pour obtenir de l'aide.");
     }
     const user = { id: created.id, email: row.email };
     // Profile row is created by the DB trigger as candidate; wait
@@ -162,6 +173,7 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error(e);
     return invalid(res, 500, "accept_failed",
-      "We couldn't accept this invite right now. Please try again shortly.");
+      "We couldn't accept this invite right now. Please try again shortly.",
+      "Nous n'avons pas pu accepter cette invitation pour le moment. Réessayez sous peu.");
   }
 }
