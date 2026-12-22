@@ -15,7 +15,7 @@ const onboarding = fs.readFileSync(
   new URL("../api/_onboarding.js", import.meta.url), "utf8");
 
 await check("hero counts published reviewers/provinces, not all verified", () => {
-  assert.match(html, /Build 2026-12-21l/);
+  assert.match(html, /Build 2026-12-21m/);
   assert.match(html,
     /publishedGroups=providerGroups\(applyFilters\(new URLSearchParams\(\)\)\)/);
   assert.match(html, /\$\{publishedReviewerCount\}<\/b><span>Verified reviewers/);

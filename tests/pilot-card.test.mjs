@@ -27,7 +27,7 @@ check("compact head, buttons pinned aligned at card foot", () => {
   assert.match(html, /\.pilot-list-card \.provider-list-head\{min-height:0/);
   assert.match(html, /\.pilot-list-card \.card-foot\{margin-top:auto/);
   assert.match(card, /pilot-card-actions/);
-  assert.match(html, /Build 2026-12-21l/);
+  assert.match(html, /Build 2026-12-21m/);
 });
 check("compact pilot map popup, no horizontal scrollbar", () => {
   const popup = html.slice(html.indexOf("function pilotPopupHTML"), html.indexOf("function viewHirePilot"));

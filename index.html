@@ -2027,8 +2027,12 @@ const OFFERINGS=[
  {key:"sfoc-prep",title:"SFOC Preparation",category:"Training",unit:"flat",durationMin:60,duration:"1 hr",desc:"Get help preparing your Special Flight Operations Certificate (SFOC) application — planning the operation, safety case, and supporting documents before you submit to Transport Canada.",includes:["SFOC application planning and review","Safety case and risk assessment guidance","Supporting document checklist"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-/* Temporary Christmas theme 2026: auto-off after Dec 26; set false or delete this block + xmas CSS/images to remove early. */
-const CHRISTMAS_THEME=true&&new Date()<new Date(2026,11,27);
+/* Temporary Christmas theme 2026: ALL additions (lights, Santa Curtis, snow)
+   auto-off at Dec 26, 2026 12:01 a.m. Pacific (America/Vancouver,
+   UTC-7 on permanent daylight time then, so 07:01 UTC). Set false or delete block + xmas CSS/images early. */
+const CHRISTMAS_OFF_AT=Date.UTC(2026,11,26,7,1,0);
+const CHRISTMAS_THEME=true&&Date.now()<CHRISTMAS_OFF_AT;
+if(CHRISTMAS_THEME){const ms=CHRISTMAS_OFF_AT-Date.now();if(ms>0&&ms<2147483647)setTimeout(()=>location.reload(),ms+250);}
 const IMG=CHRISTMAS_THEME?{hero:"/hero-curtis-christmas.svg?v=20261221k",login:"/login-curtis-christmas.svg?v=20261221k",reviewer:"/signup-curtis-christmas.svg?v=20261221k"}:{hero:"/hero-curtis.svg?v=20261215c",login:"/login-curtis.svg?v=20261215c",reviewer:"/signup-curtis.svg?v=20261215c"};
 const curtisAlt=(en,fr,xen,xfr)=>CHRISTMAS_THEME?(typeof LANG!=="undefined"&&LANG==="fr"?xfr:xen):(typeof LANG!=="undefined"&&LANG==="fr"?fr:en);
 if(CHRISTMAS_THEME){const strand=()=>{const d=document.createElement("div");d.className="xmas-lights";d.setAttribute("aria-hidden","true");d.innerHTML="<i></i>".repeat(56);return d};const h=document.querySelector("header"),f=document.querySelector("footer");if(h)h.prepend(strand());if(f)f.prepend(strand());}
@@ -6220,7 +6224,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21l"});
+      customAttribution:"Build 2026-12-21m"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8460,7 +8464,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21l"});
+      customAttribution:"Build 2026-12-21m"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
