@@ -21,9 +21,9 @@ ok(bookings.includes("assignedReviewer ||"), "assigned reviewer school name");
 ok(html.includes('recordsPanel(bookings,{id:"provinceRecords",showProvider:true,privateSchool:true})'), "desk records school");
 ok(html.includes('recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true})'), "admin records school");
 ok(html.includes("Flight school submitted under"), "admin/desk label");
-ok((html.match(/Build 2026-12-21s/g) || []).length === 2, "build marker");
+ok((html.match(/Build 2026-12-21t/g) || []).length === 2, "build marker");
 
-// Simple school determination (Build 2026-12-21s)
+// Simple school determination (Build 2026-12-21t)
 ok(html.includes("defaultCompletionSchool"), "default school helper");
 ok(html.includes("assignedSchoolOptionsHTML(assignedSchools,b.province)"), "options use booking province");
 ok(html.includes("Your only active affiliated flight school is selected automatically."), "one-school auto copy");
@@ -57,4 +57,11 @@ ok(html.includes("Province default"), "admin default badge");
 ok(html.includes("École de pilotage par défaut pour cette province"), "FR default checkbox");
 ok(schools.includes("is_province_default"), "server default flag");
 ok(schools.includes("At most one default per province"), "one default per province");
+
+ok(html.includes("This flight review will be submitted under"), "completion banner");
+ok(html.includes('id="cfSchoolName"'), "completion selected school name");
+ok(html.includes("cfSchoolSel.addEventListener"), "banner updates on change");
+ok(html.includes("Flight review submitted under"), "booking card submitted-under");
+ok(html.includes("Cette revue de vol sera soumise sous"), "FR completion banner");
+ok(html.includes("Revue de vol soumise sous"), "FR booking card");
 console.log(`affiliated-schools: ${n} checks passed`);
