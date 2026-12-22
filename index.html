@@ -1678,7 +1678,7 @@ th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
  .onboard-main{flex-basis:calc(100% - 62px)}
  .empty{padding:28px 16px}.modal{padding:20px 16px}
 }
-</style><style>/* Temporary Christmas theme 2026 — remove this block + CHRISTMAS_THEME JS to revert */.xmas-lights{position:relative;height:14px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid rgba(20,60,40,.85)}.xmas-lights i{position:relative;flex:0 0 auto;width:7px;height:10px;margin-top:3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#f8c94a;box-shadow:0 0 8px 2px rgba(248,201,74,.75);animation:xmas-twinkle 1.6s ease-in-out infinite alternate}.xmas-lights i:nth-child(4n+1){background:#e5484d;box-shadow:0 0 8px 2px rgba(229,72,77,.7)}.xmas-lights i:nth-child(4n+2){background:#37b24d;box-shadow:0 0 8px 2px rgba(55,178,77,.65);animation-delay:.4s}.xmas-lights i:nth-child(4n+3){background:#4dabf7;box-shadow:0 0 8px 2px rgba(77,171,247,.65);animation-delay:.8s}.xmas-lights i:nth-child(4n){animation-delay:1.2s}header .xmas-lights{margin-bottom:-4px}footer .xmas-lights{margin:-52px 0 38px}@keyframes xmas-twinkle{from{opacity:.35;filter:brightness(.75)}to{opacity:1;filter:brightness(1.25)}}@media(max-width:640px){.xmas-lights i{width:6px;height:9px}footer .xmas-lights{margin-top:-38px}}.xmas-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1100}@media(prefers-reduced-motion:reduce){.xmas-lights i{animation:none;opacity:.95}.xmas-snow{display:none}}</style></head>
+</style><style>/* Temporary Christmas theme 2026 — remove this block + CHRISTMAS_THEME JS to revert */.xmas-lights{position:relative;height:14px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid rgba(20,60,40,.85)}.xmas-lights i{position:relative;flex:0 0 auto;width:7px;height:10px;margin-top:3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#f8c94a;box-shadow:0 0 8px 2px rgba(248,201,74,.75);animation:xmas-twinkle 1.6s ease-in-out infinite alternate}.xmas-lights i:nth-child(4n+1){background:#e5484d;box-shadow:0 0 8px 2px rgba(229,72,77,.7)}.xmas-lights i:nth-child(4n+2){background:#37b24d;box-shadow:0 0 8px 2px rgba(55,178,77,.65);animation-delay:.4s}.xmas-lights i:nth-child(4n+3){background:#4dabf7;box-shadow:0 0 8px 2px rgba(77,171,247,.65);animation-delay:.8s}.xmas-lights i:nth-child(4n){animation-delay:1.2s}header .xmas-lights{margin-bottom:-4px}footer .xmas-lights{margin:-52px 0 38px}@keyframes xmas-twinkle{from{opacity:.35;filter:brightness(.75)}to{opacity:1;filter:brightness(1.25)}}@media(max-width:640px){.xmas-lights i{width:6px;height:9px}footer .xmas-lights{margin-top:-38px}}.xmas-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1100}.xmas-sleigh{position:fixed;left:0;top:13vh;width:min(430px,74vw);pointer-events:none;z-index:1150;transform:translateX(-115%);animation:xmas-sleigh-flight 52s linear 3.5s infinite;will-change:transform}.xmas-sleigh img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 18px rgba(4,20,36,.28));animation:xmas-sleigh-bob 2.6s ease-in-out infinite alternate}@keyframes xmas-sleigh-flight{0%{transform:translateX(-115%) translateY(0)}7%{transform:translateX(18vw) translateY(-2.2vh)}14%{transform:translateX(52vw) translateY(.8vh)}21%{transform:translateX(calc(100vw + 24px)) translateY(-1.6vh)}100%{transform:translateX(calc(100vw + 24px)) translateY(-1.6vh)}}@keyframes xmas-sleigh-bob{from{transform:translateY(0) rotate(-.7deg)}to{transform:translateY(-9px) rotate(.9deg)}}@media(max-width:640px){.xmas-sleigh{top:11vh;width:min(300px,78vw)}}@media(prefers-reduced-motion:reduce){.xmas-lights i{animation:none;opacity:.95}.xmas-snow,.xmas-sleigh{display:none}}</style></head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header>
@@ -2027,7 +2027,7 @@ const OFFERINGS=[
  {key:"sfoc-prep",title:"SFOC Preparation",category:"Training",unit:"flat",durationMin:60,duration:"1 hr",desc:"Get help preparing your Special Flight Operations Certificate (SFOC) application — planning the operation, safety case, and supporting documents before you submit to Transport Canada.",includes:["SFOC application planning and review","Safety case and risk assessment guidance","Supporting document checklist"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-/* Temporary Christmas theme 2026: ALL additions (lights, Santa Curtis, snow)
+/* Temporary Christmas theme 2026: ALL additions (lights, Santa Curtis, snow, sleigh)
    auto-off at Dec 26, 2026 12:01 a.m. Pacific (America/Vancouver,
    UTC-7 on permanent daylight time then, so 07:01 UTC). Set false or delete block + xmas CSS/images early. */
 const CHRISTMAS_OFF_AT=Date.UTC(2026,11,26,7,1,0);
@@ -2036,6 +2036,7 @@ if(CHRISTMAS_THEME){const ms=CHRISTMAS_OFF_AT-Date.now();if(ms>0&&ms<2147483647)
 const IMG=CHRISTMAS_THEME?{hero:"/hero-curtis-christmas.svg?v=20261221k",login:"/login-curtis-christmas.svg?v=20261221k",reviewer:"/signup-curtis-christmas.svg?v=20261221k"}:{hero:"/hero-curtis.svg?v=20261215c",login:"/login-curtis.svg?v=20261215c",reviewer:"/signup-curtis.svg?v=20261215c"};
 const curtisAlt=(en,fr,xen,xfr)=>CHRISTMAS_THEME?(typeof LANG!=="undefined"&&LANG==="fr"?xfr:xen):(typeof LANG!=="undefined"&&LANG==="fr"?fr:en);
 if(CHRISTMAS_THEME){const strand=()=>{const d=document.createElement("div");d.className="xmas-lights";d.setAttribute("aria-hidden","true");d.innerHTML="<i></i>".repeat(56);return d};const h=document.querySelector("header"),f=document.querySelector("footer");if(h)h.prepend(strand());if(f)f.prepend(strand());}
+if(CHRISTMAS_THEME&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){const sleigh=document.createElement("div");sleigh.className="xmas-sleigh";sleigh.setAttribute("aria-hidden","true");const fr=(()=>{try{const q=new URLSearchParams(location.search).get("lang");return q==="fr"||(!q&&localStorage.getItem("dmc_lang")==="fr")}catch(e){return false}})();const im=document.createElement("img");im.src="/curtis-santa-sleigh.svg?v=20261221n";im.alt=fr?"Curtis déguisé en père Noël dans un traîneau tiré par des drones":"Curtis dressed as Santa in a sleigh pulled by drones";im.decoding="async";sleigh.appendChild(im);document.body.appendChild(sleigh);}
 if(CHRISTMAS_THEME&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
   const canvas=document.createElement("canvas");
   canvas.className="xmas-snow";canvas.setAttribute("aria-hidden","true");
@@ -6224,7 +6225,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21m"});
+      customAttribution:"Build 2026-12-21n"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8464,7 +8465,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21m"});
+      customAttribution:"Build 2026-12-21n"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

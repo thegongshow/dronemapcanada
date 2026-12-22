@@ -9,9 +9,14 @@ ok(html.includes('xmas-lights')&&html.includes('header")')&&html.includes('foote
 ok(html.includes('prefers-reduced-motion:reduce')&&html.includes('animation:none'),'reduced motion');
 ok(html.includes('aria-hidden","true"'),'lights decorative');
 ok(html.includes('Curtis dressed as Santa')&&html.includes('Curtis déguisé en père Noël'),'EN/FR alt');
-ok((html.match(/Build 2026-12-21m/g)||[]).length===2,'build marker');
+ok((html.match(/Build 2026-12-21n/g)||[]).length===2,'build marker');
 ok(html.includes('xmas-snow')&&html.includes('pointer-events:none'),'snow layer non-interactive');
-ok(html.includes('prefers-reduced-motion: reduce')&&html.includes('.xmas-snow{display:none}'),'snow reduced motion off');
+ok(html.includes('prefers-reduced-motion: reduce')&&html.includes('.xmas-snow,.xmas-sleigh{display:none}'),'snow reduced motion off');
 ok(html.includes('visibilitychange')&&html.includes('devicePixelRatio'),'snow pauses hidden + DPR capped');
 ok(html.includes('sprites')&&html.includes('wind')&&html.includes('depth'),'realistic depth/sway/gust snow');
+ok(html.includes('curtis-santa-sleigh.svg')&&fs.existsSync(new URL('../curtis-santa-sleigh.svg',import.meta.url)),'sleigh asset wired + exists');
+ok(html.includes('xmas-sleigh-flight 52s')&&html.includes('xmas-sleigh-bob'),'periodic sleigh flight + bob');
+ok(html.includes('.xmas-sleigh{position:fixed')&&html.includes('pointer-events:none;z-index:1150'),'sleigh fixed non-interactive');
+ok(html.includes('.xmas-snow,.xmas-sleigh{display:none}'),'sleigh reduced motion off');
+ok(html.includes('sleigh pulled by drones')&&html.includes('traîneau tiré par des drones'),'sleigh EN/FR alt');
 console.log(`christmas-theme: ${n} checks passed`);
