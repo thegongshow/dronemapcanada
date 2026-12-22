@@ -21,9 +21,9 @@ ok(bookings.includes("assignedReviewer ||"), "assigned reviewer school name");
 ok(html.includes('recordsPanel(bookings,{id:"provinceRecords",showProvider:true,privateSchool:true})'), "desk records school");
 ok(html.includes('recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true})'), "admin records school");
 ok(html.includes("Flight school submitted under"), "admin/desk label");
-ok((html.match(/Build 2026-12-21r/g) || []).length === 2, "build marker");
+ok((html.match(/Build 2026-12-21s/g) || []).length === 2, "build marker");
 
-// Simple school determination (Build 2026-12-21r)
+// Simple school determination (Build 2026-12-21s)
 ok(html.includes("defaultCompletionSchool"), "default school helper");
 ok(html.includes("assignedSchoolOptionsHTML(assignedSchools,b.province)"), "options use booking province");
 ok(html.includes("Your only active affiliated flight school is selected automatically."), "one-school auto copy");
@@ -46,5 +46,15 @@ ok(complete.includes("if (schoolError) return bad"), "completion blocks on schoo
   ok(fn([bc, on], "ON") === on, "ON booking preselects ON school");
   ok(fn([bc, on], "QC") === null, "no province match leaves choice");
   ok(fn([], "BC") === null, "none active leaves blocked state");
+  const bcAlt = { id: "bc2", province: "BC" };
+  const bcDef = { id: "bcdef", province: "BC", is_province_default: true };
+  ok(fn([bcAlt, bcDef], "BC") === bcDef, "province default wins over other same-province");
+  ok(fn([bcAlt, bcDef], "ON") === null, "other province default not preselected");
 }
+
+ok(html.includes("Default flight school for this province"), "admin default checkbox");
+ok(html.includes("Province default"), "admin default badge");
+ok(html.includes("École de pilotage par défaut pour cette province"), "FR default checkbox");
+ok(schools.includes("is_province_default"), "server default flag");
+ok(schools.includes("At most one default per province"), "one default per province");
 console.log(`affiliated-schools: ${n} checks passed`);

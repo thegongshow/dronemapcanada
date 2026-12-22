@@ -15,5 +15,5 @@ check("admin map uses pilot lookup, single-city areas, pilot popup", () => {
 check("admin list preserved below map", () =>
   assert.match(html, /id="pilotAdminBody"/));
 check("build marker cj", () =>
-  assert.equal((html.match(/Build 2026-12-21r/g) || []).length, 2));
+  assert.equal((html.match(/Build 2026-12-21s/g) || []).length, 2));
 console.log(n + " admin pilot map checks passed");

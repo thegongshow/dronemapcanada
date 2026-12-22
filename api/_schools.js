@@ -29,14 +29,14 @@ import { logAudit } from "./_audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
-const COLS = "id,name,province,manager_email,notify_email,manager_user_id,active,notes,created_at,updated_at";
+const COLS = "id,name,province,manager_email,notify_email,manager_user_id,active,is_province_default,notes,created_at,updated_at";
 const LEGACY_COLS = "id,name,province,manager_email,manager_user_id,active,notes,created_at,updated_at";
 // Fetch schools, tolerating a tc_schools table created before the
 // notify_email column existed (migration not yet re-run).
 async function fetchSchools(query = "") {
   try { return await db(`tc_schools?${query}select=${COLS}`); }
   catch (e) {
-    if (!/notify_email|column|schema cache/i.test(e.message || "")) throw e;
+    if (!/notify_email|is_province_default|column|schema cache/i.test(e.message || "")) throw e;
     return db(`tc_schools?${query}select=${LEGACY_COLS}`);
   }
 }
@@ -89,12 +89,12 @@ const SEED_SCHOOLS = [
   { name: "Precision RPAS Thermal Ltd", province: "BC",
     manager_email: "bc@dronemapcanada.ca",
     notify_email: "robin.bloch@precisionrpas.ca, info@precisionrpas.ca",
-    notes: "Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO",
+    notes: "Pitt Meadows, BC — Robin Bloch, Director of Operations; Curtis Harrison, CEO", is_province_default: true,
     provider_name: "Robin Bloch", match: "precision rpas" },
   { name: "Stren Aviation Services", province: "ON",
     manager_email: "on@dronemapcanada.ca",
     notify_email: "strenaviationservices@gmail.com",
-    notes: "Vaughan, Ontario — Scott Stren, Chief Pilot",
+    notes: "Vaughan, Ontario — Scott Stren, Chief Pilot", is_province_default: true,
     provider_name: "Scott Stren", match: "stren aviation" },
 ];
 
@@ -177,14 +177,15 @@ export async function ensureSeedSchools() {
     } else if (!school) {
       const seedRow = { name: seed.name, province: seed.province,
         manager_email: seed.manager_email, notify_email: seed.notify_email,
-        notes: seed.notes, active: true };
+        notes: seed.notes, active: true,
+        is_province_default: seed.is_province_default === true };
       let saved;
       try {
         saved = await db("tc_schools", { method: "POST",
           prefer: "return=representation", body: seedRow });
       } catch (e) {
         if (!/notify_email|column|schema cache/i.test(e.message || "")) throw e;
-        const { notify_email: _n, ...legacyRow } = seedRow;
+        const { notify_email: _n, is_province_default: _d, ...legacyRow } = seedRow;
         saved = await db("tc_schools", { method: "POST",
           prefer: "return=representation", body: legacyRow });
       }
@@ -315,6 +316,10 @@ export async function adminSchoolSave(req, res, user) {
     notify_email: notifyEmail || null,
     manager_user_id: managerUserId,
     active: b.active !== false,
+    // Province default school: as provincial administrators are
+    // appointed, their school becomes that province's default.
+    // Only an active school can be the default.
+    is_province_default: b.active !== false && b.is_province_default === true,
     notes: String(b.notes || "").trim().slice(0, 500) || null,
     updated_at: new Date().toISOString(),
   };
@@ -336,11 +341,22 @@ export async function adminSchoolSave(req, res, user) {
           method: "PATCH", prefer: "return=representation", body })
       : db("tc_schools", {
           method: "POST", prefer: "return=representation", body });
+    // At most one default per province: clear the previous default
+    // in this province before saving the new one.
+    if (row.is_province_default) {
+      const others = await fetchSchools(
+        `province=eq.${province}&is_province_default=eq.true&`).catch(() => []);
+      for (const o of others || [])
+        if (o.id !== editId)
+          await db(`tc_schools?id=eq.${o.id}`, { method: "PATCH",
+            body: { is_province_default: false } }).catch(() => {});
+    }
     try { saved = await write(row); }
     catch (e) {
-      // notify_email column not migrated yet: save the rest.
-      if (!/notify_email|column|schema cache/i.test(e.message || "")) throw e;
-      const { notify_email: _n, ...legacyRow } = row;
+      // notify_email / is_province_default column not migrated yet:
+      // save the rest (default applies once migration runs).
+      if (!/notify_email|is_province_default|column|schema cache/i.test(e.message || "")) throw e;
+      const { notify_email: _n, is_province_default: _d, ...legacyRow } = row;
       saved = await write(legacyRow);
     }
     if (editId) {
@@ -494,7 +510,8 @@ export async function mySchools(req, res, user) {
   return res.status(200).json({ schools: (schools || [])
     .filter((s) => ids.includes(s.id))
     .map((s) => ({ id: s.id, name: s.name, province: s.province,
-      active: s.active !== false })) });
+      active: s.active !== false,
+      is_province_default: s.is_province_default === true })) });
 }
 
 // Resolve the school a flight-review completion is submitted under.
@@ -535,9 +552,15 @@ export async function resolveCompletionSchool({ booking, schoolId }) {
   }
   if (assigned.length === 1) return { school: assigned[0], schools, assigned };
   if (assigned.length > 1) {
+    // Admin-configured province default wins; otherwise any
+    // affiliated school in the booking province.
     const provinceMatch = assigned.find((s) =>
+      s.is_province_default === true &&
       String(s.province || "").toUpperCase() ===
-        String(booking.province || "").toUpperCase());
+        String(booking.province || "").toUpperCase()) ||
+      assigned.find((s) =>
+        String(s.province || "").toUpperCase() ===
+          String(booking.province || "").toUpperCase());
     if (provinceMatch) return { school: provinceMatch, schools, assigned };
     return { error: "school_choice_required", schools, assigned,
       message: "Pick the flight school this review was submitted under." };

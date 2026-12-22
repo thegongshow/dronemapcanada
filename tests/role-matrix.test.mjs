@@ -858,9 +858,9 @@ r = await call(claimHandler, bcDesk, { action: "list_schools" });
 check("desk cannot list flight schools (platform only)", () =>
   assert.equal(r.statusCode, 403));
 r = await call(claimHandler, provBCu, { action: "my_schools" });
-check("provider my_schools: own name/province/active only, no manager/notify/notes", () => {
+check("provider my_schools: own name/province/active/default only, no manager/notify/notes", () => {
   assert.deepEqual(Object.keys(r.payload.schools[0]).sort(),
-    ["active", "id", "name", "province"]);
+    ["active", "id", "is_province_default", "name", "province"]);
   assert.equal(r.payload.schools[0].name, "Secret School");
   assert.equal(r.payload.schools[0].active, true);
   noSecrets(r.payload, ["manager@school.example.ca",
