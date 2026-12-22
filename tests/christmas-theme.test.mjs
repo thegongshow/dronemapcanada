@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+let n=0;const ok=(c,m)=>{assert.ok(c,m);n++};
+ok(html.includes('const CHRISTMAS_THEME=true&&new Date()<new Date(2026,11,27)'),'auto-off after Dec 26');
+ok(html.includes('hero-curtis-christmas.svg')&&html.includes('login-curtis-christmas.svg')&&html.includes('signup-curtis-christmas.svg'),'Santa images wired');
+for(const f of ['hero-curtis-christmas.svg','login-curtis-christmas.svg','signup-curtis-christmas.svg'])ok(fs.existsSync(new URL('../'+f,import.meta.url)),f+' exists');
+ok(html.includes('xmas-lights')&&html.includes('header")')&&html.includes('footer")'),'header/footer lights');
+ok(html.includes('prefers-reduced-motion:reduce')&&html.includes('animation:none'),'reduced motion');
+ok(html.includes('aria-hidden","true"'),'lights decorative');
+ok(html.includes('Curtis dressed as Santa')&&html.includes('Curtis déguisé en père Noël'),'EN/FR alt');
+ok((html.match(/Build 2026-12-21k/g)||[]).length===2,'build marker');
+console.log(`christmas-theme: ${n} checks passed`);

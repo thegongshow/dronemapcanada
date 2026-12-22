@@ -1678,7 +1678,7 @@ th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
  .onboard-main{flex-basis:calc(100% - 62px)}
  .empty{padding:28px 16px}.modal{padding:20px 16px}
 }
-</style></head>
+</style><style>/* Temporary Christmas theme 2026 — remove this block + CHRISTMAS_THEME JS to revert */.xmas-lights{position:relative;height:14px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid rgba(20,60,40,.85)}.xmas-lights i{position:relative;flex:0 0 auto;width:7px;height:10px;margin-top:3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#f8c94a;box-shadow:0 0 8px 2px rgba(248,201,74,.75);animation:xmas-twinkle 1.6s ease-in-out infinite alternate}.xmas-lights i:nth-child(4n+1){background:#e5484d;box-shadow:0 0 8px 2px rgba(229,72,77,.7)}.xmas-lights i:nth-child(4n+2){background:#37b24d;box-shadow:0 0 8px 2px rgba(55,178,77,.65);animation-delay:.4s}.xmas-lights i:nth-child(4n+3){background:#4dabf7;box-shadow:0 0 8px 2px rgba(77,171,247,.65);animation-delay:.8s}.xmas-lights i:nth-child(4n){animation-delay:1.2s}header .xmas-lights{margin-bottom:-4px}footer .xmas-lights{margin:-52px 0 38px}@keyframes xmas-twinkle{from{opacity:.35;filter:brightness(.75)}to{opacity:1;filter:brightness(1.25)}}@media(max-width:640px){.xmas-lights i{width:6px;height:9px}footer .xmas-lights{margin-top:-38px}}@media(prefers-reduced-motion:reduce){.xmas-lights i{animation:none;opacity:.95}}</style></head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header>
@@ -2027,7 +2027,11 @@ const OFFERINGS=[
  {key:"sfoc-prep",title:"SFOC Preparation",category:"Training",unit:"flat",durationMin:60,duration:"1 hr",desc:"Get help preparing your Special Flight Operations Certificate (SFOC) application — planning the operation, safety case, and supporting documents before you submit to Transport Canada.",includes:["SFOC application planning and review","Safety case and risk assessment guidance","Supporting document checklist"]},
  {key:"adv-prep",title:"Advanced Prep Training",category:"Prep training",unit:"hour",durationMin:60,duration:"1 hr",desc:"One-on-one preparation for your Advanced flight review: practice questions, flight exercises, and examiner expectations.",includes:["Practice questions","Flight exercise coaching","Mock review with feedback"]}
 ];
-const IMG={hero:"/hero-curtis.svg?v=20261215c",login:"/login-curtis.svg?v=20261215c",reviewer:"/signup-curtis.svg?v=20261215c"};
+/* Temporary Christmas theme 2026: auto-off after Dec 26; set false or delete this block + xmas CSS/images to remove early. */
+const CHRISTMAS_THEME=true&&new Date()<new Date(2026,11,27);
+const IMG=CHRISTMAS_THEME?{hero:"/hero-curtis-christmas.svg?v=20261221k",login:"/login-curtis-christmas.svg?v=20261221k",reviewer:"/signup-curtis-christmas.svg?v=20261221k"}:{hero:"/hero-curtis.svg?v=20261215c",login:"/login-curtis.svg?v=20261215c",reviewer:"/signup-curtis.svg?v=20261215c"};
+const curtisAlt=(en,fr,xen,xfr)=>CHRISTMAS_THEME?(typeof LANG!=="undefined"&&LANG==="fr"?xfr:xen):(typeof LANG!=="undefined"&&LANG==="fr"?fr:en);
+if(CHRISTMAS_THEME){const strand=()=>{const d=document.createElement("div");d.className="xmas-lights";d.setAttribute("aria-hidden","true");d.innerHTML="<i></i>".repeat(56);return d};const h=document.querySelector("header"),f=document.querySelector("footer");if(h)h.prepend(strand());if(f)f.prepend(strand());}
 /* No seed/auto services: SERVICES only ever holds real provider-added
    rows from the DB catalogue (or the owner's own rows). A new profile
    starts with zero services and no prices until the provider adds
@@ -5749,7 +5753,7 @@ function viewHome(params){
         <div><b>${publishedProvinceCount}</b><span>Provinces with reviewers</span></div>
       </div>
       </div>
-      <div class="hero-img"><img src="${IMG.hero}" alt="Drone flight reviewer with a clipboard in front of a map of Canada" onerror="this.remove()"></div>
+      <div class="hero-img"><img src="${IMG.hero}" alt="${curtisAlt('Drone flight reviewer with a clipboard in front of a map of Canada','Évaluateur de vol de drone avec un bloc-notes devant une carte du Canada','Curtis dressed as Santa with a clipboard, a drone with Christmas lights flying in front of a map of Canada','Curtis déguisé en père Noël avec un bloc-notes, un drone aux lumières de Noël volant devant une carte du Canada')}" onerror="this.remove()"></div>
      </div>
       <ul class="trust-strip" aria-label="How booking is protected">
         <li class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><div><b>Credentials checked</b><span>Independent reviewers with verified credentials.</span></div></li>
@@ -6144,7 +6148,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21j"});
+      customAttribution:"Build 2026-12-21k"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6777,7 +6781,7 @@ function viewAuth(mode,params){
    <div class="auth-panel"><a class="logo" href="/" style="color:#f6f9f7"><img class="logo-img" src="/logo.png?v=20261220av" alt="" aria-hidden="true">Drone Map Canada</a>
     <h2>${reviewerIntent?"Become a reviewer on Drone Map Canada":pilotIntent?"Offer your drone services on Drone Map Canada":"Drone flight reviews and training, mapped across Canada"}</h2>
     <p>${reviewerIntent?"Create your reviewer profile, set your own prices, and get paid securely after each completed review.":pilotIntent?"Create a free pilot profile, list the drone work you offer, and let companies request a quote from you.":"Find a verified reviewer near your operating area, book a time, and pay securely with escrow protection."}</p>
-    <img src="${reviewerIntent?IMG.reviewer:IMG.login}" alt="${reviewerIntent?"Flight reviewer assessing a pilot flying a drone in Canada":"Flight reviewer flying a DJI Mini 5 Pro drone in Canada"}" onerror="this.remove()"></div>
+    <img src="${reviewerIntent?IMG.reviewer:IMG.login}" alt="${reviewerIntent?curtisAlt('Flight reviewer assessing a pilot flying a drone in Canada','Évaluateur de vol évaluant un pilote qui fait voler un drone au Canada','Curtis dressed as Santa wishing Merry Christmas beside a flying drone with Christmas lights in Canada','Curtis déguisé en père Noël souhaitant Joyeux Noël à côté d’un drone aux lumières de Noël au Canada'):curtisAlt('Flight reviewer flying a DJI Mini 5 Pro drone in Canada','Évaluateur de vol faisant voler un drone DJI Mini 5 Pro au Canada','Curtis dressed as Santa watching a student fly a drone with Christmas lights in snowy Canada','Curtis déguisé en père Noël regardant un élève faire voler un drone aux lumières de Noël dans un paysage canadien enneigé')}" onerror="this.remove()"></div>
    <form class="auth-card" id="authForm">
     <h2>${mode==="register"?(reviewerIntent?"Join as a reviewer":pilotIntent?"Join as a pilot offering services":"Create customer account"):mode==="forgot"?"Reset password":mode==="reset"?"Set a new password":"Welcome back"}</h2>
     <p class="count-line" style="margin-bottom:20px">${mode==="register"?(reviewerIntent?"Create your reviewer account — then set up your profile, services and your own prices.":pilotIntent?"Create your pilot account — then build your free pilot profile with your services and prices.":"Create your customer account to book flight reviews and training."):mode==="forgot"?"Enter your email to receive a reset link":mode==="reset"?"Choose a new password for your account":"Log in to your account"}</p>
@@ -7639,7 +7643,7 @@ function viewOnboarding(){
   $("#app").innerHTML=`<div class="wrap page onboard-page"><p class="eyebrow">Reviewer onboarding</p><h1>Become a reviewer</h1>
   ${onboardingChecklistHTML()}
   <p class="sub">Create your reviewer profile. It starts unverified; the platform team verifies credentials before your listings go live. No services are added for you — after creating your profile, add the services you offer and set your own prices in My Dashboard → Services.</p>
-  <div class="onboard-layout"><div class="hero-img"><img src="${IMG.reviewer}" alt="Flight reviewer assessing a pilot flying a drone in Canada"></div>
+  <div class="onboard-layout"><div class="hero-img"><img src="${IMG.reviewer}" alt="${curtisAlt('Flight reviewer assessing a pilot flying a drone in Canada','Évaluateur de vol évaluant un pilote qui fait voler un drone au Canada','Curtis dressed as Santa wishing Merry Christmas beside a flying drone with Christmas lights in Canada','Curtis déguisé en père Noël souhaitant Joyeux Noël à côté d’un drone aux lumières de Noël au Canada')}"></div>
   <form class="panel" id="onboardForm"><div class="form-grid">
     <div class="field"><label for="oName">Display name</label><input id="oName" type="text" required value="${esc(u.name)}"></div>
     <div class="field"><label for="oCert">Pilot Certificate</label><select id="oCert"><option>Advanced Operations with Flight Reviewer Rating</option><option>Level 1 Complex with Flight Reviewer Rating</option></select></div>
@@ -8384,7 +8388,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21j"});
+      customAttribution:"Build 2026-12-21k"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
