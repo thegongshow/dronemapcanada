@@ -451,4 +451,29 @@ check("validAvailability rejects dupes, bad times, end<=start", () => {
   });
 }
 
+// ---------- Onboarding completeness / owner classification ----------
+{
+  const { missingFor, nextStepPath, onboardingOwner } =
+    await import("../api/_onboarding.js");
+  const base = { has_profile: true, claimed: true,
+    certificate_complete: true, verified: true, suspended: false,
+    services_total: 1, services_active: 1, availability_set: true,
+    stripe_complete: true, charge_taxes: false };
+  check("onboarding complete requires availability", () => {
+    assert.deepEqual(missingFor(base), []);
+    assert.deepEqual(missingFor({ ...base, availability_set: false }),
+      ["availability"]);
+    assert.equal(nextStepPath({ ...base, availability_set: false,
+      missing: ["availability"] }), "/provider?tab=availability");
+  });
+  check("onboarding owner separates admin/user/invite delay", () => {
+    assert.equal(onboardingOwner({ kind: "profile",
+      missing: ["verify"] }), "awaiting_admin");
+    assert.equal(onboardingOwner({ kind: "profile",
+      missing: ["verify", "stripe"] }), "user_action");
+    assert.equal(onboardingOwner({ kind: "invite",
+      missing: ["profile"] }), "invite_not_joined");
+  });
+}
+
 console.log(`\n${passed} verification checks passed`);

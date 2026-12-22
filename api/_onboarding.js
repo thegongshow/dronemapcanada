@@ -56,6 +56,11 @@ export function missingFor(row) {
   if (row.suspended) missing.push("suspended");
   if (row.has_profile && !row.services_total) missing.push("services");
   else if (row.has_profile && row.verified && !row.services_active) missing.push("services_active");
+  // Availability is a counted checklist step and bookable requires
+  // it; Admin completeness must agree or providers look done while
+  // candidates still cannot book them.
+  if (row.has_profile && row.claimed && !row.availability_set)
+    missing.push("availability");
   if (!row.stripe_complete) missing.push("stripe");
   if (row.charge_taxes && (!row.legal_name || !row.tax_number))
     missing.push("tax");
@@ -72,6 +77,7 @@ export function nextStepPath(row) {
   if (missing.includes("certificate")) return "/provider?tab=profile&focus=cert";
   if (missing.includes("services") || missing.includes("services_active"))
     return "/provider?tab=services";
+  if (missing.includes("availability")) return "/provider?tab=availability";
   if (missing.includes("stripe")) return "/provider?tab=overview&focus=payout";
   if (missing.includes("tax")) return "/provider?tab=profile";
   return "/provider";
@@ -82,10 +88,24 @@ const stuckDays = (since) => {
     ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null;
 };
 
+// Who owns the next action, so Admin can tell user delay from
+// admin delay from dead invites at a glance.
+export function onboardingOwner(row) {
+  const missing = row.missing || missingFor(row);
+  if (row.kind === "invite") return "invite_not_joined";
+  if (missing.length && missing.every((m) => m === "verify"))
+    return "awaiting_admin";
+  if (missing.includes("verify") &&
+      missing.every((m) => ["verify", "services_active"].includes(m)))
+    return "awaiting_admin";
+  return "user_action";
+}
+
 // Unified incomplete-provider list. Complete = claimed + verified +
-// not suspended + at least one active service + Stripe complete.
+// not suspended + certificate + at least one active service +
+// availability set + Stripe complete (+ tax details if charging).
 export async function listProviderOnboarding(scope) {
-  const providerCols = "id,user_id,invited_email,display_name,city,province,verified,suspended,charge_taxes,legal_name,tax_number,pilot_certificate,roc_a_examiner,avatar_url,created_at";
+  const providerCols = "id,user_id,invited_email,display_name,city,province,verified,suspended,charge_taxes,legal_name,tax_number,pilot_certificate,roc_a_examiner,avatar_url,availability,created_at";
   const [providersRaw, profiles, services, accounts, intents, invites,
     auditInvites] =
     await Promise.all([
@@ -164,6 +184,7 @@ export async function listProviderOnboarding(scope) {
       has_profile: true, claimed: Boolean(p.user_id),
       verified: Boolean(p.verified), suspended: Boolean(p.suspended),
       services_total: svc.total, services_active: svc.active,
+      availability_set: Array.isArray(p.availability) && p.availability.length > 0,
       stripe_linked: Boolean(acct?.stripe_account_id),
       stripe_complete: Boolean(acct?.stripe_onboarding_complete),
       charge_taxes: Boolean(p.charge_taxes),
@@ -277,7 +298,7 @@ export async function listProviderOnboarding(scope) {
       started_at: inv.sent_at || inv.created_at || null,
       created_at: inv.created_at || null,
     };
-    row.missing = ["profile", "certificate", "verify", "services", "stripe"];
+    row.missing = ["profile", "certificate", "verify", "services", "availability", "stripe"];
     row.complete = false;
     row.next_path = "/register";
     row.stuck_days = stuckDays(row.started_at);
@@ -316,12 +337,13 @@ export async function listProviderOnboarding(scope) {
       referred_by_name: a.action === "referral_invite_provider"
         ? a.actor_email : null,
       started_at: a.created_at, created_at: a.created_at,
-      missing: ["profile", "certificate", "verify", "services", "stripe"],
+      missing: ["profile", "certificate", "verify", "services", "availability", "stripe"],
       complete: false, next_path: "/register",
       stuck_days: stuckDays(a.created_at),
     });
   }
 
+  for (const r of rows) r.owner = onboardingOwner(r);
   const scoped = scope.all ? rows
     : rows.filter((r) => r.province === scope.province);
   const incomplete = scoped.filter((r) => !r.complete)
@@ -336,6 +358,15 @@ export async function listProviderOnboarding(scope) {
       unverified: incomplete.filter((r) => r.has_profile && !r.verified).length,
       no_stripe: incomplete.filter((r) => !r.stripe_complete).length,
       invited: incomplete.filter((r) => r.kind === "invite").length,
+      historical_invites: incomplete.filter((r) => r.historical).length,
+      awaiting_admin: incomplete.filter((r) => r.owner === "awaiting_admin").length,
+      user_action: incomplete.filter((r) => r.owner === "user_action").length,
+      invite_not_joined: incomplete.filter((r) => r.owner === "invite_not_joined").length,
+      no_availability: incomplete.filter((r) => r.missing?.includes("availability")).length,
+      no_certificate: incomplete.filter((r) => r.missing?.includes("certificate")).length,
+      stuck_7d: incomplete.filter((r) => (r.stuck_days ?? 0) >= 7).length,
+      by_missing: Object.fromEntries([...new Set(incomplete.flatMap((r) => r.missing || []))]
+        .map((m) => [m, incomplete.filter((r) => r.missing?.includes(m)).length])),
       invite_tracking: invites !== null,
       total_providers: scoped.filter((r) => r.has_profile).length,
     },

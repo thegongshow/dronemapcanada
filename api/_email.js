@@ -794,6 +794,7 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
     certificate: "Certificate number / PDF not added yet",
     verify: "Credentials not verified yet",
     services: "No services yet", services_active: "Services still paused",
+    availability: "Availability not set yet",
     stripe: "Stripe payout setup not complete",
     tax: "Tax legal name / number incomplete",
     suspended: "Profile suspended" };
@@ -803,6 +804,7 @@ export function newProviderAlertEmail({ stage, name, email, city, province, miss
     verify: "Qualifications pas encore vérifiées",
     services: "Aucun service pour le moment",
     services_active: "Services encore en pause",
+    availability: "Disponibilités pas encore définies",
     stripe: "Configuration des versements Stripe incomplète",
     tax: "Nom légal / numéro de taxe incomplet",
     suspended: "Profil suspendu" };
@@ -845,13 +847,14 @@ export function onboardingReminderEmail({ name, missing, path: nextPath }) {
   const stepsEn = {
     profile: "Create your reviewer profile: sign in and tap Become a reviewer / My Dashboard → Start onboarding.",
     claim: "Claim your reviewer profile: sign in with this email address and open My Dashboard → Start onboarding so the profile links to your account.",
-    certificate: "Add your pilot certificate number and PDF in Mon tableau de bord → Profile → Pilot certificate (private — only you and the platform admin can see it) so we can verify you.",
+    certificate: "Add your pilot certificate number and PDF in My Dashboard → Profile → Pilot certificate (private — only you and the platform admin can see it) so we can verify you.",
     verify: "Verification is pending on our side — we will verify your credentials; no action needed from you unless we reply asking for documents.",
     suspended: "Your profile is currently suspended — please reply to this email so we can resolve it with you.",
     services: "Add your services and set your own prices in My Dashboard → Services — no services are added automatically. If you are an authorized ROC-A examiner, tick the ROC-A Examiner checkbox there and add the ROC-A Exam at your price.",
     services_active: "Switch your services on in My Dashboard → Services — they are still paused, so candidates cannot book you yet.",
+    availability: "Set your available days and hours in My Dashboard → Availability, then save.",
     stripe: "Link your bank for payouts in My Dashboard → Overview → Payout setup (Stripe, under Drone Map Canada — you do not need your own Stripe account).",
-    tax: "Complete your tax details in Mon tableau de bord → Profile → Taxes: legal/company name and tax number are required to charge GST/HST/PST.",
+    tax: "Complete your tax details in My Dashboard → Profile → Taxes: legal/company name and tax number are required to charge GST/HST/PST.",
   };
   const stepsFr = {
     profile: "Créez votre profil d'examinateur : connectez-vous et touchez Devenir examinateur / Mon tableau de bord → Commencer l'inscription.",
@@ -861,6 +864,7 @@ export function onboardingReminderEmail({ name, missing, path: nextPath }) {
     suspended: "Votre profil est actuellement suspendu — répondez à ce courriel pour que nous puissions régler la situation avec vous.",
     services: "Ajoutez vos services et fixez vos propres prix dans Mon tableau de bord → Services — aucun service n'est ajouté automatiquement. Si vous êtes un examinateur ROC-A autorisé, cochez la case Examinateur ROC-A et ajoutez l'examen ROC-A à votre prix.",
     services_active: "Activez vos services dans Mon tableau de bord → Services — ils sont encore en pause, les candidats ne peuvent donc pas encore réserver avec vous.",
+    availability: "Définissez vos jours et heures de disponibilité dans Mon tableau de bord → Disponibilités, puis enregistrez.",
     stripe: "Liez votre compte bancaire pour les versements dans Mon tableau de bord → Aperçu → Configuration des versements (Stripe, sous Drone Map Canada — vous n'avez pas besoin de votre propre compte Stripe).",
     tax: "Complétez vos renseignements fiscaux dans Mon tableau de bord → Profil → Taxes : le nom légal/de l'entreprise et le numéro de taxe sont requis pour facturer la TPS, la TVH ou la TVP.",
   };
