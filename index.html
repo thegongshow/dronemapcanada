@@ -1678,7 +1678,7 @@ th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
  .onboard-main{flex-basis:calc(100% - 62px)}
  .empty{padding:28px 16px}.modal{padding:20px 16px}
 }
-</style><style>/* Temporary Christmas theme 2026 — remove this block + CHRISTMAS_THEME JS to revert */.xmas-lights{position:relative;height:14px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid rgba(20,60,40,.85)}.xmas-lights i{position:relative;flex:0 0 auto;width:7px;height:10px;margin-top:3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#f8c94a;box-shadow:0 0 8px 2px rgba(248,201,74,.75);animation:xmas-twinkle 1.6s ease-in-out infinite alternate}.xmas-lights i:nth-child(4n+1){background:#e5484d;box-shadow:0 0 8px 2px rgba(229,72,77,.7)}.xmas-lights i:nth-child(4n+2){background:#37b24d;box-shadow:0 0 8px 2px rgba(55,178,77,.65);animation-delay:.4s}.xmas-lights i:nth-child(4n+3){background:#4dabf7;box-shadow:0 0 8px 2px rgba(77,171,247,.65);animation-delay:.8s}.xmas-lights i:nth-child(4n){animation-delay:1.2s}header .xmas-lights{margin-bottom:-4px}footer .xmas-lights{margin:-52px 0 38px}@keyframes xmas-twinkle{from{opacity:.35;filter:brightness(.75)}to{opacity:1;filter:brightness(1.25)}}@media(max-width:640px){.xmas-lights i{width:6px;height:9px}footer .xmas-lights{margin-top:-38px}}@media(prefers-reduced-motion:reduce){.xmas-lights i{animation:none;opacity:.95}}</style></head>
+</style><style>/* Temporary Christmas theme 2026 — remove this block + CHRISTMAS_THEME JS to revert */.xmas-lights{position:relative;height:14px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid rgba(20,60,40,.85)}.xmas-lights i{position:relative;flex:0 0 auto;width:7px;height:10px;margin-top:3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#f8c94a;box-shadow:0 0 8px 2px rgba(248,201,74,.75);animation:xmas-twinkle 1.6s ease-in-out infinite alternate}.xmas-lights i:nth-child(4n+1){background:#e5484d;box-shadow:0 0 8px 2px rgba(229,72,77,.7)}.xmas-lights i:nth-child(4n+2){background:#37b24d;box-shadow:0 0 8px 2px rgba(55,178,77,.65);animation-delay:.4s}.xmas-lights i:nth-child(4n+3){background:#4dabf7;box-shadow:0 0 8px 2px rgba(77,171,247,.65);animation-delay:.8s}.xmas-lights i:nth-child(4n){animation-delay:1.2s}header .xmas-lights{margin-bottom:-4px}footer .xmas-lights{margin:-52px 0 38px}@keyframes xmas-twinkle{from{opacity:.35;filter:brightness(.75)}to{opacity:1;filter:brightness(1.25)}}@media(max-width:640px){.xmas-lights i{width:6px;height:9px}footer .xmas-lights{margin-top:-38px}}.xmas-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1100}@media(prefers-reduced-motion:reduce){.xmas-lights i{animation:none;opacity:.95}.xmas-snow{display:none}}</style></head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header>
@@ -2032,6 +2032,78 @@ const CHRISTMAS_THEME=true&&new Date()<new Date(2026,11,27);
 const IMG=CHRISTMAS_THEME?{hero:"/hero-curtis-christmas.svg?v=20261221k",login:"/login-curtis-christmas.svg?v=20261221k",reviewer:"/signup-curtis-christmas.svg?v=20261221k"}:{hero:"/hero-curtis.svg?v=20261215c",login:"/login-curtis.svg?v=20261215c",reviewer:"/signup-curtis.svg?v=20261215c"};
 const curtisAlt=(en,fr,xen,xfr)=>CHRISTMAS_THEME?(typeof LANG!=="undefined"&&LANG==="fr"?xfr:xen):(typeof LANG!=="undefined"&&LANG==="fr"?fr:en);
 if(CHRISTMAS_THEME){const strand=()=>{const d=document.createElement("div");d.className="xmas-lights";d.setAttribute("aria-hidden","true");d.innerHTML="<i></i>".repeat(56);return d};const h=document.querySelector("header"),f=document.querySelector("footer");if(h)h.prepend(strand());if(f)f.prepend(strand());}
+if(CHRISTMAS_THEME&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+  const canvas=document.createElement("canvas");
+  canvas.className="xmas-snow";canvas.setAttribute("aria-hidden","true");
+  document.body.appendChild(canvas);
+  const ctx=canvas.getContext("2d",{alpha:true});
+  // Pre-render a few crystalline flake sprites (soft glow + 6 arms with
+  // branches) so each frame is just drawImage — cheap on mobile.
+  const sprite=variant=>{
+    const c=document.createElement("canvas");c.width=c.height=64;
+    const g=c.getContext("2d");g.translate(32,32);
+    const glow=g.createRadialGradient(0,0,0,0,0,30);
+    glow.addColorStop(0,"rgba(255,255,255,.55)");glow.addColorStop(.45,"rgba(235,245,255,.18)");glow.addColorStop(1,"rgba(255,255,255,0)");
+    g.fillStyle=glow;g.fillRect(-32,-32,64,64);
+    g.strokeStyle="rgba(255,255,255,.95)";g.lineCap="round";
+    for(let arm=0;arm<6;arm++){
+      g.save();g.rotate(arm*Math.PI/3+variant*.12);
+      g.lineWidth=2.4;g.beginPath();g.moveTo(0,0);g.lineTo(0,-25);g.stroke();
+      const branches=2+(variant%2);
+      for(let b=0;b<branches;b++){
+        const y=-9-b*7,len=10-b*2.5;
+        g.lineWidth=1.7-b*.35;
+        g.beginPath();g.moveTo(0,y);g.lineTo(-len*.72,y-len*.72);g.moveTo(0,y);g.lineTo(len*.72,y-len*.72);g.stroke();
+      }
+      g.restore();
+    }
+    g.fillStyle="rgba(255,255,255,.95)";g.beginPath();g.arc(0,0,2.6,0,Math.PI*2);g.fill();
+    return c;
+  };
+  const sprites=[0,1,2,3,4].map(sprite);
+  let W=0,H=0,flakes=[],raf=0,last=performance.now();
+  const makeFlake=anywhere=>{
+    const depth=.25+Math.pow(Math.random(),1.6)*.75; // many small/far, few large/near
+    return{x:Math.random()*W,y:anywhere?Math.random()*H:-16,depth,
+      r:.8+depth*3.6,speed:14+depth*52,sway:8+Math.random()*26,
+      phase:Math.random()*Math.PI*2,spin:(Math.random()-.5)*.7,
+      angle:Math.random()*Math.PI*2,alpha:.28+depth*.62,
+      img:sprites[(Math.random()*sprites.length)|0]};
+  };
+  const resize=()=>{
+    const dpr=Math.min(window.devicePixelRatio||1,1.5);
+    W=window.innerWidth;H=window.innerHeight;
+    canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const target=Math.round(Math.min(W<640?85:150,Math.max(38,(W*H)/(W<640?9500:12500))));
+    while(flakes.length<target)flakes.push(makeFlake(true));
+    flakes.length=target;
+  };
+  const frame=now=>{
+    raf=requestAnimationFrame(frame);
+    const dt=Math.min((now-last)/1000,.05);last=now;
+    ctx.clearRect(0,0,W,H);
+    const wind=Math.sin(now/4200)*13+Math.sin(now/1370)*5; // slow gusts
+    for(const f of flakes){
+      f.phase+=dt*(.55+f.depth*.8);f.angle+=f.spin*dt;
+      f.y+=f.speed*dt;
+      f.x+=(wind*f.depth+Math.sin(f.phase)*f.sway)*dt;
+      if(f.y>H+18)Object.assign(f,makeFlake(false));
+      if(f.x<-20)f.x=W+16;else if(f.x>W+20)f.x=-16;
+      const size=f.r*5.2;
+      ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);
+      ctx.globalAlpha=f.alpha*(.82+.18*Math.sin(f.phase*1.7));
+      ctx.drawImage(f.img,-size/2,-size/2,size,size);ctx.restore();
+    }
+  };
+  let resizeTimer=0;
+  window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(resize,150)},{passive:true});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){cancelAnimationFrame(raf);raf=0}
+    else if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}
+  });
+  resize();raf=requestAnimationFrame(frame);
+}
 /* No seed/auto services: SERVICES only ever holds real provider-added
    rows from the DB catalogue (or the owner's own rows). A new profile
    starts with zero services and no prices until the provider adds
@@ -6148,7 +6220,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21k"});
+      customAttribution:"Build 2026-12-21l"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8388,7 +8460,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21k"});
+      customAttribution:"Build 2026-12-21l"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

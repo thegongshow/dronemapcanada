@@ -46,7 +46,7 @@ check("reminder email explains trust, resume, support, unsubscribe", () => {
 
 check("UI has trust copy, progress, mobile cert, bulk reminder, FR", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /Build 2026-12-21k/);
+  assert.match(html, /Build 2026-12-21l/);
   assert.match(html, /Drone Map Canada never sees or stores your full bank details/);
   assert.match(html, /Certificate PDF from Files or scan/);
   assert.match(html, /aria-label="Onboarding progress"/);
