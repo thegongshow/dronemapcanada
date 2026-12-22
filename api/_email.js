@@ -746,6 +746,8 @@ export function inviteEmail({ name, companyName, role, province, url, existing, 
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, your province desk${province ? ` for ${esc(province)}` : ""} is assigned to you automatically. You'll then get a secure link to connect your bank account so your 25% provincial share can be paid to you.</p>`
     : role === "provider"
     ? `<p>When you ${existing ? "sign in" : "create your account"} with this email address, a short checklist guides you through your reviewer profile, services, and bank payouts. Pilots can then find you on the map and book — you receive 70% of each booking total after completion.</p>`
+    : role === "pilot"
+    ? `<p>${existing ? "Sign in" : "Create your account"} with this email address, then build your free Hire a Pilot profile — add the drone services you offer, your service city, and your own prices so companies can request a quote from you.</p>`
     : `<p>${existing ? "Sign in" : "Create your account"} with this email address to find a verified Canadian drone flight reviewer near you, book a time, and pay securely — your payment is held in escrow until your session is completed.</p>`;
   const nextFr = role === "platform_admin"
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, vous aurez un accès complet d'administrateur de la plateforme à Drone Map Canada.</p>`
@@ -753,6 +755,8 @@ export function inviteEmail({ name, companyName, role, province, url, existing, 
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, votre bureau provincial${province ? ` pour ${esc(province)}` : ""} vous sera attribué automatiquement. Vous recevrez ensuite un lien sécurisé pour lier votre compte bancaire afin que votre part provinciale de 25 % puisse vous être payée.</p>`
     : role === "provider"
     ? `<p>Lorsque vous ${existing ? "vous connecterez" : "créerez votre compte"} avec cette adresse courriel, une courte liste vous guidera pour votre profil d'examinateur, vos services et vos versements bancaires. Les pilotes pourront ensuite vous trouver sur la carte et réserver — vous recevez 70 % du total de chaque réservation une fois la séance terminée.</p>`
+    : role === "pilot"
+    ? `<p>${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel, puis créez votre profil gratuit Embaucher un pilote — ajoutez les services de drone que vous offrez, votre ville de service et vos propres prix afin que les entreprises puissent vous demander une soumission.</p>`
     : `<p>${existing ? "Connectez-vous" : "Créez votre compte"} avec cette adresse courriel pour trouver un examinateur canadien vérifié en revue de vol de drone près de chez vous, réserver un moment et payer en toute sécurité — votre paiement est conservé en fiducie jusqu'à la fin de votre séance.</p>`;
   const html = layout(`You're invited${greet.subjectName ? `, ${greet.subjectName}` : ""}`, `
     <p>${esc(greet.en)},</p>

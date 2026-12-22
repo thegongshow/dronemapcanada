@@ -32,7 +32,7 @@ import { recordInvite, pendingInviteFor, rotateInviteToken,
   from "./_invites.js";
 
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
-const ROLES = ["candidate", "provider", "province_admin", "platform_admin"];
+const ROLES = ["candidate", "pilot", "provider", "province_admin", "platform_admin"];
 
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
@@ -278,7 +278,8 @@ export default async function handler(req, res) {
         const rank = ROLE_RANK[existing.role] ?? 0;
         let already = false;
         if (role === "candidate") already = true;
-        else if (role === "provider" && rank >= 1 && !providerId)
+        else if (role === "pilot" && rank >= 1) already = true;
+        else if (role === "provider" && rank >= 2 && !providerId)
           already = true;
         else if (role === "platform_admin" &&
           existing.role === "platform_admin") already = true;
@@ -466,6 +467,14 @@ export default async function handler(req, res) {
         assigned = true;
       } else if (existing.role === "provider") assigned = true;
       else alreadyHigher = true; // province/platform hat kept
+    }
+    if (existing && role === "pilot") {
+      if (existing.role === "candidate") {
+        await db(`profiles?id=eq.${existing.id}`, { method: "PATCH",
+          body: { role: "pilot" } });
+        assigned = true;
+      } else alreadyHigher = existing.role !== "pilot";
+      if (existing.role === "pilot") assigned = true;
     }
     if (existing && role === "candidate" && existing.role !== "candidate")
       conflict = `existing_${existing.role}`;

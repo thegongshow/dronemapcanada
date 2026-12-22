@@ -336,7 +336,7 @@ async function adminInvitesList(req, res, user) {
       history_at: r.claimed_at });
   }
   const auditRole = (a) =>
-    /^invite_(candidate|provider|province_admin|platform_admin)$/
+    /^invite_(candidate|pilot|provider|province_admin|platform_admin)$/
       .test(a.action) ? a.action.replace("invite_", "")
     : a.action === "grant_desk_viewer" ? "province_admin"
     : "provider";
@@ -361,7 +361,7 @@ async function adminInvitesList(req, res, user) {
         a.action === "referral_remove") continue;
     if (a.action === "invite_resend" || a.action === "invite_link_copied") {
       entries.push({ email, role: auditRole(a) === "provider" &&
-          /candidate|province_admin|platform_admin/.test(a.details || "")
+          /candidate|pilot|province_admin|platform_admin/.test(a.details || "")
           ? a.details : null, province: a.province || null,
         status: a.action === "invite_resend" ? "resent" : "link_copied",
         sent_at: a.created_at, source: "audit",
@@ -504,6 +504,11 @@ async function adminInvitesList(req, res, user) {
     ...g,
     sent_at: g.first_invited_at || g.sent_at || g.created_at || null,
     status: g.status === "joined" ? "accepted" : g.status,
+    account_exists: accountByEmail.has(g.email),
+    // Residue (historical/accepted invite whose account was later
+    // deleted) must be removable, not stranded as Sent/Accepted.
+    removable: !accountByEmail.has(g.email) &&
+      !g.sources.includes("province_desk"),
     joined_without_record: g.sources.length === 1 &&
       g.sources[0] === "account",
   }));
@@ -515,7 +520,7 @@ async function adminInvitesList(req, res, user) {
       (!x.roles.length || x.roles.includes(r.role)));
     if (!gone.length) return true;
     const removedAt = gone.map((x) => x.at).sort().pop();
-    if (r.status === "accepted") return true;
+    if (r.status === "accepted" && r.account_exists) return true;
     const reinvited = (r.history || []).some((h) => h.at &&
       h.at > removedAt &&
       ["pending", "expired", "sent", "resent", "link_copied"]

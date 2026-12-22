@@ -17,7 +17,8 @@ import { pendingInviteFor, inviteExpired, applyInviteToAccount,
 const nextFor = (role) =>
   role === "platform_admin" ? "platform"
   : role === "province_admin" ? "admin"
-  : role === "provider" ? "onboarding" : "bookings";
+  : role === "provider" ? "onboarding"
+  : role === "pilot" ? "hire-a-pilot/profile" : "bookings";
 
 // Pending provider/candidate invite + self-heal, after the
 // platform/province paths above have had precedence. Returns a
@@ -29,12 +30,12 @@ async function claimPendingAndHeal(user, email) {
   if (!profile) return null;
   const pending = await pendingInviteFor(email);
   if (pending && !inviteExpired(pending) &&
-      ["provider", "candidate"].includes(pending.role)) {
+      ["provider", "pilot", "candidate"].includes(pending.role)) {
     const applied = await applyInviteToAccount(pending, user, profile);
     return { claimed: true, role: applied.role,
       invite_role: pending.role, province: pending.province || null,
       kept_existing: applied.kept_existing,
-      next: nextFor(applied.role) };
+      next: nextFor(pending.role) };
   }
   if (await selfHealProviderRole(user.id, profile.role, email))
     return { claimed: true, self_healed: true, role: "provider",

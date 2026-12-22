@@ -689,7 +689,7 @@ async function adminSetAccountType(req, res, user) {
     if (!["candidate", "provider"].includes(newRole) ||
         !["candidate", "provider"].includes(target.role))
       return res.status(403).json({ error: "desk_scope",
-        message: "Province desks can only switch accounts between pilot/candidate and reviewer/provider. Ask the platform admin for admin-role changes." });
+        message: "Province desks can only switch accounts between customer/pilot and reviewer/provider. Ask the platform admin for admin-role changes." });
     const [pending] = await db(
       `role_invites?email=eq.${encodeURIComponent(target.email.toLowerCase())}&claimed_at=is.null&select=province`)
       .catch(() => []);

@@ -18,9 +18,9 @@ import crypto from "node:crypto";
 import { db, siteUrl, isPlatformAdminEmail } from "./_lib.js";
 
 export const INVITE_ROLES =
-  ["candidate", "provider", "province_admin", "platform_admin"];
+  ["candidate", "pilot", "provider", "province_admin", "platform_admin"];
 export const ROLE_RANK =
-  { candidate: 0, provider: 1, province_admin: 2, platform_admin: 3 };
+  { candidate: 0, pilot: 1, provider: 2, province_admin: 3, platform_admin: 4 };
 export const INVITE_EXPIRY_DAYS = 30;
 
 export const newInviteToken = () =>
@@ -253,6 +253,12 @@ export async function applyInviteToAccount(row, user, profile) {
     }
     if (current === "candidate") return finish({ role: "provider" });
     return keep(); // provider already, or an admin hat above it
+  }
+  if (row.role === "pilot") {
+    // Hire a Pilot is its own account type. Reviewer/admin hats
+    // are higher and can also hold a pilot profile, so keep them.
+    if (current === "candidate") return finish({ role: "pilot" });
+    return keep();
   }
   // candidate invite: never demote anyone.
   if (current === "candidate") return finish({});

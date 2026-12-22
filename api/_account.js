@@ -220,46 +220,59 @@ export async function adminRemoveInvite(req, res, user) {
   if (!email) return res.status(400).json({ error: "email_required" });
   if (isPlatformAdminEmail(email))
     return blocked(res, "Admin accounts can't be removed here.");
-  const rows = await db(
-    `role_invites?email=eq.${encodeURIComponent(email)}&claimed_at=is.null&select=id,role,province`)
-    .catch(() => null);
+  // Pending, claimed/accepted, and historical audit-only residue:
+  // after an invited account is deleted its invite row is gone but
+  // the audit sighting resurrects it as Sent/Accepted with no way
+  // to clear it. Removal deletes any rows and writes a tombstone
+  // carrying every role seen, so lists/counts stay clean. A live
+  // account is never touched by invite removal.
+  const [rows, sightings, manual, account] = await Promise.all([
+    db(`role_invites?email=eq.${encodeURIComponent(email)}` +
+      "&select=id,role,province,claimed_at").catch(() => null),
+    db("admin_audit_log?or=(action.like.invite_*," +
+      "action.in.(referral_invite_provider,admin_add_provider))" +
+      `&target=eq.${encodeURIComponent(email)}` +
+      "&select=province,action,details&order=created_at.desc&limit=20")
+      .catch(() => []),
+    db(`provider_profiles?invited_email=eq.${encodeURIComponent(email)}` +
+      "&user_id=is.null&select=province").catch(() => []),
+    db(`profiles?email=eq.${encodeURIComponent(email)}&select=id`)
+      .catch(() => []),
+  ]);
   if (!rows) return blocked(res,
     "Invite tracking isn't available right now — try again shortly.");
-  if (!rows.length) {
-    // Historical invite (audit/manual-profile sighting, no invite
-    // row): record a removal tombstone so it leaves the lists
-    // instead of resurrecting from the activity log.
-    const [sightings, manual] = await Promise.all([
-      db("admin_audit_log?or=(action.like.invite_*," +
-        "action.in.(referral_invite_provider,admin_add_provider))" +
-        `&target=eq.${encodeURIComponent(email)}` +
-        "&select=province,action&order=created_at.desc&limit=5")
-        .catch(() => []),
-      db(`provider_profiles?invited_email=eq.${encodeURIComponent(email)}` +
-        "&user_id=is.null&select=province").catch(() => []),
-    ]);
-    const provinces = [...(sightings || []), ...(manual || [])]
-      .map((x) => x.province).filter(Boolean);
-    if (!(sightings || []).length && !(manual || []).length)
-      return res.status(404).json({ error: "invite_not_found",
-        message: "No pending invite for that email." });
-    if (!scope.all && !provinces.includes(scope.province))
-      return res.status(403).json({ error: "own_province_only",
-        message: `Province desks can only remove invites in their own province (${scope.province}).` });
-    await logAudit({ user, province: scope.province,
-      action: "admin_remove_invite", target: email,
-      details: "provider" });
-    return res.status(200).json({ ok: true, removed_invites: 0,
-      historical: true });
-  }
-  if (!scope.all && rows.some((r) => r.province !== scope.province))
+  if (!rows.length && !(sightings || []).length && !(manual || []).length)
+    return res.status(404).json({ error: "invite_not_found",
+      message: "No invite for that email." });
+  const provinces = [...rows, ...(sightings || []), ...(manual || [])]
+    .map((x) => x.province).filter(Boolean);
+  if (!scope.all && provinces.length &&
+      !provinces.includes(scope.province))
     return res.status(403).json({ error: "own_province_only",
       message: `Province desks can only remove invites in their own province (${scope.province}).` });
-  await db(`role_invites?email=eq.${encodeURIComponent(email)}&claimed_at=is.null`,
-    { method: "DELETE" });
-  await logAudit({ user, province: scope.province, action: "admin_remove_invite", target: email,
-    details: rows.map((r) => r.role).join(",") });
-  return res.status(200).json({ ok: true, removed_invites: rows.length });
+  if (!scope.all && !provinces.length)
+    return res.status(403).json({ error: "own_province_only",
+      message: `Province desks can only remove invites in their own province (${scope.province}).` });
+  const roles = [...new Set([
+    ...rows.map((r) => r.role),
+    ...(sightings || []).map((a) =>
+      /^invite_(candidate|pilot|provider|province_admin|platform_admin)$/
+        .test(a.action) ? a.action.replace("invite_", "")
+      : a.action === "invite_resend" || a.action === "invite_link_copied"
+        ? String(a.details || "").trim() : "provider"),
+    ...((manual || []).length ? ["provider"] : []),
+  ].filter((r) => ["candidate","pilot","provider","province_admin",
+    "platform_admin"].includes(r)))];
+  if (rows.length)
+    await db(`role_invites?email=eq.${encodeURIComponent(email)}`,
+      { method: "DELETE" });
+  await logAudit({ user, province: scope.province || provinces[0] || null,
+    action: "admin_remove_invite", target: email,
+    details: roles.join(",") || "candidate" });
+  return res.status(200).json({ ok: true,
+    removed_invites: rows.length,
+    historical: rows.length === 0,
+    account_exists: Boolean(account?.length) });
 }
 
 export async function adminRemoveAccount(req, res, user) {
@@ -306,7 +319,7 @@ export async function adminRemoveAccount(req, res, user) {
       // never admin/desk holders (checked above/below as well).
       if (!["candidate", "provider", "pilot"].includes(target.role))
         return res.status(403).json({ error: "desk_scope",
-          message: "Province desks can only remove pilot/candidate and reviewer/provider accounts. Ask the platform admin for admin accounts." });
+          message: "Province desks can only remove customer/pilot and reviewer/provider accounts. Ask the platform admin for admin accounts." });
       const [pending] = await db(
         `role_invites?email=eq.${encodeURIComponent(String(target.email).toLowerCase())}&claimed_at=is.null&select=province`)
         .catch(() => []);

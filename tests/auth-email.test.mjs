@@ -106,7 +106,7 @@ check("reset/register password fields are new-password + minlength", () => {
 check("candidate invite labelled customer in UI, FR strings present", () => {
   assert.match(html, /candidate:"Customer"/);
   assert.doesNotMatch(html, /candidate:"Pilot"/);
-  assert.match(html, /inviteRole==="provider"\?"reviewer":"customer"/);
+  assert.match(html, /inviteRole==="provider"\?"reviewer":inviteRole==="pilot"\?"pilot offering services":"customer"/);
   for (const fr of ["Ce lien de réinitialisation du mot de passe a expiré",
     "Courriel confirmé — connectez-vous pour continuer",
     "Ce lien d’invitation a expiré"]) assert.ok(html.includes(fr), fr);

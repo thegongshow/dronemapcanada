@@ -40,7 +40,8 @@ async function loadInvite(res, token) {
 const nextFor = (role, province) =>
   role === "platform_admin" ? "platform"
   : role === "province_admin" ? "admin"
-  : role === "provider" ? "onboarding" : "bookings";
+  : role === "provider" ? "onboarding"
+  : role === "pilot" ? "hire-a-pilot/profile" : "bookings";
 
 export default async function handler(req, res) {
   if (!configured()) return notConfigured(res);
@@ -77,7 +78,7 @@ export default async function handler(req, res) {
         `profiles?id=eq.${user.id}&select=role,display_name,province_admin_code`);
       const applied = await applyInviteToAccount(row, user, profile);
       return res.status(200).json({ ok: true, ...applied,
-        next: nextFor(applied.role, applied.province) });
+        next: nextFor(row.role, applied.province) });
     }
 
     // Create the pre-verified account. Existing account: never
@@ -169,7 +170,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, email: row.email,
       role: applied.role, invite_role: row.role,
       province: row.province || null,
-      next: nextFor(applied.role, row.province) });
+      next: nextFor(row.role, row.province) });
   } catch (e) {
     console.error(e);
     return invalid(res, 500, "accept_failed",
