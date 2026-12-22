@@ -1,4 +1,4 @@
-// Auth-proof fixes (Build 2026-12-21o): pilot invite role end to
+// Auth-proof fixes (Build 2026-12-21p): pilot invite role end to
 // end, invite residue removal, FR signed-in register, FR titles /
 // OR / placeholder / errors / dates, dirty invite form, Google
 // One Tap invite warning.

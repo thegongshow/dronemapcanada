@@ -2036,7 +2036,7 @@ if(CHRISTMAS_THEME){const ms=CHRISTMAS_OFF_AT-Date.now();if(ms>0&&ms<2147483647)
 const IMG=CHRISTMAS_THEME?{hero:"/hero-curtis-christmas.svg?v=20261221k",login:"/login-curtis-christmas.svg?v=20261221k",reviewer:"/signup-curtis-christmas.svg?v=20261221k"}:{hero:"/hero-curtis.svg?v=20261215c",login:"/login-curtis.svg?v=20261215c",reviewer:"/signup-curtis.svg?v=20261215c"};
 const curtisAlt=(en,fr,xen,xfr)=>CHRISTMAS_THEME?(typeof LANG!=="undefined"&&LANG==="fr"?xfr:xen):(typeof LANG!=="undefined"&&LANG==="fr"?fr:en);
 if(CHRISTMAS_THEME){const strand=()=>{const d=document.createElement("div");d.className="xmas-lights";d.setAttribute("aria-hidden","true");d.innerHTML="<i></i>".repeat(56);return d};const h=document.querySelector("header"),f=document.querySelector("footer");if(h)h.prepend(strand());if(f)f.prepend(strand());}
-if(CHRISTMAS_THEME&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){const sleigh=document.createElement("div");sleigh.className="xmas-sleigh";sleigh.setAttribute("aria-hidden","true");const fr=(()=>{try{const q=new URLSearchParams(location.search).get("lang");return q==="fr"||(!q&&localStorage.getItem("dmc_lang")==="fr")}catch(e){return false}})();const im=document.createElement("img");im.src="/curtis-santa-sleigh.svg?v=20261221o";im.alt=fr?"Curtis déguisé en père Noël saluant de la main dans un traîneau tiré par des drones":"Curtis dressed as Santa waving from a sleigh pulled by drones";im.decoding="async";sleigh.appendChild(im);document.body.appendChild(sleigh);}
+if(CHRISTMAS_THEME&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){const sleigh=document.createElement("div");sleigh.className="xmas-sleigh";sleigh.setAttribute("aria-hidden","true");const fr=(()=>{try{const q=new URLSearchParams(location.search).get("lang");return q==="fr"||(!q&&localStorage.getItem("dmc_lang")==="fr")}catch(e){return false}})();const im=document.createElement("img");im.src="/curtis-santa-sleigh.svg?v=20261221p";im.alt=fr?"Curtis déguisé en père Noël saluant de la main dans un traîneau tiré par des drones":"Curtis dressed as Santa waving from a sleigh pulled by drones";im.decoding="async";sleigh.appendChild(im);document.body.appendChild(sleigh);}
 if(CHRISTMAS_THEME&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
   const canvas=document.createElement("canvas");
   canvas.className="xmas-snow";canvas.setAttribute("aria-hidden","true");
@@ -6225,7 +6225,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21o"});
+      customAttribution:"Build 2026-12-21p"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8465,7 +8465,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21o"});
+      customAttribution:"Build 2026-12-21p"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
