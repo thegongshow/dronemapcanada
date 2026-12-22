@@ -121,7 +121,13 @@ async function dispute({ booking, payout, body, stripeFail = null }) {
     if (call.url.includes("api.stripe.com")) {
       if (stripeFail && call.url.includes(stripeFail))
         return { status: 402, body: { error: { message: "simulated stripe failure" } } };
-      return { body: { id: call.url.includes("/refunds") ? "re_simulated" : "trr_simulated" } };
+      if (call.url.includes("/payment_intents/"))
+        return { body: { id: "pi_simulated",
+          latest_charge: { id: "ch_simulated", amount_refunded: 0 } } };
+      if (call.url.includes("/reversals") && call.method === "GET")
+        return { body: { data: [] } };
+      return { body: { id: call.url.includes("/refunds") ? "re_simulated" : "trr_simulated",
+        status: "succeeded" } };
     }
     if (call.url.includes("api.resend.com")) return { body: { id: "email_simulated" } };
     if (call.method === "PATCH" && call.url.includes("/bookings?"))
@@ -151,6 +157,7 @@ r = await dispute({
 check("dispute full refund succeeds", () => assert.equal(r.statusCode, 200));
 check("dispute reverses transfers before refund", () => {
   const stripeCalls = calls.filter((c) => c.url.includes("api.stripe.com") &&
+    c.method === "POST" &&
     (c.url.includes("/reversals") || c.url.endsWith("/refunds")));
   assert.match(stripeCalls[0].url, /transfers\/tr_provider\/reversals/);
   assert.match(stripeCalls[1].url, /transfers\/tr_province\/reversals/);

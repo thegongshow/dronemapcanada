@@ -8,6 +8,7 @@
 import { configured, notConfigured, env, db, requireUser } from "./_lib.js";
 import { releaseOne } from "./_release.js";
 import { logAudit } from "./_audit.js";
+import { processEmailOutbox } from "./_email.js";
 
 async function authorize(req) {
   const secret = env("CRON_SECRET");
@@ -31,16 +32,30 @@ export default async function handler(req, res) {
     const { payout_id } = req.body || {};
     if (payout_id && !/^[0-9a-f-]{36}$/i.test(payout_id))
       return res.status(400).json({ error: "invalid_payout_id" });
-    // Retryable: pending/held/failed, plus legacy "paid" rows whose
+    // Retryable: pending/held/failed/partially_refunded (reduced
+    // payout after a partial refund), plus legacy "paid" rows whose
     // province share was held (admin_transfer_id missing).
     const payouts = payout_id
       ? await db(`payouts?id=eq.${payout_id}&select=*`)
-      : await db(`payouts?or=(status.in.(pending,held,failed),and(status.eq.paid,admin_transfer_id.is.null,admin_cents.gt.0))&select=*&limit=100`)
-          .catch(() => db(`payouts?status=in.(pending,held,failed)&select=*&limit=100`));
+      : await db(`payouts?or=(status.in.(pending,held,failed,partially_refunded),and(status.eq.paid,admin_transfer_id.is.null,admin_cents.gt.0))&select=*&limit=100`)
+          .catch(() => db(`payouts?status=in.(pending,held,failed,partially_refunded)&select=*&limit=100`));
     if (payout_id && !payouts.length)
       return res.status(200).json({
         results: [{ payout_id, skipped: "payout_not_found_or_not_pending" }],
       });
+    // Cron housekeeping: expire stale pending checkouts so the slot
+    // exclusion constraint cannot squat a slot forever, and retry
+    // failed critical email from the durable outbox.
+    let housekeeping = null;
+    if (!payout_id) {
+      const cutoff = new Date(Date.now() - 65 * 60 * 1000).toISOString();
+      const expired = await db(
+        `bookings?status=in.(pending_payment,pending)&created_at=lt.${encodeURIComponent(cutoff)}`,
+        { method: "PATCH", prefer: "return=representation",
+          body: { status: "cancelled" } }).catch(() => []);
+      housekeeping = { expired_pending: expired?.length || 0,
+        email_outbox: await processEmailOutbox().catch((e) => ({ error: e.message })) };
+    }
     const results = [];
     for (const p of payouts) {
       try {
@@ -52,7 +67,7 @@ export default async function handler(req, res) {
       }
     }
     if(actor.id)await logAudit({user:actor,action:"release_payouts",target:payout_id||"all pending",details:results.length+" payout(s)"});
-    return res.status(200).json({ results });
+    return res.status(200).json({ results, housekeeping });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: "release_failed",

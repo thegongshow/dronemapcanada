@@ -399,13 +399,16 @@ async function confirmOrDispute(req, res, user, body) {
   const disputed = await db(
     `bookings?id=eq.${booking.id}&status=in.(scheduled,completed)`, {
     method: "PATCH", prefer: "return=representation",
-    body: { status: "disputed", dispute_reason: reason } });
+    body: { status: "disputed", dispute_reason: reason,
+      dispute_resolution: null, dispute_resolved_at: null } });
   if (!disputed?.length) return bad(res, "booking_not_disputable");
   // Alert platform admin + confirm to candidate + notify reviewer.
-  await sendEmail({ to: adminEmail(), ...disputeAlertEmail({
+  const disputeKey = `candidate_dispute_${booking.id}_${Buffer.from(reason).toString("base64url").slice(0, 40)}`;
+  await sendEmail({ to: adminEmail(), idempotencyKey: `${disputeKey}_admin`, ...disputeAlertEmail({
     booking, reason, source: "candidate", payoutStatus: payout?.status }) });
   if (booking.candidate_email)
     await sendEmail({ to: booking.candidate_email,
+      idempotencyKey: `${disputeKey}_candidate`,
       ...disputeCandidateEmail({ booking, reason }) });
   try {
     if (booking.provider_user_id) {

@@ -19,6 +19,7 @@ import { configured, notConfigured, db, requireUser, stripe, stripeGet } from ".
 import { splitBooking } from "./_fees.js";
 import { sendEmail, bookingReassignedEmail, disputeResolvedEmail } from "./_email.js";
 import { releaseOne } from "./_release.js";
+import { reversePayoutShares } from "./_reversals.js";
 import { logAudit } from "./_audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -392,7 +393,10 @@ export async function adminResolveDispute(req, res) {
     const stale = booking.dispute_resolution?.startsWith("processing:") &&
       booking.dispute_resolved_at &&
       Date.now() - Date.parse(booking.dispute_resolved_at) > 10 * 60 * 1000;
-    const claimFilter = stale
+    // A non-processing resolution value on a currently-disputed
+    // booking is stale from an earlier dispute (re-dispute): claim by
+    // matching it exactly instead of 409ing forever.
+    const claimFilter = booking.dispute_resolution
       ? `&dispute_resolution=eq.${encodeURIComponent(booking.dispute_resolution)}`
       : "&dispute_resolution=is.null";
     if (booking.dispute_resolution?.startsWith("processing:") && !stale)
@@ -446,13 +450,20 @@ export async function adminResolveDispute(req, res) {
       let priorRefunded = Math.max(0, Number(booking.dispute_refund_cents || 0));
       try {
         const pi = await stripeGet(
-          `payment_intents/${encodeURIComponent(booking.stripe_payment_intent_id)}`);
-        const charge = pi.latest_charge;
-        if (charge && typeof charge === "object")
-          priorRefunded = Math.max(priorRefunded,
-            Number(charge.amount_refunded || 0));
+          `payment_intents/${encodeURIComponent(booking.stripe_payment_intent_id)}?expand[]=latest_charge`);
+        let charge = pi.latest_charge;
+        if (typeof charge === "string")
+          charge = await stripeGet(`charges/${encodeURIComponent(charge)}`);
+        if (!charge || typeof charge !== "object")
+          throw new Error("latest_charge_missing");
+        priorRefunded = Math.max(priorRefunded,
+          Number(charge.amount_refunded || 0));
       } catch (e) {
-        console.warn("prior refund lookup failed", e.message);
+        // Fail closed: refunding on DB state alone can over-refund
+        // when a Dashboard refund webhook was missed.
+        await clearClaim();
+        return res.status(503).json({ error: "refund_state_unavailable",
+          message: `Could not verify prior refunds in Stripe (${e.message}). Try again shortly; no refund was issued.` });
       }
       const remaining = Math.max(0, total - priorRefunded);
       const refundCents = req.body?.refund_cents == null
@@ -471,18 +482,18 @@ export async function adminResolveDispute(req, res) {
       if (transfers.length && !full)
         { await clearClaim(); return res.status(400).json({ error: "partial_after_release",
           message: "Payout transfers already went out, so a partial refund needs manual handling in Stripe. A full refund here reverses the transfers first." }); }
-      for (const [share, transferId, cents] of transfers) {
-        await stripe(`transfers/${encodeURIComponent(transferId)}/reversals`,
-          { ...(cents > 0 ? { amount: cents } : {}),
-            metadata: { booking_id: bookingId, share, reason: "dispute_refund" } },
-          { idempotencyKey: `dispute_${bookingId}_reverse_${share}` });
-      }
+      await reversePayoutShares({ booking, payout,
+        providerTargetCents: payout?.provider_cents,
+        provinceTargetCents: payout?.admin_cents,
+        reason: "dispute_refund" });
       refund = await stripe("refunds",
         { payment_intent: booking.stripe_payment_intent_id,
           amount: refundCents,
           reason: "requested_by_customer",
           metadata: { booking_id: bookingId, resolution: "dispute_refund" } },
         { idempotencyKey: `dispute_${bookingId}_refund_${cumulative}` });
+      if (["failed", "canceled"].includes(refund.status))
+        throw new Error(`stripe_refund_${refund.status}`);
       const refundNext = full ? "cancelled"
         : (booking.completion_date && booking.completion_result
           ? "completed" : "scheduled");
@@ -512,6 +523,15 @@ export async function adminResolveDispute(req, res) {
       booking.status = refundNext;
       booking.dispute_refund_cents = cumulative;
       refundCentsOut = refundCents;
+      if (!full && refundNext === "completed" && payout?.id) {
+        release = await releaseOne({ ...payout,
+          status: "partially_refunded", gross_cents: split.grossCents,
+          provider_cents: split.providerCents,
+          admin_cents: split.provinceCents,
+          platform_cents: split.platformCents }, user.id)
+          .catch((e) => ({ payout_id: payout.id,
+            error: "release_failed", detail: e.message }));
+      }
       await logAudit({ user, province: booking.province,
         action: "resolve_dispute_refund", target: bookingId,
         details: `${refundCents} cents refunded (${cumulative} cumulative)${transfers.length ? ", transfers reversed" : ""}${note ? " — " + note : ""}` });
@@ -533,7 +553,7 @@ export async function adminResolveDispute(req, res) {
       refundCents: refundCentsOut || 0, note });
     const notices = [];
     if (booking.candidate_email) {
-      const sent = await sendEmail({ to: booking.candidate_email, ...notice })
+      const sent = await sendEmail({ to: booking.candidate_email, idempotencyKey: `dispute_resolved_candidate_${bookingId}_${resolution}_${booking.dispute_refund_cents || 0}`, ...notice })
         .catch((e) => ({ sent: false, error: e.message }));
       notices.push({ audience: "candidate", sent: Boolean(sent?.sent) });
     }
@@ -542,7 +562,7 @@ export async function adminResolveDispute(req, res) {
         ? (await db(`profiles?id=eq.${booking.provider_user_id}&select=email`))[0]?.email
         : null;
       if (providerEmail) {
-        const sent = await sendEmail({ to: providerEmail, ...notice });
+        const sent = await sendEmail({ to: providerEmail, idempotencyKey: `dispute_resolved_provider_${bookingId}_${resolution}_${booking.dispute_refund_cents || 0}`, ...notice });
         notices.push({ audience: "provider", sent: Boolean(sent?.sent) });
       }
     } catch (e) {

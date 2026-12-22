@@ -42,6 +42,28 @@ function friendlyTransferError(e) {
   return m;
 }
 
+
+// Stripe idempotency keys expire in 24h. If a transfer succeeded but
+// persisting its ID failed, a later retry must find and reuse that
+// transfer (matched by transfer_group + metadata) instead of paying
+// the share twice.
+async function findExistingTransfer({ booking, payout, share, destination, amount }) {
+  try {
+    const qs = new URLSearchParams({
+      transfer_group: `booking_${booking.id}`, limit: "100" });
+    const list = await stripeGet(`transfers?${qs}`);
+    const rows = Array.isArray(list?.data) ? list.data : [];
+    return rows.find((t) =>
+      t.metadata?.payout_id === payout.id &&
+      t.metadata?.share === share &&
+      t.destination === destination &&
+      Number(t.amount) === Number(amount)) || null;
+  } catch (e) {
+    console.warn("existing transfer lookup failed:", e.message);
+    return null;
+  }
+}
+
 export async function releaseOne(payout, releasedBy) {
   const [booking] = await db(`bookings?id=eq.${payout.booking_id}&select=*`);
   // Legacy row normalization: amount/amount_cents, provider_id,
@@ -152,6 +174,16 @@ export async function releaseOne(payout, releasedBy) {
           ? "provider started Stripe payout setup but has not finished linking their bank"
           : "provider has no Stripe payout account yet" };
   if (!payout.provider_transfer_id) {
+    const existing = await findExistingTransfer({ booking, payout,
+      share: "provider_70", destination: provAcct.stripe_account_id,
+      amount: payout.provider_cents });
+    if (existing) {
+      payout.provider_transfer_id = existing.id;
+      try { await db(`payouts?id=eq.${payout.id}`, { method: "PATCH",
+        body: { provider_transfer_id: existing.id } }); } catch {}
+    }
+  }
+  if (!payout.provider_transfer_id) {
     try {
       const t = await stripe(
         "transfers",
@@ -185,7 +217,16 @@ export async function releaseOne(payout, releasedBy) {
   if (!payout.admin_transfer_id && payout.admin_user_id) {
     const { acct: adminAcct } = await payoutAccount(payout.admin_user_id);
     if (adminAcct?.stripe_account_id && adminAcct.stripe_onboarding_complete) {
-      try {
+      const share = payout.province_pct === 30 ? "province_30" : "province_25";
+      const existing = await findExistingTransfer({ booking, payout,
+        share, destination: adminAcct.stripe_account_id,
+        amount: payout.admin_cents });
+      if (existing) {
+        payout.admin_transfer_id = existing.id;
+        try { await db(`payouts?id=eq.${payout.id}`, { method: "PATCH",
+          body: { admin_transfer_id: existing.id } }); } catch {}
+      }
+      if (!payout.admin_transfer_id) try {
         const t = await stripe(
           "transfers",
           {
@@ -266,6 +307,7 @@ export async function releaseOne(payout, releasedBy) {
       const [pp] = await db(`profiles?id=eq.${uid}&select=email`);
       if (pp?.email)
         await sendEmail({ to: pp.email,
+          idempotencyKey: `payout_released_${payout.id}_${share}_${share === "provider" ? payout.provider_transfer_id : payout.admin_transfer_id}`,
           ...payoutReleasedEmail({ payout, booking, share }) });
     } catch (e) { console.warn("payout email failed:", e.message); }
   }

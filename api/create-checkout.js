@@ -10,7 +10,7 @@
 // Session (separate charges & transfers: funds held on platform balance,
 // split later by release-payout). Returns { url } to redirect to Stripe.
 import crypto from "node:crypto";
-import { configured, notConfigured, db, requireUser, stripe, siteUrl } from "./_lib.js";
+import { configured, notConfigured, db, requireUser, stripe, stripeGet, siteUrl } from "./_lib.js";
 import { guestBotCheck, signedInBotCheck, turnstileConfigured, turnstileSiteKey } from "./_bot.js";
 import { rentalOf, rentalEligibleService, rentalChargeCents } from "./_rentals.js";
 import { handleSitemap } from "./_seo.js";
@@ -150,6 +150,13 @@ export default async function handler(req, res) {
     const toMin = (t) => { const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + m; };
     const startMin = toMin(scheduled_time);
     const endMin = startMin + (service.duration_min || 60);
+    // Expire stale pending checkouts for this provider/day first so
+    // the DB slot-exclusion constraint and this check agree.
+    await db(`bookings?provider_id=eq.${service.provider_id}` +
+      `&scheduled_date=eq.${scheduled_date}` +
+      `&status=in.(pending_payment,pending)` +
+      `&created_at=lt.${encodeURIComponent(new Date(Date.now() - 65 * 60 * 1000).toISOString())}`,
+      { method: "PATCH", body: { status: "cancelled" } }).catch(() => {});
     const conflicts = await db(
       `bookings?provider_id=eq.${service.provider_id}` +
         `&scheduled_date=eq.${scheduled_date}` +
@@ -168,14 +175,21 @@ export default async function handler(req, res) {
     try {
       [prov] = await db(
         `provider_profiles?id=eq.${service.provider_id}` +
-          `&select=display_name,city,province,legal_name,charge_taxes,tax_number,tax_rates,availability,verified,suspended,drone_rental_enabled,drone_rental_type,drone_rental_price_cents,drone_rental_unit,drone_rental_notes`
+          `&select=display_name,city,province,legal_name,legal_address,postal_code,charge_taxes,tax_number,tax_rates,availability,verified,suspended,drone_rental_enabled,drone_rental_type,drone_rental_price_cents,drone_rental_unit,drone_rental_notes`
       );
     } catch {
+     try {
+      [prov] = await db(
+        `provider_profiles?id=eq.${service.provider_id}` +
+          `&select=display_name,city,province,legal_name,charge_taxes,tax_number,tax_rates,availability,verified,suspended,drone_rental_enabled,drone_rental_type,drone_rental_price_cents,drone_rental_unit,drone_rental_notes`
+      );
+     } catch {
       try {
         [prov] = await db(
           `provider_profiles?id=eq.${service.provider_id}` +
             `&select=display_name,city,province,legal_name,charge_taxes,tax_number,tax_rates,availability,verified,suspended`);
       } catch { /* tax migration not run yet: charge no tax */ }
+     }
     }
     // Availability is a hard rule: only days the reviewer ticked in
     // My Dashboard are bookable, inside that day's own start/end times
@@ -248,6 +262,8 @@ export default async function handler(req, res) {
       supplier_name: (prov?.legal_name || prov?.display_name ||
         service.provider_name || "").trim().slice(0, 160) || null,
       supplier_tax_number: taxLines.length ? (prov?.tax_number || null) : null,
+      supplier_address: prov?.legal_address ? String(prov.legal_address).slice(0, 240) : null,
+      supplier_postal_code: prov?.postal_code ? String(prov.postal_code).slice(0, 20) : null,
       supplier_city: prov?.city || service.city || null,
       supplier_province: service.province || prov?.province || null,
     };
@@ -333,8 +349,10 @@ export default async function handler(req, res) {
     // the provider/admin notification path once the column exists).
     const allAttempts = attempts.flatMap((body) => {
       const { candidate_phone: _cp, ...noPhone } = body;
+      const { supplier_address: _sa, supplier_postal_code: _spc,
+        ...noSupplierAddress } = noPhone;
       const { supplier_name: _sn, supplier_tax_number: _stn,
-        supplier_city: _sc, supplier_province: _sp, ...noSupplier } = noPhone;
+        supplier_city: _sc, supplier_province: _sp, ...noSupplier } = noSupplierAddress;
       // Full snapshot first; fall back without it only if the
       // supplier-invoicing migration has not run yet.
       const { location_id: _li, location_name: _ln, location_address: _la,
@@ -347,13 +365,18 @@ export default async function handler(req, res) {
         ...noRental } = noLocation;
       // Rental snapshot only drops if its migration has not run; the
       // charge itself is still in subtotal/total and Stripe metadata.
-      return [body, noPhone, noSupplier, noLocation, noRental];
+      return [body, noPhone, noSupplierAddress, noSupplier, noLocation, noRental];
     });
     for (const body of allAttempts) {
       try {
         [booking] = await db("bookings", { method: "POST", prefer: "return=representation", body });
         if (booking) break;
-      } catch (e) { console.warn("booking insert attempt failed", e.message); }
+      } catch (e) {
+        if (/23P01|exclusion|bookings_no_overlap|slot/i.test(e.message || ""))
+          return res.status(409).json({ error: "slot_taken",
+            message: "That time was just booked. Please choose another time." });
+        console.warn("booking insert attempt failed", e.message);
+      }
     }
     if (!booking) {
       // Never take payment for a booking we could not record (e.g. guest
@@ -405,8 +428,8 @@ export default async function handler(req, res) {
             currency: "cad",
             unit_amount: service_cents,
             product_data: {
-              name: service.title,
-              description: `${service.provider_name || ""} · ${service.city || ""}, ${service.province || ""} · ${scheduled_date} ${scheduled_time.slice(0, 5)}`.trim(),
+              name: String(service.title || "Drone Map Canada booking").slice(0, 250),
+              description: `${service.provider_name || ""} · ${service.city || ""}, ${service.province || ""} · ${scheduled_date} ${scheduled_time.slice(0, 5)}`.trim().slice(0, 500),
               images: [`${siteUrl()}/logo.png?v=20261220as`],
             },
           },
@@ -417,8 +440,8 @@ export default async function handler(req, res) {
             currency: "cad",
             unit_amount: rental_cents,
             product_data: {
-              name: fr ? `Location de drone en personne — ${rental.type}`
-                       : `In-person drone rental — ${rental.type}`,
+              name: (fr ? `Location de drone en personne — ${rental.type}`
+                       : `In-person drone rental — ${rental.type}`).slice(0, 250),
               description: fr
                 ? "Pendant la séance seulement, en personne avec le propriétaire enregistré. Pas de location autonome ni à emporter."
                 : "During the session only, in person with the registered owner present. Not a standalone or take-home rental.",
@@ -431,15 +454,17 @@ export default async function handler(req, res) {
           price_data: {
             currency: "cad",
             unit_amount: l.cents,
-            product_data: { name: `${l.label} (${l.rate}%)` },
+            product_data: { name: `${l.label} (${l.rate}%)`.slice(0, 250) },
           },
         })),
       ],
       payment_intent_data: { transfer_group: `booking_${booking.id}` },
       metadata: { booking_id: booking.id, platform_fee_cents: "0",
         split: "provider_70_province_25_platform_5",
-        split_base_cents: String(split_base_cents), service_id: String(service.id),
-        service_title: service.title, provider_name: service.provider_name || "",
+        split_base_cents: String(split_base_cents),
+        service_id: String(service.id).slice(0, 500),
+        service_title: String(service.title || "").slice(0, 500),
+        provider_name: String(service.provider_name || "").slice(0, 500),
         scheduled_date, scheduled_time, guest: user ? "false" : "true",
         drone_rental_cents: String(rental_cents),
         drone_rental_type: rental_cents ? rental.type.slice(0, 120) : "" },
