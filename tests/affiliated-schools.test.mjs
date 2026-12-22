@@ -21,9 +21,9 @@ ok(bookings.includes("assignedReviewer ||"), "assigned reviewer school name");
 ok(html.includes('recordsPanel(bookings,{id:"provinceRecords",showProvider:true,privateSchool:true})'), "desk records school");
 ok(html.includes('recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true})'), "admin records school");
 ok(html.includes("Flight school submitted under"), "admin/desk label");
-ok((html.match(/Build 2026-12-21t/g) || []).length === 2, "build marker");
+ok((html.match(/Build 2026-12-21u/g) || []).length === 2, "build marker");
 
-// Simple school determination (Build 2026-12-21t)
+// Simple school determination (Build 2026-12-21u)
 ok(html.includes("defaultCompletionSchool"), "default school helper");
 ok(html.includes("assignedSchoolOptionsHTML(assignedSchools,b.province)"), "options use booking province");
 ok(html.includes("Your only active affiliated flight school is selected automatically."), "one-school auto copy");

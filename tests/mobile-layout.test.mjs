@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+let n=0;const ok=(c,m)=>{assert.ok(c,m);n++};
+const start=html.indexOf('/* Mobile + tablet tidy 2026-12-21u');
+const end=html.indexOf('</style>',start);
+ok(start>0&&end>start,'mobile/tablet tidy block present');
+const block=html.slice(start,end);
+// Desktop unchanged: every rule lives inside a max-width media query.
+const stripped=block.replace(/\/\*[\s\S]*?\*\//g,'').replace(/@media\(max-width:\d+px\)\{[\s\S]*?\n\}/g,'');
+ok(stripped.trim()==='','tidy block is media-query only (desktop untouched): '+JSON.stringify(stripped.trim().slice(0,80)));
+ok(block.includes('@media(max-width:1023px)')&&block.includes('@media(max-width:860px)')&&block.includes('@media(max-width:640px)')&&block.includes('@media(max-width:380px)'),'tablet + phone breakpoints');
+ok(block.includes('.bottom-nav{justify-content:flex-start;overflow-x:auto'),'bottom nav scrollable');
+ok(block.includes('.bottom-nav a{flex:0 0 78px')&&block.includes('white-space:normal;overflow:visible'),'bottom nav labels full, no overlap/clip');
+ok(block.includes('env(safe-area-inset-bottom)')&&block.includes('env(safe-area-inset-left)')&&block.includes('env(safe-area-inset-right)'),'safe areas');
+ok(block.includes('header{position:static}'),'phone header not sticky over heading');
+ok(block.includes('.platform-page .stat-cards--5>*:nth-child(4){grid-column:auto}'),'money card span-3 leak fixed on phone');
+ok(block.includes('.platform-page .stat-cards--5>*:nth-child(5){grid-column:1/-1}'),'money cards 2+2+1 symmetrical');
+ok(block.includes('.stat-card b{white-space:nowrap}'),'money amount does not wrap');
+ok(block.includes('.admin-groups .grp-badge{flex:0 0 auto;white-space:nowrap'),'admin badge 14 does not wrap');
+ok(block.includes('.admin-groups{grid-auto-rows:1fr}'),'admin tabs equal height');
+ok(html.includes('bn.scrollLeft=Math.max(0,ba.offsetLeft'),'active bottom-nav item centred');
+ok((html.match(/Build 2026-12-21u/g)||[]).length===2,'build marker');
+console.log(`mobile-layout: ${n} checks passed`);

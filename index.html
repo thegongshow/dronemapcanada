@@ -1678,7 +1678,65 @@ th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
  .onboard-main{flex-basis:calc(100% - 62px)}
  .empty{padding:28px 16px}.modal{padding:20px 16px}
 }
-</style><style>/* Temporary Christmas theme 2026 — remove this block + CHRISTMAS_THEME JS to revert */.xmas-lights{position:relative;height:14px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid rgba(20,60,40,.85)}.xmas-lights i{position:relative;flex:0 0 auto;width:7px;height:10px;margin-top:3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#f8c94a;box-shadow:0 0 8px 2px rgba(248,201,74,.75);animation:xmas-twinkle 1.6s ease-in-out infinite alternate}.xmas-lights i:nth-child(4n+1){background:#e5484d;box-shadow:0 0 8px 2px rgba(229,72,77,.7)}.xmas-lights i:nth-child(4n+2){background:#37b24d;box-shadow:0 0 8px 2px rgba(55,178,77,.65);animation-delay:.4s}.xmas-lights i:nth-child(4n+3){background:#4dabf7;box-shadow:0 0 8px 2px rgba(77,171,247,.65);animation-delay:.8s}.xmas-lights i:nth-child(4n){animation-delay:1.2s}header .xmas-lights{margin-bottom:-4px}footer .xmas-lights{margin:-52px 0 38px}@keyframes xmas-twinkle{from{opacity:.35;filter:brightness(.75)}to{opacity:1;filter:brightness(1.25)}}@media(max-width:640px){.xmas-lights i{width:6px;height:9px}footer .xmas-lights{margin-top:-38px}}.xmas-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1100}.xmas-sleigh{position:fixed;left:0;top:13vh;width:min(430px,74vw);pointer-events:none;z-index:1150;transform:translateX(-115%);animation:xmas-sleigh-flight 52s linear 3.5s infinite;will-change:transform}.xmas-sleigh img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 18px rgba(4,20,36,.28));animation:xmas-sleigh-bob 2.6s ease-in-out infinite alternate}@keyframes xmas-sleigh-flight{0%{transform:translateX(-115%) translateY(0)}7%{transform:translateX(18vw) translateY(-2.2vh)}14%{transform:translateX(52vw) translateY(.8vh)}21%{transform:translateX(calc(100vw + 24px)) translateY(-1.6vh)}100%{transform:translateX(calc(100vw + 24px)) translateY(-1.6vh)}}@keyframes xmas-sleigh-bob{from{transform:translateY(0) rotate(-.7deg)}to{transform:translateY(-9px) rotate(.9deg)}}@media(max-width:640px){.xmas-sleigh{top:11vh;width:min(300px,78vw)}}@media(prefers-reduced-motion:reduce){.xmas-lights i{animation:none;opacity:.95}.xmas-snow,.xmas-sleigh{display:none}}</style></head>
+</style><style>/* Mobile + tablet tidy 2026-12-21u: media queries only, desktop unchanged.
+   Fixes: bottom-nav labels overlapping with 8 items, Admin heading clipped
+   under the tall sticky header, uneven money cards (tablet span-3 rule
+   outranked the phone reset and created an implicit third column), and
+   the admin-group badge wrapping (14 -> 1/4). */
+@media(max-width:1023px){
+ .wrap{padding-inline:20px}
+ .hbar{flex-wrap:wrap;row-gap:6px;min-height:60px;padding:8px 0}
+ .hbar .logo{margin-right:auto}
+ #mainNav{order:3;flex:1 1 100%;justify-content:flex-end;gap:6px}
+ .platform-page .stat-cards--5{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+ .platform-page .stat-cards--5>*{grid-column:span 2;min-width:0}
+ .platform-page .stat-cards--5>*:nth-child(4),.platform-page .stat-cards--5>*:nth-child(5){grid-column:span 3}
+ .stat-card{min-width:0}
+ .stat-card b{white-space:nowrap}
+ .stat-card span{letter-spacing:.05em;line-height:1.35}
+ .admin-groups{grid-auto-rows:1fr}
+ .admin-groups a{gap:8px;min-width:0}
+ .admin-groups .grp-badge{flex:0 0 auto;white-space:nowrap;min-width:26px;text-align:center;padding:2px 7px}
+}
+@media(max-width:860px){
+ header{position:static}
+ body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+ .bottom-nav{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;scroll-snap-type:x proximity;padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+ .bottom-nav::-webkit-scrollbar{display:none}
+ .bottom-nav a{flex:0 0 78px;scroll-snap-align:center;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.15;padding:4px 2px;min-height:60px;text-align:center}
+ .bottom-nav a .ic{width:44px;height:28px;margin-bottom:3px}
+ .platform-page{padding-top:16px}
+ .platform-page h1{font-size:28px;line-height:1.12}
+ .admin-groups,.admin-groups--4{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .admin-groups>a:last-child{grid-column:1/-1}
+ .admin-groups--4>a:last-child{grid-column:auto}
+ .admin-groups a,.admin-subtabs a{min-height:48px;padding:9px 10px;font-size:13.5px}
+ .admin-subtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ .wrap{padding-inline:16px}
+ .hbar{min-height:56px;padding:7px 0}
+ .logo{font-size:16px}
+ .logo-img{width:36px;height:36px}
+ #mainNav{justify-content:space-between}
+ .platform-page .stat-cards--5{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .platform-page .stat-cards--5>*,.platform-page .stat-cards--5>*:nth-child(4){grid-column:auto}
+ .platform-page .stat-cards--5>*:nth-child(5){grid-column:1/-1}
+ .platform-page .stat-card{min-height:92px;padding:14px 10px;text-align:center;align-items:center;justify-content:center}
+ .platform-page .stat-card b{font-size:20px}
+ .platform-page .stat-card span{font-size:10.5px}
+ .stat-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stat-card{padding:14px 12px}
+ .stat-card b{font-size:21px}
+}
+@media(max-width:380px){
+ .bottom-nav a{flex-basis:72px;font-size:10.5px}
+ .platform-page .stat-cards--5,.stat-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .platform-page .stat-card b{font-size:18px}
+ .admin-groups a{font-size:13px;padding-inline:8px}
+}
+</style>
+<style>/* Temporary Christmas theme 2026 — remove this block + CHRISTMAS_THEME JS to revert */.xmas-lights{position:relative;height:14px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid rgba(20,60,40,.85)}.xmas-lights i{position:relative;flex:0 0 auto;width:7px;height:10px;margin-top:3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#f8c94a;box-shadow:0 0 8px 2px rgba(248,201,74,.75);animation:xmas-twinkle 1.6s ease-in-out infinite alternate}.xmas-lights i:nth-child(4n+1){background:#e5484d;box-shadow:0 0 8px 2px rgba(229,72,77,.7)}.xmas-lights i:nth-child(4n+2){background:#37b24d;box-shadow:0 0 8px 2px rgba(55,178,77,.65);animation-delay:.4s}.xmas-lights i:nth-child(4n+3){background:#4dabf7;box-shadow:0 0 8px 2px rgba(77,171,247,.65);animation-delay:.8s}.xmas-lights i:nth-child(4n){animation-delay:1.2s}header .xmas-lights{margin-bottom:-4px}footer .xmas-lights{margin:-52px 0 38px}@keyframes xmas-twinkle{from{opacity:.35;filter:brightness(.75)}to{opacity:1;filter:brightness(1.25)}}@media(max-width:640px){.xmas-lights i{width:6px;height:9px}footer .xmas-lights{margin-top:-38px}}.xmas-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1100}.xmas-sleigh{position:fixed;left:0;top:13vh;width:min(430px,74vw);pointer-events:none;z-index:1150;transform:translateX(-115%);animation:xmas-sleigh-flight 52s linear 3.5s infinite;will-change:transform}.xmas-sleigh img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 18px rgba(4,20,36,.28));animation:xmas-sleigh-bob 2.6s ease-in-out infinite alternate}@keyframes xmas-sleigh-flight{0%{transform:translateX(-115%) translateY(0)}7%{transform:translateX(18vw) translateY(-2.2vh)}14%{transform:translateX(52vw) translateY(.8vh)}21%{transform:translateX(calc(100vw + 24px)) translateY(-1.6vh)}100%{transform:translateX(calc(100vw + 24px)) translateY(-1.6vh)}}@keyframes xmas-sleigh-bob{from{transform:translateY(0) rotate(-.7deg)}to{transform:translateY(-9px) rotate(.9deg)}}@media(max-width:640px){.xmas-sleigh{top:11vh;width:min(300px,78vw)}}@media(prefers-reduced-motion:reduce){.xmas-lights i{animation:none;opacity:.95}.xmas-snow,.xmas-sleigh{display:none}}</style></head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header>
@@ -4995,6 +5053,8 @@ function renderRoute(){
   _preserveScrollY=null;/* render() owns all scroll positioning */
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="hire-a-pilot"&&a.dataset.nav==="pilots")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||((parts[0]==="login"||parts[0]==="account")&&a.dataset.nav==="account")));
+  {const bn=document.querySelector("#bottomNav"),ba=bn&&bn.querySelector("a.active:not([hidden])");
+   if(bn&&ba&&window.innerWidth<=860)bn.scrollLeft=Math.max(0,ba.offsetLeft-(bn.clientWidth-ba.offsetWidth)/2);}
   if(parts.length===0){const r=viewHome(params);if(_scrollToTraining){_scrollToTraining=false;requestAnimationFrame(()=>setTimeout(scrollToTraining,60));}return r;}
   if(parts[0]==="faq")return viewFAQ();
   if(parts[0]==="help")return viewHelp();
@@ -6284,7 +6344,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21t"});
+      customAttribution:"Build 2026-12-21u"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8535,7 +8595,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21t"});
+      customAttribution:"Build 2026-12-21u"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
