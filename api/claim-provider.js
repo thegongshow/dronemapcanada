@@ -938,9 +938,12 @@ export default async function handler(req, res) {
       const [row] = await db(
         `provinces?code=eq.${code}&select=code,admin_user_id,admin_email,legal_name,tax_number`);
       if (!row) return res.status(404).json({ error: "province_not_found" });
+      // Desk VIEWERS (province_admin_code on a provider/personal
+      // login) and stale province_admin holders are excluded: the
+      // desk tax number belongs to the desk identity / interim
+      // holder named on the provinces row, or the platform admin.
       const mine = me?.role === "platform_admin" || row.admin_user_id === user.id ||
-        String(row.admin_email || "").toLowerCase() === String(user.email || "").toLowerCase() ||
-        me?.province_admin_code === code;
+        String(row.admin_email || "").toLowerCase() === String(user.email || "").toLowerCase();
       if (!mine) return res.status(403).json({ error: "desk_only" });
       if (req.body.action === "desk_tax_get")
         return res.status(200).json({ province: code,

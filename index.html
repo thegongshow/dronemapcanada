@@ -2148,7 +2148,20 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const SB_LIVE = Boolean(SUPABASE_ANON_KEY && window.supabase);const SB_FAILED=!window.supabase;if(SB_FAILED){PROVIDERS=[];SERVICES=[];}
 let sb = null, sbUser = null, sbProfile = null, SB_READY = !SB_LIVE;
 if (SB_LIVE) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const authEmailRedirect=path=>"https://www.dronemapcanada.ca"+path;
+/* Every Supabase auth redirect (signup confirm, resend, password
+   reset, Google OAuth fallback) lands on the canonical www origin —
+   never the apex, a Vercel preview, or whatever origin the form was
+   opened on — and carries the join intent + French language across
+   devices, where localStorage hints do not exist. The exact URLs
+   this builds must be in Supabase Auth -> URL Configuration ->
+   Redirect URLs (see AUTH_EMAIL_AUDIT_2026-12-21.md); if one is
+   missing Supabase falls back to the Site URL root, where the
+   callback handler below still completes sign-in / recovery. */
+const authLanguage=()=>{try{return new URLSearchParams(location.search).get("lang")==="fr"||localStorage.getItem("dmc_lang")==="fr"?"fr":"en";}catch(e){return "en";}};
+const authEmailRedirect=(path,params={})=>{const q=new URLSearchParams();
+  if(params.join)q.set("join",params.join);
+  if(authLanguage()==="fr")q.set("lang","fr");
+  const qs=q.toString();return "https://www.dronemapcanada.ca"+path+(qs?"?"+qs:"");};
 
 const fmtDuration = m => m >= 60 ? ((m/60) % 1 ? (m/60).toFixed(1).replace(/\.0$/,"") : m/60) + " hr" : m + " min";
 /* Duration picker: provider chooses their own time in hours + minutes,
@@ -2820,7 +2833,7 @@ const inviteStatusBadge=st=>st==="accepted"?'<span class="badge good">Accepted</
   :st==="expired"?'<span class="badge bad">Expired</span>'
   :st==="pending"?'<span class="badge warn">Pending</span>'
   :'<span class="badge">Sent</span>';
-const inviteRoleLabel=r=>({provider:"Reviewer",candidate:"Pilot",
+const inviteRoleLabel=r=>({provider:"Reviewer",candidate:"Customer",
   province_admin:"Provincial admin",platform_admin:"Platform admin"}[r]||r);
 function invitesTrackingHTML(){
   const data=ADMIN_INVITES;
@@ -3226,7 +3239,8 @@ async function sbApi(path, body){
   }
   const j = await r.json().catch(()=>({}));
   if(!r.ok){const extra=[j.stage,j.detail].filter(Boolean).join(" — ");
-    const e=new Error((j.message||j.error||("HTTP "+r.status))+(extra?" ("+extra+")":""));
+    const localized=(typeof LANG!=="undefined"&&LANG==="fr"&&j.message_fr)?j.message_fr:null;
+    const e=new Error((localized||j.message||j.error||("HTTP "+r.status))+(extra?" ("+extra+")":""));
     e.code=j.error||null;e.status=r.status;e.data=j;throw e;}
   return j;
 }
@@ -3340,23 +3354,45 @@ async function sbSyncProfile(){
 async function sbInit(){
   if(!SB_LIVE) return;
   try{
-  const recovery=/type=recovery/.test(location.hash)||/type=recovery/.test(location.search);
+  const hashParams=new URLSearchParams(location.hash.replace(/^#/,""));
+  const queryParams=new URLSearchParams(location.search);
+  const recovery=hashParams.get("type")==="recovery"||queryParams.get("type")==="recovery";
+  const joinIntent=["reviewer","pilot"].includes(queryParams.get("join"))?queryParams.get("join"):null;
+  const authErrorRaw=hashParams.get("error_description")||hashParams.get("error_code")||hashParams.get("error")
+    ||queryParams.get("error_description")||queryParams.get("error_code")||queryParams.get("error");
+  const authError=(isAuthCallback()||recovery
+    ||["/login","/register","/reset-password"].includes(location.pathname))?authErrorRaw:null;
   await sbLoadCatalog();
   const {data} = await sb.auth.getSession();
   sbUser = data && data.session ? data.session.user : null;
   if(sbUser){ await sbSyncProfile(); await sbLoadUserData(); }
   SB_READY = true;
-  if(recovery){history.replaceState(null,"","/reset-password");render();return;}
-  if(isAuthCallback()){
-    const err=new URLSearchParams(location.hash.replace(/^#/,"")).get("error_description");
+  if(recovery&&sbUser&&!authError){
+    history.replaceState(null,"","/reset-password"+(authLanguage()==="fr"?"?lang=fr":""));
+  }else if(isAuthCallback()||recovery||authError){
+    const wasReset=recovery||location.pathname==="/reset-password";
     history.replaceState(null,"",location.pathname);
-    if(err){toast(decodeURIComponent(err.replace(/\+/g," ")));navigateTo("/login");}
-    else if(sbUser){
+    if(authError||recovery){
+      /* Expired / already-used email link: never strand the person
+         on a reset form with no session, and never show the raw
+         English Supabase error. */
+      toast(wasReset?"This password reset link has expired or was already used. Request a new reset link."
+        :"This sign-in link has expired or was already used. Log in, or resend the confirmation email.",10000);
+      navigateTo(wasReset?"/forgot-password":"/login");
+    }else if(sbUser){
       let ret=sessionStorage.getItem("dmc_return");
       if(!ret){try{ret=localStorage.getItem("dmc_return");localStorage.removeItem("dmc_return");}catch(e){}}
       sessionStorage.removeItem("dmc_return");
+      /* Join intent carried in the confirmation/Google redirect
+         URL works on a different device than the one that signed
+         up; it only chooses the landing page, never the role. */
+      if(!ret&&joinIntent&&(!sbProfile||sbProfile.role==="candidate"))
+        ret=joinIntent==="reviewer"?"onboarding":"hire-a-pilot/profile";
       navigateTo("/"+(ret||homeRouteForRole()));
-    } else navigateTo("/login");
+    }else{
+      toast("Email confirmed — log in to continue.",8000);
+      navigateTo("/login");
+    }
   }
   sb.auth.onAuthStateChange(async (event,session)=>{if(event==="PASSWORD_RECOVERY"){sbUser=session?session.user:null;navigateTo("/reset-password");render();return;}
     sbUser = session ? session.user : null;
@@ -4092,7 +4128,18 @@ Object.assign(FR,{
 "Enter your email address first, then resend.":"Entrez d’abord votre adresse courriel, puis renvoyez.",
 "Confirmation email is available on the live site.":"Le courriel de confirmation est disponible sur le site en ligne.",
 "Could not resend confirmation email.":"Impossible de renvoyer le courriel de confirmation.",
-"Account created — check your email (and junk folder) to confirm, then log in. No email? Use “resend confirmation email” on the login page.":"Compte créé — vérifiez votre courriel (et vos indésirables) pour confirmer, puis connectez-vous. Aucun courriel? Utilisez « renvoyez le courriel de confirmation » sur la page de connexion.",
+"Check your email (and junk folder) to confirm, then log in. Already have an account? Log in or use Forgot password. No email? Use “resend confirmation email” on the login page.":"Vérifiez votre courriel (et vos indésirables) pour confirmer, puis connectez-vous. Vous avez déjà un compte? Connectez-vous ou utilisez Mot de passe oublié. Aucun courriel? Utilisez « renvoyez le courriel de confirmation » sur la page de connexion.",
+"This password reset link has expired or was already used. Request a new reset link.":"Ce lien de réinitialisation du mot de passe a expiré ou a déjà été utilisé. Demandez un nouveau lien de réinitialisation.",
+"This sign-in link has expired or was already used. Log in, or resend the confirmation email.":"Ce lien de connexion a expiré ou a déjà été utilisé. Connectez-vous, ou renvoyez le courriel de confirmation.",
+"Email confirmed — log in to continue.":"Courriel confirmé — connectez-vous pour continuer.",
+"Check your email to confirm your account. Your guest booking will link to it by email.":"Vérifiez votre courriel pour confirmer votre compte. Votre réservation d’invité y sera liée par courriel.",
+"This invite link has already been used or is no longer valid. Sign in with the invited email address, or ask for a new invite.":"Ce lien d’invitation a déjà été utilisé ou n’est plus valide. Connectez-vous avec l’adresse courriel invitée, ou demandez une nouvelle invitation.",
+"This invite link has expired. Ask Drone Map Canada to resend your invite.":"Ce lien d’invitation a expiré. Demandez à Drone Map Canada de renvoyer votre invitation.",
+"Sign in first, then open your invite link again.":"Connectez-vous d’abord, puis rouvrez votre lien d’invitation.",
+"This invite was issued for a different email address. Sign in with the invited email so it can be applied.":"Cette invitation a été émise pour une autre adresse courriel. Connectez-vous avec le courriel invité pour qu’elle s’applique.",
+"Confirm your email address first, then open your invite link again.":"Confirmez d’abord votre adresse courriel, puis rouvrez votre lien d’invitation.",
+"We couldn't create your account from this invite. Please try again, or reply to the invite email for help.":"Nous n’avons pas pu créer votre compte à partir de cette invitation. Réessayez, ou répondez au courriel d’invitation pour obtenir de l’aide.",
+"We couldn't accept this invite right now. Please try again shortly.":"Nous n’avons pas pu accepter cette invitation pour le moment. Réessayez sous peu.",
 });
 FR_PATTERNS.push(
 [/^Send (.+) a direct message with your job details\. Your contact details go only to this pilot and the platform admin — never public\. No payment is taken here; you agree the job and price with the pilot\.$/,"Envoyez à $1 un message direct avec les détails de votre travail. Vos coordonnées ne sont transmises qu’à ce pilote et à l’administrateur de la plateforme — jamais publiquement. Aucun paiement n’est prélevé ici; vous convenez du travail et du prix avec le pilote."],
@@ -6057,7 +6104,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-21d"});
+      customAttribution:"Build 2026-12-21e"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6544,11 +6591,11 @@ function viewService(id,params){trackEvent("service_view","service","","");
         if(!me&&guestCreate&&guestCreate.checked){
           const {data,error}=await sb.auth.signUp({email:guestEmail,
             password:$("#guestPassword").value,
-            options:{data:{display_name:guestName},
-                     emailRedirectTo:authEmailRedirect(location.pathname)}});
+            options:{data:{display_name:guestName,language:authLanguage()},
+                     emailRedirectTo:authEmailRedirect("/login")}});
           if(error&&!/already|registered|exists/i.test(error.message))throw error;
           if(data&&data.session){sbUser=data.user;await sbSyncProfile();}
-          else toast("Account created — check your email to confirm. Your guest booking will link to it by email.");
+          else toast("Check your email to confirm your account. Your guest booking will link to it by email.");
         }
         const res=await sbApi("/api/create-checkout",{
           service_id:s.id,
@@ -6674,7 +6721,7 @@ function viewAuth(mode,params){
   const inviteProvRaw=params&&params.get("province")||"";const inviteProv=PROVINCES.some(pr=>pr[0]===inviteProvRaw.toUpperCase())?inviteProvRaw.toUpperCase():"";
   const inviteEmailHint=params&&params.get("email")?params.get("email").trim().toLowerCase():"";
   if(inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:inviteRole,province:inviteProv,email:inviteEmailHint}));}catch(e){}
-  const inviteWhat=inviteRole==="province_admin"?("provincial admin"+(inviteProv?" for "+inviteProv:"")):inviteRole==="provider"?"reviewer":"pilot";
+  const inviteWhat=inviteRole==="province_admin"?("provincial admin"+(inviteProv?" for "+inviteProv:"")):inviteRole==="provider"?"reviewer":"customer";
   /* Arriving via "Become a reviewer" (signed out -> sign-in first) or a
      reviewer invite: show the distinct reviewer image, not the home hero. */
   let returnRoute="";try{returnRoute=sessionStorage.getItem("dmc_return")||"";}catch(e){}
@@ -6697,12 +6744,13 @@ function viewAuth(mode,params){
     ${mode==="register"&&!inviteRole&&!inviteToken?`<div class="auth-note" style="margin:0 0 16px">${reviewerIntent?"You are joining as a reviewer / provider. After creating your account you will set up your reviewer profile, add your services and set your own prices.":pilotIntent?"You are joining as a pilot offering services. Your pilot profile is free — after creating your account you will add your services, service city and prices.":"Customer account — for booking flight reviews and training. Reviewers and pilots offering services join separately."}</div>`:""}
     ${inviteRole&&mode!=="forgot"?`<div class="auth-note" style="margin:0 0 16px">You're invited to join as a <b>${esc(inviteWhat)}</b>.${refCode?" A reviewer referred you — create your account and your reviewer onboarding will be set up automatically.":" Use the email address this invite was issued for so it's applied automatically."}</div>`:""}
     ${inviteToken&&mode!=="forgot"?`<div class="auth-note" id="inviteTokenNote" style="margin:0 0 16px">Checking your invite link…</div>`:""}
+    ${mode==="reset"&&SB_LIVE&&SB_READY&&!sbUser?`<div class="auth-note" style="margin:0 0 16px">This password reset link has expired or was already used. Request a new reset link.</div>`:""}
     ${mode!=="forgot"&&mode!=="reset"?`<div id="gisBtn" style="display:flex;justify-content:center"></div><button type="button" class="btn btn-ghost google-btn" id="googleBtn"><span class="g-mark">G</span> Continue with Google</button>
     <p class="fine" style="text-align:center;margin:8px 0 0">Created your account with Google? Use <b>Continue with Google</b> — email/password sign-in won't work for a Google account unless you first use Forgot password to set a password.</p>
     <div class="or-divider"><span>OR</span></div>`:""}
     ${mode==="register"?`<div class="field"><label for="aName">Full name</label><input id="aName" type="text" autocomplete="off" required placeholder="Your name" value="${esc(inviteRole&&params?params.get("name")||"":"")}"></div>`:""}
     <div class="field" ${mode==="reset"?"hidden":""}><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="off" ${mode==="reset"?"":"required"} placeholder="you@example.com" value="${esc(inviteRole&&params?params.get("email")||"":"")}"></div>
-    ${mode!=="forgot"?`<div class="field"><label for="aPw">${mode==="reset"?"New password":"Password"}</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'?'new-password':'current-password'}" required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
+    ${mode!=="forgot"?`<div class="field"><label for="aPw">${mode==="reset"?"New password":"Password"}</label><div class="pw-wrap"><input id="aPw" type="password" autocomplete="${mode==='register'||mode==='reset'?'new-password':'current-password'}" ${mode==='register'||mode==='reset'?'minlength="6"':''} required placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>`:""}
     <button class="btn" type="submit">${mode==="register"?(reviewerIntent?"Create reviewer account":pilotIntent?"Create pilot account — free profile":"Create customer account"):mode==="forgot"?"Send reset link":mode==="reset"?"Set new password":"Log in"}</button>
     ${mode==="login"||mode==="register"?`<p class="fine" style="text-align:center">Signed up but no confirmation email? Check your junk folder, then <button type="button" id="resendConfirm" style="background:none;border:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit">resend confirmation email</button>.</p>`:""}
     <p class="fine" style="text-align:center">${mode==="register"?`Already have an account? <a href="/login${reviewerIntent?"?join=reviewer":""}" style="font-weight:700;text-decoration:underline">Log in</a><br>${reviewerIntent?`Just booking training? <a href="/register?join=customer" style="font-weight:700;text-decoration:underline">Create customer account</a>`:`Are you a flight reviewer? <a href="/register?join=reviewer" style="font-weight:700;text-decoration:underline">Join as a reviewer instead</a>`}`:mode==="forgot"?`Remembered it? <a href="/login" style="font-weight:700;text-decoration:underline">Log in</a>`:`Don't have an account? <a href="/register?join=customer" style="font-weight:700;text-decoration:underline">Create customer account</a> · <a href="/register?join=reviewer" style="font-weight:700;text-decoration:underline">Become a reviewer</a> · <a href="/forgot-password" style="font-weight:700;text-decoration:underline">Forgot password?</a>`}</p>
@@ -6719,13 +6767,13 @@ function viewAuth(mode,params){
       const note=$("#inviteTokenNote");if(!note)return;
       if(r.ok&&j.ok){tokenInvite=j;
         const what=j.role==="province_admin"?("provincial admin"+(j.province?" for "+j.province:""))
-          :j.role==="platform_admin"?"platform admin":j.role==="provider"?"reviewer":"pilot";
+          :j.role==="platform_admin"?"platform admin":j.role==="provider"?"reviewer":"customer";
         note.innerHTML="You're invited to join as a <b>"+esc(what)+"</b> with <b>"+esc(j.email)+"</b>. Choose a password below — no confirmation email needed — or continue with Google using that same email.";
         const em=$("#aEmail");if(em)em.value=j.email;
         const nm=$("#aName");if(nm&&j.name&&!nm.value)nm.value=j.name;
         try{localStorage.setItem("dmc_invite",JSON.stringify(
           {role:j.role,province:j.province||"",email:j.email}));}catch(e){}
-      }else{note.textContent=j.message||"This invite link is no longer valid. Sign in with the invited email, or ask for a new invite.";
+      }else{note.textContent=(authLanguage()==="fr"&&j.message_fr)?j.message_fr:(j.message||"This invite link is no longer valid. Sign in with the invited email, or ask for a new invite.");
         clearInviteHint();}
       applyLanguage();})
     .catch(()=>{const note=$("#inviteTokenNote");
@@ -6738,7 +6786,8 @@ function viewAuth(mode,params){
     if(!SB_LIVE)return toast("Confirmation email is available on the live site.");
     rc.disabled=true;const label=rc.textContent;let wait=60;
     try{const {error}=await sb.auth.resend({type:"signup",email,
-        options:{emailRedirectTo:authEmailRedirect("/login")}});
+        options:{emailRedirectTo:authEmailRedirect("/login",
+          {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}});
       if(error)throw error;
       toast("If that email has an account waiting for confirmation, a confirmation email is on its way — check your inbox and junk folder.",8000);
     }catch(err){toast(err.message||"Could not resend confirmation email.",8000);}
@@ -6748,7 +6797,9 @@ function viewAuth(mode,params){
   const gb=$("#googleBtn");
   const oauthFallback=async()=>{if(!SB_LIVE)return toast("Google sign-in isn't available right now — please use email.");
     try{const ret=sessionStorage.getItem("dmc_return");if(ret)localStorage.setItem("dmc_return",ret);}catch(e){}
-    const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
+    const {error}=await sb.auth.signInWithOAuth({provider:"google",
+      options:{redirectTo:authEmailRedirect(location.pathname,
+        {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}});
     if(error)toast(error.message);};
   if(gb)gb.addEventListener("click",oauthFallback);
   if(GOOGLE_CLIENT_ID&&SB_LIVE){const loadGIS=()=>new Promise((res,rej)=>{if(window.google?.accounts?.id)return res();const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
@@ -6760,7 +6811,7 @@ function viewAuth(mode,params){
         if(error){markSaveError("profile",error.message);return toast(error.message);}sbUser=data.user;await sbSyncProfile();await sbLoadUserData();
         toast("Welcome to Drone Map Canada.");const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
         navigateTo("/"+(ret||homeRouteForRole()));render();}});
-      google.accounts.id.renderButton($("#gisBtn"),{theme:"outline",size:"large",width:320,text:"continue_with",locale:(localStorage.getItem("dmc_lang")==="fr"?"fr":"en")});
+      google.accounts.id.renderButton($("#gisBtn"),{theme:"outline",size:"large",width:320,text:"continue_with",locale:authLanguage()});
       if(gb)gb.style.display="none";
     }).catch(()=>{});}
   $("#authForm").addEventListener("submit",async e=>{
@@ -6768,6 +6819,7 @@ function viewAuth(mode,params){
     if(SB_LIVE){
       try{
         if(mode==="reset"){
+          if(SB_READY&&!sbUser){toast("This password reset link has expired or was already used. Request a new reset link.",10000);navigateTo("/forgot-password");return;}
           const pw=$("#aPw").value;if(!pw||pw.length<6)return toast("Choose a password of at least 6 characters.");
           const {error}=await sb.auth.updateUser({password:pw});
           if(error)throw error;toast("Password updated — you are signed in.");
@@ -6777,12 +6829,14 @@ function viewAuth(mode,params){
           const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:authEmailRedirect("/reset-password")});
           if(error)throw error; toast("If that email has an account, a reset link is on its way — check your inbox and junk folder.",8000); return;
         }
+        if(mode==="register"&&(!$("#aPw").value||$("#aPw").value.length<6))
+          return toast("Choose a password of at least 6 characters.");
         if(mode==="register"&&inviteToken){
           /* Invite token = mailbox proof: pre-verified account,
              role applied server-side, then normal sign-in. */
           let acc;
           try{acc=await sbApi("/api/accept-invite",
-            {token:inviteToken,password:$("#aPw").value,
+            {token:inviteToken,password:$("#aPw").value,lang:authLanguage(),
              name:$("#aName")?$("#aName").value.trim():""});}
           catch(err){
             if(err.code==="existing_account"){
@@ -6799,10 +6853,11 @@ function viewAuth(mode,params){
         if(mode==="register"){
           if(reviewerIntent&&!inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:"provider",province:"",email}));sessionStorage.setItem("dmc_return","onboarding");}catch(e){}
           const {data,error}=await sb.auth.signUp({email,password:$("#aPw").value,
-            options:{data:{display_name:$("#aName").value.trim()},
-                     emailRedirectTo:authEmailRedirect(location.pathname)}});
+            options:{data:{display_name:$("#aName").value.trim(),language:authLanguage()},
+                     emailRedirectTo:authEmailRedirect("/login",
+                       {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}});
           if(error)throw error;
-          if(!data.session){toast("Account created — check your email (and junk folder) to confirm, then log in. No email? Use “resend confirmation email” on the login page.",10000);navigateTo("/login");return;}
+          if(!data.session){toast("Check your email (and junk folder) to confirm, then log in. Already have an account? Log in or use Forgot password. No email? Use “resend confirmation email” on the login page.",10000);navigateTo("/login");return;}
           sbUser=data.user;
         }else{
           const {data,error}=await sb.auth.signInWithPassword({email,password:$("#aPw").value});
@@ -8288,7 +8343,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-21d"});
+      customAttribution:"Build 2026-12-21e"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

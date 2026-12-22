@@ -43,7 +43,10 @@ export async function handleAudit(req, res, user) {
     `profiles?id=eq.${user.id}&select=role,province_admin_code,email`);
   const isPlatform = me?.role === "platform_admin";
   const code = me?.province_admin_code || null;
-  if (!isPlatform && !code && me?.role !== "province_admin")
+  // A province_admin role with no desk code (stale/reassigned) has
+  // no province scope: it must not list null-province platform
+  // entries (province === null matched them) or write audit rows.
+  if (!isPlatform && !code)
     return res.status(403).json({ error: "admin_only" });
 
   if (req.body?.action === "admin_audit_log") {

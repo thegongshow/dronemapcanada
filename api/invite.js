@@ -2,7 +2,8 @@
 // option. Province desk identity (e.g. bc@/on@, role province_admin):
 // same invite options scoped to their own province — candidate,
 // reviewer, or provincial admin for that province only. No platform
-// admin invites and no admin actions (list/interim/desk-viewer/remove)
+// admin invites and no admin actions (list/interim/desk-viewer/remove;
+// resend/copy allowed for own-province invites)
 // for province desks; enforced here, not just hidden in the UI.
 // { email, name?, company_name?, role, province?, provider_id? }
 // Every invite type creates a server-side pending record
@@ -77,7 +78,10 @@ export default async function handler(req, res) {
       if (!deskProvince)
         return res.status(403).json({ error: "invite_not_allowed",
           message: "Invites are available to the platform admin and to the provincial admin holding the province desk." });
-      if (action)
+      // Resend/copy is desk-allowed (scoped below); every other
+      // admin action stays platform-only.
+      if (action && action !== "resend_invite" &&
+          action !== "copy_invite_link")
         return res.status(403).json({ error: "platform_admin_only",
           message: "That action is platform-admin only. Province desks can send invitations for their own province." });
       if (role === "platform_admin")
@@ -194,10 +198,14 @@ export default async function handler(req, res) {
       if (!pending)
         return res.status(404).json({ error: "no_pending_invite",
           message: "No pending invite for that email — send a new invitation instead. (If the invite was sent before the account-type update, the database migration may still need to run.)" });
-      if (deskProvince && pending.province &&
-          pending.province !== deskProvince) {
-        // Referral from a provider in the desk's province: the
-        // desk may still resend/copy it for tracking follow-up.
+      if (deskProvince && pending.role === "platform_admin")
+        return res.status(403).json({ error: "platform_admin_only" });
+      if (deskProvince && pending.province !== deskProvince &&
+          pending.invited_by !== user.id) {
+        // Own-province invite, one the desk sent itself, or a
+        // referral from a provider in the desk's province. A
+        // province-less invite from elsewhere (e.g. platform-sent
+        // candidate invite) is out of desk scope.
         let referrerProvince = null;
         if (pending.invited_by) {
           const [ref] = await db(
@@ -207,10 +215,8 @@ export default async function handler(req, res) {
         }
         if (referrerProvince !== deskProvince)
           return res.status(403).json({ error: "own_province_only",
-            message: `That invite is for ${pending.province}, not your province (${deskProvince}).` });
+            message: `That invite is not for your province (${deskProvince}).` });
       }
-      if (deskProvince && pending.role === "platform_admin")
-        return res.status(403).json({ error: "platform_admin_only" });
       const { invite_url } = await rotateInviteToken(pending,
         { countResend: action === "resend_invite" });
       let mail = { sent: false, skipped: "copy_only" };

@@ -370,9 +370,23 @@ async function derivedNotifications(p) {
   if (isAdminish(p)) {
     const day = new Date().toISOString().slice(0, 10);
     try {
-      const reports = await db(
-        "message_reports?select=id,created_at&order=created_at.desc&limit=20")
+      let reports = await db(
+        "message_reports?select=id,conversation_id,created_at&order=created_at.desc&limit=100")
         .catch(() => null);
+      if (reports !== null && !isPlatform(p)) {
+        // Desk bell counts only its own province's admin-thread
+        // reports, matching msg_reports visibility.
+        const convIds = [...new Set(reports.map((r) => r.conversation_id)
+          .filter(Boolean))];
+        const convs = convIds.length ? await db(
+          `message_conversations?id=in.(${convIds.join(",")})&select=id,kind,province`)
+          .catch(() => []) : [];
+        const byId = new Map((convs || []).map((c) => [c.id, c]));
+        reports = reports.filter((r) => {
+          const c = byId.get(r.conversation_id);
+          return c && c.kind === "admin" && c.province === deskCode(p);
+        });
+      }
       if (reports === null) pending = true;
       else if (reports.length) {
         const recent = reports.filter((r) =>
@@ -758,7 +772,14 @@ export async function handleMessages(req, res, user) {
         if (!prov || !prov.verified || prov.suspended)
           return res.status(403).json({ error: "not_available",
             message: "That provider isn't available for messages." });
-        if (!isAdminish(p)) {
+        // A province desk peer-messages only its own province
+        // (matching msg_directory); for admin contact with an
+        // opted-out provider the desk uses the admin thread.
+        // Only the platform admin bypasses opt-in/blocks here.
+        if (!isPlatform(p) && deskCode(p) && prov.province !== deskCode(p))
+          return res.status(403).json({ error: "desk_scope",
+            message: "Province desks can only message providers in their own province." });
+        if (!isPlatform(p)) {
           const target = await profileOf(targetUserId);
           if (!target?.accept_provider_messages)
             return res.status(403).json({ error: "opted_out",
@@ -784,6 +805,13 @@ export async function handleMessages(req, res, user) {
         }
         if (!targetUserId)
           return res.status(400).json({ error: "target_required" });
+        if (!isPlatform(p)) {
+          // Resolve scope before getOrCreateAdminThread so a
+          // cross-province attempt creates no thread/participant.
+          const targetProv = await providerOf(targetUserId);
+          if (!targetProv || targetProv.province !== deskCode(p))
+            return res.status(403).json({ error: "desk_scope" });
+        }
         conv = await getOrCreateAdminThread(targetUserId, p);
         if (!(await canAccess(conv, p)))
           return res.status(403).json({ error: "desk_scope" });
