@@ -566,6 +566,28 @@ r = await call(handlePrivacy, bcDesk,
 check("BC desk cannot verify/suspend/delete providers (platform only)", () =>
   assert.equal(r.statusCode, 403));
 r = await call(handlePrivacy, bcDesk,
+  { action: "priv_admin_provider_certificate_update", provider_id: P_BC,
+    pilot_certificate: "level_1_complex" }, true);
+check("BC desk cannot correct provider Pilot Certificate (platform only)", () => {
+  assert.equal(r.statusCode, 403);
+  assert.equal(DB.provider_profiles.find((x) => x.id === P_BC).pilot_certificate,
+    "advanced_ops");
+});
+r = await call(handlePrivacy, platform,
+  { action: "priv_admin_provider_certificate_update", provider_id: P_BC,
+    pilot_certificate: "level_1_complex" }, true);
+check("platform admin corrects provider Pilot Certificate + credentials + audit", () => {
+  assert.equal(r.statusCode, 200, JSON.stringify(r.payload));
+  const row = DB.provider_profiles.find((x) => x.id === P_BC);
+  assert.equal(row.pilot_certificate, "level_1_complex");
+  assert.ok(row.credentials.includes(
+    "Level 1 Complex with Flight Reviewer Rating"));
+  assert.equal(row.display_name, "Prov BC");
+  assert.ok(DB.admin_audit_log.some((x) =>
+    x.action === "provider_certificate_update" &&
+    x.details === "advanced_ops -> level_1_complex"));
+});
+r = await call(handlePrivacy, bcDesk,
   { action: "priv_review_moderate", review_id: U(802), status: "approved" }, true);
 check("BC desk cannot moderate reviews (platform only)", () =>
   assert.equal(r.statusCode, 403));

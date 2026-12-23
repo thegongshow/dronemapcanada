@@ -319,6 +319,36 @@ export async function handlePrivacy(req, res, user) {
       return res.status(200).json({ ok: true });
     }
 
+    if (action === "priv_admin_provider_certificate_update") {
+      const providerId = UUID.test(req.body.provider_id || "")
+        ? req.body.provider_id : null;
+      const certificate = clean(req.body.pilot_certificate, 40);
+      if (!providerId || !["advanced_ops", "level_1_complex"].includes(certificate))
+        return res.status(400).json({ error: "invalid_certificate",
+          message: "Choose Advanced Operations or Level 1 Complex with Flight Reviewer Rating." });
+      const profile = await me(user);
+      if (profile?.role !== "platform_admin")
+        return res.status(403).json({ error: "platform_admin_only",
+          message: "Only the platform admin can correct a provider's Pilot Certificate type." });
+      const provider = await selectProvider(`id=eq.${providerId}`);
+      if (!provider) return res.status(404).json({ error: "provider_not_found" });
+      const previous = provider.pilot_certificate === "level_1_complex"
+        ? "level_1_complex" : "advanced_ops";
+      const rows = await db(`provider_profiles?id=eq.${providerId}`, {
+        method: "PATCH",
+        body: { pilot_certificate: certificate,
+          credentials: derivedCredentials(certificate, provider.roc_a_examiner) },
+        prefer: "return=representation" });
+      if (!rows?.[0] || rows[0].pilot_certificate !== certificate)
+        throw new Error("certificate_update_not_confirmed");
+      await logAudit({ user, role: profile.role, province: provider.province,
+        action: "provider_certificate_update",
+        target: provider.display_name || providerId,
+        details: `${previous} -> ${certificate}` });
+      return res.status(200).json({ ok: true,
+        provider: await selectProvider(`id=eq.${providerId}`) });
+    }
+
     if (action === "priv_admin_provider_action") {
       const providerId = UUID.test(req.body.provider_id || "")
         ? req.body.provider_id : null;

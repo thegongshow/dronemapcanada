@@ -19,5 +19,5 @@ ok(block.includes('.stat-card b{white-space:nowrap}'),'money amount does not wra
 ok(block.includes('.admin-groups .grp-badge{flex:0 0 auto;white-space:nowrap'),'admin badge 14 does not wrap');
 ok(block.includes('.admin-groups{grid-auto-rows:1fr}'),'admin tabs equal height');
 ok(html.includes('bn.scrollLeft=Math.max(0,ba.offsetLeft'),'active bottom-nav item centred');
-ok((html.match(/Build 2026-12-23b/g)||[]).length===2,'build marker');
+ok((html.match(/Build 2026-12-23c/g)||[]).length===2,'build marker');
 console.log(`mobile-layout: ${n} checks passed`);
