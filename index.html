@@ -3432,16 +3432,55 @@ async function sbLoadUserData(){
     }
   }catch(e){ console.warn("my-bookings failed",e); await sbLoadReviews(); }
 }
+
+/* ---- No-hang guarantees (Robin 2026-12-23): every save/submit must
+   finish, fail with a clear message, or time out and hand the button
+   back. Nothing may sit on "Saving…" forever. ---- */
+const SAVE_TIMEOUT_MS=20000;
+function withTimeout(promise,ms,label){
+  let timer;const limit=ms||SAVE_TIMEOUT_MS;
+  return Promise.race([Promise.resolve(promise),
+    new Promise((_,rej)=>{timer=setTimeout(()=>{
+      const e=new Error(label||"request timed out — please try again");
+      e.code="timeout";rej(e);},limit);})])
+    .finally(()=>clearTimeout(timer));}
+function fetchTimeout(url,opts,ms){
+  const ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),ms||SAVE_TIMEOUT_MS):null;
+  return fetch(url,{...(opts||{}),...(ctl?{signal:ctl.signal}:{})})
+    .catch(e=>{if(e&&(e.name==="AbortError"||e.name==="TimeoutError")){
+        const err=new Error("request timed out — please try again");
+        err.code="timeout";throw err;}throw e;})
+    .finally(()=>{if(timer)clearTimeout(timer);});}
+function authCall(promise){return withTimeout(promise,SAVE_TIMEOUT_MS,
+  "That took too long — please check your connection and try again.");}
+/* Safety net: any button still showing a busy "…ing…" label after
+   30s is re-enabled with a clear message, whatever went wrong. */
+const _busySince=new WeakMap();
+setInterval(()=>{
+  document.querySelectorAll("button[disabled]").forEach(btn=>{
+    const label=(btn.textContent||"").trim();
+    if(!/(…|\.\.\.)$/.test(label)){_busySince.delete(btn);return;}
+    const since=_busySince.get(btn);
+    if(!since){_busySince.set(btn,Date.now());return;}
+    if(Date.now()-since>30000){
+      _busySince.delete(btn);btn.disabled=false;
+      if(btn.dataset.saveLabel)btn.textContent=btn.dataset.saveLabel;
+      toast("That took too long and may not have saved. Please check, then try again.",9000);
+    }});
+},2000);
 async function sbApi(path, body){
-  const {data} = await sb.auth.getSession();
-  const token = data && data.session && data.session.access_token;
+  let token=null;
+  try{const {data}=await withTimeout(sb.auth.getSession(),10000);
+    token=data&&data.session&&data.session.access_token;}catch(e){
+    if(e&&e.code==="timeout")throw e;}
   let r;
   try{
-    r = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",
-      ...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body||{}),
-      signal:AbortSignal.timeout?AbortSignal.timeout(25000):undefined});
+    r = await fetchTimeout(path,{method:"POST",headers:{"Content-Type":"application/json",
+      ...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body||{})});
   }catch(e){
-    throw new Error(e&&e.name==="TimeoutError"?"request timed out — please try again":(e.message||"network error"));
+    throw new Error(e&&(e.code==="timeout"||e.name==="TimeoutError"||e.name==="AbortError")
+      ?"request timed out — please try again":(e.message||"network error"));
   }
   const j = await r.json().catch(()=>({}));
   if(!r.ok){const extra=[j.stage,j.detail].filter(Boolean).join(" — ");
@@ -3961,8 +4000,10 @@ function wireSaveSection(root,btn,key,label,opts){
       status.textContent="Saving…";status.className="save-status";
       if(typeof applyLanguage==="function")applyLanguage();
       setTimeout(()=>{if(sec.pendingSnap!=null&&btn.isConnected&&btn.disabled
-        &&btn.textContent==="Saving…"){sec.pendingSnap=null;btn.disabled=false;
-        btn.textContent=label;sec.refresh();}},12000);
+        &&btn.textContent==="Saving…"){
+        markSaveError(key,"Couldn't save — it took too long. Please try again.");
+        toast("That save took too long and may not have saved. Please try again.",9000);
+        }},30000);
     }});
   sec.refresh();
   return sec.refresh;}
@@ -4106,7 +4147,7 @@ Object.assign(FR,{
 "Recent quote requests":"Demandes de devis récentes","No pilot profiles yet":"Aucun profil de pilote pour le moment",
 "Loading pilot profiles…":"Chargement des profils de pilotes…"
 });
-Object.assign(FR,{"Save profile":"Enregistrer le profil","Save profile & tax settings":"Enregistrer le profil et les taxes","Save availability":"Enregistrer les disponibilités","Save certificate":"Enregistrer le certificat","Save services":"Enregistrer les services","Save order":"Enregistrer l'ordre","Update account":"Mettre à jour le compte","Save message settings":"Enregistrer les réglages de messages","Save ROC-A setting":"Enregistrer le réglage ROC-A","Save desk tax profile":"Enregistrer le profil fiscal du bureau","Unsaved changes — click Save to keep them.":"Modifications non enregistrées — cliquez sur Enregistrer pour les conserver.","No unsaved changes.":"Aucune modification non enregistrée.","Saving…":"Enregistrement…","Saved ✓":"Enregistré ✓","Couldn't save — please try again.":"Enregistrement impossible — veuillez réessayer.","You have unsaved changes. Leave without saving?":"Vous avez des modifications non enregistrées. Quitter sans enregistrer?","Service order changed — click Save order to keep it.":"Ordre des services modifié — cliquez sur Enregistrer l'ordre pour le conserver.","Add service":"Ajouter le service","Create reviewer profile":"Créer le profil d'évaluateur","Hours : Minutes":"Heures : Minutes","Enter start and end Hours and Minutes on ":"Entrez les heures et minutes de début et de fin pour "});
+Object.assign(FR,{"Save profile":"Enregistrer le profil","Save profile & tax settings":"Enregistrer le profil et les taxes","Save availability":"Enregistrer les disponibilités","Save certificate":"Enregistrer le certificat","Save services":"Enregistrer les services","Save order":"Enregistrer l'ordre","Update account":"Mettre à jour le compte","Save message settings":"Enregistrer les réglages de messages","Save ROC-A setting":"Enregistrer le réglage ROC-A","Save desk tax profile":"Enregistrer le profil fiscal du bureau","Unsaved changes — click Save to keep them.":"Modifications non enregistrées — cliquez sur Enregistrer pour les conserver.","No unsaved changes.":"Aucune modification non enregistrée.","Saving…":"Enregistrement…","Saved ✓":"Enregistré ✓","Couldn't save — please try again.":"Enregistrement impossible — veuillez réessayer.","request timed out — please try again":"délai dépassé — veuillez réessayer","That took too long — please check your connection and try again.":"Cela a pris trop de temps — vérifiez votre connexion et réessayez.","That took too long and may not have saved. Please check, then try again.":"Cela a pris trop de temps et n'a peut-être pas été enregistré. Vérifiez, puis réessayez.","That save took too long and may not have saved. Please try again.":"Cet enregistrement a pris trop de temps et n'a peut-être pas été enregistré. Veuillez réessayer.","Couldn't save — it took too long. Please try again.":"Enregistrement impossible — cela a pris trop de temps. Veuillez réessayer.","Please wait…":"Veuillez patienter…","You have unsaved changes. Leave without saving?":"Vous avez des modifications non enregistrées. Quitter sans enregistrer?","Service order changed — click Save order to keep it.":"Ordre des services modifié — cliquez sur Enregistrer l'ordre pour le conserver.","Add service":"Ajouter le service","Create reviewer profile":"Créer le profil d'évaluateur","Hours : Minutes":"Heures : Minutes","Enter start and end Hours and Minutes on ":"Entrez les heures et minutes de début et de fin pour "});
 Object.assign(FR,{"Verified providers Stripe not linked":"Fournisseurs vérifiés sans Stripe lié","Stripe linked": "Stripe lié", "Stripe setup incomplete": "Configuration Stripe incomplète", "Stripe not linked": "Stripe non lié", "Not claimed yet": "Pas encore réclamé", "Stripe linked status & activity": "État de liaison Stripe et activité", "Checking Stripe linked status…": "Vérification de l’état de liaison Stripe…", "providers linked": "fournisseurs liés", "provincial admins linked": "administrateurs provinciaux liés", "disputed booking(s)": "réservation(s) en différend", "Pending": "En attente", "Paid": "Payé", "bookings": "réservations", "completed": "terminées", "Dispute activity": "Activité des différends", "No disputed bookings.": "Aucune réservation en différend.", "Review in Transactions": "Examiner dans Transactions", "Please complete the verification check and try again.": "Veuillez compléter la vérification et réessayer.", "Too many booking attempts. Please wait a few minutes and try again.": "Trop de tentatives de réservation. Veuillez attendre quelques minutes et réessayer.", "We couldn't verify this booking request. Please try again.": "Nous n’avons pas pu vérifier cette demande de réservation. Veuillez réessayer.", "Last payout": "Dernier versement", "Account": "Compte", "Who has successfully linked Stripe, and their payout and dispute activity. Account numbers are masked; bank details stay with Stripe.": "Qui a lié Stripe avec succès, ainsi que leur activité de versements et de différends. Les numéros de compte sont masqués; les coordonnées bancaires restent chez Stripe."});
 Object.assign(FR,{"Same Stripe account as provider":"Même compte Stripe que le fournisseur","Provider email to reuse Stripe":"Courriel du fournisseur dont réutiliser Stripe","Use provider Stripe for desk":"Utiliser le Stripe du fournisseur pour le bureau","Desk 25% + provider 70% to the same bank. One Stripe setup.":"25 % du bureau + 70 % du fournisseur à la même banque. Une seule configuration Stripe."});
 Object.assign(FR,{"Company notification emails (private)":"Courriels de notification de l’entreprise (privés)","Comma-separated — get completion notice + TC reference":"Séparés par des virgules — reçoivent l’avis de fin de séance + la référence TC","Notify:":"Notifier :"});Object.assign(FR,{"Flight schools (private, assign one or more):":"Écoles de pilotage (privées, en assigner une ou plus) :","Save schools":"Enregistrer les écoles","Flight school assignment saved (private).":"Assignation de l’école enregistrée (privée).","Flight school assignments saved (private).":"Assignations des écoles enregistrées (privées).","Flight school assignments couldn't be saved.":"Les assignations des écoles n’ont pas pu être enregistrées.","— Choose the flight school —":"— Choisissez l’école de pilotage —","Choose among the flight schools assigned to this reviewer. Private tracking only — not shown to the candidate.":"Choisissez parmi les écoles assignées à cet évaluateur. Suivi privé seulement — non montré au candidat.","Your only active affiliated flight school is selected automatically.":"Votre seule école de pilotage affiliée active est sélectionnée automatiquement.","The default flight school for this booking's province is preselected. Confirm it is the affiliated school for your own province before submitting.":"L’école de pilotage par défaut de la province de cette réservation est présélectionnée — changez-la avant de soumettre si cette évaluation a été soumise sous une autre école assignée.","Choose among the flight schools assigned to this reviewer.":"Choisissez parmi les écoles assignées à cet évaluateur.","Private tracking only — not shown to the candidate.":"Suivi privé seulement — non montré au candidat.","No active flight school is assigned to this reviewer yet — please contact Drone Map Canada support before completing. This completion cannot be submitted until an admin assigns an active school.":"Aucune école de pilotage active n’est encore assignée à cet évaluateur — contactez le soutien de Drone Map Canada avant de terminer. Cette complétion ne peut pas être soumise tant qu’un administrateur n’a pas assigné une école active.","No flight school is assigned to this reviewer yet — please contact Drone Map Canada support before completing.":"Aucune école de pilotage n’est encore assignée à cet évaluateur — contactez le soutien de Drone Map Canada avant de terminer.","Submitted under (flight school)":"Soumise sous (école de pilotage)","No active flight schools yet — add them in Flight schools.":"Aucune école active pour le moment — ajoutez-les dans Écoles de pilotage.","Flight school (private)":"École de pilotage (privée)","Assign school":"Assigner l’école","Flight school assignment saved (private).":"Assignation de l’école enregistrée (privée).","Submitted under (flight school — private, admin only)":"Soumise sous (école de pilotage — privée, admin seulement)","Private platform-admin tracking only. A school in another province may be selected.":"Suivi privé de l’administrateur de la plateforme seulement. Une école d’une autre province peut être choisie.","Private notes — location / people (admin only)":"Notes privées — lieu / personnes (admin seulement)"});
@@ -5492,7 +5533,7 @@ function viewPilotProfile(slug){
     const pilotFormStartedAt=Date.now();
     let pilotTurnstileToken="",pilotTurnstileWidgetId=null;
     if(!u&&SB_LIVE){
-      fetch("/api/create-checkout?turnstile=1").then(r=>r.json()).then(cfg=>{
+      fetchTimeout("/api/create-checkout?turnstile=1",null,10000).then(r=>r.json()).then(cfg=>{
         if(!cfg||!cfg.site_key)return;
         const box=$("#pilotTurnstileBox");if(!box)return;
         const renderWidget=()=>{try{pilotTurnstileWidgetId=window.turnstile.render(box,{sitekey:cfg.site_key,action:"pilot_contact",
@@ -6352,7 +6393,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-23a"});
+      customAttribution:"Build 2026-12-23b"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -6701,7 +6742,7 @@ function viewService(id,params){trackEvent("service_view","service","","");
   const bookingFormStartedAt=Date.now();
   let turnstileToken="",turnstileWidgetId=null;
   if(!currentUser()&&SB_LIVE){
-    fetch("/api/create-checkout?turnstile=1").then(r=>r.json()).then(cfg=>{
+    fetchTimeout("/api/create-checkout?turnstile=1",null,10000).then(r=>r.json()).then(cfg=>{
       if(!cfg||!cfg.site_key)return;
       const box=$("#turnstileBox");if(!box)return;
       const renderWidget=()=>{try{turnstileWidgetId=window.turnstile.render(box,{sitekey:cfg.site_key,action:"guest_checkout",
@@ -6837,10 +6878,10 @@ function viewService(id,params){trackEvent("service_view","service","","");
       payBtn.disabled=true;payBtn.textContent="Redirecting to secure checkout…";
       try{
         if(!me&&guestCreate&&guestCreate.checked){
-          const {data,error}=await sb.auth.signUp({email:guestEmail,
+          const {data,error}=await authCall(sb.auth.signUp({email:guestEmail,
             password:$("#guestPassword").value,
             options:{data:{display_name:guestName,language:authLanguage()},
-                     emailRedirectTo:authEmailRedirect("/login")}});
+                     emailRedirectTo:authEmailRedirect("/login")}}));
           if(error&&!/already|registered|exists/i.test(error.message))throw error;
           if(data&&data.session){sbUser=data.user;await sbSyncProfile();}
           else toast("Check your email to confirm your account. Your guest booking will link to it by email.");
@@ -7009,7 +7050,7 @@ function viewAuth(mode,params){
   /* Token invite: prefill from the server record (email-bound). */
   let tokenInvite=null;
   if(inviteToken&&SB_LIVE){
-    fetch("/api/accept-invite",{method:"POST",
+    fetchTimeout("/api/accept-invite",{method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({action:"peek",token:inviteToken})})
     .then(async r=>{const j=await r.json().catch(()=>({}));
@@ -7034,9 +7075,9 @@ function viewAuth(mode,params){
     if(!email)return toast("Enter your email address first, then resend.");
     if(!SB_LIVE)return toast("Confirmation email is available on the live site.");
     rc.disabled=true;const label=rc.textContent;let wait=60;
-    try{const {error}=await sb.auth.resend({type:"signup",email,
+    try{const {error}=await authCall(sb.auth.resend({type:"signup",email,
         options:{emailRedirectTo:authEmailRedirect("/login",
-          {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}});
+          {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}}));
       if(error)throw error;
       toast("If that email has an account waiting for confirmation, a confirmation email is on its way — check your inbox and junk folder.",8000);
     }catch(err){toast(err.message||"Could not resend confirmation email.",8000);}
@@ -7046,9 +7087,9 @@ function viewAuth(mode,params){
   const gb=$("#googleBtn");
   const oauthFallback=async()=>{if(!SB_LIVE)return toast("Google sign-in isn't available right now — please use email.");
     try{const ret=sessionStorage.getItem("dmc_return");if(ret)localStorage.setItem("dmc_return",ret);}catch(e){}
-    const {error}=await sb.auth.signInWithOAuth({provider:"google",
+    const {error}=await authCall(sb.auth.signInWithOAuth({provider:"google",
       options:{redirectTo:authEmailRedirect(location.pathname,
-        {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}});
+        {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}}));
     if(error)toast(error.message);};
   if(gb)gb.addEventListener("click",oauthFallback);
   if(GOOGLE_CLIENT_ID&&SB_LIVE){const loadGIS=()=>new Promise((res,rej)=>{if(window.google?.accounts?.id)return res();const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
@@ -7056,7 +7097,7 @@ function viewAuth(mode,params){
       const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(rawNonce));
       const hashedNonce=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");
       google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,nonce:hashedNonce,auto_select:false,use_fedcm_for_prompt:false,callback:async r=>{
-        const {data,error}=await sb.auth.signInWithIdToken({provider:"google",token:r.credential,nonce:rawNonce});
+        const {data,error}=await authCall(sb.auth.signInWithIdToken({provider:"google",token:r.credential,nonce:rawNonce}));
         if(error){markSaveError("profile",error.message);return toast(error.message);}sbUser=data.user;await sbSyncProfile();await sbLoadUserData();
         toast("Welcome to Drone Map Canada.");const ret=sessionStorage.getItem("dmc_return");sessionStorage.removeItem("dmc_return");
         navigateTo("/"+(ret||homeRouteForRole()));render();}});
@@ -7065,17 +7106,22 @@ function viewAuth(mode,params){
     }).catch(()=>{});}
   $("#authForm").addEventListener("submit",async e=>{
     e.preventDefault();const email=$("#aEmail").value.trim().toLowerCase();
+    const submitBtn=e.target.querySelector('button[type="submit"]');
+    if(submitBtn&&submitBtn.disabled)return;
+    const submitLabel=submitBtn?submitBtn.textContent:"";
+    if(submitBtn){submitBtn.disabled=true;submitBtn.textContent="Please wait…";}
+    try{
     if(SB_LIVE){
       try{
         if(mode==="reset"){
           if(SB_READY&&!sbUser){toast("This password reset link has expired or was already used. Request a new reset link.",10000);navigateTo("/forgot-password");return;}
           const pw=$("#aPw").value;if(!pw||pw.length<6)return toast("Choose a password of at least 6 characters.");
-          const {error}=await sb.auth.updateUser({password:pw});
+          const {error}=await authCall(sb.auth.updateUser({password:pw}));
           if(error)throw error;toast("Password updated — you are signed in.");
           await sbSyncProfile();await sbLoadUserData();navigateTo("/"+homeRouteForRole());render();return;
         }
         if(mode==="forgot"){
-          const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:authEmailRedirect("/reset-password")});
+          const {error}=await authCall(sb.auth.resetPasswordForEmail(email,{redirectTo:authEmailRedirect("/reset-password")}));
           if(error)throw error; toast("If that email has an account, a reset link is on its way — check your inbox and junk folder.",8000); return;
         }
         if(mode==="register"&&(!$("#aPw").value||$("#aPw").value.length<6))
@@ -7092,8 +7138,8 @@ function viewAuth(mode,params){
               toast(err.message,9000);navigateTo("/login");return;}
             throw err;}
           clearInviteHint();
-          const {data,error}=await sb.auth.signInWithPassword(
-            {email:acc.email,password:$("#aPw").value});
+          const {data,error}=await authCall(sb.auth.signInWithPassword(
+            {email:acc.email,password:$("#aPw").value}));
           if(error)throw error;sbUser=data.user;
           await sbSyncProfile();await sbLoadUserData();
           toast("Welcome to Drone Map Canada.");
@@ -7101,15 +7147,15 @@ function viewAuth(mode,params){
         }
         if(mode==="register"){
           if(reviewerIntent&&!inviteRole)try{localStorage.setItem("dmc_invite",JSON.stringify({role:"provider",province:"",email}));sessionStorage.setItem("dmc_return","onboarding");}catch(e){}
-          const {data,error}=await sb.auth.signUp({email,password:$("#aPw").value,
+          const {data,error}=await authCall(sb.auth.signUp({email,password:$("#aPw").value,
             options:{data:{display_name:$("#aName").value.trim(),language:authLanguage()},
                      emailRedirectTo:authEmailRedirect("/login",
-                       {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}});
+                       {join:reviewerIntent?"reviewer":pilotIntent?"pilot":null})}}));
           if(error)throw error;
           if(!data.session){toast("Check your email (and junk folder) to confirm, then log in. Already have an account? Log in or use Forgot password. No email? Use “resend confirmation email” on the login page.",10000);navigateTo("/login");return;}
           sbUser=data.user;
         }else{
-          const {data,error}=await sb.auth.signInWithPassword({email,password:$("#aPw").value});
+          const {data,error}=await authCall(sb.auth.signInWithPassword({email,password:$("#aPw").value}));
           if(error)throw error; sbUser=data.user;
         }
         await sbSyncProfile(); await sbLoadUserData();
@@ -7123,6 +7169,8 @@ function viewAuth(mode,params){
           :msg,9000);}
       return;
     }
+    }finally{if(submitBtn&&submitBtn.isConnected){
+      submitBtn.disabled=false;submitBtn.textContent=submitLabel;}}
     if(mode==="forgot"){toast("If that email has an account, a reset link is on its way.");return;}
     const pw=hashPw($("#aPw").value);
     if(mode==="register"){
@@ -7420,7 +7468,7 @@ function viewReviewLink(params){
   $("#rlSubmit").addEventListener("click",async()=>{
     const btn=$("#rlSubmit");btn.disabled=true;btn.textContent="Submitting…";
     try{
-      const r=await fetch("/api/claim-provider",{method:"POST",
+      const r=await fetchTimeout("/api/claim-provider",{method:"POST",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action:"submit_review_link",booking_id:bookingId,
           exp,token,rating,comment:$("#rlText").value.trim()})});
@@ -8201,15 +8249,18 @@ function wireServiceAreasPanel(p){
         ?"Provincial admins can add up to "+ADMIN_AREA_CAP+" service area pins."
         :"Providers can add up to "+PROVIDER_AREA_CAP+" service area pins in My Dashboard — your provincial admin can add up to "+ADMIN_AREA_CAP+" for you.");
     add.disabled=true;add.textContent="Adding…";
-    const coords=await geocodeCity(city,province);
-    await apply([...storedServiceAreas(p),
-      {city,province,lat:coords?coords.lat:null,lng:coords?coords.lng:null}]);
+    try{const coords=await geocodeCity(city,province);
+      await apply([...storedServiceAreas(p),
+        {city,province,lat:coords?coords.lat:null,lng:coords?coords.lng:null}]);
+    }finally{if(add.isConnected){add.disabled=false;add.textContent="Add pin";}}
   });
   panel.querySelectorAll("[data-sa-remove]").forEach(btn=>
     btn.addEventListener("click",async()=>{
       const extra=storedServiceAreas(p);
       const removed=extra.splice(+btn.dataset.saRemove,1);
-      btn.disabled=true;await apply(extra,removed);
+      btn.disabled=true;
+      try{await apply(extra,removed);}
+      finally{if(btn.isConnected)btn.disabled=false;}
     }));
 }
 /* Province desk: add/remove service-area pins in this province for
@@ -8516,7 +8567,7 @@ function locSetCoords(lat,lng,fly){
 async function locReverse(lat,lng){
   const seq=++_locReverseSeq,gen=_locFormGen;
   try{
-    const r=await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place&limit=1&language=${LANG}`);
+    const r=await fetchTimeout(`https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place&limit=1&language=${LANG}`);
     const j=await r.json();const f=j.features&&j.features[0];
     if(!f||seq!==_locReverseSeq||gen!==_locFormGen)return;
     locFillFromFeature(f,false);
@@ -8603,7 +8654,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-23a"});
+      customAttribution:"Build 2026-12-23b"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -8629,6 +8680,7 @@ function wireLocations(p){
       if(seq!==_locSuggestSeq||document.activeElement!==search)return;
       try{
         searchAbort=new AbortController();
+        setTimeout(()=>{try{searchAbort.abort();}catch(e){}},8000);
         const near=(p.lat!=null)?`&proximity=${p.lng},${p.lat}`:"";
         const r=await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${MAPBOX_PUBLIC_TOKEN}&country=ca&types=address,place,poi&limit=5&language=${LANG}${near}`,{signal:searchAbort.signal});
         const j=await r.json();const feats=j.features||[];
