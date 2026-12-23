@@ -21,13 +21,13 @@ ok(bookings.includes("assignedReviewer ||"), "assigned reviewer school name");
 ok(html.includes('recordsPanel(bookings,{id:"provinceRecords",showProvider:true,privateSchool:true})'), "desk records school");
 ok(html.includes('recordsPanel(DB.bookings,{id:"platformRecords",showProvider:true,privateContact:true,privateSchool:true})'), "admin records school");
 ok(html.includes("Flight school submitted under"), "admin/desk label");
-ok((html.match(/Build 2026-12-21u/g) || []).length === 2, "build marker");
+ok((html.match(/Build 2026-12-23a/g) || []).length === 2, "build marker");
 
-// Simple school determination (Build 2026-12-21u)
+// Simple school determination (Build 2026-12-23a)
 ok(html.includes("defaultCompletionSchool"), "default school helper");
 ok(html.includes("assignedSchoolOptionsHTML(assignedSchools,b.province)"), "options use booking province");
 ok(html.includes("Your only active affiliated flight school is selected automatically."), "one-school auto copy");
-ok(html.includes("preselected — change it before submitting"), "province preselect + change copy");
+ok(html.includes("Confirm it is the affiliated school for your own province"), "province preselect + change copy");
 ok(html.includes("Votre seule école de pilotage affiliée active"), "FR one-school copy");
 ok(html.includes("est présélectionnée"), "FR preselect copy");
 ok(html.includes("No active flight school is assigned to this reviewer yet"), "no-active support copy");
@@ -64,4 +64,15 @@ ok(html.includes("cfSchoolSel.addEventListener"), "banner updates on change");
 ok(html.includes("Flight review submitted under"), "booking card submitted-under");
 ok(html.includes("Cette revue de vol sera soumise sous"), "FR completion banner");
 ok(html.includes("Revue de vol soumise sous"), "FR booking card");
+console.log(`affiliated-schools: ${n} checks passed`);
+
+// Own-province submission guidance (Build 2026-12-23a)
+ok(html.includes("Submit under your own province's school"), "own-province heading");
+ok(html.includes("Do not submit under a school in another province"), "own-province rule");
+ok(html.includes("Ontario providers submit under Stren Aviation Services (Ontario)"), "Ontario example");
+ok(html.includes("British Columbia providers submit under Precision RPAS Thermal Ltd. (British Columbia)"), "BC example");
+ok((html.match(/ownProvinceSchoolNoticeHTML\(/g) || []).length >= 3, "notice in panel + completion");
+ok(html.includes("Soumettez sous l’école de votre propre province"), "FR own-province heading");
+ok(html.includes("les fournisseurs de l’Ontario soumettent sous Stren Aviation Services"), "FR Ontario example");
+ok(!html.includes("A review in one province may be submitted under a school in another province"), "no contradictory admin copy");
 console.log(`affiliated-schools: ${n} checks passed`);
