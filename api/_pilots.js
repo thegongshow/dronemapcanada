@@ -14,30 +14,12 @@ export const PILOT_CATEGORIES = [
   "infrastructure", "search-rescue", "cinematography", "events",
   "environmental", "other",
 ];
-/* Free Pexels stock photos (Pexels Licence: free commercial use,
-   attribution not required), four per category. Client sends only
-   an ID; canonical URL is built here. */
-export const PILOT_STOCK_PHOTOS = {
-  "real-estate": [7098056, 1590336, 7937291, 667221],
-  thermal: [7859787, 8783541, 15751141, 8457866],
-  mapping: [3266772, 3963063, 9670308, 1571135],
-  construction: [3714734, 2833686, 6915593, 12247594],
-  agriculture: [34182310, 37288742, 23439909, 18431212],
-  infrastructure: [13185335, 2464067, 27018689, 8170192],
-  "search-rescue": [28242058, 14776562, 19010107, 9424561],
-  cinematography: [30382829, 29705625, 10170838, 8821965],
-  events: [34003747, 3924173, 3924174, 27151636],
-  environmental: [11871982, 35450980, 11598785, 9708019],
-  other: [28864634, 4355183, 28712136, 34182337],
-};
-export const pilotStockUrl = (id) =>
-  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1200`;
-export function pilotStockIdFromUrl(url) {
-  const m = String(url || "").match(/images\.pexels\.com\/photos\/(\d+)\//);
-  if (!m) return null;
-  const id = +m[1];
-  return Object.values(PILOT_STOCK_PHOTOS).some((ids) => ids.includes(id)) ? id : null;
-}
+/* Stock service photos were removed 2026-12-23 (they did not all
+   match the service): providers upload their own photos only. Any
+   previously saved stock (Pexels) service photo is hidden on read
+   and cleared on the next save; uploaded photos are preserved. */
+const isLegacyStockPhotoUrl = (url) =>
+  /images\.pexels\.com\/photos\/\d+\//.test(String(url || ""));
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 // Hire a Pilot is for drone work only. Flight reviews, exams and
 // training belong to the separate flight-reviewer network, so those
@@ -49,9 +31,11 @@ export const isForbiddenPilotService = (s) =>
   FORBIDDEN_PILOT_SERVICE.test(
     `${s?.category_key || s?.categoryKey || ""} ${s?.title || ""}`);
 const SERVICE_PHOTO_MARKER = /\n?\[\[dmc-service-photo:([^\]]+)\]\]/;
-const servicePhotoUrl = (s) =>
-  s?.photo_url || s?.photoUrl ||
-  (String(s?.description || "").match(SERVICE_PHOTO_MARKER)?.[1] || "");
+const servicePhotoUrl = (s) => {
+  const url = s?.photo_url || s?.photoUrl ||
+    (String(s?.description || "").match(SERVICE_PHOTO_MARKER)?.[1] || "");
+  return isLegacyStockPhotoUrl(url) ? "" : url;
+};
 const cleanServiceDescription = (s) =>
   String(s?.description || "").replace(SERVICE_PHOTO_MARKER, "").trim();
 const clean = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -136,9 +120,7 @@ function publicPilot(p, services) {
       id: s.id, categoryKey: s.category_key, title: s.title,
       description: cleanServiceDescription(s),
       photoUrl: servicePhotoUrl(s),
-      stockPhotoId: pilotStockIdFromUrl(servicePhotoUrl(s)),
-      photoSource: pilotStockIdFromUrl(servicePhotoUrl(s)) ? "stock"
-        : servicePhotoUrl(s) ? "own" : "none",
+      photoSource: servicePhotoUrl(s) ? "own" : "none",
       priceCents: s.price_cents, priceUnit: s.price_unit,
       active: s.is_active !== false, sortOrder: s.sort_order || 0,
     })),
@@ -344,7 +326,6 @@ async function pilotSave(req, res, user) {
       is_active: s.active !== false, sort_order: i,
       _id: clean(s.id, 40), _photo_data_url: s.photo_data_url || "",
       _photo_remove: !!s.photo_remove,
-      _stock_photo_id: s.stock_photo_id == null ? null : +s.stock_photo_id,
     }))
     .filter((s) => s.title);
   if (services.some(isForbiddenPilotService))
@@ -353,11 +334,6 @@ async function pilotSave(req, res, user) {
   if (!services.length)
     return res.status(400).json({ error: "service_required",
       message: "Add at least one service you offer." });
-  if (services.some((x) => x._stock_photo_id != null &&
-      !(PILOT_STOCK_PHOTOS[x.category_key] || [])
-        .includes(x._stock_photo_id)))
-    return res.status(400).json({ error: "invalid_stock_photo",
-      message: "Choose a stock photo for this service type, or upload your own." });
   if (services.some((x) => x.price_unit !== "quote" && !(x.price_cents > 0)))
     return res.status(400).json({ error: "price_required",
       message: "Enter a price for flat-rate or hourly services, or choose Request quote." });
@@ -416,10 +392,10 @@ async function pilotSave(req, res, user) {
       for (let i = 0; i < services.length; i++) {
         const prior = priorById.get(services[i]._id) ||
           priorByTitle.get(`${services[i].category_key}|${normName(services[i].title)}`);
+        // Own uploaded photo only: preserve the prior uploaded photo
+        // (a legacy stock photo reads as "" and is cleared here).
         let url = services[i]._photo_remove ? null
-          : services[i]._stock_photo_id
-            ? pilotStockUrl(services[i]._stock_photo_id)
-            : servicePhotoUrl(prior) || null;
+          : servicePhotoUrl(prior) || null;
         if (servicePhotos[i]) {
           stage = "upload_service_photo";
           await ensurePilotPhotoBucket();
@@ -495,7 +471,7 @@ async function pilotSave(req, res, user) {
     // services stay intact instead of being deleted first.
     const oldServices = priorServices;
     stage = "insert_services";
-    const serviceRows = services.map(({ _id, _photo_data_url, _photo_remove, _stock_photo_id, ...s }) =>
+    const serviceRows = services.map(({ _id, _photo_data_url, _photo_remove, ...s }) =>
       ({ ...s, pilot_id: row.id }));
     try {
       await db("pilot_services", { method: "POST", body: serviceRows });

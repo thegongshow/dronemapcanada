@@ -274,14 +274,7 @@ input[type=range]{width:100%;accent-color:var(--teal-text)}
 .pilot-svc-row.dragging{opacity:.96;box-shadow:0 16px 34px rgba(2,32,54,.28);z-index:60;background:var(--surface);max-height:76px;overflow:hidden;pointer-events:none}
 .pilot-svc-row.dragging .pilot-svc-grip{cursor:grabbing}
 .ps-photo-source{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;color:var(--muted)}
-.ps-stock-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px;width:100%}
-.ps-stock-option{position:relative;border:2px solid var(--line);border-radius:14px;padding:0;overflow:hidden;background:var(--secondary);cursor:pointer;aspect-ratio:4/3}
-.ps-stock-option img{width:100%;height:100%;object-fit:cover;display:block}
-.ps-stock-option:hover,.ps-stock-option:focus-visible{border-color:var(--accent);outline:none}
-.ps-stock-option.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.ps-stock-option.selected::after{content:"✓";position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:900}
-.ps-stock-label{position:absolute;left:6px;bottom:6px;background:rgba(2,32,54,.82);color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800}
-@media(max-width:560px){.ps-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pilot-service-photo{align-items:flex-start}}
+@media(max-width:560px){.pilot-service-photo{align-items:flex-start}}
 .pilot-service-name{display:flex;align-items:center;gap:9px;min-width:0}
 .svc-photo{width:132px;height:84px;object-fit:cover;border-radius:12px;flex:0 0 auto}
 .photo-panel h3{margin:0 0 6px}.photo-panel p{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 14px;max-width:460px}
@@ -5363,29 +5356,10 @@ const PILOT_CATEGORIES=[
  ["events","Events"],["environmental","Environmental Monitoring"],
  ["other","Other Drone Services"]];
 const pilotCatLabel=k=>(PILOT_CATEGORIES.find(c=>c[0]===k)||[])[1]||"Other Drone Services";
-/* Free Pexels stock options, four per Hire a Pilot category.
-   Pexels Licence: free commercial use, attribution not required.
-   Server keeps the same allowlist and constructs the URL, so a
-   provider cannot substitute an arbitrary photo URL. */
-const PILOT_STOCK_PHOTOS={
- "real-estate":[7098056,1590336,7937291,667221],
- "thermal":[7859787,8783541,15751141,8457866],
- "mapping":[3266772,3963063,9670308,1571135],
- "construction":[3714734,2833686,6915593,12247594],
- "agriculture":[34182310,37288742,23439909,18431212],
- "infrastructure":[13185335,2464067,27018689,8170192],
- "search-rescue":[28242058,14776562,19010107,9424561],
- "cinematography":[30382829,29705625,10170838,8821965],
- "events":[34003747,3924173,3924174,27151636],
- "environmental":[11871982,35450980,11598785,9708019],
- "other":[28864634,4355183,28712136,34182337]};
-const pilotStockUrl=id=>`https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1200`;
-const pilotStockIdFromUrl=url=>{const m=String(url||"").match(/images\.pexels\.com\/photos\/(\d+)\//);return m?+m[1]:null;};
-const pilotPhotoSource=s=>s.photoSource||(pilotStockIdFromUrl(s.photoUrl)?"stock":s.photoUrl?"own":"none");
-function pilotStockOptionsHTML(category,selectedId){
- return (PILOT_STOCK_PHOTOS[category]||PILOT_STOCK_PHOTOS.other).map((id,i)=>
-  `<button type="button" class="ps-stock-option${+selectedId===id?" selected":""}" data-stock-id="${id}" aria-pressed="${+selectedId===id}" aria-label="Stock photo ${i+1} for ${esc(pilotCatLabel(category))}"><img src="${pilotStockUrl(id)}" alt="" loading="lazy"><span class="ps-stock-label">Stock photo</span></button>`).join("");
-}
+/* Own service photos only (stock picker removed 2026-12-23).
+   A previously saved stock photo is treated as no photo. */
+const pilotOwnPhotoUrl=s=>{const u=s?.photoUrl||"";return /images\.pexels\.com\/photos\/\d+\//.test(u)?"":u;};
+const pilotPhotoSource=s=>pilotOwnPhotoUrl(s)?"own":"none";
 let PILOTS=[],PILOTS_LOADED=false,PILOTS_INSTALLING=false,MY_PILOT=undefined;
 const pilotPriceLabel=s=>s.priceUnit==="quote"||s.priceCents==null
   ?"Request quote":money(s.priceCents)+(s.priceUnit==="hour"?"/hr":"");
@@ -5413,7 +5387,7 @@ async function loadPilots(slug){
     return r.pilots||[];
   }catch(e){PILOTS_INSTALLING=true;return [];}
 }
-const pilotServiceRowsHTML=(services,limit)=>services.length?`<ul class="pilot-card-services">${services.slice(0,limit).map(s=>`<li class="pilot-card-service">${s.photoUrl?`<img class="pilot-service-thumb" src="${esc(s.photoUrl)}" alt="">`:`<span class="pilot-service-thumb-empty" aria-hidden="true">${esc(s.title.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())}</span>`}<span class="pilot-card-service-text"><span class="pilot-card-service-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="pilot-card-service-price">${esc(pilotPriceLabel(s))}</span></span></li>`).join("")}${services.length>limit?`<li class="more-services">+${services.length-limit} more services</li>`:""}</ul>`:"";
+const pilotServiceRowsHTML=(services,limit)=>services.length?`<ul class="pilot-card-services">${services.slice(0,limit).map(s=>`<li class="pilot-card-service">${pilotOwnPhotoUrl(s)?`<img class="pilot-service-thumb" src="${esc(pilotOwnPhotoUrl(s))}" alt="">`:`<span class="pilot-service-thumb-empty" aria-hidden="true">${esc(s.title.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())}</span>`}<span class="pilot-card-service-text"><span class="pilot-card-service-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="pilot-card-service-price">${esc(pilotPriceLabel(s))}</span></span></li>`).join("")}${services.length>limit?`<li class="more-services">+${services.length-limit} more services</li>`:""}</ul>`:"";
 function pilotCardHTML(p){
   const services=(p.services||[]).filter(s=>s.active);
   return `<article class="card provider-list-card pilot-list-card"
@@ -5560,7 +5534,7 @@ function viewPilotProfile(slug){
       <div class="chips">${[p.credentials,p.insuranceStatus,p.aircraft].filter(Boolean).map(c=>`<span>${esc(c)}</span>`).join("")}</div>
       ${p.availabilityNote?`<p class="body"><b>Availability:</b> ${esc(p.availabilityNote)}</p>`:""}
       <h2 id="services">Services offered</h2>
-      ${services.map(s=>`<div class="svc-row">${s.photoUrl?`<img class="svc-photo" src="${esc(s.photoUrl)}" alt="${esc(s.title)}">`:""}<span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(pilotCatLabel(s.categoryKey))}${pilotPhotoSource(s)==="stock"?" · Stock photo":""}${s.description?" · "+esc(s.description):""}</span></span><b>${esc(pilotPriceLabel(s))}</b></div>`).join("")}
+      ${services.map(s=>{const ownPhoto=pilotOwnPhotoUrl(s);return `<div class="svc-row">${ownPhoto?`<img class="svc-photo" src="${esc(ownPhoto)}" alt="${esc(s.title)}">`:""}<span class="grow"><b>${esc(s.title)}</b><br><span class="meta">${esc(pilotCatLabel(s.categoryKey))}${s.description?" · "+esc(s.description):""}</span></span><b>${esc(pilotPriceLabel(s))}</b></div>`;}).join("")}
       <h2 id="contact"><span id="quote"></span>Message pilot directly</h2>
       <form class="panel" id="pilotQuoteForm" style="max-width:680px">
         <p class="fine" style="margin-bottom:14px">Send ${esc(p.name.split(" ")[0])} a direct message with your job details. Your contact details go only to this pilot and the platform admin — never public. No payment is taken here; you agree the job and price with the pilot.</p>
@@ -5636,13 +5610,13 @@ function viewPilotProfile(slug){
 }
 function pilotServiceRowHTML(s={},idx=0){
   const category=s.categoryKey||"real-estate";
-  const stockId=s.stockPhotoId||pilotStockIdFromUrl(s.photoUrl);
+  const ownPhoto=pilotOwnPhotoUrl(s);
   const source=pilotPhotoSource(s);
-  return `<div class="pilot-svc-row panel${idx===0?"":" collapsed"}" style="margin-bottom:12px" data-service-id="${esc(s.id||"")}" data-photo-state="keep" data-stock-id="${stockId||""}" data-photo-source="${source}">
+  return `<div class="pilot-svc-row panel${idx===0?"":" collapsed"}" style="margin-bottom:12px" data-service-id="${esc(s.id||"")}" data-photo-state="keep" data-photo-source="${source}">
     <div class="pilot-svc-head"><button type="button" class="pilot-svc-grip" aria-label="Drag to reorder ${esc(s.title||pilotCatLabel(category))}" title="Drag to reorder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <span class="ps-summary-thumb">${s.photoUrl?`<img src="${esc(s.photoUrl)}" alt="">`:"◈"}</span>
+    <span class="ps-summary-thumb">${ownPhoto?`<img src="${esc(ownPhoto)}" alt="">`:"◈"}</span>
     <span class="pilot-svc-summary"><b class="ps-summary-title">${esc(s.title||pilotCatLabel(category))}</b><span class="meta ps-summary-meta">${esc(pilotCatLabel(category))} · ${esc(pilotPriceLabel(s))}</span></span>
-    <span class="ps-photo-source">${source==="stock"?"Stock photo":source==="own"?"Your photo":"No photo"}</span>
+    <span class="ps-photo-source">${source==="own"?"Your photo":"No photo"}</span>
     <button type="button" class="btn btn-ghost btn-sm pilot-svc-toggle" aria-expanded="${idx===0}">${idx===0?"Close":"Edit"}</button></div>
     <div class="pilot-svc-body"><div class="form-grid">
       <div class="field"><label>Category</label><select class="ps-cat">${PILOT_CATEGORIES.map(c=>`<option value="${c[0]}" ${category===c[0]?"selected":""}>${c[1]}</option>`).join("")}</select></div>
@@ -5655,13 +5629,11 @@ function pilotServiceRowHTML(s={},idx=0){
       <div class="field full"><label>Description (optional)</label><input class="ps-desc" value="${esc(s.description||"")}" placeholder="What is included?"></div>
     </div>
     <div class="pilot-service-photo">
-      <span class="ps-photo-preview">${s.photoUrl?`<img src="${esc(s.photoUrl)}" alt="">`:""}</span>
-      <div style="flex:1;min-width:min(100%,320px)"><b>Service photo</b><p class="fine">Upload your own photo, or choose a stock photo for this service type.</p>
-      <div class="photo-actions"><label class="btn btn-ghost btn-sm photo-choose"><span class="ps-photo-label">${s.photoUrl?"Change service photo":"Choose service photo"}</span><input type="file" class="ps-photo-file" accept="image/jpeg,image/png,image/webp"></label>
-      <button type="button" class="btn btn-ghost btn-sm ps-photo-remove" ${s.photoUrl?"":"hidden"}>Remove service photo</button>
-      <span class="photo-status ps-photo-status"></span></div>
-      <p class="fine" style="margin-top:14px"><b>Stock photos for this service</b><br>Free stock photos via Pexels. Stock photos are illustrative and are labelled as stock on your public profile.</p>
-      <div class="ps-stock-grid">${pilotStockOptionsHTML(category,stockId)}</div></div>
+      <span class="ps-photo-preview">${ownPhoto?`<img src="${esc(ownPhoto)}" alt="">`:""}</span>
+      <div style="flex:1;min-width:min(100%,320px)"><b>Service photo</b><p class="fine">Upload your own photo for this service.</p>
+      <div class="photo-actions"><label class="btn btn-ghost btn-sm photo-choose"><span class="ps-photo-label">${ownPhoto?"Change service photo":"Choose service photo"}</span><input type="file" class="ps-photo-file" accept="image/jpeg,image/png,image/webp"></label>
+      <button type="button" class="btn btn-ghost btn-sm ps-photo-remove" ${ownPhoto?"":"hidden"}>Remove service photo</button>
+      <span class="photo-status ps-photo-status"></span></div></div>
     </div>
     <div class="row-actions"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="ps-active" style="width:auto" ${s.active===false?"":"checked"}> Active</label>
     <button type="button" class="btn btn-ghost btn-sm ps-remove">Remove service</button></div></div>
@@ -5871,30 +5843,13 @@ function viewPilotEditor(){
               }catch(err){reject(err);}};
               img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("unreadable"));};
               img.src=url;});
-            row.dataset.photoState="pending";row.dataset.stockId="";
+            row.dataset.photoState="pending";
             setPreview(row._photoData,"Service photo ready — save your pilot profile to keep it.","own");
           }catch(err){toast("That photo couldn't be read. Please try another.");}
         });
         remove.addEventListener("click",()=>{row._photoData=null;
-          row.dataset.photoState="remove";row.dataset.stockId="";
+          row.dataset.photoState="remove";
           setPreview("","Service photo will be removed when you save.","none");});
-        const wireStock=()=>row.querySelectorAll(".ps-stock-option")
-          .forEach(b=>b.addEventListener("click",()=>{
-            row._photoData=null;row.dataset.stockId=b.dataset.stockId;
-            row.dataset.photoState="stock";
-            setPreview(pilotStockUrl(+b.dataset.stockId),
-              "Stock photo selected — save your pilot profile to keep it.","stock");}));
-        wireStock();
-        row.querySelector(".ps-cat").addEventListener("change",e=>{
-          const grid=row.querySelector(".ps-stock-grid");
-          if(grid)grid.innerHTML=pilotStockOptionsHTML(e.target.value,
-            row.dataset.photoSource==="stock"?row.dataset.stockId:"");
-          if(row.dataset.photoSource==="stock"&&
-             !(PILOT_STOCK_PHOTOS[e.target.value]||[])
-               .includes(+row.dataset.stockId)){
-            row.dataset.stockId="";row.dataset.photoState="remove";
-            setPreview("","Service photo will be removed when you save.","none");}
-          wireStock();applyLanguage();});
         wirePilotDrag(row);
       });};
     wireRows();
@@ -6006,7 +5961,6 @@ function viewPilotEditor(){
           active:r.querySelector(".ps-active").checked,
           id:r.dataset.serviceId||undefined,
           photo_data_url:r._photoData||undefined,
-          stock_photo_id:r.dataset.photoState==="stock"||r.dataset.photoSource==="stock"?+r.dataset.stockId||undefined:undefined,
           photo_remove:r.dataset.photoState==="remove"}))
           .filter(s=>s.title);
         if(!services.length)fail(document.querySelector(".ps-title"),
@@ -6577,7 +6531,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-23e"});
+      customAttribution:"Build 2026-12-23f"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8838,7 +8792,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-23e"});
+      customAttribution:"Build 2026-12-23f"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
@@ -9570,7 +9524,7 @@ Object.assign(FR,{"Legal / company name for invoices": "Nom légal / de l’entr
 Object.assign(FR,{"Pins sit on each profile's city; a profile whose city cannot be located yet has no pin rather than a wrong one.":"Les épingles sont placées sur la ville de chaque profil; un profil dont la ville ne peut pas encore être localisée n’a pas d’épingle plutôt qu’une mauvaise."});
 Object.assign(FR,{"also your home city":"aussi votre ville de résidence","home + service area":"résidence + zone de service","Service area pins":"Épingles de zones de service","Add service area pin":"Ajouter une épingle de zone de service","Remove pin":"Retirer l’épingle","No additional service areas yet.":"Aucune zone de service supplémentaire pour le moment.","Add a city you serve":"Ajouter une ville que vous desservez","Also serves":"Dessert aussi","Search providers":"Rechercher des évaluateurs","Add pin":"Ajouter une épingle","Service area pins saved. ✓":"Épingles de zones de service enregistrées. ✓"});
 Object.assign(FR,{"View profile & book":"Voir le profil et réserver","more services":"services de plus","Flight Reviewer":"Évaluateur de vol","Level 1 Complex":"Niveau 1 complexe","Advanced Operations":"Opérations avancées"});
-Object.assign(FR,{"Service photo":"Photo du service","Your photo":"Votre photo","Stock photo":"Photo de banque d’images","No photo":"Aucune photo","Upload your own photo, or choose a stock photo for this service type.":"Téléversez votre propre photo ou choisissez une photo de banque d’images pour ce type de service.","Stock photos for this service":"Photos de banque d’images pour ce service","Free stock photos via Pexels. Stock photos are illustrative and are labelled as stock on your public profile.":"Photos gratuites via Pexels. Les photos de banque d’images sont illustratives et sont indiquées comme telles sur votre profil public.","Stock photo selected — save your pilot profile to keep it.":"Photo de banque d’images choisie — enregistrez votre profil de pilote pour la conserver.","Drag services by the hamburger handle to reorder them, then click Save order — this is the order customers see on your public profile and cards.":"Faites glisser les services par la poignée hamburger pour les réordonner, puis cliquez sur Enregistrer l’ordre — c’est l’ordre que les clients voient sur votre profil public et vos cartes.","Service order changed — click Save order to keep it.":"Ordre des services modifié — cliquez sur Enregistrer l’ordre pour le conserver.","Saved ✓ Service order saved.":"Enregistré ✓ Ordre des services enregistré.","Save your pilot profile first, then Save order will keep this order.":"Enregistrez d’abord votre profil de pilote; Enregistrer l’ordre conservera ensuite cet ordre.","Choose service photo":"Choisir une photo du service","Change service photo":"Changer la photo du service","Remove service photo":"Retirer la photo du service","Show this service with a photo. Upload only — we resize it for you.":"Présentez ce service avec une photo. Téléversement seulement — nous la redimensionnons pour vous.","Service photo ready — save your pilot profile to keep it.":"Photo du service prête — enregistrez votre profil de pilote pour la conserver.","Service photo will be removed when you save.":"La photo du service sera retirée à l’enregistrement.","City you provide services in":"Ville où vous offrez vos services","Add your name and service city":"Ajoutez votre nom et votre ville de service","Your one Hire a Pilot map pin goes in this city. Flight reviews and training are not listed here — they stay in the flight-reviewer network.":"Votre seule épingle Embaucher un pilote se trouve dans cette ville. Les évaluations en vol et la formation ne sont pas inscrites ici — elles restent dans le réseau des évaluateurs en vol.","Flight reviews and training are listed in the flight-reviewer network, not Hire a Pilot. Remove that service and list drone work only.":"Les évaluations en vol et la formation sont inscrites dans le réseau des évaluateurs en vol, pas Embaucher un pilote. Retirez ce service et inscrivez seulement du travail par drone.","Enter the city you provide services in.":"Entrez la ville où vous offrez vos services.","Hire a Pilot":"Embaucher un pilote","Coming soon":"Bientôt disponible","We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.":"Nous préparons un marché où les pilotes de drone canadiens pourront entrer en contact avec des personnes qui ont besoin de services de drone. Ce n’est pas encore ouvert — les évaluations en vol et la réservation de formation continuent comme d’habitude."});
+Object.assign(FR,{"Service photo":"Photo du service","Your photo":"Votre photo","No photo":"Aucune photo","Upload your own photo for this service.":"Téléversez votre propre photo pour ce service.","Drag services by the hamburger handle to reorder them, then click Save order — this is the order customers see on your public profile and cards.":"Faites glisser les services par la poignée hamburger pour les réordonner, puis cliquez sur Enregistrer l’ordre — c’est l’ordre que les clients voient sur votre profil public et vos cartes.","Service order changed — click Save order to keep it.":"Ordre des services modifié — cliquez sur Enregistrer l’ordre pour le conserver.","Saved ✓ Service order saved.":"Enregistré ✓ Ordre des services enregistré.","Save your pilot profile first, then Save order will keep this order.":"Enregistrez d’abord votre profil de pilote; Enregistrer l’ordre conservera ensuite cet ordre.","Choose service photo":"Choisir une photo du service","Change service photo":"Changer la photo du service","Remove service photo":"Retirer la photo du service","Show this service with a photo. Upload only — we resize it for you.":"Présentez ce service avec une photo. Téléversement seulement — nous la redimensionnons pour vous.","Service photo ready — save your pilot profile to keep it.":"Photo du service prête — enregistrez votre profil de pilote pour la conserver.","Service photo will be removed when you save.":"La photo du service sera retirée à l’enregistrement.","City you provide services in":"Ville où vous offrez vos services","Add your name and service city":"Ajoutez votre nom et votre ville de service","Your one Hire a Pilot map pin goes in this city. Flight reviews and training are not listed here — they stay in the flight-reviewer network.":"Votre seule épingle Embaucher un pilote se trouve dans cette ville. Les évaluations en vol et la formation ne sont pas inscrites ici — elles restent dans le réseau des évaluateurs en vol.","Flight reviews and training are listed in the flight-reviewer network, not Hire a Pilot. Remove that service and list drone work only.":"Les évaluations en vol et la formation sont inscrites dans le réseau des évaluateurs en vol, pas Embaucher un pilote. Retirez ce service et inscrivez seulement du travail par drone.","Enter the city you provide services in.":"Entrez la ville où vous offrez vos services.","Hire a Pilot":"Embaucher un pilote","Coming soon":"Bientôt disponible","We are building a marketplace where Canadian drone pilots can connect with people who need drone work done. It is not open yet — flight reviews and training booking continue as usual.":"Nous préparons un marché où les pilotes de drone canadiens pourront entrer en contact avec des personnes qui ont besoin de services de drone. Ce n’est pas encore ouvert — les évaluations en vol et la réservation de formation continuent comme d’habitude."});
 Object.assign(FR,{
 "ROC-A Examiner":"Examinateur ROC-A",
 "ROC-A Examiner — I am an authorized ROC-A examiner":"Examinateur ROC-A — je suis un examinateur ROC-A autorisé",
