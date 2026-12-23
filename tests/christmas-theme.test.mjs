@@ -9,7 +9,7 @@ ok(html.includes('xmas-lights')&&html.includes('header")')&&html.includes('foote
 ok(html.includes('prefers-reduced-motion:reduce')&&html.includes('animation:none'),'reduced motion');
 ok(html.includes('aria-hidden","true"'),'lights decorative');
 ok(html.includes('Curtis dressed as Santa')&&html.includes('Curtis déguisé en père Noël'),'EN/FR alt');
-ok((html.match(/Build 2026-12-23c/g)||[]).length===2,'build marker');
+ok((html.match(/Build 2026-12-23d/g)||[]).length===2,'build marker');
 ok(html.includes('xmas-snow')&&html.includes('pointer-events:none'),'snow layer non-interactive');
 ok(html.includes('prefers-reduced-motion: reduce')&&html.includes('.xmas-snow,.xmas-sleigh{display:none}'),'snow reduced motion off');
 ok(html.includes('visibilitychange')&&html.includes('devicePixelRatio'),'snow pauses hidden + DPR capped');

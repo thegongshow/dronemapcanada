@@ -93,7 +93,7 @@ check("editor/cards/profile service photo + one pin UI", () => {
   assert.match(html, /svc-photo/);
   assert.match(html, /City you provide services in/);
   assert.equal(html.includes('id="ppAreas"'), false);
-  assert.match(html, /Build 2026-12-23c/);
+  assert.match(html, /Build 2026-12-23d/);
 });
 const migration = readFileSync(new URL(
   "../supabase/migrations/2026-12-20-pilot-service-photos-single-city.sql",

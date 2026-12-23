@@ -14,6 +14,30 @@ export const PILOT_CATEGORIES = [
   "infrastructure", "search-rescue", "cinematography", "events",
   "environmental", "other",
 ];
+/* Free Pexels stock photos (Pexels Licence: free commercial use,
+   attribution not required), four per category. Client sends only
+   an ID; canonical URL is built here. */
+export const PILOT_STOCK_PHOTOS = {
+  "real-estate": [7098056, 1590336, 7937291, 667221],
+  thermal: [7859787, 8783541, 15751141, 8457866],
+  mapping: [3266772, 3963063, 9670308, 1571135],
+  construction: [3714734, 2833686, 6915593, 12247594],
+  agriculture: [34182310, 37288742, 23439909, 18431212],
+  infrastructure: [13185335, 2464067, 27018689, 8170192],
+  "search-rescue": [28242058, 14776562, 19010107, 9424561],
+  cinematography: [30382829, 29705625, 10170838, 8821965],
+  events: [34003747, 3924173, 3924174, 27151636],
+  environmental: [11871982, 35450980, 11598785, 9708019],
+  other: [28864634, 4355183, 28712136, 34182337],
+};
+export const pilotStockUrl = (id) =>
+  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1200`;
+export function pilotStockIdFromUrl(url) {
+  const m = String(url || "").match(/images\.pexels\.com\/photos\/(\d+)\//);
+  if (!m) return null;
+  const id = +m[1];
+  return Object.values(PILOT_STOCK_PHOTOS).some((ids) => ids.includes(id)) ? id : null;
+}
 const PROVINCES = ["BC","AB","SK","MB","ON","QC","NB","NS","PE","NL","YT","NT","NU"];
 // Hire a Pilot is for drone work only. Flight reviews, exams and
 // training belong to the separate flight-reviewer network, so those
@@ -112,6 +136,9 @@ function publicPilot(p, services) {
       id: s.id, categoryKey: s.category_key, title: s.title,
       description: cleanServiceDescription(s),
       photoUrl: servicePhotoUrl(s),
+      stockPhotoId: pilotStockIdFromUrl(servicePhotoUrl(s)),
+      photoSource: pilotStockIdFromUrl(servicePhotoUrl(s)) ? "stock"
+        : servicePhotoUrl(s) ? "own" : "none",
       priceCents: s.price_cents, priceUnit: s.price_unit,
       active: s.is_active !== false, sortOrder: s.sort_order || 0,
     })),
@@ -317,6 +344,7 @@ async function pilotSave(req, res, user) {
       is_active: s.active !== false, sort_order: i,
       _id: clean(s.id, 40), _photo_data_url: s.photo_data_url || "",
       _photo_remove: !!s.photo_remove,
+      _stock_photo_id: s.stock_photo_id == null ? null : +s.stock_photo_id,
     }))
     .filter((s) => s.title);
   if (services.some(isForbiddenPilotService))
@@ -325,6 +353,11 @@ async function pilotSave(req, res, user) {
   if (!services.length)
     return res.status(400).json({ error: "service_required",
       message: "Add at least one service you offer." });
+  if (services.some((x) => x._stock_photo_id != null &&
+      !(PILOT_STOCK_PHOTOS[x.category_key] || [])
+        .includes(x._stock_photo_id)))
+    return res.status(400).json({ error: "invalid_stock_photo",
+      message: "Choose a stock photo for this service type, or upload your own." });
   if (services.some((x) => x.price_unit !== "quote" && !(x.price_cents > 0)))
     return res.status(400).json({ error: "price_required",
       message: "Enter a price for flat-rate or hourly services, or choose Request quote." });
@@ -383,7 +416,10 @@ async function pilotSave(req, res, user) {
       for (let i = 0; i < services.length; i++) {
         const prior = priorById.get(services[i]._id) ||
           priorByTitle.get(`${services[i].category_key}|${normName(services[i].title)}`);
-        let url = services[i]._photo_remove ? null : servicePhotoUrl(prior) || null;
+        let url = services[i]._photo_remove ? null
+          : services[i]._stock_photo_id
+            ? pilotStockUrl(services[i]._stock_photo_id)
+            : servicePhotoUrl(prior) || null;
         if (servicePhotos[i]) {
           stage = "upload_service_photo";
           await ensurePilotPhotoBucket();
@@ -459,7 +495,7 @@ async function pilotSave(req, res, user) {
     // services stay intact instead of being deleted first.
     const oldServices = priorServices;
     stage = "insert_services";
-    const serviceRows = services.map(({ _id, _photo_data_url, _photo_remove, ...s }) =>
+    const serviceRows = services.map(({ _id, _photo_data_url, _photo_remove, _stock_photo_id, ...s }) =>
       ({ ...s, pilot_id: row.id }));
     try {
       await db("pilot_services", { method: "POST", body: serviceRows });
@@ -530,6 +566,41 @@ async function pilotSave(req, res, user) {
     return res.status(500).json({ error: "pilot_save_failed", stage,
       detail: clean(e?.message, 300) || undefined,
       message: "Your pilot profile couldn't be saved. Please try again." });
+  }
+}
+
+async function pilotServiceOrder(req, res, user) {
+  const ids = (Array.isArray(req.body?.service_ids)
+    ? req.body.service_ids : []).map((x) => clean(x, 40)).filter(Boolean);
+  if (!ids.length || ids.length > 20 || new Set(ids).size !== ids.length)
+    return res.status(400).json({ error: "invalid_service_order",
+      message: "Service order could not be saved." });
+  try {
+    const pilot = await myPilotRow(user.id);
+    if (!pilot) return res.status(404).json({ error: "pilot_not_found",
+      message: "Create your pilot profile first." });
+    const mine = await db(
+      `pilot_services?pilot_id=eq.${pilot.id}&select=id,sort_order`);
+    const mineIds = new Set((mine || []).map((x) => x.id));
+    if (ids.length !== mineIds.size || ids.some((id) => !mineIds.has(id)))
+      return res.status(400).json({ error: "invalid_service_order",
+        message: "Service order could not be saved. Refresh and try again." });
+    for (let i = 0; i < ids.length; i++) {
+      const [row] = await db(
+        `pilot_services?id=eq.${ids[i]}&pilot_id=eq.${pilot.id}`, {
+          method: "PATCH", prefer: "return=representation",
+          body: { sort_order: i } });
+      if (!row || row.sort_order !== i)
+        throw new Error("service order update returned no row");
+    }
+    const [fresh] = await loadPilots([pilot]);
+    return res.status(200).json({ ok: true, pilot: fresh || null,
+      service_ids: ids });
+  } catch (e) {
+    if (isMissingTable(e)) return installing(res);
+    console.error("pilot service order failed", e);
+    return res.status(500).json({ error: "pilot_service_order_failed",
+      message: "Service order couldn't be saved. Please try again." });
   }
 }
 
@@ -754,6 +825,8 @@ export async function handlePilots(req, res, user) {
     return res.status(401).json({ error: "sign_in_required" });
   if (action === "pilot_mine") return pilotMine(req, res, user);
   if (action === "pilot_save") return pilotSave(req, res, user);
+  if (action === "pilot_service_order")
+    return pilotServiceOrder(req, res, user);
   if (action === "pilot_inquiry_status")
     return pilotInquiryStatus(req, res, user);
   if (action === "pilot_inquiry_view")
