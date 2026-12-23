@@ -52,8 +52,8 @@ r = res();
 await handlePilots({ body: { action: "pilot_service_order", service_ids: ["svc-b", "someone-else"] } }, r, user);
 check("foreign service id rejected", () => assert.equal(r.statusCode, 400));
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-check("hamburger drag, picker, Save order, FR, mobile grid", () => {
-  for (const needle of ["pilot-svc-grip", "M4 7h16M4 12h16M4 17h16", "ppSaveOrder", "ps-stock-grid", "Stock photo", "Your photo", "Photo de banque d’images", "poignée hamburger", "pilot_service_order", "Build 2026-12-23d"])
+check("compact hamburger drag, picker, Save order, FR, mobile grid", () => {
+  for (const needle of ["pilot-svc-grip", "M4 7h16M4 12h16M4 17h16", "ppSaveOrder", "ps-stock-grid", "Stock photo", "Your photo", "Photo de banque d’images", "poignée hamburger", "pilot_service_order", "Build 2026-12-23e", "ppReorder", "reorder-mode", "pilot-svc-body", "ps-summary-thumb", "ps-summary-title", "pilot-drag-placeholder", "Done reordering", "Réordonner les services"])
     assert.ok(html.includes(needle), needle);
   assert.match(html, /@media\(max-width:560px\)\{\.ps-stock-grid\{grid-template-columns:repeat\(2/);
 });
