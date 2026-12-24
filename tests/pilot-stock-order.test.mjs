@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 process.env.SUPABASE_URL = "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role";
-let inserted = null, patches = [], priorServices = [
+let inserted = null, patches = [], calls = [], priorServices = [
   { id: "svc-a", sort_order: 0 }, { id: "svc-b", sort_order: 1 }];
 global.fetch = async (url, opts = {}) => {
-  const u = String(url), method = opts.method || "GET";
+  const u = String(url), method = opts.method || "GET"; calls.push([method, u]);
   const json = opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : opts.body;
   let body = [];
   if (u.includes("pilot_profiles?user_id=")) body = [{ id: "pilot-1", user_id: "user-1", slug: "a-b", display_name: "A", city: "B", province: "BC", verified: true }];
@@ -77,11 +77,40 @@ check("owner Save order persists sort_order", () => {
 r = res();
 await handlePilots({ body: { action: "pilot_service_order", service_ids: ["svc-b", "someone-else"] } }, r, user);
 check("foreign service id rejected", () => assert.equal(r.statusCode, 400));
+
+// Deleting every service: zero-service save succeeds, old rows are
+// deleted, and no empty insert is attempted.
+priorServices = [{ id: "svc-a", category_key: "thermal", title: "Thermal Operations",
+  sort_order: 0, is_active: true, photo_url: ownUrl }];
+inserted = []; calls = [];
+r = res();
+await handlePilots({ body: { action: "pilot_save", display_name: "A", city: "B", province: "BC",
+  services: [] } }, r, user);
+check("save with zero services deletes all and succeeds", () => {
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(r.payload.pilot.services, []);
+  assert.equal(calls.some(([m, u]) => m === "POST" && u.endsWith("/pilot_services")), false);
+  assert.ok(calls.some(([m, u]) => m === "DELETE" && u.includes("pilot_services?id=in.(svc-a)")));
+});
+// Creating a brand-new profile with zero services also succeeds.
+priorServices = []; inserted = []; calls = [];
+r = res();
+await handlePilots({ body: { action: "pilot_save", display_name: "A", city: "B", province: "BC",
+  services: [] } }, r, user);
+check("create with zero services succeeds", () => {
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(r.payload.pilot.services, []);
+});
+// Save order with no services is a no-op success, not an error.
+r = res();
+await handlePilots({ body: { action: "pilot_service_order", service_ids: [] } }, r, user);
+check("empty Save order succeeds when no services remain", () =>
+  assert.equal(r.statusCode, 200));
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 check("compact hamburger drag, own photo only, Save order, FR", () => {
-  for (const needle of ["pilot-svc-grip", "M4 7h16M4 12h16M4 17h16", "ppSaveOrder", "Your photo", "Upload your own photo for this service.", "Téléversez votre propre photo pour ce service.", "poignée hamburger", "pilot_service_order", "Build 2026-12-23f", "ppReorder", "reorder-mode", "pilot-svc-body", "ps-summary-thumb", "ps-summary-title", "pilot-drag-placeholder", "Done reordering", "Réordonner les services", "ps-photo-file", "ps-photo-remove"])
+  for (const needle of ["pilot-svc-grip", "M4 7h16M4 12h16M4 17h16", "ppSaveOrder", "Your photo", "Upload your own photo for this service.", "Téléversez votre propre photo pour ce service.", "poignée hamburger", "pilot_service_order", "Build 2026-12-23g", "ppReorder", "reorder-mode", "pilot-svc-body", "ps-summary-thumb", "ps-summary-title", "pilot-drag-placeholder", "Done reordering", "Réordonner les services", "ps-photo-file", "ps-photo-remove", "pilotServicesEmpty", "No services listed yet", "Add services (optional)", "Aucun service inscrit pour le moment", "Vous pouvez enregistrer votre profil sans service"])
     assert.ok(html.includes(needle), needle);
-  for (const gone of ["ps-stock-grid", "ps-stock-option", "Stock photo", "stock_photo_id", "PILOT_STOCK_PHOTOS", "pilotStockOptionsHTML", "banque d’images"])
+  for (const gone of ["ps-stock-grid", "ps-stock-option", "Stock photo", "stock_photo_id", "PILOT_STOCK_PHOTOS", "pilotStockOptionsHTML", "banque d’images", "Keep at least one service", "Add at least one service with a title", "service_required"])
     assert.equal(html.includes(gone), false, gone);
 });
 console.log(`${passed} pilot own-photo/order checks passed`);

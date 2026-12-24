@@ -331,9 +331,8 @@ async function pilotSave(req, res, user) {
   if (services.some(isForbiddenPilotService))
     return res.status(400).json({ error: "reviewer_service_not_allowed",
       message: "Flight reviews and training are listed in the flight-reviewer network, not Hire a Pilot. Remove that service and list drone work only." });
-  if (!services.length)
-    return res.status(400).json({ error: "service_required",
-      message: "Add at least one service you offer." });
+  // Zero services is allowed: a pilot may delete every offered
+  // service and save the profile with none listed.
   if (services.some((x) => x.price_unit !== "quote" && !(x.price_cents > 0)))
     return res.status(400).json({ error: "price_required",
       message: "Enter a price for flat-rate or hourly services, or choose Request quote." });
@@ -474,7 +473,8 @@ async function pilotSave(req, res, user) {
     const serviceRows = services.map(({ _id, _photo_data_url, _photo_remove, ...s }) =>
       ({ ...s, pilot_id: row.id }));
     try {
-      await db("pilot_services", { method: "POST", body: serviceRows });
+      if (serviceRows.length)
+        await db("pilot_services", { method: "POST", body: serviceRows });
     } catch (e) {
       // Until the photo_url migration runs, persist the uploaded
       // photo in a stripped-on-read description marker so saving a
@@ -519,7 +519,7 @@ async function pilotSave(req, res, user) {
     stage = "readback";
     let pilot = null;
     try { [pilot] = await loadPilots([row]); } catch { pilot = null; }
-    if (!pilot || !(pilot.services || []).length)
+    if (!pilot || (services.length && !(pilot.services || []).length))
       pilot = publicPilot(row, services.map((x, i) => ({
         id: `saved-${i}`, ...x })));
     pilot.trustedReviewer = !!row.verified && !existing?.verified;
@@ -548,7 +548,7 @@ async function pilotSave(req, res, user) {
 async function pilotServiceOrder(req, res, user) {
   const ids = (Array.isArray(req.body?.service_ids)
     ? req.body.service_ids : []).map((x) => clean(x, 40)).filter(Boolean);
-  if (!ids.length || ids.length > 20 || new Set(ids).size !== ids.length)
+  if (ids.length > 20 || new Set(ids).size !== ids.length)
     return res.status(400).json({ error: "invalid_service_order",
       message: "Service order could not be saved." });
   try {
