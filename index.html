@@ -5541,6 +5541,10 @@ function viewPilotProfile(slug){
     setSEO(p.name+" — Drone Pilot in "+p.city+", "+provName(p.province)+" | Drone Map Canada",
       (p.bio||(services.length?"Experienced Canadian drone pilot offering "+services.map(s=>s.title).join(", ")+".":"Experienced Canadian drone pilot in "+p.city+", "+provName(p.province)+".")),
       "/hire-a-pilot/"+p.slug,{type:"profile",image:p.photoUrl||undefined,
+        noindex:!services.length&&String(p.bio||"").trim().length<80&&
+          [p.businessName,p.credentials,p.aircraft,p.insuranceStatus,
+           p.availabilityNote,p.photoUrl].filter(Boolean).length+
+          (Number(p.experienceYears)>0?1:0)<3,
         jsonld:{"@context":"https://schema.org","@type":"ProfessionalService",
           name:p.businessName||p.name,url:"https://www.dronemapcanada.ca/hire-a-pilot/"+p.slug,
           description:p.bio||undefined,
@@ -6571,7 +6575,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-28b"});
+      customAttribution:"Build 2026-12-28c"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -7130,6 +7134,7 @@ function viewProvider(id,params){
   setSEO(p.name+" — Drone Flight Reviewer in "+p.city+", "+provName(p.province)+" | Drone Map Canada",
     p.bio||("Verified drone flight reviewer in "+p.city+", "+provName(p.province)+". Book Advanced and Level 1 Complex flight reviews, ROC-A exams and RPAS prep training."),
     "/providers/"+providerSlug(p),{type:"profile",image:p.avatarUrl||undefined,
+      noindex:!services.length&&String(p.bio||"").trim().length<80,
       jsonld:{"@context":"https://schema.org","@type":"ProfessionalService",
         name:p.name,url:"https://www.dronemapcanada.ca/providers/"+providerSlug(p),
         description:p.bio||undefined,image:p.avatarUrl||undefined,
@@ -8832,7 +8837,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-28b"});
+      customAttribution:"Build 2026-12-28c"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);

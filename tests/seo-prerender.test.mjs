@@ -1,10 +1,10 @@
-// Phase 2 SEO prerendering (Build 2026-12-28b): provider, service,
+// Phase 2 SEO prerendering (Build 2026-12-28c): provider, service,
 // province, city and Hire a Pilot pages serve crawlable EN/FR HTML
 // from public catalogue data only.
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { providerPage, servicePage, placePage, pilotPage,
-         providerSlug, serviceSlugOf, BUILD } from "../api/_seo.js";
+         providerSlug, serviceSlugOf, providerIndexable, pilotIndexable, BUILD } from "../api/_seo.js";
 
 let n = 0;
 const ok = (cond, label) => { assert.ok(cond, label); n++; };
@@ -41,7 +41,7 @@ const services = [
     is_active: true, rating: 0, review_count: 0 },
 ];
 
-ok(BUILD === "Build 2026-12-28b", "build marker");
+ok(BUILD === "Build 2026-12-28c", "build marker");
 ok(providerSlug(providers[0]) === "robin-bloch-kelowna", "provider slug");
 ok(serviceSlugOf(services[0], providers, services) ===
    "advanced-operations-flight-review-robin-bloch-kelowna", "service slug");
@@ -148,6 +148,60 @@ for (const secretCol of ["invited_email", "tax_number", "legal_name",
   "pilot_certificate_number", "tc_school"])
   ok(!seo.includes(secretCol), "seo never selects " + secretCol);
 const index = readFileSync("index.html", "utf8");
-ok((index.match(/Build 2026-12-28b/g) || []).length === 2, "index build marker");
+ok((index.match(/Build 2026-12-28c/g) || []).length === 2, "index build marker");
+
+
+// Indexing blockers (Build 2026-12-28c): robots prefix + hire thin logic
+const robots = readFileSync("robots.txt", "utf8");
+const rules = robots.split(/\n/).map((l) => l.trim())
+  .filter((l) => /^(Allow|Disallow):/.test(l))
+  .map((l) => { const [k, v] = l.split(/:\s*/); return [k, v]; });
+const robotsAllows = (path) => {
+  let best = null;
+  for (const [k, v] of rules) {
+    const pat = v.replace(/\$$/, "");
+    const hit = v.endsWith("$") ? path === pat : path.startsWith(pat);
+    if (hit && (!best || v.length > best[1].length)) best = [k, v];
+  }
+  return !best || best[0] === "Allow";
+};
+for (const path of ["/providers/robin-bloch-kelowna", "/services/x",
+  "/flight-reviewers/bc", "/flight-reviewers/bc/kelowna",
+  "/hire-a-pilot/robin-bloch-kelowna", "/hire-a-pilot/profile-photo-pilot"])
+  ok(robotsAllows(path), "robots allows public " + path);
+for (const path of ["/provider", "/provider/", "/hire-a-pilot/profile",
+  "/hire-a-pilot/profile/", "/admin", "/account", "/api/create-checkout"])
+  ok(!robotsAllows(path), "robots blocks private " + path);
+ok(robots.includes("Allow: /providers/"), "robots explicit providers allow");
+
+// Rich hire profile with zero services/bio is indexable (Robin case)
+const richPilot = { slug: "robin-bloch-kelowna", name: "Robin Bloch",
+  businessName: "Precision RPAS Thermal Ltd.", city: "Kelowna", province: "BC",
+  bio: "", photoUrl: "https://example.com/robin.jpg",
+  credentials: "Level 1 Complex Operations with Flight Reviewer Rating",
+  insuranceStatus: "$5M Liability Insurance", experienceYears: 11,
+  aircraft: "", languages: ["English"], availabilityNote: "", services: [] };
+ok(pilotIndexable(richPilot), "rich zero-service pilot indexable");
+const richPage = pilotPage(richPilot);
+ok(!richPage.noindex && richPage.html.includes("index,follow"), "rich pilot robots index");
+ok(richPage.html.includes('rel="canonical" href="https://www.dronemapcanada.ca/hire-a-pilot/robin-bloch-kelowna"'),
+   "rich pilot self-canonical");
+ok(richPage.path === "/hire-a-pilot/robin-bloch-kelowna", "rich pilot path");
+// Name/city-only pilot stays noindex,follow
+const thinPilot = { slug: "thin-pilot", name: "Thin Pilot", city: "Kelowna",
+  province: "BC", bio: "", services: [], languages: ["English"] };
+ok(!pilotIndexable(thinPilot), "thin pilot not indexable");
+ok(pilotPage(thinPilot).html.includes("noindex,follow"), "thin pilot noindex,follow");
+ok(!providerIndexable(providers[1], services), "thin provider not indexable");
+ok(providerIndexable(providers[0], services), "rich provider indexable");
+
+// Sitemap only lists indexable profiles; ?app=1 shell gets page canonical/robots
+const seoSrc = readFileSync("api/_seo.js", "utf8");
+ok(seoSrc.includes("if (providerIndexable(p, services))"), "sitemap provider filter");
+ok(seoSrc.includes("if (pilotIndexable(p))"), "sitemap pilot filter");
+ok(seoSrc.includes('page.path') && seoSrc.includes('rel="canonical"'),
+   "app shell canonical injection");
+ok(seoSrc.includes('X-Robots-Tag'), "app shell noindex header for thin");
+ok(index.includes("noindex:!services.length"), "app rendered thin noindex alignment");
 
 console.log(`seo-prerender: ${n} checks passed`);

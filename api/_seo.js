@@ -1,5 +1,5 @@
 // SEO prerendering + dynamic sitemap (Phase 1 2026-12-28a,
-// Phase 2 Build 2026-12-28b). Folded into the existing
+// Phase 2 Build 2026-12-28c). Folded into the existing
 // /api/create-checkout function (Vercel functions are 12/12) and
 // reached via rewrites in vercel.json. Provider, service,
 // province, city and Hire a Pilot profile URLs serve full
@@ -12,7 +12,7 @@
 import { db } from "./_lib.js";
 import { pilotPublic } from "./_pilots.js";
 
-export const BUILD = "Build 2026-12-28b";
+export const BUILD = "Build 2026-12-28c";
 const SITE = "https://www.dronemapcanada.ca";
 export const slugify = (v) => String(v || "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -107,6 +107,34 @@ const areasOf = (p) => {
   for (const a of (Array.isArray(p.service_areas) ? p.service_areas : []))
     add(a && a.city, a && a.province, false);
   return out;
+};
+// Indexability must agree everywhere: prerender robots meta,
+// sitemap inclusion and the ?app=1 shell canonical/robots.
+// A published profile with real public content is indexable even
+// with zero services (e.g. business + credentials + insurance +
+// experience); a name/city-only shell stays noindex,follow and
+// out of the sitemap.
+export const providerIndexable = (p, services) => {
+  const mine = (services || []).filter((x) => x.provider_id === p.id);
+  if (mine.length) return true;
+  const bio = clean(p.bio, 1600).length;
+  if (bio >= 80) return true;
+  return bio >= 40 && credentialsOf(p).length > 0;
+};
+export const pilotIndexable = (pilot) => {
+  const services = (pilot.services || []).filter((x) => x.active !== false);
+  if (services.length) return true;
+  let score = 0;
+  if (clean(pilot.bio).length >= 80) score += 3;
+  else if (clean(pilot.bio).length >= 40) score += 2;
+  if (clean(pilot.businessName, 120)) score += 1;
+  if (clean(pilot.credentials, 160)) score += 1;
+  if (clean(pilot.aircraft, 400)) score += 1;
+  if (clean(pilot.insuranceStatus, 80)) score += 1;
+  if (Number(pilot.experienceYears) > 0) score += 1;
+  if (clean(pilot.availabilityNote, 400)) score += 1;
+  if (isHttps(pilot.photoUrl)) score += 1;
+  return score >= 3;
 };
 export const providerSlug = (p) =>
   slugify((p.display_name || "reviewer") + " " + (p.city || "")) || p.id;
@@ -356,7 +384,7 @@ export function providerPage(p, providers, services) {
   const home = areas[0] || { city: clean(p.city, 80), province: provCode(p.province) };
   const creds = credentialsOf(p);
   const bio = clean(p.bio, 1600);
-  const thin = !mine.length && bio.length < 80;
+  const thin = !providerIndexable(p, services);
   const body = (lang) => {
     const place = `${home.city}, ${provName(home.province, lang)}`;
     const exp = experienceText(p, lang);
@@ -396,7 +424,7 @@ ${exploreBlock(lang)}
     `Évaluateur de vol vérifié à ${home.city}, ${provName(home.province, "fr")}. Réservez des évaluations de vol avancées et de niveau 1 complexe, des examens ROC-A et de la préparation RPAS sur Drone Map Canada.`;
   const count = Number(p.review_count) || 0, rating = Number(p.rating) || 0;
   return {
-    status: 200, noindex: thin,
+    status: 200, noindex: thin, path,
     html: renderPage({
       path, type: "profile", image: p.avatar_url, noindex: thin,
       titleEn: `${clean(p.display_name, 120)} — Drone Flight Reviewer in ${placeEn} | Drone Map Canada`,
@@ -476,7 +504,7 @@ ${exploreBlock(lang)}
   const descFr = clean(s.description, 180) ||
     `Réservez ${clean(s.title, 100)} avec ${clean(p.display_name, 80)} à ${city}, ${provName(pc, "fr")} sur Drone Map Canada. Réservation comme invité offerte; paiement conservé en fiducie.`;
   return {
-    status: 200, noindex: false,
+    status: 200, noindex: false, path,
     html: renderPage({
       path, image: s.image_url,
       titleEn: `${clean(s.title, 120)} in ${city}, ${provName(pc, "en")} | Drone Map Canada`,
@@ -586,7 +614,7 @@ ${exploreBlock(lang)}
   const placeEn = citySlug ? `${cityName}, ${provName(code, "en")}` : provName(code, "en");
   const placeFr = citySlug ? `${cityName}, ${provName(code, "fr")}` : provName(code, "fr");
   return {
-    status: 200, noindex: !indexable,
+    status: 200, noindex: !indexable, path,
     html: renderPage({
       path, noindex: !indexable,
       titleEn: matching.length
@@ -669,9 +697,9 @@ ${clean(pilot.availabilityNote, 400) ? `<p>${esc(clean(pilot.availabilityNote, 4
 ${exploreBlock(lang)}
 </div>`;
   };
-  const thin = !services.length && clean(pilot.bio).length < 80;
+  const thin = !pilotIndexable(pilot);
   return {
-    status: 200, noindex: thin,
+    status: 200, noindex: thin, path,
     html: renderPage({
       path, type: "profile", image: pilot.photoUrl, noindex: thin,
       titleEn: `${clean(pilot.name, 120)} — Drone Pilot for Hire in ${clean(pilot.city, 80)}, ${provName(pilot.province, "en")} | Drone Map Canada`,
@@ -712,7 +740,7 @@ function notFoundPage(path) {
   : "This listing may no longer be published. Browse verified reviewers and pilots across Canada."}</p>
 <div class="cta-row"><a class="btn" href="/flight-reviewers${lang === "fr" ? "?lang=fr" : ""}">${lang === "fr" ? "Évaluateurs de vol" : "Flight reviewers"}</a><a class="btn ghost" href="/hire-a-pilot${lang === "fr" ? "?lang=fr" : ""}">${lang === "fr" ? "Embaucher un pilote" : "Hire a Pilot"}</a></div>
 <div class="card">${exploreBlock(lang)}</div>`;
-  return { status: 404, noindex: true, html: renderPage({
+  return { status: 404, noindex: true, path, html: renderPage({
     path, noindex: true,
     titleEn: "Page not found | Drone Map Canada",
     titleFr: "Page introuvable | Drone Map Canada",
@@ -724,21 +752,6 @@ function notFoundPage(path) {
 export async function handlePrerender(req, res) {
   const q = req.query || {};
   const kind = String(q.seo || "");
-  // ?app=1 deep-links from prerendered CTAs serve the SPA shell so
-  // booking/contact flows keep working at the same clean URL.
-  if (String(q.app || "") === "1") {
-    try {
-      const r = await fetch(SITE + "/index.html",
-        { headers: { "user-agent": "DroneMapCanada-Prerender" } });
-      if (r.ok) {
-        res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.setHeader("Cache-Control", "no-store");
-        return res.status(200).send(await r.text());
-      }
-    } catch (e) { console.error("app shell fetch failed", e); }
-    res.setHeader("Location", "/");
-    return res.status(302).send("");
-  }
   let page = null;
   try {
     if (kind === "pilot") {
@@ -769,6 +782,42 @@ export async function handlePrerender(req, res) {
     page = null;
   }
   if (!page) page = notFoundPage("/");
+  // ?app=1 deep-links from prerendered CTAs serve the SPA shell so
+  // booking/contact flows keep working at the same clean URL.
+  // Inject this page's self-canonical + robots into the shell head
+  // server-side so the app variant never signals the homepage
+  // canonical or a conflicting noindex for a public profile URL.
+  if (String(q.app || "") === "1") {
+    try {
+      const r = await fetch(SITE + "/index.html",
+        { headers: { "user-agent": "DroneMapCanada-Prerender" } });
+      if (r.ok) {
+        const canonical = SITE + (page.path || "/");
+        const robots = page.noindex ? "noindex,follow"
+          : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
+        let shell = await r.text();
+        shell = shell
+          .replace(/<link rel="canonical" href="[^"]*">/,
+            `<link rel="canonical" href="${canonical}">`)
+          .replace(/<meta name="robots" content="[^"]*">/,
+            `<meta name="robots" content="${robots}">`)
+          .replace(/<link rel="alternate" hreflang="en-CA" href="[^"]*">/,
+            `<link rel="alternate" hreflang="en-CA" href="${canonical}">`)
+          .replace(/<link rel="alternate" hreflang="fr-CA" href="[^"]*">/,
+            `<link rel="alternate" hreflang="fr-CA" href="${canonical}?lang=fr">`)
+          .replace(/<link rel="alternate" hreflang="x-default" href="[^"]*">/,
+            `<link rel="alternate" hreflang="x-default" href="${canonical}">`)
+          .replace(/<meta property="og:url" content="[^"]*">/,
+            `<meta property="og:url" content="${canonical}">`);
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        if (page.noindex) res.setHeader("X-Robots-Tag", "noindex, follow");
+        return res.status(page.status === 404 ? 404 : 200).send(shell);
+      }
+    } catch (e) { console.error("app shell fetch failed", e); }
+    res.setHeader("Location", "/");
+    return res.status(302).send("");
+  }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", page.status === 200
     ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
@@ -811,7 +860,8 @@ export async function handleSitemap(req, res) {
   try {
     const { providers, services } = await loadCatalog();
     for (const p of providers)
-      entries.push(urlEntry("/providers/" + providerSlug(p), "0.8", "weekly"));
+      if (providerIndexable(p, services))
+        entries.push(urlEntry("/providers/" + providerSlug(p), "0.8", "weekly"));
     const places = new Map();
     for (const p of providers) {
       for (const a of areasOf(p)) {
@@ -838,7 +888,8 @@ export async function handleSitemap(req, res) {
   }
   try {
     for (const p of await visiblePilots())
-      entries.push(urlEntry("/hire-a-pilot/" + p.slug, "0.8", "weekly"));
+      if (pilotIndexable(p))
+        entries.push(urlEntry("/hire-a-pilot/" + p.slug, "0.8", "weekly"));
   } catch (e) {
     console.error("sitemap pilots failed", e);
   }
