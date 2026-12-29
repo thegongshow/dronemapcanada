@@ -48,11 +48,11 @@
     },
     {
       "source": "/flight-reviewers/:province/:city",
-      "destination": "/index.html"
+      "destination": "/api/create-checkout?seo=place&province=:province&city=:city"
     },
     {
       "source": "/flight-reviewers/:province",
-      "destination": "/index.html"
+      "destination": "/api/create-checkout?seo=place&province=:province"
     },
     {
       "source": "/partnerships",
@@ -60,7 +60,7 @@
     },
     {
       "source": "/services/:slug",
-      "destination": "/index.html"
+      "destination": "/api/create-checkout?seo=service&slug=:slug"
     },
     {
       "source": "/pilot-marketplace",
@@ -80,7 +80,7 @@
     },
     {
       "source": "/hire-a-pilot/:slug",
-      "destination": "/index.html"
+      "destination": "/api/create-checkout?seo=pilot&slug=:slug"
     },
     {
       "source": "/help",
@@ -88,7 +88,7 @@
     },
     {
       "source": "/providers/:slug",
-      "destination": "/index.html"
+      "destination": "/api/create-checkout?seo=provider&slug=:slug"
     },
     {
       "source": "/login",
