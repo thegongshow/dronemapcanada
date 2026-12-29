@@ -1,5 +1,5 @@
 // SEO prerendering + dynamic sitemap (Phase 1 2026-12-28a,
-// Phase 2 Build 2026-12-28c). Folded into the existing
+// Phase 2 Build 2026-12-28d). Folded into the existing
 // /api/create-checkout function (Vercel functions are 12/12) and
 // reached via rewrites in vercel.json. Provider, service,
 // province, city and Hire a Pilot profile URLs serve full
@@ -12,7 +12,7 @@
 import { db } from "./_lib.js";
 import { pilotPublic } from "./_pilots.js";
 
-export const BUILD = "Build 2026-12-28c";
+export const BUILD = "Build 2026-12-28d";
 const SITE = "https://www.dronemapcanada.ca";
 export const slugify = (v) => String(v || "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -853,6 +853,7 @@ export async function handleSitemap(req, res) {
     urlEntry("/faq", "0.7", "monthly"),
     urlEntry("/help", "0.7", "monthly"),
     urlEntry("/partnerships", "0.6", "monthly"),
+    urlEntry("/link-kit", "0.6", "monthly"),
     urlEntry("/register", "0.5", "monthly"),
     urlEntry("/privacy", "0.4", "monthly"),
     urlEntry("/terms", "0.4", "monthly"),

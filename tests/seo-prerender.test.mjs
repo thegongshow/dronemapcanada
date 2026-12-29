@@ -1,4 +1,4 @@
-// Phase 2 SEO prerendering (Build 2026-12-28c): provider, service,
+// Phase 2 SEO prerendering (Build 2026-12-28d): provider, service,
 // province, city and Hire a Pilot pages serve crawlable EN/FR HTML
 // from public catalogue data only.
 import assert from "node:assert";
@@ -41,7 +41,7 @@ const services = [
     is_active: true, rating: 0, review_count: 0 },
 ];
 
-ok(BUILD === "Build 2026-12-28c", "build marker");
+ok(BUILD === "Build 2026-12-28d", "build marker");
 ok(providerSlug(providers[0]) === "robin-bloch-kelowna", "provider slug");
 ok(serviceSlugOf(services[0], providers, services) ===
    "advanced-operations-flight-review-robin-bloch-kelowna", "service slug");
@@ -148,10 +148,10 @@ for (const secretCol of ["invited_email", "tax_number", "legal_name",
   "pilot_certificate_number", "tc_school"])
   ok(!seo.includes(secretCol), "seo never selects " + secretCol);
 const index = readFileSync("index.html", "utf8");
-ok((index.match(/Build 2026-12-28c/g) || []).length === 2, "index build marker");
+ok((index.match(/Build 2026-12-28d/g) || []).length === 2, "index build marker");
 
 
-// Indexing blockers (Build 2026-12-28c): robots prefix + hire thin logic
+// Indexing blockers (Build 2026-12-28d): robots prefix + hire thin logic
 const robots = readFileSync("robots.txt", "utf8");
 const rules = robots.split(/\n/).map((l) => l.trim())
   .filter((l) => /^(Allow|Disallow):/.test(l))

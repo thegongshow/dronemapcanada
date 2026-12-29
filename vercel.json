@@ -55,6 +55,10 @@
       "destination": "/api/create-checkout?seo=place&province=:province"
     },
     {
+      "source": "/link-kit",
+      "destination": "/link-kit.html"
+    },
+    {
       "source": "/partnerships",
       "destination": "/index.html"
     },

@@ -47,7 +47,7 @@ ok(hostHdr.headers.some((x) => x.key === "X-Robots-Tag" && /noindex/.test(x.valu
 ok(index.includes('id="seoStatic"') && index.includes('id="seoStaticFr"'), "static SEO section EN+FR");
 ok(index.includes('href="/book-a-flight-review"') && index.includes('href="/hire-a-drone-pilot"'), "static section internal links");
 ok(index.includes('parts[0]==="hire-a-pilot"') && index.includes("ss.hidden=!show"), "static section route toggle");
-ok((index.match(/Build 2026-12-28c/g) || []).length === 2, "build marker 2026-12-28c");
+ok((index.match(/Build 2026-12-28d/g) || []).length === 2, "build marker 2026-12-28d");
 // Private routes stay out of search
 for (const p of ["/admin", "/platform", "/provider", "/account", "/bookings", "/messages", "/onboarding", "/login"])
   ok(robots.includes("Disallow: " + p), "robots disallows " + p);
