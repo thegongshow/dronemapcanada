@@ -19,6 +19,34 @@
       "destination": "/api/create-checkout?og=1"
     },
     {
+      "source": "/flight-reviewers",
+      "destination": "/flight-reviewers.html"
+    },
+    {
+      "source": "/book-a-flight-review",
+      "destination": "/book-a-flight-review.html"
+    },
+    {
+      "source": "/advanced-flight-review",
+      "destination": "/advanced-flight-review.html"
+    },
+    {
+      "source": "/level-1-complex-flight-review",
+      "destination": "/level-1-complex-flight-review.html"
+    },
+    {
+      "source": "/find-a-flight-reviewer",
+      "destination": "/find-a-flight-reviewer.html"
+    },
+    {
+      "source": "/roc-a-exam",
+      "destination": "/roc-a-exam.html"
+    },
+    {
+      "source": "/hire-a-drone-pilot",
+      "destination": "/hire-a-drone-pilot.html"
+    },
+    {
       "source": "/flight-reviewers/:province/:city",
       "destination": "/index.html"
     },
@@ -120,6 +148,21 @@
     }
   ],
   "headers": [
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "dronemapcanada.vercel.app"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

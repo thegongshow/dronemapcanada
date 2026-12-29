@@ -43,6 +43,13 @@ export async function handleSitemap(req, res) {
   const entries = [
     urlEntry("/", "1.0", "weekly"),
     urlEntry("/hire-a-pilot", "0.9", "weekly"),
+    urlEntry("/flight-reviewers", "0.95", "weekly"),
+    urlEntry("/book-a-flight-review", "0.95", "weekly"),
+    urlEntry("/advanced-flight-review", "0.9", "weekly"),
+    urlEntry("/level-1-complex-flight-review", "0.9", "weekly"),
+    urlEntry("/find-a-flight-reviewer", "0.9", "weekly"),
+    urlEntry("/roc-a-exam", "0.85", "weekly"),
+    urlEntry("/hire-a-drone-pilot", "0.9", "weekly"),
     urlEntry("/faq", "0.7", "monthly"),
     urlEntry("/help", "0.7", "monthly"),
     urlEntry("/partnerships", "0.6", "monthly"),

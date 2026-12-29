@@ -317,6 +317,7 @@ input[type=range]{width:100%;accent-color:var(--teal-text)}
 .dur-step:active{transform:scale(.96)}
 .dur-summary{font-weight:800;color:var(--ink);padding-bottom:12px}
 @media(max-width:640px){.dur-picker{gap:10px}.dur-part input{width:60px}}
+.seo-static{padding:10px 0 30px}.seo-static h2{font-size:clamp(24px,3.4vw,34px);margin:26px 0 12px}.seo-static h3{font-size:19px;margin:24px 0 8px}.seo-static p{color:var(--muted);line-height:1.65;margin-bottom:12px;max-width:820px}.seo-static a{font-weight:700;text-decoration:underline}
 /* Footer */
 footer{background:var(--teal);color:#dbeafe;margin-top:64px;padding:52px 0 30px}
 .foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:34px}
@@ -1773,6 +1774,32 @@ th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
 </header>
 <div id="accountBar"></div>
 <main id="app" tabindex="-1"></main>
+<section id="seoStatic" class="seo-static" aria-label="Drone flight reviews and pilot services across Canada">
+  <div class="wrap">
+    <div id="seoStaticEn">
+      <h2>Drone flight reviews, training and hireable pilots across Canada</h2>
+      <p>Drone Map Canada is a Canadian marketplace for finding and booking verified Transport Canada flight reviewers and RPAS training providers, plus a separate Hire a Pilot network for drone work services. Compare reviewer services, prices and availability on the map, book online as a guest, and pay once with payment held in escrow until your session is complete.</p>
+      <h3>Book a flight review</h3>
+      <p>Passed your Transport Canada exam? Book an <a href="/advanced-flight-review">Advanced Operations flight review</a> or a <a href="/level-1-complex-flight-review">Level 1 Complex flight review</a> with a verified reviewer near you, or read how to <a href="/book-a-flight-review">book a flight review in Canada</a> and <a href="/find-a-flight-reviewer">find a flight reviewer near you</a>. Reviewers also offer prep training, SFOC preparation and <a href="/roc-a-exam">ROC-A exams</a>.</p>
+      <h3>Flight reviewers by province</h3>
+      <p>Browse <a href="/flight-reviewers">flight reviewers across Canada</a>, including <a href="/flight-reviewers/bc">British Columbia</a>, <a href="/flight-reviewers/ab">Alberta</a>, <a href="/flight-reviewers/on">Ontario</a>, <a href="/flight-reviewers/qc">Quebec</a>, <a href="/flight-reviewers/nb">New Brunswick</a> and <a href="/flight-reviewers/ns">Nova Scotia</a>. Coverage grows as more reviewers join.</p>
+      <h3>Hire a drone pilot</h3>
+      <p>Need aerial photography, thermal imaging, mapping, construction progress or an inspection? <a href="/hire-a-drone-pilot">Hire a drone pilot in Canada</a> or browse the <a href="/hire-a-pilot">Hire a Pilot directory</a> by city and service and contact pilots directly for a quote.</p>
+      <p>Drone Map Canada is a private marketplace. It is not Transport Canada and is not affiliated with, endorsed by, or approved by Transport Canada.</p>
+    </div>
+    <div id="seoStaticFr" hidden lang="fr-CA">
+      <h2>Évaluations de vol de drone, formation et pilotes à embaucher partout au Canada</h2>
+      <p>Drone Map Canada est une place de marché canadienne pour trouver et réserver des évaluateurs de vol et des fournisseurs de formation RPAS vérifiés, plus un réseau distinct Embaucher un pilote pour les services de drone. Comparez les services, les prix et les disponibilités des évaluateurs sur la carte, réservez en ligne comme invité et payez une seule fois, avec un paiement conservé en fiducie jusqu’à la fin de votre séance.</p>
+      <h3>Réserver une évaluation de vol</h3>
+      <p>Vous avez réussi votre examen de Transports Canada? Réservez une <a href="/advanced-flight-review?lang=fr">évaluation de vol pour opérations avancées</a> ou une <a href="/level-1-complex-flight-review?lang=fr">évaluation de vol de niveau 1 complexe</a> avec un évaluateur vérifié près de chez vous, ou lisez comment <a href="/book-a-flight-review?lang=fr">réserver une évaluation de vol au Canada</a> et <a href="/find-a-flight-reviewer?lang=fr">trouver un évaluateur de vol près de chez vous</a>. Les évaluateurs offrent aussi la formation préparatoire, la préparation au COAS et les <a href="/roc-a-exam?lang=fr">examens ROC-A</a>.</p>
+      <h3>Évaluateurs de vol par province</h3>
+      <p>Parcourez les <a href="/flight-reviewers?lang=fr">évaluateurs de vol partout au Canada</a>, y compris la <a href="/flight-reviewers/bc?lang=fr">Colombie-Britannique</a>, l’<a href="/flight-reviewers/ab?lang=fr">Alberta</a>, l’<a href="/flight-reviewers/on?lang=fr">Ontario</a>, le <a href="/flight-reviewers/qc?lang=fr">Québec</a>, le <a href="/flight-reviewers/nb?lang=fr">Nouveau-Brunswick</a> et la <a href="/flight-reviewers/ns?lang=fr">Nouvelle-Écosse</a>. La couverture grandit à mesure que de nouveaux évaluateurs se joignent.</p>
+      <h3>Embaucher un pilote de drone</h3>
+      <p>Vous avez besoin de photographie aérienne, d’imagerie thermique, de cartographie, d’avancement de chantier ou d’une inspection? <a href="/hire-a-drone-pilot?lang=fr">Embauchez un pilote de drone au Canada</a> ou parcourez le <a href="/hire-a-pilot?lang=fr">répertoire Embaucher un pilote</a> par ville et par service et contactez les pilotes directement pour un devis.</p>
+      <p>Drone Map Canada est une place de marché privée. Ce n’est pas Transports Canada et elle n’est ni affiliée à Transports Canada, ni approuvée ou cautionnée par lui.</p>
+    </div>
+  </div>
+</section>
 <noscript><div class="wrap"><div class="empty" style="margin:40px 0"><h3>JavaScript is needed</h3><p>Drone Map Canada needs JavaScript to show the map and take bookings. Please enable it, or email admin@dronemapcanada.ca for help.</p></div></div></noscript>
 <footer>
   <div class="wrap">
@@ -1787,6 +1814,9 @@ th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
         <li><a href="/help">Help</a></li>
         <li><a href="/faq">FAQ</a></li><li><a href="/partnerships">Partnerships</a></li>
         <li><a href="/hire-a-pilot">Hire a Pilot</a></li>
+        <li><a href="/flight-reviewers">Flight reviewers</a></li>
+        <li><a href="/book-a-flight-review">Book a flight review</a></li>
+        <li><a href="/hire-a-drone-pilot">Hire a drone pilot</a></li>
         <li id="footBookings" hidden><a href="/bookings">My bookings</a></li>
         <li id="footMessages" hidden><a href="/messages">My Messages</a></li>
         <li id="footAccount" hidden><a href="/account">Account</a></li>
@@ -5118,6 +5148,11 @@ function renderRoute(){
   if(isAuthCallback()){$("#app").innerHTML='<div class="wrap"><div class="empty" style="margin:60px 0"><h3>Signing you in…</h3><p>One moment while we finish your Google sign-in.</p></div></div>';return;}
   const {parts,params}=parseRoute();
   routeSEO(parts);
+  {const ss=document.getElementById("seoStatic");
+   if(ss){const show=parts.length===0||parts[0]==="hire-a-pilot"||parts[0]==="pilot-marketplace";
+     ss.hidden=!show;
+     const en=document.getElementById("seoStaticEn"),fr=document.getElementById("seoStaticFr");
+     if(en&&fr){const isFr=typeof LANG!=="undefined"&&LANG==="fr";en.hidden=isFr;fr.hidden=!isFr;}}}
   _preserveScrollY=null;/* render() owns all scroll positioning */
   document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",
     (parts.length===0&&a.dataset.nav==="browse")||(parts[0]==="hire-a-pilot"&&a.dataset.nav==="pilots")||(parts[0]==="bookings"&&a.dataset.nav==="bookings")||(parts[0]==="provider"&&a.dataset.nav==="studio")||(parts[0]==="admin"&&a.dataset.nav==="province")||(parts[0]==="platform"&&a.dataset.nav==="platform")||((parts[0]==="login"||parts[0]==="account")&&a.dataset.nav==="account")));
@@ -6536,7 +6571,7 @@ function initMap(results,province,opts={}){
       /* Flat 2D map like before: no rotate/pitch gestures. */
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
       attributionControl:true,
-      customAttribution:"Build 2026-12-23g"});
+      customAttribution:"Build 2026-12-28a"});
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     if(map.keyboard&&map.keyboard.disableRotation)
@@ -8797,7 +8832,7 @@ function wireLocations(p){
     _locMap=new mapboxgl.Map({container:el,style:MAPBOX_STYLES[_mapBaseMode],
       center:start,zoom:p.lat!=null?11:3.4,projection:"mercator",
       dragRotate:false,pitchWithRotate:false,touchPitch:false,
-      customAttribution:"Build 2026-12-23g"});
+      customAttribution:"Build 2026-12-28a"});
     _locMap.addControl(new mapboxgl.NavigationControl({showCompass:false}),"top-right");
     _locMarker=new mapboxgl.Marker({draggable:true,color:"#e11d48"})
       .setLngLat(start).addTo(_locMap);
