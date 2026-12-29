@@ -12,7 +12,7 @@
 import { db } from "./_lib.js";
 import { pilotPublic } from "./_pilots.js";
 
-export const BUILD = "Build 2026-12-28d";
+export const BUILD = "Build 2026-12-29a";
 const SITE = "https://www.dronemapcanada.ca";
 export const slugify = (v) => String(v || "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -257,7 +257,9 @@ footer{background:#061222;color:rgba(244,246,245,.7);padding:40px 0 28px;margin-
 
 function renderPage({ path, titleEn, titleFr, descEn, descFr, bodyEn,
                       bodyFr, jsonld, noindex = false, image = "",
-                      type = "website" }) {
+                      type = "website",
+                      keywordsEn = "drone flight review Canada, Transport Canada flight reviewer, RPAS training Canada, Advanced flight review, Level 1 Complex flight review, ROC-A exam",
+                      keywordsFr = "évaluation de vol drone Canada, évaluateur de vol Transports Canada, formation RPAS Canada, opérations avancées, niveau 1 complexe, examen ROC-A" }) {
   const url = SITE + path;
   const img = isHttps(image) ? image : SITE + "/og-share.png?v=20261220cs";
   const ld = jsonld ? `<script type="application/ld+json">${
@@ -273,6 +275,7 @@ function renderPage({ path, titleEn, titleFr, descEn, descFr, bodyEn,
 <link rel="apple-touch-icon" href="/logo.png?v=20261220av">
 <title>${esc(titleEn)}</title>
 <meta name="description" content="${esc(descEn)}">
+<meta name="keywords" content="${esc(keywordsEn)}">
 <meta name="robots" content="${noindex ? "noindex,follow" : "index,follow,max-image-preview:large,max-snippet:-1"}">
 <meta name="theme-color" content="#0b1b2e">
 <link rel="canonical" href="${esc(url)}">
@@ -319,6 +322,8 @@ if(fr){document.documentElement.lang="fr-CA";
 document.title=${JSON.stringify(titleFr)};
 var d=document.querySelector('meta[name="description"]');
 if(d)d.setAttribute("content",${JSON.stringify(descFr)});
+var k=document.querySelector('meta[name="keywords"]');
+if(k)k.setAttribute("content",${JSON.stringify(keywordsFr)});
 ["seo-en","nav-en"].forEach(function(id){var el=document.getElementById(id);if(el)el.hidden=true;});
 ["seo-fr","nav-fr"].forEach(function(id){var el=document.getElementById(id);if(el)el.hidden=false;});}})();
 </script>
@@ -430,6 +435,8 @@ ${exploreBlock(lang)}
       titleEn: `${clean(p.display_name, 120)} — Drone Flight Reviewer in ${placeEn} | Drone Map Canada`,
       titleFr: `${clean(p.display_name, 120)} — Évaluateur de vol à ${home.city}, ${provName(home.province, "fr")} | Drone Map Canada`,
       descEn, descFr, bodyEn: body("en"), bodyFr: body("fr"),
+      keywordsEn: `${clean(p.display_name, 80)}, flight reviewer ${home.city}, drone flight review ${provName(home.province, "en")}, RPAS training ${home.city}, Advanced flight review, Level 1 Complex, ROC-A exam`,
+      keywordsFr: `${clean(p.display_name, 80)}, évaluateur de vol ${home.city}, évaluation de vol drone ${provName(home.province, "fr")}, formation RPAS ${home.city}, opérations avancées, niveau 1 complexe, examen ROC-A`,
       jsonld: { "@context": "https://schema.org", "@graph": [
         { "@type": "WebPage", "@id": SITE + path + "#webpage",
           url: SITE + path, inLanguage: ["en-CA", "fr-CA"],
@@ -510,6 +517,8 @@ ${exploreBlock(lang)}
       titleEn: `${clean(s.title, 120)} in ${city}, ${provName(pc, "en")} | Drone Map Canada`,
       titleFr: `${clean(s.title, 120)} à ${city}, ${provName(pc, "fr")} | Drone Map Canada`,
       descEn, descFr, bodyEn: body("en"), bodyFr: body("fr"),
+      keywordsEn: `${clean(s.title, 100)}, ${city}, ${provName(pc, "en")}, drone flight review Canada, RPAS training, book a flight review`,
+      keywordsFr: `${clean(s.title, 100)}, ${city}, ${provName(pc, "fr")}, évaluation de vol drone Canada, formation RPAS, réserver une évaluation de vol`,
       jsonld: { "@context": "https://schema.org", "@graph": [
         { "@type": "WebPage", "@id": SITE + path + "#webpage",
           url: SITE + path, inLanguage: ["en-CA", "fr-CA"],
@@ -630,6 +639,8 @@ ${exploreBlock(lang)}
         ? `Réservez des évaluateurs de vol et de la formation RPAS vérifiés à ${placeFr}. Comparez les services, les prix et les disponibilités; réservation comme invité offerte.`
         : `Aucun évaluateur de vol vérifié n’est encore inscrit à ${placeFr}. Parcourez la carte partout au Canada ou inscrivez-vous comme évaluateur.`,
       bodyEn: body("en"), bodyFr: body("fr"),
+      keywordsEn: `flight reviewers ${placeEn}, drone flight review ${placeEn}, RPAS training ${placeEn}, Advanced flight review, Level 1 Complex, ROC-A exam`,
+      keywordsFr: `évaluateurs de vol ${placeFr}, évaluation de vol drone ${placeFr}, formation RPAS ${placeFr}, opérations avancées, niveau 1 complexe, examen ROC-A`,
       jsonld: { "@context": "https://schema.org", "@graph": [
         { "@type": "WebPage", "@id": SITE + path + "#webpage",
           url: SITE + path, inLanguage: ["en-CA", "fr-CA"],
@@ -709,6 +720,8 @@ ${exploreBlock(lang)}
       descFr: clean(pilot.bio, 180) ||
         `Embauchez ${clean(pilot.name, 80)}, pilote de drone à ${clean(pilot.city, 80)}, ${provName(pilot.province, "fr")}. Demandez une soumission sur Drone Map Canada.`,
       bodyEn: body("en"), bodyFr: body("fr"),
+      keywordsEn: `${clean(pilot.name, 80)}, hire a drone pilot ${clean(pilot.city, 80)}, drone pilot for hire ${provName(pilot.province, "en")}, aerial photography, drone inspection Canada`,
+      keywordsFr: `${clean(pilot.name, 80)}, embaucher un pilote de drone ${clean(pilot.city, 80)}, pilote de drone à embaucher ${provName(pilot.province, "fr")}, photographie aérienne, inspection par drone Canada`,
       jsonld: { "@context": "https://schema.org", "@graph": [
         { "@type": "WebPage", "@id": SITE + path + "#webpage",
           url: SITE + path, inLanguage: ["en-CA", "fr-CA"],

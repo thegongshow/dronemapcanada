@@ -22,6 +22,7 @@ for (const slug of pages) {
   ok(h.includes('hreflang="en-CA"') && h.includes('hreflang="x-default"'), slug + " en/x-default hreflang");
   ok(/<title>[^<]{20,}<\/title>/.test(h), slug + " title");
   ok(/<meta name="description" content="[^"]{80,}">/.test(h), slug + " meta description");
+  ok(/<meta name="keywords" content="[^"]{40,}">/.test(h), slug + " meta keywords");
   ok(h.includes("<h1>") && h.includes('id="seo-fr"'), slug + " EN+FR crawlable content");
   ok(h.includes("not affiliated with, endorsed by, or approved by Transport Canada"), slug + " disclaimer EN");
   ok(h.includes("ni affiliée à Transports Canada"), slug + " disclaimer FR");
@@ -47,7 +48,7 @@ ok(hostHdr.headers.some((x) => x.key === "X-Robots-Tag" && /noindex/.test(x.valu
 ok(index.includes('id="seoStatic"') && index.includes('id="seoStaticFr"'), "static SEO section EN+FR");
 ok(index.includes('href="/book-a-flight-review"') && index.includes('href="/hire-a-drone-pilot"'), "static section internal links");
 ok(index.includes('parts[0]==="hire-a-pilot"') && index.includes("ss.hidden=!show"), "static section route toggle");
-ok((index.match(/Build 2026-12-28d/g) || []).length === 2, "build marker 2026-12-28d");
+ok((index.match(/Build 2026-12-29a/g) || []).length === 2, "build marker 2026-12-29a");
 // Private routes stay out of search
 for (const p of ["/admin", "/platform", "/provider", "/account", "/bookings", "/messages", "/onboarding", "/login"])
   ok(robots.includes("Disallow: " + p), "robots disallows " + p);
