@@ -12,7 +12,7 @@
 import { db } from "./_lib.js";
 import { pilotPublic } from "./_pilots.js";
 
-export const BUILD = "Build 2026-12-29a";
+export const BUILD = "Build 2026-12-30a";
 const SITE = "https://www.dronemapcanada.ca";
 export const slugify = (v) => String(v || "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -209,6 +209,8 @@ const EXPLORE = {
        ["/roc-a-exam", "ROC-A exam in Canada"],
        ["/hire-a-drone-pilot", "Hire a drone pilot in Canada"],
        ["/hire-a-pilot", "Hire a Pilot directory"],
+       ["/guides", "Drone pilot guides"],
+       ["/guides/flight-review-checklist", "Flight review checklist"],
        ["/faq", "Frequently asked questions"],
        ["/help", "Help and preparation guides"]],
   fr: [["/flight-reviewers?lang=fr", "Évaluateurs de vol partout au Canada"],
@@ -219,6 +221,7 @@ const EXPLORE = {
        ["/roc-a-exam?lang=fr", "Examen ROC-A au Canada"],
        ["/hire-a-drone-pilot?lang=fr", "Embaucher un pilote de drone au Canada"],
        ["/hire-a-pilot?lang=fr", "Répertoire Embaucher un pilote"],
+       ["/guides?lang=fr", "Guides pour pilotes de drone"],
        ["/faq?lang=fr", "Questions fréquentes"],
        ["/help?lang=fr", "Aide et guides de préparation"]],
 };
@@ -311,7 +314,7 @@ ${ld}
 </div></main>
 <footer>
 <div class="foot"><a class="logo" href="/"><img src="/logo.png?v=20261220av" alt="">Drone Map Canada</a>
-<div class="foot-links"><a href="/flight-reviewers">Flight reviewers</a><a href="/book-a-flight-review">Book a flight review</a><a href="/hire-a-drone-pilot">Hire a drone pilot</a><a href="/hire-a-pilot">Hire a Pilot</a><a href="/faq">FAQ</a><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div>
+<div class="foot-links"><a href="/flight-reviewers">Flight reviewers</a><a href="/book-a-flight-review">Book a flight review</a><a href="/hire-a-drone-pilot">Hire a drone pilot</a><a href="/hire-a-pilot">Hire a Pilot</a><a href="/guides">Guides</a><a href="/faq">FAQ</a><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div>
 <div class="foot-bottom">© 2026 Drone Map Canada · ${esc(DISCLAIMER.en)} ${BUILD}</div>
 </footer>
 <script>
@@ -867,6 +870,12 @@ export async function handleSitemap(req, res) {
     urlEntry("/help", "0.7", "monthly"),
     urlEntry("/partnerships", "0.6", "monthly"),
     urlEntry("/link-kit", "0.6", "monthly"),
+    urlEntry("/guides/hire-a-drone-pilot-cost-canada", "0.8", "monthly"),
+    urlEntry("/guides/roc-a-guide-canada", "0.8", "monthly"),
+    urlEntry("/guides/flight-review-checklist", "0.8", "monthly"),
+    urlEntry("/guides/level-1-complex-requirements-canada", "0.8", "monthly"),
+    urlEntry("/guides/how-to-get-advanced-drone-certificate-canada", "0.8", "monthly"),
+    urlEntry("/guides", "0.8", "monthly"),
     urlEntry("/register", "0.5", "monthly"),
     urlEntry("/privacy", "0.4", "monthly"),
     urlEntry("/terms", "0.4", "monthly"),

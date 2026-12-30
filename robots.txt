@@ -5,6 +5,8 @@ Allow: /services/
 Allow: /flight-reviewers/
 Allow: /hire-a-pilot/
 Allow: /link-kit
+Allow: /guides
+Allow: /guides/
 Disallow: /api/
 Disallow: /admin
 Disallow: /platform

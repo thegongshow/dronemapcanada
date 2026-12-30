@@ -122,4 +122,52 @@
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
+  <url>
+    <loc>https://www.dronemapcanada.ca/guides</loc>
+    <xhtml:link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/guides"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://www.dronemapcanada.ca/guides?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.dronemapcanada.ca/guides"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.dronemapcanada.ca/guides/how-to-get-advanced-drone-certificate-canada</loc>
+    <xhtml:link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/guides/how-to-get-advanced-drone-certificate-canada"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://www.dronemapcanada.ca/guides/how-to-get-advanced-drone-certificate-canada?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.dronemapcanada.ca/guides/how-to-get-advanced-drone-certificate-canada"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.dronemapcanada.ca/guides/level-1-complex-requirements-canada</loc>
+    <xhtml:link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/guides/level-1-complex-requirements-canada"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://www.dronemapcanada.ca/guides/level-1-complex-requirements-canada?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.dronemapcanada.ca/guides/level-1-complex-requirements-canada"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.dronemapcanada.ca/guides/flight-review-checklist</loc>
+    <xhtml:link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/guides/flight-review-checklist"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://www.dronemapcanada.ca/guides/flight-review-checklist?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.dronemapcanada.ca/guides/flight-review-checklist"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.dronemapcanada.ca/guides/roc-a-guide-canada</loc>
+    <xhtml:link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/guides/roc-a-guide-canada"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://www.dronemapcanada.ca/guides/roc-a-guide-canada?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.dronemapcanada.ca/guides/roc-a-guide-canada"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.dronemapcanada.ca/guides/hire-a-drone-pilot-cost-canada</loc>
+    <xhtml:link rel="alternate" hreflang="en-CA" href="https://www.dronemapcanada.ca/guides/hire-a-drone-pilot-cost-canada"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://www.dronemapcanada.ca/guides/hire-a-drone-pilot-cost-canada?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.dronemapcanada.ca/guides/hire-a-drone-pilot-cost-canada"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
 </urlset>

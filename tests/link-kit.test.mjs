@@ -1,4 +1,4 @@
-// Profile link kit (Build 2026-12-29a): public static bilingual
+// Profile link kit (Build 2026-12-30a): public static bilingual
 // /link-kit page with copy-paste badges/links for reviewers and
 // Hire a Pilot pilots. No new Vercel function, no private data,
 // no customer-booking clutter.
@@ -41,7 +41,7 @@ ok(h.includes("ni affiliée à Transports Canada"), "disclaimer FR");
 ok(h.includes("private marketplace"), "private marketplace wording");
 ok(h.includes("traditional and unceded territories"), "land acknowledgement EN");
 ok(h.includes("territoires traditionnels et non cédés"), "land acknowledgement FR");
-ok(h.includes("Build 2026-12-29a"), "build marker on page");
+ok(h.includes("Build 2026-12-30a"), "build marker on page");
 
 // Copy-paste snippets: reviewer + pilot, badge/text/plain, EN + FR,
 // placeholder slug instructions, national links
@@ -96,7 +96,7 @@ ok((index.match(/href="\/link-kit"/g) || []).length >= 2,
    "footer and partnerships both link");
 ok(index.includes('"Profile link kit":"Trousse de liens de profil"'),
    "FR label for link-kit link");
-ok((index.match(/Build 2026-12-29a/g) || []).length === 2,
+ok((index.match(/Build 2026-12-30a/g) || []).length === 2,
    "index build marker 2026-12-29a");
 
 console.log(`link-kit: ${n} checks passed`);

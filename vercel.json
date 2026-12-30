@@ -47,6 +47,30 @@
       "destination": "/hire-a-drone-pilot.html"
     },
     {
+      "source": "/guides/hire-a-drone-pilot-cost-canada",
+      "destination": "/guide-hire-pilot-cost.html"
+    },
+    {
+      "source": "/guides/roc-a-guide-canada",
+      "destination": "/guide-roc-a.html"
+    },
+    {
+      "source": "/guides/flight-review-checklist",
+      "destination": "/guide-flight-review-checklist.html"
+    },
+    {
+      "source": "/guides/level-1-complex-requirements-canada",
+      "destination": "/guide-level-1-complex.html"
+    },
+    {
+      "source": "/guides/how-to-get-advanced-drone-certificate-canada",
+      "destination": "/guide-advanced-certificate.html"
+    },
+    {
+      "source": "/guides",
+      "destination": "/guides.html"
+    },
+    {
       "source": "/flight-reviewers/:province/:city",
       "destination": "/api/create-checkout?seo=place&province=:province&city=:city"
     },
