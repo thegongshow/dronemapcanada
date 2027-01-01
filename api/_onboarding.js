@@ -632,8 +632,12 @@ export async function myOnboardingStatus(user) {
     certificate_pdf_saved: Boolean(provider?.pilot_certificate_path),
     payouts_linked: Boolean(acct?.stripe_account_id),
     verified, suspended: Boolean(provider?.suspended),
+    // Stripe-last: a verified provider with services + availability
+    // is live/bookable before Stripe. Checkout holds funds in escrow
+    // and payout release (api/_release.js) is what requires Stripe.
+    payout_ready: Boolean(acct?.stripe_onboarding_complete),
     bookable: Boolean(provider && verified && !provider.suspended &&
-      steps.every((x) => x.done)),
+      steps.filter((x) => x.key !== "payouts").every((x) => x.done)),
     steps, total_steps: steps.length,
     current_step: next ? steps.indexOf(next) + 1 : steps.length,
     next_step: next ? { key: next.key, path: next.path } : null,
