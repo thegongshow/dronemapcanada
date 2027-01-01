@@ -192,6 +192,15 @@
       ]
     },
     {
+      "source": "/(register|login|forgot-password|reset-password|account|bookings|messages|onboarding|provider|admin|platform|booking-confirmed|review)(/.*)?",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
